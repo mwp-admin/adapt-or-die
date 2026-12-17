@@ -173,6 +173,23 @@ registerTag(name, { schema, start, update, end })
 registerEffect(type, { schema, stats, spawn(ctx, stats) })
 bus.on(type | "*", cb); bus.emit(event)
 
+// wiring a character (order matters: input -> slots -> actions)
+const ad = new Adaptations({ store, def, registry, world });          // world: WorldQueries (position/aim/facing/nearestEnemy), ivy
+ch.add(input); ch.add(ad);
+ch.add(new SlotController({ input, source: ad, registry, spawn: ad.spawn }));
+ch.add(new ActionController());
+ad.grant('mitosis') // rank+1 (capped at maxRank), ad.revoke(id), ad.owned(), ad.rankOf(id), ad.stat('moveSpeed', 8)
+// ad.skill(id) / ad.slot(name) = base + rewrites/binds, rebuilt on grant/revoke/hot reload; running actions keep their def.
+// Reactions (damaged -> stagger, death -> die): the combat code calls ac.tryStart(new SkillAction(ad.skill(id), ...)).
+
+// effect types (ivy): registerEffect('projectile', { defaults: { count: 1, chain: 0 }, spawn(ctx, def) {...} })
+//   defaults = stat values when the data omits them, so mods can add to them. Mods only touch stats an effect has (or defaults).
+//   ctx.tags (final tags), ctx.depth, ctx.origin {pos, dir, target} (set for proc spawns; else use the owner's position/aim),
+//   ctx.emit('hit', { target, pos }) -> owner's bus with the effect's tags + depth (this is what procs listen to),
+//   ctx.spawn(childDef) for onHit/onExpire children (goes through mods too).
+// events on ch.events: cast (skill, tags), finisher, landed{fallHeight} (-> land), hit/kill{target,pos,dir}, damaged, eat, chargeFull.
+//   jump/dash/land/proc are derived by Adaptations. Always pass the effect's tags (ctx.emit does).
+
 // debug panel (kai)
 character.debug(): { action, state, stateTime, tags, adaptations: {id, rank}[] }
 adapt.grant(ch, id) / adapt.revoke(ch, id) / adapt.list()

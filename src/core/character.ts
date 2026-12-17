@@ -10,6 +10,7 @@ export interface CharacterEvents {
   actionStart: { id: string };
   actionEnd: { id: string; reason: string };
   cast: { skill: string; tags: readonly string[] };
+  adaptationChanged: { id: string; rank: number };
   finisher: { skill: string; tags: readonly string[] };
   stateStart: { action: string; state: string; index: number };
 }

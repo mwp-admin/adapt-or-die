@@ -2,6 +2,7 @@
 import type { z } from 'zod';
 import type { Character, Scope } from './character';
 import type { EffectDef, StateDef } from './content/schema';
+import type { EffectContext } from './effects';
 import type { Vars } from './expr';
 import type { SkillAction } from './skill';
 
@@ -29,16 +30,9 @@ export interface TagBehaviour<D = unknown> {
   end?(ctx: TagContext<D>): void;
 }
 
-export interface EffectContext {
-  /** who spawned it (owner of the skill or the adaptation) */
-  ch: Character;
-  action: SkillAction | null;
-  vars: Vars;
-  /** final tags: type + effect tags + skill tags (or proc + adaptation id) */
-  tags: string[];
-}
-
 export interface EffectType {
+  /** Stat values when the data omits them, so mods can add to them (projectile: count 1, chain 0). */
+  defaults?: Readonly<Record<string, number>>;
   spawn(ctx: EffectContext, def: EffectDef): void;
 }
 

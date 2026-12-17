@@ -8,7 +8,8 @@ import type { CharacterDef, SkillDef, SlotDef, SlotName } from './content/schema
 import { SLOTS } from './content/schema';
 import { num } from './expr';
 import type { Registry } from './registry';
-import { SkillAction, type SpawnEffect } from './skill';
+import type { SpawnEffect } from './effects';
+import { SkillAction } from './skill';
 
 /** What InputComponent (player and AI) offers. Edges are true for one tick. */
 export interface InputSource {

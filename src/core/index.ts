@@ -5,7 +5,10 @@ export { ContentStore, formatError, loadContent, type Content, type ContentError
 export type { AdaptationDef, CharacterDef, ConfigDef, EffectDef, RoomDef, SkillDef, SlotDef, SlotName, StateDef, Tuning } from './content/schema';
 export { Emitter } from './events';
 export { num, type NumValue, type Vars } from './expr';
-export { Registry, registerEffect, registerTag, registry, type EffectContext, type EffectType, type TagBehaviour, type TagContext } from './registry';
-export { SkillAction, effectTags, type SpawnEffect } from './skill';
+export { Registry, registerEffect, registerTag, registry, type EffectType, type TagBehaviour, type TagContext } from './registry';
+export { SkillAction } from './skill';
+export { effectTags, makeEffectContext, type EffectContext, type EffectInit, type EffectOrigin, type GameEvent, type SpawnEffect, type Vec3 } from './effects';
 export { TagSet, matchTags, type TagQuery } from './tags';
 export { ContentSkillSource, DEFAULT_COMBO_GRACE, DEFAULT_HOLD_TIME, SlotController, type InputSource, type SkillSource, type SlotControllerOptions } from './slots';
+export { Adaptations, type AdaptationsOptions, type WorldQueries } from './adapt/adaptations';
+export { resolveRank } from './adapt/rank';

@@ -5,13 +5,12 @@ import type { Action, EndReason } from './actions';
 import type { Character, Scope } from './character';
 import type { EffectDef, SkillDef, StateDef } from './content/schema';
 import { num, type Vars } from './expr';
-import type { EffectContext, Registry, TagBehaviour, TagContext } from './registry';
+import { makeEffectContext, type SpawnEffect } from './effects';
+import type { Registry, TagBehaviour, TagContext } from './registry';
 import { matchTags } from './tags';
 
 /** exitOn signals that come from character events (release comes from the slot layer). */
 const EVENT_EXITS = ['landed', 'hitWall', 'hitTarget'] as const;
-
-export type SpawnEffect = (def: EffectDef, ctx: EffectContext) => void;
 
 export interface SkillActionOptions {
   registry: Registry;
@@ -159,15 +158,11 @@ export class SkillAction implements Action {
     if (due.length === 0) return;
     this.pendingEffects = this.pendingEffects.filter((e) => !due.includes(e));
     for (const def of due) {
-      const ctx: EffectContext = { ch: this.ch, action: this, vars: this.vars, tags: effectTags(def, this.tags) };
-      (this.opts.spawn ?? defaultSpawn(this.opts.registry))(def, ctx);
+      const spawn = this.opts.spawn ?? defaultSpawn(this.opts.registry);
+      const init = { ch: this.ch, action: this, vars: this.vars, baseTags: this.tags, depth: 0 };
+      spawn(def, makeEffectContext(init, def, spawn));
     }
   }
-}
-
-/** An effect's final tags: its type + its own tags + the skill's tags. */
-export function effectTags(def: EffectDef, skillTags: readonly string[]): string[] {
-  return [...new Set([def.type, ...(def.tags ?? []), ...skillTags])];
 }
 
 function defaultSpawn(registry: Registry): SpawnEffect {
