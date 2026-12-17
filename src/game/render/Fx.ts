@@ -43,6 +43,9 @@ export class Fx {
     view.traverse((o) => {
       if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) mats.push(o.material);
     });
+    // Binding is also how a revived body comes back: undo what `pop` and the flashes left on it.
+    view.scale.setScalar(1);
+    for (const m of mats) m.emissiveIntensity = 0;
     const body = mats[0];
     this.bound.set(ch, { view, mats, color: body ? body.color.clone() : new THREE.Color('#ffffff'), charge: 0 });
   }
