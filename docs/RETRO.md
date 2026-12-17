@@ -34,7 +34,7 @@ Covered by tests: `src/core/adapt/adaptations.test.ts` (runtime), `src/game/adap
 - **Dev server (`npm run dev`):** yes, without a page refresh. `dataHotReload()` in `vite.config.ts` catches a save of any `data/**/*.json`, reads it, and sends it over the Vite websocket to the debug panel (`src/debug/index.ts`). The panel validates it with the same zod loader as boot. If it is valid, the store changes and the game rebuilds from `store.onChange` (skills, character slots, movement stats; `live: true` in `main.ts`). If it is invalid, the old content is kept and the errors show in the panel's Data section and the console.
 - **Panel editor:** the debug panel can also edit a file's JSON in the browser and apply it the same way.
 - **Pages build:** no hot reload. The plugin is `apply: 'serve'` only; the deployed build reads the bundled JSON.
-- **Not measured:** the seconds from saving to seeing the change. Not tested for adaptations already granted at rank N when the same file changes. What is covered by unit tests is in `src/debug/liveData.test.ts` and `src/game/reactions.test.ts`, which check the store and rebuild, not the whole round trip in a browser.
+- **Not measured:** the seconds from saving to seeing the change. Not tested for adaptations already granted at rank N when the same file changes. Unit coverage of the validate-and-apply step is `src/debug/liveData.test.ts`; there is no browser test of the whole round trip.
 
 ## Timeline from git (author time, 17 Dec)
 
