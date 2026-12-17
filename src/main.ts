@@ -520,6 +520,7 @@ function syncTells(): void {
   }
 }
 run.onDeath(() => {
+  dna.dropPending();
   const cfg = store.content.tuning.deathcard;
   const owned = player.ad.owned();
   turntable.set(resolveLooks(owned, store.content.adaptations));

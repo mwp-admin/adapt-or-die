@@ -150,6 +150,17 @@ export class DnaSystem {
     }
   }
 
+  /** Picks actually taken: the earned ones minus those still waiting. */
+  get taken(): number {
+    return this.level - this.pending;
+  }
+
+  /** The run is over: an offer nobody will pick no longer counts. */
+  dropPending(): void {
+    this.level -= this.pending;
+    this.pending = 0;
+  }
+
   /** Spends one earned pick. False if there was none. */
   consume(): boolean {
     if (this.pending <= 0) return false;

@@ -28,7 +28,7 @@ export function createMeter() {
     set(dna: number, threshold: number, picks: number, level: number): void {
       bar.style.width = `${Math.min(100, (dna / threshold) * 100)}%`;
       label.textContent = `DNA ${dna}/${threshold}`;
-      info.textContent = `adaptations ${level}${picks ? `  ·  ${picks} waiting` : ''}`;
+      info.textContent = `adaptations ${level - picks}${picks ? `  ·  ${picks} waiting` : ''}`;
       info.style.color = picks ? 'var(--gold)' : 'var(--dim)';
       // one divider between each DNA the next adaptation costs
       if (threshold !== tickCount) {

@@ -37,6 +37,15 @@ describe('DnaSystem meter', () => {
     expect(d.consume()).toBe(false);
   });
 
+  it('dropPending: an unpicked offer leaves the count (taken matches the real list)', () => {
+    const d = new DnaSystem(() => tuning);
+    d.add(4 + 8);
+    d.consume();
+    expect([d.level, d.pending, d.taken]).toEqual([2, 1, 1]);
+    d.dropPending();
+    expect([d.level, d.pending, d.taken]).toEqual([1, 0, 1]);
+  });
+
   it('reads tuning live (hot reload)', () => {
     let t = tuning;
     const d = new DnaSystem(() => t);
