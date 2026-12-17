@@ -854,5 +854,34 @@ export const Hud = z.strictObject({
 });
 export type HudTuning = z.infer<typeof Hud>;
 
-export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, music: Music, scene: Scene, hud: Hud } as const;
+/** data/tuning/trails.json: glowing tails behind projectiles and DNA, and the pop when DNA lands (src/game/render/Trails.ts). */
+const TrailLook = z.strictObject({
+  /** seconds a point of the tail lasts; the tail tapers to nothing over it */
+  life: z.number().positive(),
+  /** tail width at the head, in world units (projectiles: x the shot's size) */
+  width: z.number().positive(),
+  /** 0..1 at the head */
+  opacity: z.number().min(0).max(1),
+});
+export const Trails = z.strictObject({
+  id: z.literal('trails'),
+  /** a shot's tail is in the shot's own colour */
+  projectile: TrailLook.extend({ fallbackColor: color }),
+  /** DNA tail while it magnets toward the cell */
+  dna: TrailLook.extend({ color }),
+  /** the pop where DNA lands on the cell, and the meter flash that goes with it */
+  land: z.strictObject({
+    color,
+    /** the ring grows to this radius */
+    radius: z.number().positive(),
+    time: z.number().positive(),
+    opacity: z.number().min(0).max(1),
+    /** meter flash (HUD): how long, and how much the bar swells */
+    meterTime: z.number().positive(),
+    meterScale: z.number().min(1),
+  }),
+});
+export type TrailsTuning = z.infer<typeof Trails>;
+
+export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, music: Music, scene: Scene, hud: Hud, trails: Trails } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };

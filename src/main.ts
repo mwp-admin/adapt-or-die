@@ -28,6 +28,7 @@ import { Environment, wantsLowFx } from './game/render/Environment';
 import { CellLook, resolveLooks } from './game/render/CellLook';
 import { Animator } from './game/render/Animator';
 import { Fx } from './game/render/Fx';
+import { Trails } from './game/render/Trails';
 import { Turntable } from './game/render/Turntable';
 import { buildDeathCard } from './game/deathCard';
 import { alertPulse, blinkHidden, edgeMark, LowHpWarning } from './game/readability';
@@ -98,6 +99,7 @@ const env = new Environment({
 
 // Swing arcs: a flat wedge that fades out. Placeholder look until real art.
 const fx = new Fx(scene);
+const trails = new Trails(scene, () => store.content.tuning.trails);
 const hints = new Hints(() => store.content.tuning.hints);
 /** a tip waits for the WAVE / CLEARED banner to go before it shows (same screen height) */
 let pendingHint: { ch: Character; hint: Hint } | null = null;
@@ -742,6 +744,8 @@ function frame(now: number) {
   }
   updateReadability(now / 1000);
   syncTransients();
+  trails.track('projectile', combat.transients.projectiles, frameDt, iso.camera);
+  trails.update(frameDt);
   syncTells();
   syncDrops(now / 1000);
   env.update(frameDt, lerped);
