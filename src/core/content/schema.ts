@@ -203,6 +203,24 @@ export type ModDef = z.infer<typeof Mod>;
 export type RewriteDef = z.infer<typeof Rewrite>;
 export type BindDef = z.infer<typeof Bind>;
 
+/** The body parts the cell can grow (src/game/render/CellLook.ts has one builder per name). */
+export const LOOK_PARTS = ['spikes', 'bumps', 'halo', 'tail', 'orbs', 'glow'] as const;
+/** Where on the body a part sits (parts that wrap the whole body ignore it). */
+export const LOOK_AT = ['around', 'front', 'back', 'top'] as const;
+const perRank = z.union([z.number().positive(), z.array(z.number().positive()).min(1)]);
+/** What an adaptation looks like on the cell. `count` and `size` may be per-rank arrays; plain numbers grow by `grow` per extra rank. */
+export const Look = z.strictObject({
+  part: z.enum(LOOK_PARTS),
+  color: z.string().regex(/^#[0-9a-fA-F]{3,6}$/, 'color is #rgb or #rrggbb'),
+  count: perRank.optional(),
+  size: perRank.optional(),
+  at: z.enum(LOOK_AT).optional(),
+  grow: z.number().min(0).default(0.5),
+});
+export type LookDef = z.infer<typeof Look>;
+/** One look or a list of them; always a list once loaded. */
+const Looks = z.union([Look, z.array(Look).min(1)]).transform((l) => (Array.isArray(l) ? l : [l]));
+
 export const Adaptation = z.strictObject({
   id,
   name: z.string().min(1),
@@ -212,6 +230,8 @@ export const Adaptation = z.strictObject({
   maxRank: z.number().int().min(1).default(1),
   /** false = never in the DNA offer (still grantable from the debug panel and tests). */
   offered: z.boolean().default(true),
+  /** "you become what you eat": parts the cell grows while this is owned, bigger with rank. */
+  look: Looks.optional(),
   rules: z.array(Rule).min(1),
 });
 export type AdaptationDef = z.infer<typeof Adaptation>;
@@ -299,6 +319,8 @@ export const Gen = z.strictObject({
   maxRank: z.number().int().min(1),
   /** strength per rank (index 0 = rank 1) */
   rankPower: z.array(z.number().positive()).min(1),
+  /** risky rolls also grow this (an angry glow) */
+  riskyLook: Look,
   /** every roll is scaled by a random number in this range */
   roll: z.tuple([z.number().positive(), z.number().positive()]),
   triggers: z.array(z.strictObject({
@@ -307,6 +329,8 @@ export const Gen = z.strictObject({
     power: z.number().positive(),
     /** where `at: target` payloads land, for the text: "it" or "you" */
     where: z.string(),
+    /** where on the body the payload's part grows ("dash" -> back, "swing" -> front) */
+    look: z.strictObject({ at: z.enum(LOOK_AT) }).optional(),
     proc: z.strictObject({
       on: z.enum(EVENTS), match: tagList.optional(), target: tagList.optional(), chance: z.number().min(0).max(1).optional(),
       cooldown: z.number().min(0).optional(), every: z.number().int().positive().optional(), at: z.enum(['self', 'target', 'event']),
@@ -317,11 +341,13 @@ export const Gen = z.strictObject({
     dir: z.enum(['aim', 'facing', 'event', 'nearestEnemy']).optional(),
     /** stats scaled by power x roll x rank */
     scale: z.array(z.enum(EFFECT_STATS)).default(['damage']),
+    look: Look,
     spawn: Effect,
   })).min(1),
   boosts: z.array(z.strictObject({
     id, word: words, text: z.string(), weight: z.number().positive().default(1),
     match: tagList, stat: z.string(), op: z.enum(['add', 'mul']), value: z.number(),
+    look: Look,
   })).min(1),
   drawbacks: z.array(z.strictObject({
     id, text: z.string(), weight: z.number().positive().default(1),

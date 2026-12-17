@@ -2,7 +2,7 @@
 // not a fixed list. A roll is a trigger -> payload proc ("When you dash: a ring...") or a
 // boost (a tag-matched mod), with a random strength; risky rolls are stronger and carry a
 // drawback rule. The result goes through the same schema as a hand-made adaptation.
-import { Adaptation, type AdaptationDef, type GenDef, type RuleDef } from '../content/schema';
+import { Adaptation, type AdaptationDef, type GenDef, type LookDef, type RuleDef } from '../content/schema';
 
 export type Rand = () => number;
 
@@ -49,6 +49,9 @@ function rollOnce(gen: GenDef, id: string, rand: Rand, opts: RollOptions): Rolle
   let desc: string;
   let sig: string;
   const rules: RuleDef[] = [];
+  const look: LookDef[] = [];
+  /** A stronger roll grows a bigger part (scalar sizes only; per-rank arrays are the author's call). */
+  const sized = (l: LookDef): LookDef => (typeof l.size === 'number' || l.size === undefined ? { ...l, size: tidy((l.size ?? 1) * Math.min(1.5, Math.max(0.85, strength))) } : l);
   if (isProc) {
     const trigger = pick(gen.triggers, rand);
     const payload = pick(gen.payloads, rand);
@@ -65,6 +68,7 @@ function rollOnce(gen: GenDef, id: string, rand: Rand, opts: RollOptions): Rolle
     for (const [k, v] of Object.entries(payload.spawn)) if (typeof v === 'number' && !(k in first)) first[k] = v;
     const { chance, ...proc } = trigger.proc;
     rules.push({ proc: { ...proc, ...(chance === undefined ? {} : { chance }), ...(payload.dir ? { dir: payload.dir } : {}), spawn } } as RuleDef);
+    look.push(sized({ ...payload.look, ...(trigger.look ?? {}) }));
     name = `${word(trigger.word, rand)} ${word(payload.word, rand)}`;
     const when = `${trigger.text}${chance !== undefined && chance < 1 ? ` (${Math.round(chance * 100)}%)` : ''}`;
     desc = `${when}: ${fill(payload.text, { ...first, where: trigger.where, s: first.count === 1 ? '' : 's' })}.`;
@@ -76,6 +80,7 @@ function rollOnce(gen: GenDef, id: string, rand: Rand, opts: RollOptions): Rolle
       return INTEGER_STATS.has(boost.stat) ? Math.max(1, Math.round(boost.value * strength * r)) : tidy(boost.value * strength * r);
     });
     rules.push({ mod: { match: boost.match, [boost.op]: { [boost.stat]: per } } } as RuleDef);
+    look.push(sized(boost.look));
     name = word(boost.word, rand);
     const n = boost.op === 'mul' ? Math.round((per[0]! - 1) * 100) : per[0]!;
     desc = `${fill(boost.text, { n, s: n === 1 ? '' : 's' })}.`;
@@ -86,9 +91,10 @@ function rollOnce(gen: GenDef, id: string, rand: Rand, opts: RollOptions): Rolle
     const drawbacks = gen.drawbacks.filter((d) => isProc || !d.procOnly);
     const d = pick(drawbacks, rand);
     rules.push(JSON.parse(JSON.stringify(d.rule).replaceAll('"SELF"', JSON.stringify(id))) as RuleDef);
+    look.push(gen.riskyLook);
     desc += ` RISKY: ${d.text}.`;
   }
 
-  const def = Adaptation.parse({ id, name, desc, kind: isProc ? 'proc' : 'mod', risk: risky ? 'risky' : 'safe', maxRank: gen.maxRank, rules });
+  const def = Adaptation.parse({ id, name, desc, kind: isProc ? 'proc' : 'mod', risk: risky ? 'risky' : 'safe', maxRank: gen.maxRank, look, rules });
   return { def, sig };
 }

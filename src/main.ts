@@ -21,6 +21,7 @@ import { WaveDirector } from './game/waves';
 import { AIInput } from './game/input/AIInput';
 import type { InputComponent } from './game/input/Input';
 import { PlayerInput } from './game/input/PlayerInput';
+import { CellLook, resolveLooks } from './game/render/CellLook';
 import { Fx } from './game/render/Fx';
 import { buildWorld } from './game/room';
 import { type Body, spawnCharacter } from './game/spawn';
@@ -383,6 +384,12 @@ debug.setPlayer(player.ch);
 feed.attach(player.ch);
 player.ch.events.on('chargeFull', () => fx.chargeFullPop(player.ch));
 
+// You become what you eat: each adaptation owned grows a part on the cell (`look` in its data).
+const cellLook = new CellLook(player.view.userData.squash as THREE.Object3D, player.rb.radius);
+const syncLook = () => cellLook.set(resolveLooks(player.ad.owned(), store.content.adaptations));
+player.ch.events.on('adaptationChanged', syncLook);
+store.onChange(syncLook);
+
 // Debug sandbox: same spawn() as the room, so germ brains wired there apply to these too.
 /** The world half of a restart (the player's own reset is `resetPlayer`, called by `Run`). */
 const resetWorld = () => {
@@ -587,6 +594,7 @@ function frame(now: number) {
   const held = player.ac.current as SkillAction | null;
   fx.setCharge(player.ch, held?.vars.charge ?? 0);
   fx.update(frameDt);
+  cellLook.update(frameDt);
   shake.update(frameDt, iso.shakeOffset); // real time: shake plays through hitstop
   iso.update(frameDt, lerped, playerInput.axis('aim'));
   const fade = cameraJson.wallFade;

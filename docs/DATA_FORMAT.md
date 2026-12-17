@@ -146,6 +146,21 @@ Order: base, + all adds, × all muls. `chance` clamps to 1.
 
 **Stacking:** picking again = rank + 1 (per-rank arrays / `rank` var). Proc spawns carry `depth`; procs don't fire at depth ≥ 2; chances × 0.5 per depth (`procScale`, tunable in `data/config.json`). Owned skills are rebuilt as a pure function `base defs + adaptations`, so removing one (debug toggle) is always clean.
 
+### Looks ("you become what you eat")
+
+An adaptation may carry `look`: one entry or a list. The cell grows that part while it is owned (`src/game/render/CellLook.ts`).
+
+```json
+"look": { "part": "spikes", "color": "#ff4", "count": [4, 7, 10], "size": 1, "at": "around", "grow": 0.5 }
+```
+
+- `part`: `spikes`, `bumps`, `halo`, `tail`, `orbs` or `glow`. `color` is `#rgb`/`#rrggbb`. All other fields are optional.
+- `count`, `size`: a number or a per-rank array (length = `maxRank`, checked by the loader). A plain number grows by `grow` per extra rank (size by 0.4 x `grow`).
+- `at`: `around`, `front`, `back`, `top` (spikes, bumps). Halo, tail, orbs and glow wrap or trail the body and ignore it.
+- Two looks of the same part nest (second halo is wider) and start at different angles (seeded from the adaptation id).
+- Rolled adaptations: `tuning/gen.json` payloads and boosts each carry a `look`; a trigger's `look.at` decides the side ("dash" -> back, "swing" -> front); `riskyLook` is added to risky rolls. A bigger roll makes a bigger part.
+- A new look is a JSON entry. A new kind of part is one builder in `PARTS` plus its name in `LOOK_PARTS` (`schema.ts`).
+
 ## 8. The 8 adaptations
 The real files are in `data/adaptations/` (Gale). None of them needs adaptation-specific code: Lunge = rewrite, Charged Slam = bind + mod, Spore Shot / Shockwave Rings / Infection = procs, Mitosis / Synapse = mods, Cytokine Storm = mod + proc with a `drawback` tag.
 

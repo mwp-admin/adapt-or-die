@@ -72,6 +72,7 @@ describe('loadContent: errors name file, path and reason', () => {
     const ad = structuredClone(r['adaptations/mitosis.json']) as { maxRank: number };
     ad.maxRank = 2;
     expect(messages({ ...r, 'adaptations/mitosis.json': ad })).toEqual([
+      'data/adaptations/mitosis.json › look[0].count: per-rank array has 3 values but maxRank is 2',
       'data/adaptations/mitosis.json › rules[0].mod.add.count: per-rank array has 3 values but maxRank is 2',
     ]);
   });
