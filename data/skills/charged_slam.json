@@ -1,7 +1,7 @@
 { "id": "charged_slam", "tags": ["primary", "slam", "charged"], "priority": 0, "cooldown": 0,
   "states": [
-    { "name": "charge", "duration": 3, "exitOn": ["release"], "steer": 0.2, "gravity": 0.1, "face": "aim",
-      "tags": { "charge": { "fill": 0.6, "min": 0.2 } } },
+    { "name": "charge", "duration": 3, "exitOn": ["release"], "steer": 0.2, "gravity": 0, "face": "aim",
+      "tags": { "charge": { "fill": 0.6, "min": 0.05 }, "velocity": { "up": 0, "forward": 0, "hold": true } } },
     { "name": "fall", "duration": 2, "exitOn": ["landed"], "steer": 0.4,
       "tags": { "velocity": { "down": 34, "hold": true } } },
     { "name": "impact", "duration": 0.2, "steer": 0,

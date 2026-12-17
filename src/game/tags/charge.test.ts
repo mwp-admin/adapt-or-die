@@ -41,7 +41,7 @@ describe('charge tag (charged_slam)', () => {
 
   it('release under min cancels the whole skill: no fall, no slam', () => {
     const b = start();
-    b.run(0.1); // 0.06 < min 0.2
+    b.run(0.05); // 0.03 < min 0.05
     (b.ac.current as SkillAction).signal('release');
     b.run(0.1);
     expect(b.ac.current).toBeNull();
