@@ -72,10 +72,12 @@ describe('Reactions', () => {
     expect(s.ac.current?.id).toBe('big');
   });
 
-  it('player hurt: invulnerable only while the hurt state runs', () => {
+  it('player hurt: invulnerable for the 0.5 s of the hurt + safe states, then not', () => {
     const s = setup('player');
     s.ch.events.emit('damaged', hit(5));
     expect(s.ac.current?.id).toBe('hurt');
+    expect(s.ch.tags.has('invulnerable')).toBe(true);
+    s.run(0.3); // past the stagger, still in the safe beat
     expect(s.ch.tags.has('invulnerable')).toBe(true);
     s.run(0.3);
     expect(s.ch.tags.has('invulnerable')).toBe(false);
