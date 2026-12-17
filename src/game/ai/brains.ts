@@ -64,22 +64,48 @@ registerBrain('chaser', (self, def, combat) => {
   };
 });
 
-/** Walks into its band (backs off inside minRange, closes beyond maxRange), stops, and only shoots from there. */
+/**
+ * Picks a spot minRange..maxRange from the target (off to one side of its current bearing, inside `leash` of
+ * the arena centre), walks there, stops and shoots, wherever the target is by then. Then picks the next spot.
+ * Gives up walking after `walkTime` so a blocked path never stalls the shots.
+ */
 registerBrain('spitter', (self, def, combat) => {
   let gap = 0;
+  let walk = 0;
+  let hasSpot = false;
+  const spot = new Vector2();
   return (ai, dt) => {
     gap = Math.max(0, gap - dt);
     const t = senseTarget(self, combat);
     if (!t) return ai.setMove(move.set(0, 0));
+    const me = self.get(RigidbodyComponent).position;
+    if (!hasSpot) {
+      const r = param(def, 'minRange', 8) + Math.random() * (param(def, 'maxRange', 12) - param(def, 'minRange', 8));
+      const a = Math.atan2(-t.dir.y, -t.dir.x) + (Math.random() * 2 - 1) * THREE_QUARTER_RAD;
+      spot.set(me.x + t.dir.x * t.dist + Math.cos(a) * r, me.z + t.dir.y * t.dist + Math.sin(a) * r);
+      const leash = param(def, 'leash', 15);
+      if (spot.length() > leash) spot.setLength(leash);
+      walk = param(def, 'walkTime', 2.5);
+      hasSpot = true;
+    }
+    const dx = spot.x - me.x;
+    const dz = spot.y - me.z;
+    const away = Math.hypot(dx, dz);
+    walk -= dt;
+    if (away > 0.4 && walk > 0) {
+      ai.setAim(move.set(dx / away, dz / away));
+      return ai.setMove(move);
+    }
+    ai.setMove(move.set(0, 0));
     ai.setAim(t.dir);
-    const min = param(def, 'minRange', 7);
-    const max = param(def, 'maxRange', 12);
-    if (t.dist < min) ai.setMove(move.copy(t.dir).multiplyScalar(-1));
-    else if (t.dist > max) ai.setMove(move.copy(t.dir));
-    else ai.setMove(move.set(0, 0));
-    if (t.dist >= min && t.dist <= max && gap === 0) {
+    const v = self.get(RigidbodyComponent).velocity;
+    if (gap === 0 && Math.hypot(v.x, v.z) < 0.3) {
       ai.tap('primary');
-      gap = param(def, 'attackCooldown', 2);
+      gap = param(def, 'attackCooldown', 2.8);
+      hasSpot = false;
     }
   };
 });
+
+/** How far either side of "straight back from the target" a spitter may pick its next spot. */
+const THREE_QUARTER_RAD = 1.2;

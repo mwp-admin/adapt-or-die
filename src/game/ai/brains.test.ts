@@ -51,15 +51,27 @@ describe('germ brains', () => {
     expect(a.dist()).toBeGreaterThan(7.9);
   });
 
-  it('a spitter backs off from close range and shoots from a distance', () => {
-    const a = arena('spitter', new Vector3(4, 0, 0));
-    const seen: string[] = [];
-    a.g.ch.events.on('actionStart', (e) => seen.push(e.id));
-    a.run(2.5);
-    expect(a.dist()).toBeGreaterThan(4.5);
-    a.run(4);
-    expect(a.dist()).toBeGreaterThanOrEqual(7);
-    expect(seen).toContain('spit');
+  it('a spitter walks to a spot, stops and shoots, even with the target in its face', () => {
+    const a = arena('spitter', new Vector3(1.5, 0, 0));
+    const shots: number[] = [];
+    let time = 0;
+    a.g.ch.events.on('actionStart', (e) => e.id === 'spit' && shots.push(time));
+    for (let i = 0; i < 80; i++) {
+      a.run(0.1);
+      time += 0.1;
+    }
+    expect(shots.length).toBeGreaterThanOrEqual(2);
+    expect(shots[0]!).toBeLessThan(3.5);
+  });
+
+  it('a spitter is standing still when it shoots', () => {
+    const a = arena('spitter', new Vector3(16, 0, 0));
+    const speeds: number[] = [];
+    const body = a.g.ch.get(RigidbodyComponent);
+    a.g.ch.events.on('actionStart', (e) => e.id === 'spit' && speeds.push(Math.hypot(body.velocity.x, body.velocity.z)));
+    a.run(8);
+    expect(speeds.length).toBeGreaterThanOrEqual(1);
+    for (const v of speeds) expect(v).toBeLessThan(0.5);
   });
 
   it('a spitter closes in from far away', () => {
