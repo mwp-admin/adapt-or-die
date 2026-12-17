@@ -3,7 +3,11 @@ import { BUILD, buildLabel } from './build';
 import { type CharacterDef, ContentStore, formatError, registry, type SkillAction } from './core';
 import { dataFiles } from './core/content/dataFiles';
 import { installDebugPanel } from './debug';
+import { CameraShake } from './game/camera/CameraShake';
 import { IsoCamera } from './game/camera/IsoCamera';
+import { CombatWorld } from './game/combat/CombatWorld';
+import { stepCharacter } from './game/combat/HitstopComponent';
+import { registerCombatEffects } from './game/effects';
 import { FixedLoop } from './game/FixedLoop';
 import { AIInput } from './game/input/AIInput';
 import type { InputComponent } from './game/input/Input';
@@ -13,8 +17,8 @@ import { type Body, spawnCharacter } from './game/spawn';
 import { registerMovementTags } from './game/tags/movement';
 
 registerMovementTags(registry);
-// TEMP until ivy's effect types land: effects spawn nothing yet.
-for (const type of ['vfx', 'swing', 'projectile', 'shockwave', 'ring', 'shake', 'hitstop']) {
+// TEMP until ivy's effect types land: these spawn nothing yet (swing, hitstop, shake are real).
+for (const type of ['vfx', 'projectile', 'shockwave', 'ring']) {
   registry.registerEffect(type, { spawn: () => {} });
 }
 
@@ -41,6 +45,29 @@ sun.position.set(8, 20, 6);
 scene.add(sun);
 
 const iso = new IsoCamera(innerWidth / innerHeight, cameraJson);
+const shake = new CameraShake();
+
+// Swing arcs: a flat wedge that fades out. Placeholder look until real art.
+const flashes: { holder: THREE.Group; age: number }[] = [];
+const FLASH_TIME = 0.18;
+const combat = new CombatWorld({
+  shake: (amount) => shake.add(amount),
+  vfx: (_name, at, { radius, arc, yaw, color }) => {
+    const rad = THREE.MathUtils.degToRad(Math.min(arc, 360));
+    // CircleGeometry lies in XY from +X; lay it flat and centre the wedge on the facing (+Z at yaw 0).
+    const geo = new THREE.CircleGeometry(radius, 32, Math.PI / 2 - rad / 2, rad);
+    const mat = new THREE.MeshBasicMaterial({ color: color ?? '#ffffff', transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.rotation.set(-Math.PI / 2, 0, 0);
+    const holder = new THREE.Group();
+    holder.position.set(at.x, at.y + 0.1, at.z);
+    holder.rotation.y = yaw;
+    holder.add(mesh);
+    scene.add(holder);
+    flashes.push({ holder, age: 0 });
+  },
+});
+registerCombatEffects(registry, combat);
 
 // --- Room (grey box) ----------------------------------------------------
 const [fw, fd] = room.floor.size;
@@ -93,6 +120,12 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
 
   const actor = { ...body, view, shadow };
   actors.push(actor);
+  combat.add(body.ch);
+  // TEMP until rex's `die` reaction: a dead germ just disappears.
+  body.ch.events.on('death', () => {
+    combat.remove(body.ch);
+    view.visible = shadow.visible = false;
+  });
   return actor;
 }
 
@@ -127,7 +160,7 @@ if (buildEl) buildEl.textContent = buildLabel(BUILD);
 
 // --- Loop ---------------------------------------------------------------
 const loop = new FixedLoop(configJson.fixedHz, (dt) => {
-  for (const a of actors) a.ch.update(dt);
+  for (const a of actors) stepCharacter(a.ch, dt);
 });
 
 const hud = document.createElement('div');
@@ -153,7 +186,21 @@ function frame(now: number) {
   }
 
   lerped.lerpVectors(player.rb.prevPosition, player.rb.position, alpha);
+  shake.update(frameDt, iso.shakeOffset); // real time: shake plays through hitstop
   iso.update(frameDt, lerped, playerInput.axis('aim'));
+  for (let i = flashes.length - 1; i >= 0; i--) {
+    const f = flashes[i]!;
+    f.age += frameDt;
+    const { holder } = f;
+    const m = holder.children[0] as THREE.Mesh;
+    (m.material as THREE.MeshBasicMaterial).opacity = 0.55 * Math.max(0, 1 - f.age / FLASH_TIME);
+    if (f.age >= FLASH_TIME) {
+      scene.remove(holder);
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+      flashes.splice(i, 1);
+    }
+  }
   renderer.render(scene, iso.camera);
 
   const g = window.__game!;

@@ -1,0 +1,43 @@
+import { Component, type Character } from '../../core';
+
+export interface DamageInfo {
+  /** who dealt it (null for environment / self damage) */
+  source: Character | null;
+  /** unit XZ direction the hit travelled, for reactions and knockback */
+  dir: { x: number; z: number };
+  tags: readonly string[];
+}
+
+declare module '../../core/character' {
+  interface CharacterEvents {
+    damaged: { amount: number; hp: number } & DamageInfo;
+    death: { source: Character | null };
+  }
+}
+
+/** HP + team. Reactions (hurt/stagger/die) are rex's layer; this only reports through events. */
+export class HealthComponent extends Component {
+  hp: number;
+
+  constructor(
+    readonly team: string,
+    readonly maxHp: number,
+  ) {
+    super();
+    this.hp = maxHp;
+  }
+
+  get alive(): boolean {
+    return this.hp > 0;
+  }
+
+  /** Returns the damage actually dealt (0 when already dead). */
+  damage(amount: number, info: DamageInfo): number {
+    if (!this.alive || amount <= 0 || this.ch.tags.has('invulnerable')) return 0;
+    const dealt = Math.min(amount, this.hp);
+    this.hp -= dealt;
+    this.ch.events.emit('damaged', { amount: dealt, hp: this.hp, ...info });
+    if (!this.alive) this.ch.events.emit('death', { source: info.source });
+    return dealt;
+  }
+}
