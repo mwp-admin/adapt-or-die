@@ -35,6 +35,16 @@ export class Hints {
     return null;
   }
 
+  /** A germ of this kind just appeared: its `spawn` hint, once per run. */
+  onSpawn(germ: string): Hint | null {
+    for (const [id, def] of Object.entries(this.tuning().list)) {
+      if (def.on !== 'spawn' || def.germ !== germ || this.shown.has(id)) continue;
+      this.shown.add(id);
+      return { id, ...def };
+    }
+    return null;
+  }
+
   reset(): void {
     this.shown.clear();
   }

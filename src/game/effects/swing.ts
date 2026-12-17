@@ -26,7 +26,7 @@ export function landHit(ctx: EffectContext, def: EffectDef, target: Character, d
   if (def.onHit) ctx.spawn(def.onHit, { target, pos: at, dir: along });
 }
 
-/** Hit every enemy once in the sector in front of the owner: damage, knockback, `hitTarget`, then `onHit`. */
+/** Hit every enemy (or everyone, with `targets: "all"`) once in the sector in front of the owner: damage, knockback, `hitTarget`, then `onHit`. */
 export function strike(combat: CombatWorld, ctx: EffectContext, def: EffectDef, defaults: StrikeDefaults, at?: { x: number; y: number; z: number }): void {
   const owner = ctx.ch;
   const rb = owner.get(RigidbodyComponent);
@@ -37,7 +37,7 @@ export function strike(combat: CombatWorld, ctx: EffectContext, def: EffectDef, 
   const origin = at ?? rb.position;
   combat.feel.vfx(def.vfx ?? defaults.vfx, origin, { radius, arc, yaw: mover.facingAngle, color: def.color });
 
-  for (const target of combat.enemiesOf(owner)) {
+  for (const target of def.targets === 'all' ? combat.othersOf(owner) : combat.enemiesOf(owner)) {
     const trb = target.get(RigidbodyComponent);
     if (!inSector(origin, facing, radius, arc, trb.position, trb.radius)) continue;
     const dx = trb.position.x - origin.x;

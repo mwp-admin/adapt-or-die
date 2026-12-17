@@ -52,6 +52,7 @@ export interface EffectDef {
   sfx?: string;
   color?: string;
   status?: string;
+  targets?: 'enemies' | 'all';
   onHit?: EffectDef[];
   onExpire?: EffectDef[];
   [stat: string]: unknown;
@@ -70,6 +71,8 @@ function effectSchema(n: NumSchema): z.ZodType<EffectDef> {
       volume: n.optional(),
       color: z.string().optional(),
       status: id.optional(),
+      /** who a strike hits: the owner's enemies (default) or everyone alive but the owner (blasts) */
+      targets: z.enum(['enemies', 'all']).optional(),
       onHit: z.array(schema).optional(),
       onExpire: z.array(schema).optional(),
       ...stats,
@@ -143,7 +146,13 @@ export const Character = z.strictObject({
       }
     }),
   ]),
-  model: z.strictObject({ shape: z.string(), color: z.string(), radius: z.number().positive() }),
+  model: z.strictObject({
+    shape: z.string(),
+    color: z.string(),
+    radius: z.number().positive(),
+    /** the body breathes: scale swings by +-`amount` at `hz` */
+    pulse: z.strictObject({ amount: z.number().positive(), hz: z.number().positive() }).optional(),
+  }),
   stats: z.strictObject({
     maxHp: z.number().positive(),
     moveSpeed: z.number().min(0),
@@ -449,8 +458,10 @@ export type ReadabilityTuning = z.infer<typeof Readability>;
 
 /** data/tuning/hints.json: one-time tips floated over a germ the first time something happens in a run. */
 const HintDef = z.strictObject({
-  /** `resisted`: the player's hit met a `resist` multiplier below 1 on a germ */
-  on: z.enum(['resisted']),
+  /** `resisted`: the player's hit met a `resist` multiplier below 1 on a germ. `spawn`: the first time `germ` appears */
+  on: z.enum(['resisted', 'spawn']),
+  /** for `spawn`: the germ id whose first appearance in a run shows the tip */
+  germ: id.optional(),
   text: z.string().min(1),
   /** seconds on screen */
   life: z.number().positive(),

@@ -227,6 +227,8 @@ interface Actor extends Body {
   revive(): void;
   /** the body colour, for off-screen arrows */
   color: string;
+  /** the body breathes (`model.pulse`): called every frame with the clock */
+  breathe?: (t: number) => void;
   /** the die skill has finished: a germ in this state is swept out of `actors` */
   gone: boolean;
 }
@@ -268,8 +270,10 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   shadow.rotation.x = -Math.PI / 2;
   scene.add(shadow);
 
+  const pulse = def.model?.pulse;
   const actor: Actor = {
     ...body,
+    breathe: pulse && ((t) => cell.scale.setScalar(1 + pulse.amount * Math.sin(t * pulse.hz * Math.PI * 2))),
     view,
     shadow,
     color: def.model?.color ?? '#cccccc',
@@ -283,6 +287,8 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   };
   actors.push(actor);
   combat.add(body.ch);
+  const spawnHint = hints.onSpawn(def.id);
+  if (spawnHint) pendingHint = { ch: body.ch, hint: spawnHint };
   // The `die` reaction (data) plays first; despawn fires when it has finished.
   // Germs drop their `dna` where they die; the magnet pulls it to the player.
   dropOnDeath(dna, body.ch, def, () => body.rb.position);
@@ -662,6 +668,7 @@ function frame(now: number) {
     lerped.lerpVectors(a.rb.prevPosition, a.rb.position, alpha);
     a.view.position.copy(lerped);
     a.view.rotation.y = a.mover.facingAngle;
+    a.breathe?.(now / 1000);
     const ground = world.surfaceBelow(lerped);
     a.shadow.position.set(lerped.x, ground + 0.02, lerped.z);
     a.shadow.scale.setScalar(Math.max(0.4, 1 - (lerped.y - ground) * 0.12));

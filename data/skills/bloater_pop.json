@@ -1,0 +1,12 @@
+{ "id": "bloater_pop", "tags": ["death", "blast"], "priority": 10, "cooldown": 0,
+  "states": [
+    { "name": "swell", "duration": 0.5, "steer": 0, "face": "lock",
+      "tags": { "invulnerable": true, "velocity": { "forward": 0, "hold": true } },
+      "effects": [ { "type": "vfx", "vfx": "flash_red", "duration": 0.5 },
+                   { "type": "vfx", "vfx": "swell", "duration": 0.5 },
+                   { "type": "vfx", "vfx": "telegraph", "duration": 0.5, "radius": 2.8, "arc": 360, "color": "#c8d62a" } ] },
+    { "name": "pop", "duration": 0.3, "steer": 0, "face": "lock",
+      "tags": { "invulnerable": true },
+      "effects": [ { "type": "shockwave", "targets": "all", "tags": ["blast"], "radius": 2.8, "damage": 20, "knockback": 12, "vfx": "shockwave", "color": "#c8d62a" },
+                   { "type": "vfx", "vfx": "pop" }, { "type": "vfx", "vfx": "gibs" },
+                   { "type": "shake", "amount": 0.4 }, { "type": "sfx", "sfx": "slam", "pitch": 1.2, "volume": 0.7 } ] } ] }

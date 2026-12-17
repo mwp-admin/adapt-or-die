@@ -48,6 +48,13 @@ export class CombatWorld implements WorldQueries {
     return out;
   }
 
+  /** Every living character but `owner`, whatever the team (blasts hit friends too). */
+  othersOf(owner: Character): Character[] {
+    const out: Character[] = [];
+    for (const c of this.characters) if (c !== owner && c.find(HealthComponent)?.alive) out.push(c);
+    return out;
+  }
+
   // ---- WorldQueries: what adaptation procs ask ----
 
   position(ch: Character): Vec3 {
