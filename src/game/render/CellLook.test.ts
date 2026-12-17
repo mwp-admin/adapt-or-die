@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { rollAdaptation } from '../../core/adapt/generate';
 import { LOOK_PARTS } from '../../core/content/schema';
 import { CONTENT } from '../testkit';
-import { CellLook, layout, PARTS, resolveLooks } from './CellLook';
+import { CellLook, dominantColor, layout, PARTS, type ResolvedLook, resolveLooks } from './CellLook';
 
 const defs = CONTENT.adaptations;
 const R = 0.5;
@@ -77,7 +77,38 @@ describe('layout', () => {
     }
     expect(layout(5, 'front', 0).every((d) => d.z > 0)).toBe(true);
     expect(layout(5, 'back', 0).every((d) => d.z < 0)).toBe(true);
-    expect(layout(5, 'top', 0).every((d) => d.y > 0.5)).toBe(true);
+    expect(layout(5, 'top', 0).every((d) => d.y > 0.3)).toBe(true);
+  });
+
+  it('top parts spread over the upper cap instead of ringing it', () => {
+    const dirs = layout(10, 'top', 0.3);
+    expect(dirs.every((d) => d.y >= Math.sin(0.35) - 1e-9)).toBe(true);
+    // evenly spread in height: several distinct bands, and no two bumps nearly on top of each other
+    expect(new Set(dirs.map((d) => d.y.toFixed(1))).size).toBeGreaterThanOrEqual(4);
+    let nearest = Infinity;
+    dirs.forEach((a, i) => dirs.forEach((b, j) => i < j && (nearest = Math.min(nearest, a.angleTo(b)))));
+    expect(nearest).toBeGreaterThan(0.45);
+  });
+});
+
+describe('body tint', () => {
+  const look = (from: string, rank: number, color: string) => ({ part: 'bumps', color, count: 1, size: 1, at: 'top', index: 0, seed: 0, from, rank }) as ResolvedLook;
+
+  it('dominantColor is the highest rank, later picks winning ties', () => {
+    expect(dominantColor([])).toBeNull();
+    expect(dominantColor([look('a', 1, '#ff0000'), look('b', 3, '#00ff00'), look('c', 2, '#0000ff')])).toBe('#00ff00');
+    expect(dominantColor([look('a', 2, '#ff0000'), look('b', 2, '#00ff00')])).toBe('#00ff00');
+  });
+
+  it('moves the body colour toward it, and back when the looks go away', () => {
+    const mat = new THREE.MeshStandardMaterial({ color: '#ffffff' });
+    const l = new CellLook(new THREE.Group(), R, mat);
+    l.set([look('a', 2, '#ff0000')]);
+    expect(mat.color.r).toBeCloseTo(1);
+    expect(mat.color.g).toBeLessThan(0.8);
+    expect(mat.color.g).toBeGreaterThan(0.4);
+    l.set([]);
+    expect(mat.color.getHexString()).toBe('ffffff');
   });
 });
 
@@ -101,7 +132,7 @@ describe('CellLook', () => {
     for (const part of LOOK_PARTS) {
       const parent = new THREE.Group();
       const look = new CellLook(parent, R);
-      look.set([{ part, color: '#ff0000', count: 3, size: 1.2, at: 'around', index: 1, seed: 0.5, from: 'x' }]);
+      look.set([{ part, color: '#ff0000', count: 3, size: 1.2, at: 'around', index: 1, seed: 0.5, from: 'x', rank: 1 }]);
       expect(look.meshCount, part).toBeGreaterThan(0);
       look.update(0.5);
       parent.traverse((o) => {

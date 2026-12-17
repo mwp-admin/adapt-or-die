@@ -388,7 +388,8 @@ feed.attach(player.ch);
 player.ch.events.on('chargeFull', () => fx.chargeFullPop(player.ch));
 
 // You become what you eat: each adaptation owned grows a part on the cell (`look` in its data).
-const cellLook = new CellLook(player.view.userData.squash as THREE.Object3D, player.rb.radius);
+const playerBody = player.view.userData.squash as THREE.Object3D;
+const cellLook = new CellLook(playerBody, player.rb.radius, (playerBody.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial);
 const syncLook = () => cellLook.set(resolveLooks(player.ad.owned(), store.content.adaptations));
 player.ch.events.on('adaptationChanged', syncLook);
 store.onChange(syncLook);

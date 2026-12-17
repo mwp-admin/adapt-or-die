@@ -20,6 +20,8 @@ export interface ResolvedLook {
   /** 0..1 from the adaptation id: each one starts at its own angle and phase */
   seed: number;
   from: string;
+  /** the owning adaptation's rank (the tint follows the highest) */
+  rank: number;
 }
 
 const MAX_COUNT = 24;
@@ -67,6 +69,7 @@ export function resolveLooks(
         index,
         seed: hash01(id),
         from: id,
+        rank,
       });
     }
   }
@@ -81,6 +84,11 @@ interface Built {
 type Builder = (look: ResolvedLook, r: number) => Built;
 
 const Y = new THREE.Vector3(0, 1, 0);
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+/** The lowest elevation (rad) a `top` part reaches. */
+const TOP_LOW = 0.35;
+/** How far the body colour moves toward the dominant adaptation's colour. */
+const TINT = 0.35;
 
 /** `n` unit directions spread over the part of the body `at` names. */
 export function layout(n: number, at: At, seed: number): THREE.Vector3[] {
@@ -97,8 +105,9 @@ export function layout(n: number, at: At, seed: number): THREE.Vector3[] {
       yaw = Math.PI + t * 2.2;
       elev = i % 2 ? 0.45 : 0.1;
     } else if (at === 'top') {
-      yaw = phase + (i / n) * Math.PI * 2;
-      elev = n === 1 ? Math.PI / 2 : 1.0;
+      // Golden-angle spiral over the upper cap: evenly spread in height and angle, so a pile of bumps covers the top instead of ringing it.
+      yaw = phase + i * GOLDEN;
+      elev = n === 1 ? Math.PI / 2 : Math.asin(1 - ((i + 0.5) / n) * (1 - Math.sin(TOP_LOW)));
     } else {
       yaw = phase + (i / n) * Math.PI * 2;
       elev = i % 2 ? 0.4 : 0;
@@ -196,6 +205,13 @@ export const PARTS: Record<Part, Builder> = {
   },
 };
 
+/** The colour of the adaptation held at the highest rank (later picks win ties), or null with no looks. */
+export function dominantColor(looks: readonly ResolvedLook[]): string | null {
+  let best: ResolvedLook | null = null;
+  for (const l of looks) if (!best || l.rank >= best.rank) best = l;
+  return best?.color ?? null;
+}
+
 /** The parts on one cell. `set` rebuilds them all from what the cell owns now. */
 export class CellLook {
   private group = new THREE.Group();
@@ -204,10 +220,18 @@ export class CellLook {
   private looks: ResolvedLook[] = [];
 
   /** `parent` is the body's inner group (feet at its origin), so squash and facing carry over. */
-  constructor(parent: THREE.Object3D, private radius: number) {
+  constructor(
+    parent: THREE.Object3D,
+    private radius: number,
+    /** the body's material: tinted toward the dominant adaptation's colour, so the whole cell changes */
+    private body?: THREE.MeshStandardMaterial,
+  ) {
     this.group.name = 'cellLook';
+    this.baseColor = body?.color.clone() ?? null;
     parent.add(this.group);
   }
+
+  private baseColor: THREE.Color | null;
 
   get current(): readonly ResolvedLook[] {
     return this.looks;
@@ -223,6 +247,11 @@ export class CellLook {
   set(looks: ResolvedLook[]): void {
     this.clear();
     this.looks = looks;
+    if (this.body && this.baseColor) {
+      const c = dominantColor(looks);
+      this.body.color.copy(this.baseColor);
+      if (c) this.body.color.lerp(new THREE.Color(c), TINT);
+    }
     for (const look of looks) {
       const built = PARTS[look.part](look, this.radius);
       this.group.add(built.obj);
@@ -240,6 +269,7 @@ export class CellLook {
 
   dispose(): void {
     this.clear();
+    if (this.body && this.baseColor) this.body.color.copy(this.baseColor);
     this.group.removeFromParent();
   }
 
