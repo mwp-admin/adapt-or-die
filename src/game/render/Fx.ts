@@ -355,26 +355,41 @@ export class Fx {
     );
   }
 
-  /** A thin additive smear left on the floor along the facing, fading fast. */
+  /**
+   * A thin additive smear on the floor along the path actually travelled: pinned where the move
+   * started, it stretches to the body for `duration`, then fades. Follows the real motion, not the facing.
+   */
   private streak(b: Bound, duration: number, color?: string): void {
     const mat = new THREE.MeshBasicMaterial({ color: color ?? '#bfefff', transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     const m = new THREE.Mesh(STREAK, mat);
-    const len = 3.2;
-    m.rotation.set(-Math.PI / 2, 0, 0);
-    m.scale.set(0.7, len, 1);
+    m.rotation.x = -Math.PI / 2; // flat: the plane's long axis (local Y) lies along the holder's Z
     const holder = new THREE.Group();
-    holder.position.copy(b.view.position);
-    holder.position.y += 0.15;
-    holder.rotation.y = b.view.rotation.y;
-    // Plane's long axis is local Y (after the flat rotation, world Z): centre it behind the character.
-    m.position.z = -len / 2;
     holder.add(m);
+    holder.visible = false; // until the body has moved
     this.scene.add(holder);
+    const from = b.view.position.clone();
+    const to = new THREE.Vector3();
+    const width = 0.7;
+    const fade = 0.2;
+    let len = 0;
     this.add(
-      duration,
+      duration + fade,
       (t) => {
-        mat.opacity = 0.8 * (1 - t);
-        m.scale.x = 0.7 * (1 - 0.7 * t);
+        const age = t * (duration + fade);
+        if (age <= duration) {
+          to.copy(b.view.position);
+          const dx = to.x - from.x;
+          const dz = to.z - from.z;
+          len = Math.hypot(dx, dz);
+          if (len > 0.05) {
+            holder.visible = true;
+            holder.position.set((from.x + to.x) / 2, from.y + 0.15, (from.z + to.z) / 2);
+            holder.rotation.y = Math.atan2(dx, dz);
+          }
+        }
+        const k = age <= duration ? 0 : (age - duration) / fade;
+        m.scale.set(width * (1 - 0.7 * k), Math.max(0.01, len), 1);
+        mat.opacity = 0.8 * (1 - k);
       },
       () => {
         this.scene.remove(holder);
