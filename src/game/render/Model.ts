@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { GlbDef, ModelDef } from '../../core/content/schema';
+import { applyGlbLook } from './GlbMaterial';
 import { buildShell } from './Shell';
 
 type Part = ModelDef['parts'][number];
@@ -378,7 +379,7 @@ export const hasGlb = (file: string): boolean => glbs.has(file);
 export const clearGlbs = (): void => glbs.clear();
 
 /** One actor's copy of a loaded GLB: own materials (flashes and dimming change them), shared geometry (`userData.shared`: never dispose it). */
-function instantiate(glb: GlbDef, src: GlbSource, r: number): THREE.Group {
+function instantiate(glb: GlbDef, src: GlbSource, r: number, color: string): THREE.Group {
   const body = new THREE.Group();
   body.name = 'body';
   body.position.y = r;
@@ -395,7 +396,13 @@ function instantiate(glb: GlbDef, src: GlbSource, r: number): THREE.Group {
     o.geometry.userData.shared = true;
     const from = o.material as THREE.Material;
     // glTF can ask for a Physical/Basic material; Fx and CellLook flash and tint Standard ones
-    const m = from instanceof THREE.MeshStandardMaterial ? from.clone() : new THREE.MeshStandardMaterial({ color: (from as THREE.MeshBasicMaterial).color, map: (from as THREE.MeshBasicMaterial).map });
+    let m = from instanceof THREE.MeshStandardMaterial ? from.clone() : new THREE.MeshStandardMaterial({ color: (from as THREE.MeshBasicMaterial).color, map: (from as THREE.MeshBasicMaterial).map });
+    // gloss and sheen need the physical model (it extends Standard, so Fx and CellLook still treat it as one)
+    if (glb.material && (glb.material.wet > 0 || glb.material.sheen > 0) && !(m instanceof THREE.MeshPhysicalMaterial)) {
+      const phys = new THREE.MeshPhysicalMaterial();
+      THREE.MeshStandardMaterial.prototype.copy.call(phys, m);
+      m = phys;
+    }
     // an unlit-looking sheet reads wrong under our lights: no metal (nothing to reflect), matte-ish
     m.metalness = 0;
     if (glb.tint) m.color.multiply(new THREE.Color(glb.tint));
@@ -405,7 +412,8 @@ function instantiate(glb: GlbDef, src: GlbSource, r: number): THREE.Group {
       m.opacity = glb.opacity;
       m.depthWrite = false;
     }
-    if (glb.rim) addRim(m, glb.rim);
+    if (glb.rim && !glb.material?.rim) addRim(m, glb.rim);
+    if (glb.material) applyGlbLook(m, glb.material, color);
     o.material = m;
   });
   fit.add(inner);
@@ -444,7 +452,7 @@ export function disposeBody(root: THREE.Object3D): void {
 export function buildBody(model: ModelDef, r: number, seed: number, into: THREE.Object3D): THREE.Object3D {
   const src = model.glb && glbs.get(model.glb.file);
   if (!model.glb || !src) return buildModel(model, r, seed, into);
-  const body = instantiate(model.glb, src, r);
+  const body = instantiate(model.glb, src, r, model.color);
   into.add(body);
   return body;
 }
