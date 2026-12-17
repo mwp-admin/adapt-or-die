@@ -20,7 +20,8 @@ export async function loadGlbs(files: string[], base = import.meta.env.BASE_URL)
       .filter((f) => !hasGlb(f))
       .map(async (file) => {
         try {
-          registerGlb(file, (await loader.loadAsync(base + file)).scene);
+          const gltf = await loader.loadAsync(base + file);
+          registerGlb(file, gltf.scene, gltf.animations);
         } catch (e) {
           console.warn(`model ${file} did not load, using the procedural body:`, e);
         }

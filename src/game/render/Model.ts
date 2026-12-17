@@ -5,6 +5,7 @@
 // rotation, the mesh hanging below it, so an anim layer can set rotation.x/y/z by name and it pivots where the part is attached.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { GlbDef, ModelDef } from '../../core/content/schema';
 import { buildShell } from './Shell';
 
@@ -361,15 +362,16 @@ export function buildModel(model: ModelDef, r: number, seed: number, into: THREE
 
 interface GlbSource {
   scene: THREE.Object3D;
+  clips: THREE.AnimationClip[];
   size: THREE.Vector3;
   center: THREE.Vector3;
 }
 const glbs = new Map<string, GlbSource>();
 
 /** Makes `file` (the `glb.file` of some character) available to `buildBody`. GlbLoader.ts fills this from the network. */
-export function registerGlb(file: string, scene: THREE.Object3D): void {
+export function registerGlb(file: string, scene: THREE.Object3D, clips: THREE.AnimationClip[] = []): void {
   const box = new THREE.Box3().setFromObject(scene);
-  glbs.set(file, { scene, size: box.getSize(new THREE.Vector3()), center: box.getCenter(new THREE.Vector3()) });
+  glbs.set(file, { scene, clips, size: box.getSize(new THREE.Vector3()), center: box.getCenter(new THREE.Vector3()) });
 }
 export const hasGlb = (file: string): boolean => glbs.has(file);
 export const clearGlbs = (): void => glbs.clear();
@@ -384,7 +386,8 @@ function instantiate(glb: GlbDef, src: GlbSource, r: number): THREE.Group {
   fit.scale.setScalar(k);
   fit.rotation.y = THREE.MathUtils.degToRad(glb.yaw);
   fit.position.set(...glb.offset).multiplyScalar(r);
-  const inner = src.scene.clone(true);
+  // SkeletonUtils.clone rebinds skinned meshes to the copy's own bones (Object3D.clone would share the source's skeleton)
+  const inner = cloneSkinned(src.scene);
   inner.position.sub(src.center);
   inner.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
@@ -404,6 +407,12 @@ function instantiate(glb: GlbDef, src: GlbSource, r: number): THREE.Group {
   });
   fit.add(inner);
   body.add(fit);
+  if (src.clips.length) {
+    // the clips and the node they animate, for ClipPlayer (main.ts builds it)
+    body.userData.clips = src.clips;
+    body.userData.clipRoot = inner;
+    body.userData.clipNames = glb.clipNames;
+  }
   return body;
 }
 

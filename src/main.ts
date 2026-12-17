@@ -28,6 +28,7 @@ import { glbFiles, loadGlbs } from './game/render/GlbLoader';
 import { Environment, wantsLowFx } from './game/render/Environment';
 import { CellLook, resolveLooks } from './game/render/CellLook';
 import { Animator } from './game/render/Animator';
+import { ClipPlayer } from './game/render/ClipPlayer';
 import { Fx } from './game/render/Fx';
 import { DnaOrbs } from './game/render/DnaOrbs';
 import { Particles } from './game/render/Particles';
@@ -264,6 +265,9 @@ interface Actor extends Body {
   /** the body colour, for off-screen arrows */
   color: string;
   anim: Animator;
+  /** skeletal clips, for a GLB that carries them (tuning/clips.json) */
+  clips?: ClipPlayer;
+  moveSpeed: number;
   /** the body breathes (`model.pulse`): called every frame with the clock */
   breathe?: (t: number) => void;
   /** the die skill has finished: a germ in this state is swept out of `actors` */
@@ -290,6 +294,8 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   const cellMat = primaryMaterial(cell);
   view.userData.color = def.model?.glb ? def.model.color : undefined; // GLB materials are textured: splats and gibs take the data colour
   anim.bindNodes();
+  const ud = cell.userData as { clips?: THREE.AnimationClip[]; clipRoot?: THREE.Object3D; clipNames?: Record<string, string> };
+  const clips = ud.clips && ud.clipRoot && new ClipPlayer(ud.clipRoot, ud.clips, () => store.content.tuning.clips, ud.clipNames);
   scene.add(view);
   fx.bind(body.ch, view);
   if (input instanceof AIInput) attachBrain(input, body.ch, def, combat);
@@ -309,10 +315,13 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
     view,
     shadow,
     anim,
+    clips: clips || undefined,
+    moveSpeed: Math.max(0.5, def.stats.moveSpeed),
     color: def.model?.color ?? '#cccccc',
     gone: false,
     revive() {
       actor.gone = false;
+      actor.clips?.reset();
       combat.add(body.ch);
       fx.bind(body.ch, view);
       view.visible = shadow.visible = true;
@@ -355,6 +364,7 @@ function removeActor(a: Actor): void {
   combat.remove(a.ch);
   fx.unbind(a.ch);
   scene.remove(a.view, a.shadow);
+  a.clips?.dispose();
   disposeBody(a.view);
   a.shadow.geometry.dispose();
 }
@@ -718,6 +728,11 @@ function frame(now: number) {
       vz: a.rb.velocity.z,
       grounded: a.rb.grounded,
       state: turn?.state ? { name: turn.state.name, anim: turn.state.anim, progress: turn.stateProgress } : null,
+    });
+    a.clips?.update(a.gone ? 0 : frameDt * slow, {
+      speed: Math.hypot(a.rb.velocity.x, a.rb.velocity.z) / a.moveSpeed,
+      grounded: a.rb.grounded,
+      skill: turn ? { id: turn.id, def: turn.def } : null,
     });
     const ground = world.surfaceBelow(lerped);
     a.shadow.position.set(lerped.x, ground + 0.02, lerped.z);

@@ -1,0 +1,18 @@
+{
+  "id": "clips",
+  "fade": 0.15,
+  "runAbove": 0.15,
+  "runSpeed": [0.7, 1.4],
+  "states": {
+    "idle": { "loop": true },
+    "run": { "loop": true },
+    "air": { "loop": true },
+    "swing_1": { "fit": true, "fade": 0.06 },
+    "swing_2": { "fit": true, "fade": 0.06 },
+    "swing_3": { "fit": true, "fade": 0.06 },
+    "dash": { "fit": true, "fade": 0.05 },
+    "hurt": { "fit": true, "fade": 0.04 },
+    "stagger": { "fit": true, "fade": 0.04 },
+    "die": { "hold": true, "fade": 0.05 }
+  }
+}

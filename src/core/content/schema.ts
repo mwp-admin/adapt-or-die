@@ -194,6 +194,8 @@ const ModelGlb = z.strictObject({
   /** < 1 makes every material translucent (the white cell's membrane) */
   opacity: z.number().min(0.1).max(1).optional(),
   roughness: z.number().min(0).max(1).optional(),
+  /** tuning/clips.json clip name -> the clip's name in this file, where the file names it differently (`{ "run": "Armature|Run_A" }`) */
+  clipNames: z.record(z.string(), z.string()).optional(),
 });
 export type GlbDef = z.infer<typeof ModelGlb>;
 
@@ -828,6 +830,40 @@ export const Anim = z.strictObject({
 });
 export type AnimTuning = z.infer<typeof Anim>;
 
+/** One entry of tuning/clips.json: the skeletal clip a state of the body plays. */
+const ClipEntry = z.strictObject({
+  /** the clip's name (see `clipNames` on a GLB); defaults to the entry's own key */
+  clip: z.string().optional(),
+  /** loops while the state lasts (idle, run); otherwise it plays once */
+  loop: z.boolean().default(false),
+  /** the clip stays on its last frame after its skill ends, until the body is revived (die) */
+  hold: z.boolean().default(false),
+  /** squeeze or stretch the clip so it lasts as long as the skill (every state's duration added up) */
+  fit: z.boolean().default(false),
+  /** playback speed on top of `fit` */
+  speed: z.number().positive().default(1),
+  /** crossfade into this clip, seconds (default: the tuning's `fade`) */
+  fade: z.number().min(0).optional(),
+});
+export type ClipEntryDef = z.infer<typeof ClipEntry>;
+
+/**
+ * data/tuning/clips.json: which skeletal clip a body plays (src/game/render/ClipPlayer.ts), for GLBs that carry clips.
+ * Keys of `states` are skill ids (`swing_1`, `dash`, `hurt`, `die`) or the reserved locomotion names `idle`, `run`, `air`.
+ * A GLB without a clip for a key keeps the procedural pose (tuning/anim.json), which always runs on top.
+ */
+export const Clips = z.strictObject({
+  id: z.literal('clips'),
+  /** default crossfade, seconds */
+  fade: z.number().min(0),
+  /** `run` plays above this fraction of the body's move speed */
+  runAbove: z.number().min(0),
+  /** `run` plays faster with speed: its time scale follows the speed (fraction of move speed), clamped to this range */
+  runSpeed: z.tuple([z.number().positive(), z.number().positive()]),
+  states: z.record(z.string(), ClipEntry),
+});
+export type ClipsTuning = z.infer<typeof Clips>;
+
 /** data/tuning/scene.json: renderer, lights, post-processing and the look of the world (src/game/render/Environment.ts). */
 export const Scene = z.strictObject({
   id: z.literal('scene'),
@@ -1126,5 +1162,5 @@ export const Particles = z.strictObject({
 });
 export type ParticlesTuning = z.infer<typeof Particles>;
 
-export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, afterimage: Afterimage , telegraph: Telegraph, particles: Particles } as const;
+export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, afterimage: Afterimage , telegraph: Telegraph, particles: Particles } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };
