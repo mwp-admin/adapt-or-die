@@ -19,6 +19,8 @@ interface Bound {
   /** the body's own materials, tinted by flashes */
   mats: THREE.MeshStandardMaterial[];
   color: THREE.Color;
+  /** charge build-up currently drawn (0..1), so it only resets once */
+  charge: number;
 }
 
 const BURST = new THREE.SphereGeometry(0.12, 8, 6);
@@ -42,7 +44,7 @@ export class Fx {
       if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) mats.push(o.material);
     });
     const body = mats[0];
-    this.bound.set(ch, { view, mats, color: body ? body.color.clone() : new THREE.Color('#ffffff') });
+    this.bound.set(ch, { view, mats, color: body ? body.color.clone() : new THREE.Color('#ffffff'), charge: 0 });
   }
 
   unbind(ch: Character): void {
@@ -66,6 +68,56 @@ export class Fx {
       case 'dust_puff':
         return this.dust(b, info.duration ?? 0.35);
     }
+  }
+
+  /**
+   * Charge build-up on the body: swells and glows with `level` (0..1), called every frame.
+   * Level 0 puts the body back once; flashes and swell timers own the body otherwise.
+   */
+  setCharge(ch: Character, level: number): void {
+    const b = this.bound.get(ch);
+    if (!b) return;
+    if (level <= 0) {
+      if (b.charge > 0) {
+        b.view.scale.setScalar(1);
+        for (const m of b.mats) m.emissiveIntensity = 0;
+      }
+      b.charge = 0;
+      return;
+    }
+    b.charge = level;
+    b.view.scale.setScalar(1 + 0.3 * level);
+    const c = new THREE.Color('#9ff');
+    for (const m of b.mats) {
+      m.emissive.copy(c);
+      m.emissiveIntensity = 0.15 + 0.6 * level;
+    }
+  }
+
+  /** A quick pop-out ring of light on the floor under the body: charge reached full. */
+  chargeFullPop(ch: Character): void {
+    const b = this.bound.get(ch);
+    if (!b) return;
+    const mat = new THREE.MeshBasicMaterial({ color: '#bff', transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const m = new THREE.Mesh(DISC, mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.copy(b.view.position);
+    m.position.y += 0.1;
+    this.scene.add(m);
+    this.add(
+      0.3,
+      (t) => {
+        m.scale.setScalar(1.5 + 3 * t);
+        mat.opacity = 0.9 * (1 - t);
+        m.position.x = b.view.position.x;
+        m.position.z = b.view.position.z;
+      },
+      () => {
+        this.scene.remove(m);
+        mat.dispose();
+      },
+    );
+    this.flash(b, '#ffffff', 0.2, false);
   }
 
   update(dt: number): void {

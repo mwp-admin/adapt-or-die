@@ -125,6 +125,7 @@ function openOfferIfDue(): void {
     const choices = dna.offer(store.content.adaptations.values(), player.ad.owned()).map((def) => ({ def, rank: player.ad.rankOf(def.id) }));
     dna.consume();
     if (!choices.length) continue; // everything is maxed
+    banner.hide(); // the offer owns the screen
     offer.show(choices, (def) => {
       player.ad.grant(def.id);
       openOfferIfDue();
@@ -297,6 +298,7 @@ iso.setBounds(fw / 2, fd / 2);
 iso.snapTo(player.rb.position);
 debug.setPlayer(player.ch);
 feed.attach(player.ch);
+player.ch.events.on('chargeFull', () => fx.chargeFullPop(player.ch));
 
 // Debug sandbox: same spawn() as the room, so germ brains wired there apply to these too.
 /** The world half of a restart (the player's own reset is `resetPlayer`, called by `Run`). */
@@ -342,11 +344,11 @@ const director = new WaveDirector(() => store.content.tuning.waves, {
   alive: germCount,
   active: () => !run.dead && !deathScreen.open,
   waveStart: (wave, total) => {
-    banner.show(`WAVE ${wave}`);
+    if (!offer.open) banner.show(`WAVE ${wave}`);
     player.ch.events.emit('waveStart', { wave, total });
   },
   cleared: (wave) => {
-    banner.show('CLEARED', '#6fd');
+    if (!offer.open) banner.show('CLEARED', '#6fd');
     player.ch.events.emit('cleared', { wave });
   },
 });
@@ -451,6 +453,8 @@ function frame(now: number) {
   }
 
   lerped.lerpVectors(player.rb.prevPosition, player.rb.position, alpha);
+  const held = player.ac.current as SkillAction | null;
+  fx.setCharge(player.ch, held?.vars.charge ?? 0);
   fx.update(frameDt);
   shake.update(frameDt, iso.shakeOffset); // real time: shake plays through hitstop
   iso.update(frameDt, lerped, playerInput.axis('aim'));
