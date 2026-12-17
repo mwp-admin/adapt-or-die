@@ -12,6 +12,14 @@ import type { InputComponent } from './game/input/Input';
 import { PlayerInput } from './game/input/PlayerInput';
 import { buildWorld, type RoomData } from './game/room';
 import { type Body, type CharacterDef, spawnCharacter } from './game/spawn';
+import { ContentStore, formatError } from './core';
+import { dataFiles } from './core/content/dataFiles';
+import { installDebugPanel } from './debug';
+
+// Content + debug panel (~). Bad data is a console error, so the smoke test catches it.
+const { store, errors } = ContentStore.load(dataFiles);
+for (const e of errors) console.error(`[data] ${formatError(e)}`);
+const debug = store ? installDebugPanel({ store, files: dataFiles }) : null;
 
 const room = roomJson as RoomData;
 const world = buildWorld(room);
@@ -100,6 +108,7 @@ const player = spawn(playerJson, playerInput, new THREE.Vector3(...room.spawn));
 // Dummies: chasers with no brain yet (stand still, get pushed around later).
 for (const d of room.dummies) spawn(chaserJson, new AIInput(), new THREE.Vector3(...d));
 iso.snapTo(player.rb.position);
+// TODO(ivy): once src/game uses src/core's Character: debug?.setPlayer(player.ch)
 
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {

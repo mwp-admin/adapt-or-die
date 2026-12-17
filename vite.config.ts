@@ -1,4 +1,7 @@
 import { execSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { resolve, sep } from 'node:path';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 function gitSha(): string {
@@ -10,8 +13,35 @@ function gitSha(): string {
   }
 }
 
+/**
+ * Dev only: saving data/**\/*.json sends the new JSON to the debug panel
+ * (src/debug) instead of reloading the page, so the game keeps running and a
+ * bad edit just shows its errors.
+ */
+function dataHotReload(): Plugin {
+  const dataDir = resolve('data') + sep;
+  return {
+    name: 'data-hot-reload',
+    apply: 'serve',
+    async handleHotUpdate({ file, server }) {
+      const abs = resolve(file);
+      if (!abs.startsWith(dataDir) || !abs.endsWith('.json')) return;
+      const name = `data/${abs.slice(dataDir.length).split(sep).join('/')}`;
+      let data: { name: string; json?: unknown; error?: string };
+      try {
+        data = { name, json: JSON.parse(await readFile(abs, 'utf8')) };
+      } catch (e) {
+        data = { name, error: `invalid JSON: ${(e as Error).message}` };
+      }
+      server.ws.send({ type: 'custom', event: 'data:changed', data });
+      return [];
+    },
+  };
+}
+
 // GitHub Pages serves the repo at /adapt-or-die/.
 export default defineConfig(({ command, isPreview }) => ({
+  plugins: [dataHotReload()],
   base: command === 'build' || isPreview ? '/adapt-or-die/' : '/',
   define: {
     __BUILD_NUMBER__: JSON.stringify(process.env.GITHUB_RUN_NUMBER ?? 'dev'),
