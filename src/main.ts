@@ -8,20 +8,18 @@ import { IsoCamera } from './game/camera/IsoCamera';
 import { CombatWorld } from './game/combat/CombatWorld';
 import { HealthComponent } from './game/combat/HealthComponent';
 import { stepCharacter } from './game/combat/HitstopComponent';
+import { attachBrain } from './game/ai/brains';
 import { registerCombatEffects } from './game/effects';
 import { FixedLoop } from './game/FixedLoop';
 import { AIInput } from './game/input/AIInput';
 import type { InputComponent } from './game/input/Input';
 import { PlayerInput } from './game/input/PlayerInput';
+import { Fx } from './game/render/Fx';
 import { buildWorld } from './game/room';
 import { type Body, spawnCharacter } from './game/spawn';
 import { registerMovementTags } from './game/tags/movement';
 
 registerMovementTags(registry);
-// TEMP: `vfx` (telegraph visuals) spawns nothing yet; every other effect type is real.
-for (const type of ['vfx']) {
-  registry.registerEffect(type, { spawn: () => {} });
-}
 
 const loaded = ContentStore.load(dataFiles);
 if (!loaded.store) throw new Error(`data/ failed to load:\n${loaded.errors.map(formatError).join('\n')}`);
@@ -50,15 +48,18 @@ const iso = new IsoCamera(innerWidth / innerHeight, cameraJson);
 const shake = new CameraShake();
 
 // Swing arcs: a flat wedge that fades out. Placeholder look until real art.
+const fx = new Fx(scene);
 const flashes: { holder: THREE.Group; age: number }[] = [];
 const FLASH_TIME = 0.18;
+const FLASH_OPACITY = 0.85;
 const combat = new CombatWorld({
   shake: (amount) => shake.add(amount),
+  fx: (name, ch, info) => fx.play(name, ch, info),
   vfx: (_name, at, { radius, arc, yaw, color }) => {
     const rad = THREE.MathUtils.degToRad(Math.min(arc, 360));
     // CircleGeometry lies in XY from +X; lay it flat and centre the wedge on the facing (+Z at yaw 0).
     const geo = new THREE.CircleGeometry(radius, 32, Math.PI / 2 - rad / 2, rad);
-    const mat = new THREE.MeshBasicMaterial({ color: color ?? '#ffffff', transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+    const mat = new THREE.MeshBasicMaterial({ color: color ?? '#ffffff', transparent: true, opacity: FLASH_OPACITY, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.rotation.set(-Math.PI / 2, 0, 0);
     const holder = new THREE.Group();
@@ -111,14 +112,22 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
     new THREE.MeshStandardMaterial({ color: def.model?.color ?? '#cccccc', roughness: 0.4 }),
   );
   cell.position.y = r;
-  // Nucleus shows which way the body faces.
-  const nucleus = new THREE.Mesh(
-    new THREE.SphereGeometry(r * 0.35, 12, 8),
-    new THREE.MeshStandardMaterial({ color: 0x7a5cff }),
-  );
-  nucleus.position.set(0, r, r * 0.75);
-  view.add(cell, nucleus);
+  view.add(cell);
+  if (def.model?.shape === 'blob') {
+    // The player's blob gets a nose cone on the facing side: that is how aim reads.
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(r * 0.28, r * 0.7, 12), new THREE.MeshStandardMaterial({ color: 0xff8a3d }));
+    nose.rotation.x = Math.PI / 2; // the cone's tip points +Z, the facing at yaw 0
+    nose.position.set(0, r, r + r * 0.25);
+    view.add(nose);
+  } else {
+    // Nucleus shows which way the body faces.
+    const nucleus = new THREE.Mesh(new THREE.SphereGeometry(r * 0.35, 12, 8), new THREE.MeshStandardMaterial({ color: 0x7a5cff }));
+    nucleus.position.set(0, r, r * 0.75);
+    view.add(nucleus);
+  }
   scene.add(view);
+  fx.bind(body.ch, view);
+  if (input instanceof AIInput) attachBrain(input, body.ch, def, combat);
 
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(r * 0.95, 20), shadowMat);
   shadow.rotation.x = -Math.PI / 2;
@@ -130,6 +139,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   // The `die` reaction (data) plays first; despawn fires when it has finished.
   body.ch.events.on('despawn', () => {
     combat.remove(body.ch);
+    fx.unbind(body.ch);
     view.visible = shadow.visible = false;
   });
   return actor;
@@ -139,6 +149,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
 function removeActor(a: Actor): void {
   actors.splice(actors.indexOf(a), 1);
   combat.remove(a.ch);
+  fx.unbind(a.ch);
   scene.remove(a.view, a.shadow);
   a.view.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
@@ -203,7 +214,7 @@ const playerInput = new PlayerInput({
   cursorGround: () => (cursorSeen ? iso.groundPoint(ndc, player.rb.position.y) : null),
 });
 const player = spawn(content.characters.get('player')!, playerInput, new THREE.Vector3(...room.spawn));
-// Dummies: chasers with no brain yet (stand still, get pushed around later).
+// Placeholder population until waves: the room's dummies, each with its brain (spawn() wires it).
 const spawnDummies = () => {
   for (const d of room.dummies) spawn(content.characters.get('chaser')!, new AIInput(), new THREE.Vector3(...d));
 };
@@ -279,6 +290,7 @@ function frame(now: number) {
   }
 
   lerped.lerpVectors(player.rb.prevPosition, player.rb.position, alpha);
+  fx.update(frameDt);
   shake.update(frameDt, iso.shakeOffset); // real time: shake plays through hitstop
   iso.update(frameDt, lerped, playerInput.axis('aim'));
   for (let i = flashes.length - 1; i >= 0; i--) {
@@ -286,7 +298,7 @@ function frame(now: number) {
     f.age += frameDt;
     const { holder } = f;
     const m = holder.children[0] as THREE.Mesh;
-    (m.material as THREE.MeshBasicMaterial).opacity = 0.55 * Math.max(0, 1 - f.age / FLASH_TIME);
+    (m.material as THREE.MeshBasicMaterial).opacity = FLASH_OPACITY * Math.max(0, 1 - f.age / FLASH_TIME);
     if (f.age >= FLASH_TIME) {
       scene.remove(holder);
       m.geometry.dispose();

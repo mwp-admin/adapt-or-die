@@ -19,3 +19,14 @@ export function registerShake(reg: Registry, combat: CombatWorld): void {
     spawn: (ctx, def) => combat.feel.shake(num((def.amount as number | undefined) ?? 0.2, ctx.vars)),
   });
 }
+
+/** `vfx`: a named look on the owner (flash, swell, pop, streak, dust). The renderer knows how to draw it. */
+export function registerVfx(reg: Registry, combat: CombatWorld): void {
+  reg.registerEffect('vfx', {
+    spawn: (ctx, def) =>
+      combat.feel.fx(def.vfx as string, ctx.ch, {
+        duration: def.duration === undefined ? undefined : num(def.duration as number, ctx.vars),
+        color: def.color as string | undefined,
+      }),
+  });
+}

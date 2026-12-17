@@ -18,20 +18,17 @@ export const PLAYER: CharacterDef = CONTENT.characters.get('player')!;
 export function makeCombat() {
   const shakes: number[] = [];
   const vfx: string[] = [];
-  const combat = new CombatWorld({ shake: (a) => shakes.push(a), vfx: (name) => vfx.push(name) });
-  return { combat, shakes, vfx };
+  const fx: string[] = [];
+  const combat = new CombatWorld({ shake: (a) => shakes.push(a), vfx: (name) => vfx.push(name), fx: (name) => fx.push(name) });
+  return { combat, shakes, vfx, fx };
 }
 
-/** A registry with ivy's tags and effects; effects not built yet are recorded, not simulated. */
-export function makeRegistry(combat = makeCombat().combat): { registry: Registry; spawned: string[] } {
+/** A registry with ivy's tags and effects. */
+export function makeRegistry(combat = makeCombat().combat): { registry: Registry } {
   const registry = new Registry();
-  const spawned: string[] = [];
   registerMovementTags(registry);
   registerCombatEffects(registry, combat);
-  for (const type of ['vfx']) {
-    registry.registerEffect(type, { spawn: () => spawned.push(type) });
-  }
-  return { registry, spawned };
+  return { registry };
 }
 
 /** A player-def character driven by AIInput, so tests can press buttons. */
@@ -42,7 +39,7 @@ export function makeBody(
   fx = makeCombat(),
 ) {
   const input = new AIInput();
-  const { registry, spawned } = makeRegistry(fx.combat);
+  const { registry } = makeRegistry(fx.combat);
   const body = spawnCharacter(def, { content: CONTENT, onChange: () => () => {} }, registry, input, world, at, fx.combat);
   const { ch, rb } = body;
   fx.combat.add(ch);
@@ -62,7 +59,7 @@ export function makeBody(
   const cast = (id: string) => body.ac.tryStart(new SkillAction(CONTENT.skills.get(id)!, ch, { registry }));
   const hspeed = () => Math.hypot(rb.velocity.x, rb.velocity.z);
   const count = (e: string) => events.filter((x) => x === e).length;
-  return { ...body, input, registry, spawned, world, fx, cast, events, fallHeights, run, hspeed, count, v2: (x: number, y: number) => new Vector2(x, y) };
+  return { ...body, input, registry, world, fx, cast, events, fallHeights, run, hspeed, count, v2: (x: number, y: number) => new Vector2(x, y) };
 }
 
 export type TestBody = ReturnType<typeof makeBody>;

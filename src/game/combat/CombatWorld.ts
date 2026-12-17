@@ -8,7 +8,10 @@ import { Transients } from './Transients';
 /** Look-and-feel sinks. The renderer plugs in; tests record. */
 export interface FeelSink {
   shake(amount: number): void;
+  /** A strike's shape on the floor (arcs, spins, shockwaves). */
   vfx(name: string, at: { x: number; y: number; z: number }, info: { radius: number; arc: number; yaw: number; color?: string }): void;
+  /** A named look on a character (flash_white, pop, streak...); skills pick the name and duration. */
+  fx(name: string, ch: Character, info: { duration?: number; color?: string }): void;
 }
 
 /** Who is in the fight, plus the feel sinks effects write to. */
