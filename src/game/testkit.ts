@@ -43,7 +43,7 @@ export function makeBody(
 ) {
   const input = new AIInput();
   const { registry } = makeRegistry(fx.combat);
-  const body = spawnCharacter(def, CONTENT, registry, input, world, at);
+  const body = spawnCharacter(def, { content: CONTENT }, registry, input, world, at);
   const { ch, rb } = body;
   fx.combat.add(ch);
   const events: string[] = [];

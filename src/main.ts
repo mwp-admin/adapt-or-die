@@ -22,10 +22,11 @@ for (const type of ['vfx', 'projectile', 'ring']) {
   registry.registerEffect(type, { spawn: () => {} });
 }
 
-const { store, errors } = ContentStore.load(dataFiles);
-if (!store) throw new Error(`data/ failed to load:\n${errors.map(formatError).join('\n')}`);
+const loaded = ContentStore.load(dataFiles);
+if (!loaded.store) throw new Error(`data/ failed to load:\n${loaded.errors.map(formatError).join('\n')}`);
+const store = loaded.store;
 const content = store.content;
-const debug = installDebugPanel({ store, files: dataFiles });
+const debug = installDebugPanel({ store, files: dataFiles, live: true });
 const room = content.rooms.get('blockout')!;
 const cameraJson = content.tuning.camera;
 const configJson = content.config;
@@ -97,7 +98,7 @@ const actors: Actor[] = [];
 const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false });
 
 function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Actor {
-  const body = spawnCharacter(def, content, registry, input, world, at);
+  const body = spawnCharacter(def, store, registry, input, world, at);
   const r = body.rb.radius;
   const view = new THREE.Group();
   const cell = new THREE.Mesh(
