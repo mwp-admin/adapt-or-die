@@ -4,6 +4,7 @@ import { type CharacterDef, ContentStore, formatError, registry, type SkillActio
 import { dataFiles } from './core/content/dataFiles';
 import { installDebugPanel } from './debug';
 import { CameraShake } from './game/camera/CameraShake';
+import { fadeWall, wallOpacity } from './game/render/WallFade';
 import { IsoCamera } from './game/camera/IsoCamera';
 import { CombatWorld } from './game/combat/CombatWorld';
 import { HealthComponent } from './game/combat/HealthComponent';
@@ -89,6 +90,7 @@ const grid = new THREE.GridHelper(Math.max(fw, fd), Math.max(fw, fd) / 2, 0x575a
 grid.position.y = room.floor.y + 0.01;
 scene.add(grid);
 const kindColor: Record<string, number> = { wall: 0x8a8e98, step: 0xa3a7b0, pillar: 0x7d818b };
+const wallMeshes: { mesh: THREE.Mesh; box: (typeof room.boxes)[number] }[] = [];
 for (const b of room.boxes) {
   const m = new THREE.Mesh(
     new THREE.BoxGeometry(...b.size),
@@ -96,6 +98,7 @@ for (const b of room.boxes) {
   );
   m.position.set(...b.pos);
   scene.add(m);
+  if (b.kind === 'wall') wallMeshes.push({ mesh: m, box: b });
 }
 
 // --- DNA + adaptation picks ---------------------------------------------
@@ -268,6 +271,7 @@ const spawnDummies = () => {
   for (const d of room.dummies) spawn(content.characters.get('chaser')!, new AIInput(), new THREE.Vector3(...d));
 };
 spawnDummies();
+iso.setBounds(fw / 2, fd / 2);
 iso.snapTo(player.rb.position);
 debug.setPlayer(player.ch);
 feed.attach(player.ch);
@@ -348,6 +352,11 @@ function frame(now: number) {
   fx.update(frameDt);
   shake.update(frameDt, iso.shakeOffset); // real time: shake plays through hitstop
   iso.update(frameDt, lerped, playerInput.axis('aim'));
+  const fade = cameraJson.wallFade;
+  if (fade) {
+    const toCam = iso.towardCamera;
+    for (const w of wallMeshes) fadeWall(w.mesh, wallOpacity(w.box, lerped, toCam, fade), frameDt, fade.sharpness);
+  }
   for (let i = flashes.length - 1; i >= 0; i--) {
     const f = flashes[i]!;
     f.age += frameDt;

@@ -13,6 +13,8 @@ export const VelocityData = z.strictObject({
   dir: z.enum(['move', 'aim', 'facing', 'target']).optional(),
   /** Re-apply every tick instead of one impulse at start. */
   hold: z.boolean().optional(),
+  /** Cap horizontal speed when the state ends, so a burst does not coast. A number, or `moveSpeed`. */
+  exitSpeed: z.union([z.number(), z.literal('moveSpeed')]).optional(),
 });
 export type VelocityData = z.infer<typeof VelocityData>;
 
@@ -38,6 +40,16 @@ export const velocityTag: TagBehaviour<VelocityData> = {
   },
   end(ctx) {
     dirs.delete(ctx);
+    const cap = ctx.data.exitSpeed;
+    if (cap === undefined) return;
+    const rb = ctx.ch.get(RigidbodyComponent);
+    const max = cap === 'moveSpeed' ? rb.stats.moveSpeed : cap;
+    const v = rb.velocity;
+    const speed = Math.hypot(v.x, v.z);
+    if (speed > max) {
+      v.x *= max / speed;
+      v.z *= max / speed;
+    }
   },
 };
 

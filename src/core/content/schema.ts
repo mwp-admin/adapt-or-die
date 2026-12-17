@@ -266,6 +266,12 @@ export const Camera = z.strictObject({
   followSharpness: z.number().min(0),
   /** World units the view leans toward aim. */
   aimLead: z.number().min(0),
+  /** Added to the room half-extents when clamping the view focus (negative keeps the void out of frame). */
+  boundsMargin: z.number().optional(),
+  /** Camera-side walls near the player fade to `opacity` (1/s `sharpness`). */
+  wallFade: z
+    .strictObject({ distance: z.number().positive(), opacity: z.number().min(0).max(1), sharpness: z.number().positive() })
+    .optional(),
 });
 
 export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera } as const;

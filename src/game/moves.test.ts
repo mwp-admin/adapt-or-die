@@ -117,6 +117,17 @@ describe('dash (data/skills/dash.json)', () => {
     expect(t.rb.position.z).toBeGreaterThan(DASH_SPEED * (dashState.duration as number) * 0.9);
   });
 
+  it('does not slide: speed drops to moveSpeed at dash end, so a dash is ~4-6u', () => {
+    const t = makeBody();
+    t.run(0.1);
+    const z0 = t.rb.position.z;
+    t.input.tap('dash');
+    t.run(dashState.duration as number + 2 * DT);
+    expect(t.hspeed()).toBeLessThanOrEqual(t.rb.stats.moveSpeed + 1e-6);
+    t.run(1);
+    expect(Math.hypot(t.rb.position.x, t.rb.position.z - z0)).toBeLessThan(6);
+  });
+
   it('falls back to facing when not moving', () => {
     const t = makeBody();
     t.input.setAim(t.v2(1, 0));

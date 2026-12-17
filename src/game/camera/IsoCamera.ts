@@ -10,6 +10,10 @@ export interface CameraConfig {
   followSharpness: number;
   /** World units the view leans toward aim. */
   aimLead: number;
+  /** Optional: how far the view may drift past the room's edge toward the void (default 0). */
+  boundsMargin?: number;
+  /** Optional: fade camera-side walls near the player (see render/WallFade). */
+  wallFade?: { distance: number; opacity: number; sharpness: number };
 }
 
 /**
@@ -38,6 +42,7 @@ export class IsoCamera {
   private raycaster = new Raycaster();
   private plane = new Plane(new Vector3(0, 1, 0), 0);
   private offset = new Vector3();
+  private bounds: { x: number; z: number } | null = null;
 
   constructor(
     aspect: number,
@@ -50,8 +55,22 @@ export class IsoCamera {
     return MathUtils.degToRad(this.cfg.yawDeg);
   }
 
+  /** Keep the view's focus inside a room of half-extents (x, z), plus `boundsMargin`. */
+  setBounds(halfX: number, halfZ: number): void {
+    const m = this.cfg.boundsMargin ?? 0;
+    this.bounds = { x: halfX + m, z: halfZ + m };
+  }
+
+  /** Unit XZ direction from the focus toward the camera. */
+  get towardCamera(): { x: number; z: number } {
+    const o = cameraOffset(this.cfg.pitchDeg, this.cfg.yawDeg, 1, scratch);
+    const l = Math.hypot(o.x, o.z) || 1;
+    return { x: o.x / l, z: o.z / l };
+  }
+
   snapTo(target: Vector3): void {
     this.focus.copy(target);
+    this.clampFocus();
     this.apply();
   }
 
@@ -64,6 +83,7 @@ export class IsoCamera {
     }
     const t = 1 - Math.exp(-this.cfg.followSharpness * dt);
     this.focus.lerp(goal, t);
+    this.clampFocus();
     this.apply();
   }
 
@@ -72,6 +92,12 @@ export class IsoCamera {
     this.plane.constant = -height;
     this.raycaster.setFromCamera(ndc, this.camera);
     return this.raycaster.ray.intersectPlane(this.plane, out);
+  }
+
+  private clampFocus(): void {
+    if (!this.bounds) return;
+    this.focus.x = MathUtils.clamp(this.focus.x, -this.bounds.x, this.bounds.x);
+    this.focus.z = MathUtils.clamp(this.focus.z, -this.bounds.z, this.bounds.z);
   }
 
   private apply(): void {

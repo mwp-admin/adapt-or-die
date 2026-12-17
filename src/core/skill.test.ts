@@ -29,7 +29,7 @@ function setup() {
   reg.registerTag<number>('gravity', { start: (c) => c.scope.override(body, { gravityScale: c.data }) });
   reg.registerTag<string>('face', { start: (c) => c.scope.override(body, { face: c.data }) });
   reg.registerTag('velocity', {
-    schema: z.strictObject({ up: z.number().optional(), down: z.number().optional(), forward: z.number().optional(), hold: z.boolean().optional() }),
+    schema: z.strictObject({ up: z.number().optional(), down: z.number().optional(), forward: z.number().optional(), hold: z.boolean().optional(), exitSpeed: z.union([z.number(), z.literal('moveSpeed')]).optional() }),
     start: (c) => {
       if (c.data.up !== undefined) body.velocity.up = c.data.up;
     },

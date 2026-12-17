@@ -30,6 +30,8 @@ export class PlayerInput extends InputComponent {
   private mouse = new Set<number>();
   private taps = new Set<Button>();
   private usingPad = false;
+  /** The click that focuses the page (load, or back from another window) is not an attack. */
+  private swallowClick = true;
   private disposers: (() => void)[] = [];
 
   constructor(private src: PlayerInputSources) {
@@ -53,10 +55,15 @@ export class PlayerInput extends InputComponent {
     });
     on(window, 'keyup', (e) => this.keys.delete(e.code));
     on(window, 'blur', () => {
+      this.swallowClick = true;
       this.keys.clear();
       this.mouse.clear();
     });
     on(this.src.element, 'mousedown', (e) => {
+      if (this.swallowClick) {
+        this.swallowClick = false;
+        return;
+      }
       this.mouse.add(e.button);
       const b = MOUSE_BUTTONS[e.button];
       if (b) this.taps.add(b);

@@ -30,6 +30,17 @@ describe('velocity tag', () => {
     expect(t.rb.velocity.toArray()).toEqual([0, 0, 0]);
   });
 
+  it('exitSpeed caps horizontal speed at end, keeps y, and never speeds up', () => {
+    const t = makeBody(undefined, new Vector3(0, 5, 0));
+    const cap = ctx(t, { forward: 24, hold: true, exitSpeed: 8 });
+    t.rb.velocity.set(24, -3, 0);
+    velocityTag.end!(cap);
+    expect(t.rb.velocity.toArray()).toEqual([8, -3, 0]);
+    t.rb.velocity.set(2, 0, 0);
+    velocityTag.end!(ctx(t, { exitSpeed: 'moveSpeed' }));
+    expect(t.rb.velocity.x).toBe(2);
+  });
+
   it('down is negative y', () => {
     const t = makeBody(undefined, new Vector3(0, 5, 0));
     velocityTag.start!(ctx(t, { down: 30 }));
