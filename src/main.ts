@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BUILD, buildLabel } from './build';
 import { type CharacterDef, ContentStore, formatError, registry, type SkillAction } from './core';
 import { dataFiles } from './core/content/dataFiles';
+import { installDebugPanel } from './debug';
 import { IsoCamera } from './game/camera/IsoCamera';
 import { FixedLoop } from './game/FixedLoop';
 import { AIInput } from './game/input/AIInput';
@@ -20,6 +21,7 @@ for (const type of ['vfx', 'swing', 'projectile', 'shockwave', 'ring', 'shake', 
 const { store, errors } = ContentStore.load(dataFiles);
 if (!store) throw new Error(`data/ failed to load:\n${errors.map(formatError).join('\n')}`);
 const content = store.content;
+const debug = installDebugPanel({ store, files: dataFiles });
 const room = content.rooms.get('blockout')!;
 const cameraJson = content.tuning.camera;
 const configJson = content.config;
@@ -110,6 +112,7 @@ const player = spawn(content.characters.get('player')!, playerInput, new THREE.V
 // Dummies: chasers with no brain yet (stand still, get pushed around later).
 for (const d of room.dummies) spawn(content.characters.get('chaser')!, new AIInput(), new THREE.Vector3(...d));
 iso.snapTo(player.rb.position);
+debug.setPlayer(player.ch);
 
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
