@@ -336,7 +336,7 @@ export class Fx {
   }
 
   /** A tip floated over a germ that follows it for `life` seconds (data/tuning/hints.json), popping in and fading out. */
-  hint(ch: Character, text: string, color: string, life: number): void {
+  hint(ch: Character, text: string, color: string, life: number, size = 1, height = 3.2): void {
     const b = this.bound.get(ch);
     if (!b) return;
     const font = '900 52px system-ui, sans-serif';
@@ -361,13 +361,13 @@ export class Fx {
     const sprite = new THREE.Sprite(mat);
     sprite.renderOrder = 11;
     this.scene.add(sprite);
-    const w = cw / 100;
+    const w = (cw / 100) * size;
     this.add(
       life,
       (t) => {
         const pop = t < 0.1 ? 0.6 + (t / 0.1) * 0.5 : t < 0.2 ? 1.1 - ((t - 0.1) / 0.1) * 0.1 : 1;
         sprite.scale.set(w * pop, w * pop * (96 / cw), 1);
-        sprite.position.set(b.view.position.x, b.view.position.y + 3.2 + 0.15 * Math.sin(t * life * 4), b.view.position.z);
+        sprite.position.set(b.view.position.x, b.view.position.y + height + 0.15 * Math.sin(t * life * 4), b.view.position.z);
         mat.opacity = t < 0.8 ? 1 : 1 - (t - 0.8) / 0.2;
       },
       () => {

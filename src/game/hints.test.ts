@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Hints } from './hints';
 
-const tuning = { id: 'hints' as const, list: { shell: { on: 'resisted' as const, text: 'SHELL', life: 2, color: '#fff' } } };
+const tuning = { id: 'hints' as const, list: { shell: { on: 'resisted' as const, text: 'SHELL', life: 2, color: '#fff', size: 0.6, height: 2.6 } } };
 const resisted = { onPlayer: false, byPlayer: true, mul: 0.2 };
 
 describe('Hints', () => {

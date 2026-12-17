@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BUILD, buildLabel } from './build';
-import { type AdaptationDef, type CharacterDef, ContentStore, formatError, missingBehaviours, registry, type SkillAction } from './core';
+import { type AdaptationDef, type Character, type CharacterDef, ContentStore, formatError, missingBehaviours, registry, type SkillAction } from './core';
 import { dataFiles } from './core/content/dataFiles';
 import { installDebugPanel } from './debug';
 import { CameraShake } from './game/camera/CameraShake';
@@ -27,7 +27,7 @@ import { Fx } from './game/render/Fx';
 import { Turntable } from './game/render/Turntable';
 import { buildDeathCard } from './game/deathCard';
 import { alertPulse, blinkHidden, edgeMark, LowHpWarning } from './game/readability';
-import { Hints } from './game/hints';
+import { Hints, type Hint } from './game/hints';
 import { buildWorld } from './game/room';
 import { type Body, spawnCharacter } from './game/spawn';
 import { registerCharge } from './game/tags/charge';
@@ -87,6 +87,8 @@ const shake = new CameraShake();
 // Swing arcs: a flat wedge that fades out. Placeholder look until real art.
 const fx = new Fx(scene);
 const hints = new Hints(() => store.content.tuning.hints);
+/** a tip waits for the WAVE / CLEARED banner to go before it shows (same screen height) */
+let pendingHint: { ch: Character; hint: Hint } | null = null;
 const flashes: { holder: THREE.Group; age: number }[] = [];
 const FLASH_TIME = 0.18;
 const FLASH_OPACITY = 0.85;
@@ -294,7 +296,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
     fx.hit(body.ch, { amount: e.amount, dir: e.dir, onPlayer: def.team === 'player', quiet: e.tags.some((t) => t === 'dot' || t === 'self'), mul: e.mul });
     if ((e.mul ?? 1) < 1) sfx.event('resist');
     const hint = hints.onDamaged({ onPlayer: def.team === 'player', byPlayer: e.source === player.ch, mul: e.mul });
-    if (hint) fx.hint(body.ch, hint.text, hint.color, hint.life);
+    if (hint) pendingHint = { ch: body.ch, hint };
   });
   if (def.team === 'player') body.ch.events.on('damaged', (e) => e.tags.includes('dot') || sfx.event('hurt'));
   body.ch.events.on('despawn', () => {
@@ -421,6 +423,7 @@ const resetWorld = () => {
   feed.lines.length = 0;
   director.reset();
   hints.reset();
+  pendingHint = null;
   player.revive();
   player.rb.teleport(new THREE.Vector3(...room.spawn));
   player.rb.velocity.set(0, 0, 0);
@@ -667,6 +670,10 @@ function frame(now: number) {
   lerped.lerpVectors(player.rb.prevPosition, player.rb.position, alpha);
   const held = player.ac.current as SkillAction | null;
   fx.setCharge(player.ch, held?.vars.charge ?? 0);
+  if (pendingHint && !banner.visible) {
+    fx.hint(pendingHint.ch, pendingHint.hint.text, pendingHint.hint.color, pendingHint.hint.life, pendingHint.hint.size, pendingHint.hint.height);
+    pendingHint = null;
+  }
   fx.update(frameDt);
   cellLook.update(frameDt);
   shake.update(frameDt, iso.shakeOffset); // real time: shake plays through hitstop

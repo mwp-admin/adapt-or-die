@@ -43,16 +43,23 @@ export function createHpBar() {
 export function createBanner(holdMs = 1000) {
   const root = el('div', 'position:fixed;left:0;right:0;top:28%;text-align:center;font:bold 64px ui-monospace,monospace;letter-spacing:6px;color:#fff;text-shadow:0 0 12px #000,0 0 28px #e24;pointer-events:none;opacity:0;transition:opacity .35s');
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let up = false;
   const hide = (): void => {
     clearTimeout(timer);
+    up = false;
     root.style.opacity = '0';
   };
   return {
+    /** the banner is on screen (other overlays wait for it) */
+    get visible(): boolean {
+      return up;
+    },
     show(text: string, color = '#fff'): void {
       clearTimeout(timer);
       root.textContent = text;
       root.style.color = color;
       root.style.opacity = '1';
+      up = true;
       timer = setTimeout(hide, holdMs);
     },
     hide,

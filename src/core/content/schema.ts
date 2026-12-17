@@ -455,6 +455,10 @@ const HintDef = z.strictObject({
   /** seconds on screen */
   life: z.number().positive(),
   color: z.string().regex(/^#[0-9a-fA-F]{3,8}$/),
+  /** text size relative to the damage numbers' font (the tip sits at gameplay distance, so smaller is better) */
+  size: z.number().positive().default(0.6),
+  /** world units above the germ's feet */
+  height: z.number().default(2.6),
 });
 export const Hints = z.strictObject({
   id: z.literal('hints'),
