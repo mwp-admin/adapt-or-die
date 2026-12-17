@@ -46,8 +46,8 @@ export interface EffectInit {
 export interface EffectContext extends EffectInit {
   /** final tags: type + effect tags + base tags */
   tags: string[];
-  /** Spawn a child effect (onHit/onExpire) through the same pipeline. */
-  spawn(def: EffectDef): void;
+  /** Spawn child effect(s) (onHit/onExpire) through the same pipeline. `origin` overrides this effect's, e.g. `{ target }` for onHit children. */
+  spawn(defs: EffectDef | readonly EffectDef[], origin?: EffectOrigin): void;
   /** Emit an event on the owner with this effect's tags and depth, e.g. `ctx.emit('hit', { target, pos })`. */
   emit(type: string, extra?: Omit<GameEvent, 'tags'>): void;
 }
@@ -63,7 +63,10 @@ export function makeEffectContext(init: EffectInit, def: EffectDef, spawn: Spawn
   const ctx: EffectContext = {
     ...init,
     tags: effectTags(def, init.baseTags),
-    spawn: (child) => spawn(child, makeEffectContext(init, child, spawn)),
+    spawn: (defs, origin) => {
+      const childInit = origin ? { ...init, origin: { ...init.origin, ...origin } } : init;
+      for (const child of Array.isArray(defs) ? defs : [defs]) spawn(child, makeEffectContext(childInit, child, spawn));
+    },
     emit: (type, extra) => {
       init.ch.events.emit(type, { tags: ctx.tags, depth: init.depth, ...init.origin, ...extra });
     },
