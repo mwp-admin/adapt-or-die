@@ -11,6 +11,8 @@ export interface DnaDrop extends Vec3 {
   tags?: readonly string[];
   /** the germ it came from, for the "fed by" line */
   source?: string;
+  /** the germ's body colour, so the orb shows what it is made of */
+  color?: string;
 }
 
 export interface FedBy {
@@ -110,8 +112,8 @@ export class DnaSystem {
     return Math.min(1, this.dna / this.threshold);
   }
 
-  drop(at: Vec3, value: number, tags: readonly string[] = [], source?: string): void {
-    if (value > 0) this.drops.push({ x: at.x, y: at.y, z: at.z, value, tags, ...(source ? { source } : {}) });
+  drop(at: Vec3, value: number, tags: readonly string[] = [], source?: string, color?: string): void {
+    if (value > 0) this.drops.push({ x: at.x, y: at.y, z: at.z, value, tags, ...(source ? { source } : {}), ...(color ? { color } : {}) });
   }
 
   /** Magnets drops toward `to` and collects the ones that reach it. Returns the DNA picked up this step. */
@@ -196,10 +198,10 @@ export class DnaSystem {
 }
 
 /** Germs (any team but the player's) leave `def.dna` where they die. Returns the unsubscribe. */
-export function dropOnDeath(dna: DnaSystem, ch: Character, def: Pick<CharacterDef, 'id' | 'team' | 'dna' | 'dnaTags'>, position: () => Vec3): () => void {
+export function dropOnDeath(dna: DnaSystem, ch: Character, def: Pick<CharacterDef, 'id' | 'team' | 'dna' | 'dnaTags'> & { model?: { color: string } }, position: () => Vec3): () => void {
   return ch.events.on('death', () => {
     if (def.team === 'player' || def.dna <= 0) return;
     const p = position();
-    dna.drop({ x: p.x, y: p.y + 0.4, z: p.z }, def.dna, def.dnaTags, def.id);
+    dna.drop({ x: p.x, y: p.y + 0.4, z: p.z }, def.dna, def.dnaTags, def.id, def.model?.color);
   });
 }

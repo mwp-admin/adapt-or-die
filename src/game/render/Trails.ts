@@ -122,7 +122,7 @@ export class Trails {
       let tail = tails.get(th);
       if (!tail) {
         const look = kind === 'projectile' ? t.projectile : t.dna;
-        const color = kind === 'projectile' ? (th.color ?? t.projectile.fallbackColor) : t.dna.color;
+        const color = kind === 'projectile' ? (th.color ?? t.projectile.fallbackColor) : (th.color ?? t.dna.color);
         const width = kind === 'projectile' ? look.width * (th.size ?? 0.2) * 2 : look.width;
         tail = new Tail(color, look.life, width, look.opacity);
         this.scene.add(tail.mesh);

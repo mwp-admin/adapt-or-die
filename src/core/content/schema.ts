@@ -867,8 +867,25 @@ export const Trails = z.strictObject({
   id: z.literal('trails'),
   /** a shot's tail is in the shot's own colour */
   projectile: TrailLook.extend({ fallbackColor: color }),
-  /** DNA tail while it magnets toward the cell */
+  /** DNA tail while it magnets toward the cell (in the drop's germ colour; `color` when it has none) */
   dna: TrailLook.extend({ color }),
+  /** the drop itself: a glowing orb with two beads circling it, tinted by the germ it came from */
+  orb: z.strictObject({
+    radius: z.number().positive(),
+    /** halo sprite size (world units) and strength */
+    glow: z.number().positive(),
+    glowOpacity: z.number().min(0).max(1),
+    /** 0..1 blend of the germ colour toward white for the core */
+    brighten: z.number().min(0).max(1),
+    /** circling beads: orbit radius, size, half-height apart; 0 radius = none */
+    bead: z.strictObject({ orbit: z.number().min(0), size: z.number().positive(), rise: z.number().min(0) }),
+    bobAmp: z.number().min(0),
+    bobHz: z.number().min(0),
+    /** radians per second */
+    spin: z.number(),
+    /** colour when the drop has no germ colour */
+    color,
+  }),
   /** the pop where DNA lands on the cell, and the meter flash that goes with it */
   land: z.strictObject({
     color,

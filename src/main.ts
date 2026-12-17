@@ -28,6 +28,7 @@ import { Environment, wantsLowFx } from './game/render/Environment';
 import { CellLook, resolveLooks } from './game/render/CellLook';
 import { Animator } from './game/render/Animator';
 import { Fx } from './game/render/Fx';
+import { DnaOrbs } from './game/render/DnaOrbs';
 import { Trails } from './game/render/Trails';
 import { Smear } from './game/render/Smear';
 import { Turntable } from './game/render/Turntable';
@@ -388,28 +389,8 @@ function syncTransients(): void {
   }
 }
 
-// DNA drops: little gold gems that bob until the magnet takes them.
-const dropViews = new Map<object, THREE.Mesh>();
-const dropGeo = new THREE.OctahedronGeometry(0.22);
-const dropMat = new THREE.MeshBasicMaterial({ color: 0x6fffd8 });
-function syncDrops(t: number): void {
-  const live = new Set<object>(dna.drops);
-  for (const d of dna.drops) {
-    let m = dropViews.get(d);
-    if (!m) {
-      m = new THREE.Mesh(dropGeo, dropMat);
-      scene.add(m);
-      dropViews.set(d, m);
-    }
-    m.position.set(d.x, d.y + Math.sin(t * 4 + d.x) * 0.08, d.z);
-    m.rotation.y = t * 2;
-  }
-  for (const [key, m] of dropViews) {
-    if (live.has(key)) continue;
-    scene.remove(m);
-    dropViews.delete(key);
-  }
-}
+// DNA drops: glowing orbs tinted by the germ they came from, bobbing until the magnet takes them.
+const dnaOrbs = new DnaOrbs(scene, () => store.content.tuning.trails);
 
 const ndc = new THREE.Vector2();
 let cursorSeen = false;
@@ -754,7 +735,7 @@ function frame(now: number) {
   trails.update(frameDt);
   smear.update(frameDt);
   syncTells();
-  syncDrops(now / 1000);
+  dnaOrbs.sync(dna.drops, now / 1000);
   trails.track('dna', dna.drops, frameDt, iso.camera);
   env.update(frameDt, lerped);
   if ((frameNo++ & 15) === 0) for (const a of actors) env.markShadows(a.view);

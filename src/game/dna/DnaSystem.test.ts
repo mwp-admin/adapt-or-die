@@ -150,7 +150,7 @@ describe('dropOnDeath', () => {
     const ch = new Character('chaser');
     dropOnDeath(d, ch, germ, () => ({ x: 3, y: 0, z: 4 }));
     ch.events.emit('death', { source: null });
-    expect(d.drops).toEqual([{ x: 3, y: 0.4, z: 4, value: germ.dna, tags: germ.dnaTags, source: 'chaser' }]);
+    expect(d.drops).toEqual([{ x: 3, y: 0.4, z: 4, value: germ.dna, tags: germ.dnaTags, source: 'chaser', color: germ.model!.color }]);
     const me = new Character('player');
     dropOnDeath(d, me, CONTENT.characters.get('player')!, () => at);
     me.events.emit('death', { source: null });
