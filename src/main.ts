@@ -29,6 +29,7 @@ import { CellLook, resolveLooks } from './game/render/CellLook';
 import { Animator } from './game/render/Animator';
 import { Fx } from './game/render/Fx';
 import { Trails } from './game/render/Trails';
+import { Smear } from './game/render/Smear';
 import { Turntable } from './game/render/Turntable';
 import { buildDeathCard } from './game/deathCard';
 import { alertPulse, blinkHidden, edgeMark, LowHpWarning } from './game/readability';
@@ -97,9 +98,10 @@ const env = new Environment({
   lowfx: wantsLowFx(location.search, renderer),
 });
 
-// Swing arcs: a flat wedge that fades out. Placeholder look until real art.
+// Swing arcs: a curved smear (data/tuning/smear.json); any other area vfx is a flat wedge that fades out.
 const fx = new Fx(scene);
 const trails = new Trails(scene, () => store.content.tuning.trails);
+const smear = new Smear(scene, () => store.content.tuning.smear);
 const hints = new Hints(() => store.content.tuning.hints);
 /** a tip waits for the WAVE / CLEARED banner to go before it shows (same screen height) */
 let pendingHint: { ch: Character; hint: Hint } | null = null;
@@ -110,7 +112,8 @@ const combat = new CombatWorld({
   shake: (amount) => shake.add(amount),
   fx: (name, ch, info) => fx.play(name, ch, info),
   sfx: (name, info) => void sfx.play(name, info),
-  vfx: (_name, at, { radius, arc, yaw, color }) => {
+  vfx: (name, at, { radius, arc, yaw, color }) => {
+    if (smear.has(name)) return smear.spawn(name, at, radius, arc, yaw, color);
     const rad = THREE.MathUtils.degToRad(Math.min(arc, 360));
     // CircleGeometry lies in XY from +X. Rotating -90° about X sends -Y to +Z, so centre the wedge on -Y
     // to land it on the facing (+Z at yaw 0), the same sector inSector() hits.
@@ -749,6 +752,7 @@ function frame(now: number) {
   syncTransients();
   trails.track('projectile', combat.transients.projectiles, frameDt, iso.camera);
   trails.update(frameDt);
+  smear.update(frameDt);
   syncTells();
   syncDrops(now / 1000);
   trails.track('dna', dna.drops, frameDt, iso.camera);

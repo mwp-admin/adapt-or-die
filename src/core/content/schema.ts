@@ -883,5 +883,39 @@ export const Trails = z.strictObject({
 });
 export type TrailsTuning = z.infer<typeof Trails>;
 
-export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, music: Music, scene: Scene, hud: Hud, trails: Trails } as const;
+/** data/tuning/smear.json: the curved sweep a swing leaves on the floor (src/game/render/Smear.ts). Styles are keyed by a skill's `vfx` name. */
+const SmearLook = z.strictObject({
+  /** seconds the whole smear lasts */
+  life: z.number().positive(),
+  /** seconds the bright head takes to cross the arc */
+  sweep: z.number().positive(),
+  /** how much of the arc the glowing tail trails behind the head (0..1) */
+  tail: z.number().positive().max(2),
+  /** inner edge as a share of the radius: the smear is a band, not a pie slice */
+  inner: z.number().min(0).max(0.95),
+  /** the inner edge's brightness against the outer edge (0..1) */
+  innerDim: z.number().min(0).max(1),
+  /** brightness at the head; above 1 reads hot under bloom */
+  peak: z.number().positive(),
+  /** height above the floor */
+  lift: z.number().min(0),
+  /** arc steps: more is smoother */
+  segments: z.number().int().min(4).max(64),
+});
+export const Smear = z.strictObject({
+  id: z.literal('smear'),
+  base: SmearLook,
+  styles: z.record(
+    z.string(),
+    SmearLook.partial().extend({
+      /** 1 sweeps from the right of the facing to the left, -1 the other way */
+      dir: z.union([z.literal(1), z.literal(-1)]).optional(),
+      /** the head blends toward this colour (the hot leading edge) */
+      hot: color.optional(),
+    }),
+  ),
+});
+export type SmearTuning = z.infer<typeof Smear>;
+
+export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };
