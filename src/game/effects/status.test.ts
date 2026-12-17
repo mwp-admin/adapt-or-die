@@ -41,7 +41,7 @@ describe('status', () => {
 
   it('a silent status tags its ticks `silent` (no floating number), a plain one does not', () => {
     const { germ, player, run } = setup();
-    const seen: string[][] = [];
+    const seen: (readonly string[])[] = [];
     germ.ch.events.on('damaged', (e) => seen.push(e.tags));
     const comp = germ.ch.add(new StatusComponent());
     comp.apply('acid', 1, 6, player.ch, 1, true);
