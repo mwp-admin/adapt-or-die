@@ -23,7 +23,7 @@ function arena(germs: [number, number][]) {
 }
 const hp = (t: { ch: Character }) => t.ch.get(HealthComponent).hp;
 
-describe('swing effect (swing_1: dmg 10, radius 2, arc 110, knockback 3)', () => {
+describe('swing effect (swing_1: dmg 14, radius 2, arc 110, knockback 3)', () => {
   it('hits germs in the arc and misses those behind or out of range', () => {
     const { p, targets, run } = arena([
       [0, 1.5], // in front
@@ -33,7 +33,7 @@ describe('swing effect (swing_1: dmg 10, radius 2, arc 110, knockback 3)', () =>
     ]);
     p.cast('swing_1');
     run(0.3);
-    expect(targets.map((t) => hp(t))).toEqual([20, 30, 30, 30]);
+    expect(targets.map((t) => hp(t))).toEqual([16, 30, 30, 30]);
   });
 
   it('knocks the victim away from the swinger and emits hitTarget on the owner', () => {
@@ -49,7 +49,7 @@ describe('swing effect (swing_1: dmg 10, radius 2, arc 110, knockback 3)', () =>
   it('onHit hitstop freezes owner and victim only, for the data time', () => {
     const { p, targets, run } = arena([[0, 1.5], [0, -6]]);
     p.cast('swing_1');
-    run(0.07); // windup is 0.06; the strike (and its hitstop) just fired
+    run(0.09); // windup is 0.08; the strike (and its hitstop) just fired
     const freeze = (b: typeof p) => b.ch.get(HitstopComponent).remaining;
     expect(freeze(targets[0]!)).toBeGreaterThan(0);
     expect(freeze(p)).toBeGreaterThan(0);
@@ -59,7 +59,7 @@ describe('swing effect (swing_1: dmg 10, radius 2, arc 110, knockback 3)', () =>
   it('a frozen character does not advance its action', () => {
     const { p, run } = arena([[0, 1.5]]);
     p.cast('swing_1');
-    run(0.065); // strike just fired, hitstop 0.04 active
+    run(0.085); // strike just fired, hitstop 0.05 active
     const t0 = (p.ac.current as SkillAction).stateTime;
     run(0.03);
     expect((p.ac.current as SkillAction).stateTime).toBe(t0);
@@ -71,7 +71,7 @@ describe('swing effect (swing_1: dmg 10, radius 2, arc 110, knockback 3)', () =>
     const { p, targets, fx, run } = arena([[0, 1.5]]);
     p.cast('swing_3');
     run(0.5);
-    expect(hp(targets[0]!)).toBe(30 - 22);
+    expect(hp(targets[0]!)).toBe(0); // 30 damage: one-shots a 30 hp chaser
     expect(fx.shakes).toEqual([0.25]);
   });
 

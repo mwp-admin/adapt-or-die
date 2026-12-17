@@ -1,5 +1,6 @@
 // Slot input layer: turns button edges into skills. Tap = combo step (fires on press),
-// hold = the alternate skill that takes over the press's own action at holdTime.
+// hold = the alternate skill that takes over the press's own action at holdTime,
+// repeat = keep pressing the combo while the button stays down (grounded only).
 // AI presses the same slots as the player; nothing here knows a skill's id.
 import { Component } from './character';
 import { ActionController } from './actions';
@@ -59,6 +60,7 @@ interface Variant {
   holdTime: number;
   comboGrace: number;
   combo: boolean;
+  repeat: boolean;
 }
 
 interface SlotState {
@@ -138,6 +140,9 @@ export class SlotController extends Component {
       } else if (st.variant?.hold && !st.holdFired) {
         st.heldFor += dt;
         if (st.heldFor >= st.variant.holdTime - 1e-9) this.fireHold(name, st);
+      } else if (st.variant?.repeat && st.pending === null && !this.airborne()) {
+        // Fails quietly until the running step reaches its interruptible window.
+        this.startTap(name, st);
       }
     }
   }
@@ -165,12 +170,16 @@ export class SlotController extends Component {
   }
 
   /** Air variants replace ground ones when the slot defines any (coyote time counts as grounded). */
+  private airborne(): boolean {
+    return this.ch.tags.has('airborne') && !this.ch.tags.has('grounded');
+  }
+
   private variantFor(def: SlotDef): Variant {
-    const air = this.ch.tags.has('airborne') && !this.ch.tags.has('grounded') && (def.airTap || def.airHold);
+    const air = this.airborne() && (def.airTap || def.airHold);
     const base = { holdTime: def.holdTime ?? DEFAULT_HOLD_TIME, comboGrace: def.comboGrace ?? DEFAULT_COMBO_GRACE };
-    if (air) return { ...base, tap: def.airTap ? [def.airTap] : [], hold: def.airHold, combo: false };
+    if (air) return { ...base, tap: def.airTap ? [def.airTap] : [], hold: def.airHold, combo: false, repeat: false };
     const tap = def.tap ?? [];
-    return { ...base, tap, hold: def.hold, combo: tap.length > 1 };
+    return { ...base, tap, hold: def.hold, combo: tap.length > 1, repeat: def.repeat === true && tap.length > 0 };
   }
 
   private nextStep(st: SlotState, v: Variant): number {

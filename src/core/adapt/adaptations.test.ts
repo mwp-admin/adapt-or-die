@@ -230,7 +230,7 @@ describe('Lunge (rewrite) and Charged Slam (bind + mod)', () => {
   it('charged slam binds airHold on primary and scales slam radius by rank', () => {
     const { make, spawned } = setup({ adaptations: ['charged_slam'] });
     const p = make('player');
-    expect(p.ad.slot('primary')).toMatchObject({ airHold: 'charged_slam', airTap: 'air_slam', hold: 'spin' });
+    expect(p.ad.slot('primary')).toMatchObject({ airHold: 'charged_slam', airTap: 'air_slam', repeat: true });
     p.run('charged_slam');
     p.ac.forceEnd();
     const a = p.run('air_slam');

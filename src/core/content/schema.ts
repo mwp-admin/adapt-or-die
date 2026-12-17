@@ -113,6 +113,8 @@ export const Slot = z.strictObject({
   airHold: id.optional(),
   holdTime: z.number().positive().optional(),
   comboGrace: z.number().min(0).optional(),
+  /** grounded only: while the button stays down, keep pressing the tap combo */
+  repeat: z.boolean().optional(),
 });
 export type SlotDef = z.infer<typeof Slot>;
 

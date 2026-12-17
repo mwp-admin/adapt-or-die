@@ -89,7 +89,7 @@ describe('SlotController: tap combo', () => {
       input.press('primary');
       tick();
       input.release('primary');
-      tick(0.17); // windup 0.06 + strike 0.10 -> recover (interruptible)
+      tick(0.35); // windup 0.08 + strike 0.10 + recover 0.16 -> follow (interruptible)
     }
     expect(ids()).toEqual(['swing_1', 'swing_2', 'swing_3']);
     expect(started[0]!.tags).not.toContain('finisher');
@@ -104,14 +104,14 @@ describe('SlotController: tap combo', () => {
     input.tap('primary'); // swing_1 windup: not interruptible
     tick();
     expect(ids()).toEqual(['swing_1']);
-    tick(0.1); // buffer (0.12) expires before recover (0.16)
+    tick(0.1); // buffer (0.12) expires before follow (0.34)
     expect(ids()).toEqual(['swing_1']);
   });
 
   it('a buffered press fires when the window opens inside the buffer', () => {
     const { input, tick, ids } = setup();
     input.tap('primary');
-    tick(0.13); // t=0.13: strike ends at 0.16
+    tick(0.3); // t=0.3: follow opens at 0.34
     input.tap('primary');
     tick(0.1);
     expect(ids()).toEqual(['swing_1', 'swing_2']);
@@ -120,14 +120,14 @@ describe('SlotController: tap combo', () => {
   it('comboGrace: pressing just after a step ends continues; later resets to step 1', () => {
     const a = setup();
     a.input.tap('primary');
-    a.tick(0.36 + 0.1); // swing_1 over (0.06+0.10+0.20), 0.1 into grace (0.15)
+    a.tick(0.52 + 0.1); // swing_1 over (0.08+0.10+0.16+0.18), 0.1 into grace (0.15)
     a.input.tap('primary');
     a.tick();
     expect(a.ids()).toEqual(['swing_1', 'swing_2']);
 
     const b = setup();
     b.input.tap('primary');
-    b.tick(0.36 + 0.3);
+    b.tick(0.52 + 0.3);
     b.input.tap('primary');
     b.tick();
     expect(b.ids()).toEqual(['swing_1', 'swing_1']);
@@ -137,15 +137,41 @@ describe('SlotController: tap combo', () => {
     const { input, tick, ids } = setup();
     for (let i = 0; i < 4; i++) {
       input.tap('primary');
-      tick(0.17);
+      tick(i === 2 ? 0.57 : 0.35); // swing_3's follow opens at 0.56
     }
     expect(ids()).toEqual(['swing_1', 'swing_2', 'swing_3', 'swing_1']);
   });
 });
 
+const withSpin = { primary: { ...content.characters.get('player')!.slots.primary, hold: 'spin', repeat: false } };
+
+describe('SlotController: repeat', () => {
+  it('holding keeps pressing the combo each time a step opens its window', () => {
+    const { input, tick, ids } = setup();
+    input.press('primary');
+    tick(1.5);
+    expect(ids()).toEqual(['swing_1', 'swing_2', 'swing_3', 'swing_1']);
+    input.release('primary');
+    tick(1);
+    expect(ids()).toHaveLength(4);
+  });
+
+  it('does not repeat in the air; resumes on landing while still held', () => {
+    const { input, tick, ids, setAir } = setup();
+    input.press('primary');
+    tick();
+    setAir(true);
+    tick(1);
+    expect(ids()).toEqual(['swing_1']);
+    setAir(false);
+    tick();
+    expect(ids()).toEqual(['swing_1', 'swing_1']);
+  });
+});
+
 describe('SlotController: hold', () => {
   it('holding past holdTime interrupts the press\'s own action with the hold skill', () => {
-    const { input, tick, ids, ac, ch } = setup();
+    const { input, tick, ids, ac, ch } = setup({ slots: withSpin });
     input.press('primary');
     tick(0.15);
     expect(ac.current!.id).toBe('swing_1');
@@ -157,7 +183,7 @@ describe('SlotController: hold', () => {
   });
 
   it('releasing before holdTime never fires the hold', () => {
-    const { input, tick, ids } = setup();
+    const { input, tick, ids } = setup({ slots: withSpin });
     input.press('primary');
     tick(0.1);
     input.release('primary');
@@ -166,7 +192,7 @@ describe('SlotController: hold', () => {
   });
 
   it('hold does not take over when another action (dash) is running', () => {
-    const { input, tick, ids, ac } = setup();
+    const { input, tick, ids, ac } = setup({ slots: withSpin });
     input.press('primary');
     tick(0.05);
     input.press('dash');

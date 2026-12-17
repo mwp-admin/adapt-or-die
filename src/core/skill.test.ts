@@ -57,7 +57,7 @@ function setup() {
 }
 
 describe('SkillAction', () => {
-  it('swing_1 runs windup → strike → recover, spawns the swing in strike, and restores everything', () => {
+  it('swing_1 runs windup → strike → recover → follow, spawns the swing in strike, and restores everything', () => {
     const { ch, body, ac, run, tick, spawned } = setup();
     const states: string[] = [];
     ch.events.on('stateStart', (e) => states.push(e.state));
@@ -68,13 +68,16 @@ describe('SkillAction', () => {
     expect(a.interruptible).toBe(false);
     tick(0.1);
     expect(a.state!.name).toBe('strike');
-    expect(spawned).toEqual([{ type: 'swing', tags: ['swing', 'primary', 'melee'], at: 0.067, damage: 10 }]);
+    expect(spawned).toEqual([{ type: 'swing', tags: ['swing', 'primary', 'melee'], at: 0.083, damage: 14 }]);
     tick(0.1);
     expect(a.state!.name).toBe('recover');
+    expect(a.interruptible).toBe(false);
+    tick(0.16);
+    expect(a.state!.name).toBe('follow');
     expect(a.interruptible).toBe(true);
     tick(0.3);
     expect(ac.current).toBeNull();
-    expect(states).toEqual(['windup', 'strike', 'recover']);
+    expect(states).toEqual(['windup', 'strike', 'recover', 'follow']);
     expect(body).toMatchObject({ steer: 1, face: 'move', gravityScale: 1 });
     expect(ch.tags.list()).toEqual([]);
     expect(ch.overrides.size).toBe(0);

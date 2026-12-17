@@ -42,14 +42,15 @@ Tag query (used by `match`, `target`): array = all must be present; `"!x"` = mus
   "slots": {
     "jump":    { "tap": ["jump"] },
     "dash":    { "tap": ["dash"] },
-    "primary": { "tap": ["swing_1", "swing_2", "swing_3"], "hold": "spin",
+    "primary": { "tap": ["swing_1", "swing_2", "swing_3"], "repeat": true,
                  "airTap": "air_slam", "holdTime": 0.2, "comboGrace": 0.15 }
   },
   "reactions": { "damaged": "stagger", "death": "die" },   // event -> skill
   "dna": 0,                                                   // germs: DNA dropped on death
   "adaptations": [] }                                         // start-owned (elite germs later)
 ```
-**Slots:** `tap` = combo list. Pressing again while the current step's state is `interruptible` (or within `comboGrace` after it ends) plays the next step; otherwise the combo resets. The last step gets the `finisher` tag automatically. **Tap always fires on press.** If the button is still held at `holdTime`, the slot's `hold` skill starts and **interrupts the action that press started**, whatever its state or priority (no `interruptible` needed). So hold = swing_1 + spin; in the air, `air_slam` hangs for 0.2 s, then `charged_slam` takes over. `airTap` / `airHold` replace tap/hold while airborne (chosen at press time). Jump is tap-only.
+**Slots:** `tap` = combo list. Pressing again while the current step's state is `interruptible` (or within `comboGrace` after it ends) plays the next step; otherwise the combo resets. The last step gets the `finisher` tag automatically. **Tap always fires on press.** If the button is still held at `holdTime`, the slot's `hold` skill starts and **interrupts the action that press started**, whatever its state or priority (no `interruptible` needed). In the air, `air_slam` hangs for 0.2 s, then `charged_slam` takes over. `airTap` / `airHold` replace tap/hold while airborne (chosen at press time). Jump is tap-only.
+**Repeat** (`"repeat": true`, grounded only): while the button stays down, the slot presses the tap combo again each time the running step reaches its `interruptible` window, so holding = keep attacking (combo loops). Attack rate is set by the skill states, not by click speed. A slot uses `hold` or `repeat`, not both (hold wins). The player has no ground hold now; `spin` stays in data for binds.
 **Release** (`exitOn: release`) always means the button that started the action, with or without `hold` (variable jump height).
 **Air variants** replace tap/hold when the slot defines any (no `airHold` = no hold in the air); `coyoteTime` counts as grounded. **Tick order:** input → `SlotController` → `ActionController` (so a release lands in the same tick).
 **Input buffer:** if `tryStart` fails, the press is kept for `config.inputBuffer` (0.12 s) and retried every tick.

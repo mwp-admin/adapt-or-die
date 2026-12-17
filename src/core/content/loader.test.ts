@@ -29,9 +29,9 @@ describe('loadContent: real data/', () => {
     const s2 = content!.skills.get('swing_2')!;
     expect(s2.id).toBe('swing_2');
     expect(s2.tags).toEqual(s1.tags);
-    expect(s2.states.map((s) => s.name)).toEqual(['windup', 'strike', 'recover']);
-    expect(s2.states[1]!.effects![0]).toMatchObject({ type: 'swing', damage: 12, vfx: 'arc_left', radius: 2 });
-    expect(s1.states[1]!.effects![0]!.damage).toBe(10);
+    expect(s2.states.map((s) => s.name)).toEqual(['windup', 'strike', 'recover', 'follow']);
+    expect(s2.states[1]!.effects![0]).toMatchObject({ type: 'swing', damage: 16, vfx: 'arc_left', radius: 2 });
+    expect(s1.states[1]!.effects![0]!.damage).toBe(14);
   });
 
   it('checks effect types against the registry when given', () => {
