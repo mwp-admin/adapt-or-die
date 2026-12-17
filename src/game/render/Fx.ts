@@ -25,6 +25,8 @@ interface Bound {
   color: THREE.Color;
   /** the materials' own opacity at bind, which a flash raises and restores (overlapping flashes must not drift it) */
   opacity: number[];
+  /** the materials' own base colour at bind, which a flash's body tint lerps from and restores */
+  baseColor: THREE.Color[];
   /** each material's own `transparent` at bind, which dimming turns on and puts back */
   transparent: boolean[];
   /** flashes playing on the body: while one is, the body stays solid and dimming waits */
@@ -104,7 +106,7 @@ const MAX_STAINS = 160;
 /** Hits at or above this read as big: gold number, bigger burst. */
 const BIG_HIT = 25;
 /** the player's hit flash when no data is given (data/tuning/readability.json `hitFlash` is the real one) */
-const HIT_FLASH = { color: '#ff4a10', peak: 0.8, duration: 0.15, rimMul: 0.25 };
+const HIT_FLASH = { color: '#ff4a10', peak: 0.8, duration: 0.15, rimMul: 0.25, bodyTint: 0.85 };
 
 /**
  * The named `vfx` effects (flash_white, flash_red, swell, pop, streak, dust_puff, telegraph),
@@ -179,7 +181,7 @@ export class Fx {
     const squash = (view.userData.squash as THREE.Object3D | undefined) ?? null;
     squash?.scale.setScalar(1);
     const mid = new THREE.Box3().setFromObject(view).getSize(new THREE.Vector3()).y / 2 || 0.5;
-    this.bound.set(ch, { view, mats, opacity: mats.map((m) => m.opacity), transparent: mats.map((m) => m.transparent), flashing: 0, dim: 1, dimmed: false, color: body ? body.color.clone() : new THREE.Color('#ffffff'), charge: 0, squash, mid, lastDir: null });
+    this.bound.set(ch, { view, mats, opacity: mats.map((m) => m.opacity), baseColor: mats.map((m) => m.color.clone()), transparent: mats.map((m) => m.transparent), flashing: 0, dim: 1, dimmed: false, color: body ? body.color.clone() : new THREE.Color('#ffffff'), charge: 0, squash, mid, lastDir: null });
   }
 
   /** Is `ch` in the middle of a telegraphed wind-up? Drives the off-screen alert. */
@@ -232,7 +234,7 @@ export class Fx {
     if (info.quiet) return;
     // white on a pale membrane is invisible, so the player flashes warm and the translucent body goes opaque for the flash
     const hf = this.hitFlash?.() ?? HIT_FLASH;
-    if (info.onPlayer) this.flash(b, hf.color, hf.duration, false, hf.peak, hf.rimMul);
+    if (info.onPlayer) this.flash(b, hf.color, hf.duration, false, hf.peak, hf.rimMul, hf.bodyTint);
     else this.flash(b, '#ffffff', 0.18, false);
     this.squashBody(b, big ? 0.32 : 0.22, 0.16);
     if (!info.onPlayer) this.impact(b, info.dir, big);
@@ -361,8 +363,8 @@ export class Fx {
     this.timed.push({ age: 0, life: Math.max(0.01, life), tick, end });
   }
 
-  /** Emissive tint on the body: fades out after a hit (`ramp` false), builds up for a telegraph (`ramp` true). */
-  private flash(b: Bound, color: string, duration: number, ramp: boolean, peak = 1, rimMul = 1): void {
+  /** Emissive tint on the body: fades out after a hit (`ramp` false), builds up for a telegraph (`ramp` true). `bodyTint` also lerps the base colour toward `color` (0 = off). */
+  private flash(b: Bound, color: string, duration: number, ramp: boolean, peak = 1, rimMul = 1, bodyTint = 0): void {
     const c = new THREE.Color(color);
     const base = b.opacity;
     b.flashing++;
@@ -375,6 +377,7 @@ export class Fx {
         b.mats.forEach((m, i) => {
           m.emissive.copy(c);
           m.emissiveIntensity = k * peak;
+          if (bodyTint > 0) m.color.copy(b.baseColor[i]!).lerp(c, bodyTint * k);
           if (m.transparent) m.opacity = base[i]! + (1 - base[i]!) * Math.min(1, k * peak);
         });
       },
@@ -384,6 +387,7 @@ export class Fx {
         b.mats.forEach((m, i) => {
           m.emissiveIntensity = 0;
           m.opacity = base[i]!;
+          if (bodyTint > 0) m.color.copy(b.baseColor[i]!);
         });
       },
     );

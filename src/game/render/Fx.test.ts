@@ -202,6 +202,18 @@ describe('Fx hit flash on a translucent membrane', () => {
     fx.update(0.5);
     expect(rimScale.value).toBe(1);
   });
+  it('tints the body colour toward the flash colour, then restores it', () => {
+    const fx = new Fx(new THREE.Scene());
+    const { view, mat, ch } = membrane();
+    const base = mat.color.clone();
+    fx.bind(ch, view);
+    fx.hit(ch, { ...hit, onPlayer: true });
+    fx.update(0.01);
+    expect(mat.color.r).toBeGreaterThan(base.r + 0.3); // hitFlash.bodyTint toward #ff4a10
+    expect(mat.color.b).toBeLessThan(base.b);
+    fx.update(0.5);
+    expect(mat.color.getHex()).toBe(base.getHex());
+  });
   it('overlapping hits do not leave the membrane more opaque', () => {
     const fx = new Fx(new THREE.Scene());
     const { view, mat, ch } = membrane();
@@ -223,7 +235,7 @@ describe('Fx dim (the i-frame blink)', () => {
     const view = new THREE.Group();
     view.add(new THREE.Mesh(new THREE.SphereGeometry(1), mat));
     const ch = {} as Character;
-    const fx = new Fx(new THREE.Scene(), { hitFlash: () => ({ color: '#ff6a3a', peak: 0.8, duration: 0.15, rimMul: 1 }) });
+    const fx = new Fx(new THREE.Scene(), { hitFlash: () => ({ color: '#ff6a3a', peak: 0.8, duration: 0.15, rimMul: 1, bodyTint: 0 }) });
     fx.bind(ch, view);
     return { fx, mat, ch, view };
   };

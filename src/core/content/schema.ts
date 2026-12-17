@@ -577,6 +577,8 @@ export const Readability = z.strictObject({
     duration: z.number().positive(),
     /** the membrane's cyan rim is scaled to this while the flash plays (1 = untouched), so the warm colour isn't washed out */
     rimMul: z.number().min(0).max(1).default(1),
+    /** how far the body's base colour is lerped toward `color` at the first frame (0 = off); it eases back with the flash */
+    bodyTint: z.number().min(0).max(1).default(0),
   }),
 });
 export type ReadabilityTuning = z.infer<typeof Readability>;
