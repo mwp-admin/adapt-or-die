@@ -23,7 +23,8 @@ import { WaveDirector } from './game/waves';
 import { AIInput } from './game/input/AIInput';
 import type { InputComponent } from './game/input/Input';
 import { PlayerInput } from './game/input/PlayerInput';
-import { buildModel, FALLBACK_MODEL } from './game/render/Model';
+import { buildBody, disposeBody, FALLBACK_MODEL, primaryMaterial } from './game/render/Model';
+import { glbFiles, loadGlbs } from './game/render/GlbLoader';
 import { Environment, wantsLowFx } from './game/render/Environment';
 import { CellLook, resolveLooks } from './game/render/CellLook';
 import { Animator } from './game/render/Animator';
@@ -47,6 +48,8 @@ const loaded = ContentStore.load(dataFiles);
 if (!loaded.store) throw new Error(`data/ failed to load:\n${loaded.errors.map(formatError).join('\n')}`);
 const store = loaded.store;
 const content = store.content;
+// Authored bodies (`model.glb`) load before anything spawns; a missing file leaves that character procedural.
+await loadGlbs(glbFiles(content.characters.values()));
 const debug = installDebugPanel({ store, files: dataFiles, live: true });
 const room = content.rooms.get('blockout')!;
 const cameraJson = content.tuning.camera;
@@ -278,8 +281,9 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   // Idle, lean, squash and stretch, attack tells and node wiggles (data/tuning/anim.json + model.anim).
   const anim = new Animator(view, body3d, () => store.content.tuning.anim, def.model?.anim, r, def.stats.moveSpeed, Math.random());
   // Body + parts from the character's `model` data (game/render/Model.ts); each germ gets its own noise seed.
-  const cell = buildModel(def.model ?? FALLBACK_MODEL, r, modelSeed++, body3d);
-  const cellMat = cell.material as THREE.MeshStandardMaterial;
+  const cell = buildBody(def.model ?? FALLBACK_MODEL, r, modelSeed++, body3d);
+  const cellMat = primaryMaterial(cell);
+  view.userData.color = def.model?.glb ? def.model.color : undefined; // GLB materials are textured: splats and gibs take the data colour
   anim.bindNodes();
   scene.add(view);
   fx.bind(body.ch, view);
@@ -346,11 +350,7 @@ function removeActor(a: Actor): void {
   combat.remove(a.ch);
   fx.unbind(a.ch);
   scene.remove(a.view, a.shadow);
-  a.view.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    o.geometry.dispose();
-    (o.material as THREE.Material).dispose();
-  });
+  disposeBody(a.view);
   a.shadow.geometry.dispose();
 }
 
@@ -420,7 +420,7 @@ player.ch.events.on('chargeFull', () => fx.chargeFullPop(player.ch));
 
 // You become what you eat: each adaptation owned grows a part on the cell (`look` in its data).
 const playerBody = player.view.userData.squash as THREE.Object3D;
-const cellLook = new CellLook(playerBody, player.rb.radius, (playerBody.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial);
+const cellLook = new CellLook(playerBody, player.rb.radius, primaryMaterial(playerBody.children[0]!));
 const syncLook = () => cellLook.set(resolveLooks(player.ad.owned(), store.content.adaptations));
 player.ch.events.on('adaptationChanged', syncLook);
 store.onChange(syncLook);
@@ -527,16 +527,17 @@ run.onDeath(() => {
 const clearGerms = () => {
   for (const a of actors.filter((x) => x !== player)) removeActor(a);
 };
+const sandboxSpawn = (id: string) => {
+  const def = content.characters.get(id);
+  if (!def) return;
+  // The cursor's floor point, kept inside the room; in front of the player if the mouse never entered the canvas.
+  const hit = cursorSeen ? iso.groundPoint(ndc, room.floor.y) : null;
+  const at = hit ?? new THREE.Vector3(player.rb.position.x, 0, player.rb.position.z + 3);
+  const [hw, hd] = [fw / 2 - 1, fd / 2 - 1];
+  spawn(def, new AIInput(), new THREE.Vector3(THREE.MathUtils.clamp(at.x, -hw, hw), room.floor.y + 0.5, THREE.MathUtils.clamp(at.z, -hd, hd)));
+};
 debug.setSandbox({
-  spawn(id) {
-    const def = content.characters.get(id);
-    if (!def) return;
-    // The cursor's floor point, kept inside the room; in front of the player if the mouse never entered the canvas.
-    const hit = cursorSeen ? iso.groundPoint(ndc, room.floor.y) : null;
-    const at = hit ?? new THREE.Vector3(player.rb.position.x, 0, player.rb.position.z + 3);
-    const [hw, hd] = [fw / 2 - 1, fd / 2 - 1];
-    spawn(def, new AIInput(), new THREE.Vector3(THREE.MathUtils.clamp(at.x, -hw, hw), room.floor.y + 0.5, THREE.MathUtils.clamp(at.z, -hd, hd)));
-  },
+  spawn: sandboxSpawn,
   clear: () => {
     clearGerms();
     director.pending.length = 0;
@@ -548,7 +549,7 @@ debug.setSandbox({
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
   interface Window {
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; env: Environment };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment };
   }
 }
 window.__game = {
@@ -561,6 +562,7 @@ window.__game = {
   hp: () => player.ch.get(HealthComponent).hp,
   holdPlayerTag: (tag) => player.ch.tags.add(tag),
   grantPlayer: (id) => void player.ad.grant(id),
+  spawnGerm: sandboxSpawn,
   sfx,
   env,
   playerView: () => {

@@ -181,7 +181,7 @@ export class Fx {
     const squash = (view.userData.squash as THREE.Object3D | undefined) ?? null;
     squash?.scale.setScalar(1);
     const mid = new THREE.Box3().setFromObject(view).getSize(new THREE.Vector3()).y / 2 || 0.5;
-    this.bound.set(ch, { view, mats, opacity: mats.map((m) => m.opacity), baseColor: mats.map((m) => m.color.clone()), transparent: mats.map((m) => m.transparent), flashing: 0, dim: 1, dimmed: false, color: body ? body.color.clone() : new THREE.Color('#ffffff'), charge: 0, squash, mid, lastDir: null });
+    this.bound.set(ch, { view, mats, opacity: mats.map((m) => m.opacity), baseColor: mats.map((m) => m.color.clone()), transparent: mats.map((m) => m.transparent), flashing: 0, dim: 1, dimmed: false, color: view.userData.color ? new THREE.Color(view.userData.color as string) : body ? body.color.clone() : new THREE.Color('#ffffff'), charge: 0, squash, mid, lastDir: null });
   }
 
   /** Is `ch` in the middle of a telegraphed wind-up? Drives the off-screen alert. */
@@ -871,8 +871,8 @@ export class Fx {
       this.stain(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d, floor, r * (0.35 + Math.random() * 0.5), dark, 0.03 + Math.random() * 0.05);
     }
 
-    // Chunks of the body: low-poly bits, the body colour plus any other part colours (the nucleus).
-    const colors = [b.color, ...b.mats.slice(1).map((m) => m.color)];
+    // Chunks of the body: low-poly bits, the body colour plus any other part colours (the nucleus). A GLB body names its colour in `view.userData.color` (its materials are textured, so white).
+    const colors = b.view.userData.color ? [b.color] : [b.color, ...b.mats.slice(1).map((m) => m.color)];
     const nChunks = 6 + Math.floor(r * 3);
     for (let i = 0; i < nChunks; i++) {
       const mat = new THREE.MeshStandardMaterial({ color: i === 0 && colors.length > 1 ? colors[1]! : colors[0]!, roughness: 0.35, flatShading: true });

@@ -171,6 +171,22 @@ const ModelBody = z.strictObject({
     .optional(),
 });
 
+/** A GLB body (game/render/Model.ts): fitted so its longest side spans the body's diameter, then `scale`d, turned by `yaw` and moved by `offset`. */
+const ModelGlb = z.strictObject({
+  /** path under the site base, e.g. `models/spitter.glb` */
+  file: z.string().regex(/^[\w./-]+\.glb$/, 'a .glb path under public/'),
+  /** multiplier on the fitted size */
+  scale: z.number().positive().default(1),
+  /** degrees about y added to the body's facing (a GLB is expected to face +Z) */
+  yaw: z.number().default(0),
+  /** shift of the centre, in body radii: [right, up, forward] */
+  offset: z.tuple([z.number(), z.number(), z.number()]).default([0, 0, 0]),
+  /** < 1 makes every material translucent (the white cell's membrane) */
+  opacity: z.number().min(0.1).max(1).optional(),
+  roughness: z.number().min(0).max(1).optional(),
+});
+export type GlbDef = z.infer<typeof ModelGlb>;
+
 export const Character = z.strictObject({
   id,
   extends: id.optional(),
@@ -192,6 +208,8 @@ export const Character = z.strictObject({
     radius: z.number().positive(),
     body: ModelBody.optional(),
     parts: z.array(ModelPart).default([]),
+    /** An authored mesh in place of the procedural body + parts (which stay as the fallback if the file doesn't load). */
+    glb: ModelGlb.optional(),
     /** the body breathes: scale swings by +-`amount` at `hz` */
     pulse: z.strictObject({ amount: z.number().positive(), hz: z.number().positive(), /** emissive intensity at the top of the pulse (0 at the bottom), in the body colour */ glow: z.number().min(0).optional() }).optional(),
     /** overrides on top of tuning/anim.json, merged key by key (`{ "amount": 0.6, "poses": { "strike": { "stretch": 0.9 } } }`); checked by resolveAnim */

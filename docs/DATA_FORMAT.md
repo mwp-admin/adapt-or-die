@@ -227,3 +227,12 @@ adapt.grant(ch, id) / adapt.revoke(ch, id) / adapt.list()
 1. Tap fires on press; hold interrupts the press's own action. Charged Slam = primary held in the air.
 2. Tag data and effects live on the **state**, not the skill (one skill can have two `velocity` phases).
 3. Adaptations only touch what their owner owns (Mitosis never splits spitter blobs).
+
+## GLB bodies (`character.model.glb`)
+
+```json
+"model": { "shape": "spiky", "color": "#b65cff", "radius": 0.6, "glb": { "file": "models/spitter.glb", "scale": 1, "yaw": 0, "offset": [0, 0, 0] }, "parts": [ ... ] }
+```
+- `file` is under `public/` (served at the site base). Meshopt + webp GLBs from pix's pipeline load as-is. All GLBs load before the first spawn; a file that fails to load is logged and the character keeps its procedural `body` + `parts` (so keep those as the fallback).
+- Fit: the longest side of the GLB spans the body diameter (2 x `radius`), centred on the body. Then `scale` (multiplier), `yaw` (degrees, GLB should face +Z), `offset` (in radii: right, up, forward). Optional `opacity` (< 1 = translucent membrane) and `roughness`. Metalness is forced to 0.
+- A GLB body has no procedural parts. Squash, lean, hurt, hit-flash (emissive + bodyTint on the textured material), death inflate, kill splat/gibs (use `model.color`) and CellLook adaptation parts work on it unchanged. Each actor gets its own materials; geometry is shared.

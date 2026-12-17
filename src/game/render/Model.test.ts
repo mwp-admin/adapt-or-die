@@ -1,9 +1,9 @@
 // Models from data: every character builds, parts are named for the anim layer, germs differ by seed.
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
-import { MODEL_PARTS } from '../../core/content/schema';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { MODEL_PARTS, type ModelDef } from '../../core/content/schema';
 import { CONTENT } from '../testkit';
-import { buildModel, PARTS } from './Model';
+import { buildBody, buildModel, clearGlbs, disposeBody, FALLBACK_MODEL, PARTS, primaryMaterial, registerGlb } from './Model';
 
 const build = (id: string, seed = 1) => {
   const def = CONTENT.characters.get(id)!;
@@ -90,5 +90,90 @@ describe('models', () => {
     const sphere = new THREE.SphereGeometry(0.6, 28, 20);
     expect(brute.getAttribute('position').count).not.toBe(sphere.getAttribute('position').count); // merged lobes, not a ball
     expect(build('shelled').into.children.some((c) => c instanceof THREE.Group && !c.name)).toBe(true); // the shell
+  });
+});
+
+describe('GLB bodies', () => {
+  const FILE = 'models/test.glb';
+  const glbModel = (glb: Partial<NonNullable<ModelDef['glb']>> = {}): ModelDef => ({
+    ...FALLBACK_MODEL,
+    color: '#b65cff',
+    radius: 0.6,
+    glb: { file: FILE, scale: 1, yaw: 0, offset: [0, 0, 0], ...glb },
+  });
+  /** a 1 x 1 x 2 box that is not centred, as a loaded scene would be */
+  const source = () => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 2).translate(3, 3, 3), new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 1, roughness: 0.1 }));
+    const scene = new THREE.Group();
+    scene.add(mesh);
+    return scene;
+  };
+  const sizeOf = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
+  beforeEach(() => registerGlb(FILE, source()));
+  afterEach(() => clearGlbs());
+
+  it('uses the GLB when it has loaded, fitted so the longest side spans the body diameter and centred on the body', () => {
+    const into = new THREE.Group();
+    const body = buildBody(glbModel(), 0.6, 1, into);
+    expect(into.children[0]).toBe(body);
+    expect(body.position.y).toBeCloseTo(0.6);
+    into.updateMatrixWorld(true);
+    expect(sizeOf(body).z).toBeCloseTo(1.2);
+    const c = new THREE.Box3().setFromObject(body).getCenter(new THREE.Vector3());
+    expect([c.x, c.y, c.z].map((v) => +v.toFixed(3))).toEqual([0, 0.6, 0]);
+  });
+
+  it('scale, yaw and offset come from the data', () => {
+    const into = new THREE.Group();
+    const body = buildBody(glbModel({ scale: 0.5, yaw: 90, offset: [0, 0.5, 0] }), 0.6, 1, into);
+    into.updateMatrixWorld(true);
+    const size = sizeOf(body);
+    expect(size.x).toBeCloseTo(0.6); // the long axis turned from z to x, at half size
+    expect(size.z).toBeCloseTo(0.3);
+    expect(new THREE.Box3().setFromObject(body).getCenter(new THREE.Vector3()).y).toBeCloseTo(0.6 + 0.3);
+  });
+
+  it('gives each body its own materials (flashes must not leak) but shares the geometry, and disposeBody leaves it alone', () => {
+    const a = buildBody(glbModel(), 0.6, 1, new THREE.Group());
+    const b = buildBody(glbModel(), 0.6, 2, new THREE.Group());
+    const [ma, mb] = [primaryMaterial(a), primaryMaterial(b)];
+    expect(ma).not.toBe(mb);
+    ma.color.set('#ff0000');
+    expect(mb.color.getHexString()).toBe('ffffff');
+    const geo = (o: THREE.Object3D) => (o.getObjectByProperty('isMesh', true) as THREE.Mesh).geometry;
+    expect(geo(a)).toBe(geo(b));
+    let disposed = 0;
+    geo(a).addEventListener('dispose', () => disposed++);
+    ma.addEventListener('dispose', () => disposed += 10);
+    disposeBody(a);
+    expect(disposed).toBe(10);
+  });
+
+  it('makes the metal matte, and can make the body translucent', () => {
+    const solidBody = primaryMaterial(buildBody(glbModel(), 0.6, 1, new THREE.Group()));
+    expect(solidBody.metalness).toBe(0);
+    expect(solidBody.roughness).toBeGreaterThanOrEqual(0.55);
+    expect(solidBody.transparent).toBe(false);
+    const glass = primaryMaterial(buildBody(glbModel({ opacity: 0.6, roughness: 0.2 }), 0.6, 1, new THREE.Group()));
+    expect(glass.transparent).toBe(true);
+    expect(glass.opacity).toBe(0.6);
+    expect(glass.roughness).toBe(0.2);
+  });
+
+  it('falls back to the procedural body and parts when the file is not loaded', () => {
+    clearGlbs();
+    const into = new THREE.Group();
+    const spit = CONTENT.characters.get('spitter')!.model!;
+    const body = buildBody({ ...spit, glb: { file: FILE, scale: 1, yaw: 0, offset: [0, 0, 0] } }, spit.radius, 1, into);
+    expect(body).toBeInstanceOf(THREE.Mesh);
+    expect(into.getObjectByName('pore')).toBeDefined();
+  });
+
+  it('a GLB body has no procedural parts; Animator finds no nodes and CellLook still gets a material to tint', () => {
+    const into = new THREE.Group();
+    const spit = CONTENT.characters.get('spitter')!.model!;
+    buildBody({ ...spit, glb: { file: FILE, scale: 1, yaw: 0, offset: [0, 0, 0] } }, spit.radius, 1, into);
+    expect(into.getObjectByName('pore')).toBeUndefined();
+    expect(primaryMaterial(into)).toBeInstanceOf(THREE.MeshStandardMaterial);
   });
 });

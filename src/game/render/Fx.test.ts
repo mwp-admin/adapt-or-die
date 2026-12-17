@@ -300,3 +300,41 @@ describe('Fx afterimage (dash ghosts)', () => {
     expect(scene.children.length).toBe(0);
   });
 });
+
+describe('Fx on a GLB body', () => {
+  beforeEach(() => {
+    const g2d = new Proxy({}, { get: () => () => {}, set: () => true });
+    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => g2d }) });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  // a textured body: white material, so the data colour (view.userData.color) is what splats and gibs use
+  function glbBody() {
+    const { view, ch } = body();
+    view.userData.color = '#b65cff';
+    return { view, ch, mat: (view.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial };
+  }
+  it('the hit flash tints and restores the textured material', () => {
+    const fx = new Fx(new THREE.Scene());
+    const { view, ch, mat } = glbBody();
+    fx.bind(ch, view);
+    fx.hit(ch, { amount: 10, dir: { x: 1, z: 0 }, onPlayer: true, quiet: false });
+    fx.update(0.02);
+    expect(mat.emissiveIntensity).toBeGreaterThan(0.3);
+    expect(mat.color.g).toBeLessThan(0.9); // pulled toward the flash colour from white
+    fx.update(0.5);
+    expect(mat.emissiveIntensity).toBe(0);
+    expect(mat.color.getHexString()).toBe('ffffff');
+  });
+  it('gibs take the data colour, not the white of the texture', () => {
+    const scene = new THREE.Scene();
+    const fx = new Fx(scene);
+    const { view, ch } = glbBody();
+    scene.add(view);
+    fx.bind(ch, view);
+    const before = new Set(scene.children);
+    fx.play('gibs', ch, {});
+    const chunks = scene.children.filter((o) => !before.has(o) && o instanceof THREE.Mesh && (o.material as THREE.MeshStandardMaterial).flatShading);
+    expect(chunks.length).toBeGreaterThan(3);
+    for (const c of chunks) expect(((c as THREE.Mesh).material as THREE.MeshStandardMaterial).color.getHexString()).toBe('b65cff');
+  });
+});

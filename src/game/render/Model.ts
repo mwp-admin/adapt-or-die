@@ -5,7 +5,7 @@
 // rotation, the mesh hanging below it, so an anim layer can set rotation.x/y/z by name and it pivots where the part is attached.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { ModelDef } from '../../core/content/schema';
+import type { GlbDef, ModelDef } from '../../core/content/schema';
 import { buildShell } from './Shell';
 
 type Part = ModelDef['parts'][number];
@@ -354,5 +354,85 @@ export function buildModel(model: ModelDef, r: number, seed: number, into: THREE
     },
   };
   for (const p of model.parts) PARTS[p.part](p, ctx);
+  return body;
+}
+
+// --- authored GLB bodies --------------------------------------------------------------------------------------
+
+interface GlbSource {
+  scene: THREE.Object3D;
+  size: THREE.Vector3;
+  center: THREE.Vector3;
+}
+const glbs = new Map<string, GlbSource>();
+
+/** Makes `file` (the `glb.file` of some character) available to `buildBody`. GlbLoader.ts fills this from the network. */
+export function registerGlb(file: string, scene: THREE.Object3D): void {
+  const box = new THREE.Box3().setFromObject(scene);
+  glbs.set(file, { scene, size: box.getSize(new THREE.Vector3()), center: box.getCenter(new THREE.Vector3()) });
+}
+export const hasGlb = (file: string): boolean => glbs.has(file);
+export const clearGlbs = (): void => glbs.clear();
+
+/** One actor's copy of a loaded GLB: own materials (flashes and dimming change them), shared geometry (`userData.shared`: never dispose it). */
+function instantiate(glb: GlbDef, src: GlbSource, r: number): THREE.Group {
+  const body = new THREE.Group();
+  body.name = 'body';
+  body.position.y = r;
+  const fit = new THREE.Group();
+  const k = ((2 * r) / Math.max(src.size.x, src.size.y, src.size.z, 1e-6)) * glb.scale;
+  fit.scale.setScalar(k);
+  fit.rotation.y = THREE.MathUtils.degToRad(glb.yaw);
+  fit.position.set(...glb.offset).multiplyScalar(r);
+  const inner = src.scene.clone(true);
+  inner.position.sub(src.center);
+  inner.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    o.geometry.userData.shared = true;
+    const from = o.material as THREE.Material;
+    // glTF can ask for a Physical/Basic material; Fx and CellLook flash and tint Standard ones
+    const m = from instanceof THREE.MeshStandardMaterial ? from.clone() : new THREE.MeshStandardMaterial({ color: (from as THREE.MeshBasicMaterial).color, map: (from as THREE.MeshBasicMaterial).map });
+    // an unlit-looking sheet reads wrong under our lights: no metal (nothing to reflect), matte-ish
+    m.metalness = 0;
+    m.roughness = glb.roughness ?? Math.max(m.roughness, 0.55);
+    if (glb.opacity !== undefined && glb.opacity < 1) {
+      m.transparent = true;
+      m.opacity = glb.opacity;
+      m.depthWrite = false;
+    }
+    o.material = m;
+  });
+  fit.add(inner);
+  body.add(fit);
+  return body;
+}
+
+/** The first Standard material under `body`: what Fx flashes, the pulse glows and CellLook tints. */
+export function primaryMaterial(body: THREE.Object3D): THREE.MeshStandardMaterial {
+  let found: THREE.MeshStandardMaterial | null = null;
+  body.traverse((o) => {
+    if (!found && o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) found = o.material;
+  });
+  return found ?? new THREE.MeshStandardMaterial();
+}
+
+/** Frees what `root` owns: its materials and any geometry that isn't a GLB's shared one. */
+export function disposeBody(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    if (!o.geometry.userData.shared) o.geometry.dispose();
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) (m as THREE.Material).dispose();
+  });
+}
+
+/**
+ * The body for a character: its GLB if `model.glb` names one that has loaded, else the procedural body and parts.
+ * The result is `into`'s first child; the colour the splats and gibs use comes from `model.color`, not the mesh.
+ */
+export function buildBody(model: ModelDef, r: number, seed: number, into: THREE.Object3D): THREE.Object3D {
+  const src = model.glb && glbs.get(model.glb.file);
+  if (!model.glb || !src) return buildModel(model, r, seed, into);
+  const body = instantiate(model.glb, src, r);
+  into.add(body);
   return body;
 }

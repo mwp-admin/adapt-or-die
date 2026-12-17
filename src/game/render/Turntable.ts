@@ -2,7 +2,7 @@
 // The body is a copy of the player's model, with the same CellLook parts on it.
 import * as THREE from 'three';
 import type { DeathCardTuning, ModelDef } from '../../core/content/schema';
-import { buildModel } from './Model';
+import { buildBody, disposeBody, primaryMaterial } from './Model';
 import { CellLook, type ResolvedLook } from './CellLook';
 
 export class Turntable {
@@ -12,8 +12,7 @@ export class Turntable {
   private camera: THREE.PerspectiveCamera;
   private spinner = new THREE.Group();
   private look: CellLook;
-  private geos: THREE.BufferGeometry[] = [];
-  private mats: THREE.Material[] = [];
+  private body: THREE.Object3D;
   private angle = 0;
 
   constructor(
@@ -31,12 +30,11 @@ export class Turntable {
     this.scene.add(sun);
 
     const inner = new THREE.Group();
-    const cell = buildModel(model, radius, 1, inner);
-    this.geos.push(cell.geometry);
-    this.mats.push(cell.material as THREE.Material);
+    this.body = inner;
+    const cell = buildBody(model, radius, 1, inner);
     this.spinner.add(inner);
     this.scene.add(this.spinner);
-    this.look = new CellLook(inner, radius, cell.material as THREE.MeshStandardMaterial);
+    this.look = new CellLook(inner, radius, primaryMaterial(cell));
     this.resize(c.size);
   }
 
@@ -65,8 +63,7 @@ export class Turntable {
 
   dispose(): void {
     this.look.dispose();
-    this.geos.forEach((g) => g.dispose());
-    this.mats.forEach((m) => m.dispose());
+    disposeBody(this.body);
     this.renderer.dispose();
   }
 }
