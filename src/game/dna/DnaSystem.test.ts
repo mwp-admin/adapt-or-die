@@ -122,7 +122,7 @@ describe('DnaSystem offer', () => {
 
   it('can offer fewer than `choices` when little is left', () => {
     const d = new DnaSystem(() => tuning, seeded(2));
-    const owned = all.slice(1).map((a) => ({ id: a.id, rank: a.maxRank }));
+    const owned = all.filter((a) => a.offered !== false).slice(1).map((a) => ({ id: a.id, rank: a.maxRank }));
     expect(d.offer(all, owned)).toHaveLength(1);
   });
 

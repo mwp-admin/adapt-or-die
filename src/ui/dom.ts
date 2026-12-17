@@ -103,7 +103,7 @@ export function createDeathScreen() {
 }
 
 export const START_CONTROLS =
-  'WASD move · Space jump · Shift dash · mouse aim\nLMB attack (hold to keep swinging) · LMB in air: slam\nTab systems · Esc / P pause · R restart · gamepad OK';
+  'WASD move · Space dash · mouse aim\nLMB attack (hold to keep swinging)\nTab systems · Esc / P pause · R restart · gamepad OK';
 
 /** Full-screen title card. `start` fires once, on click, any key or (via `pollPad`) gamepad A. */
 export function createStartOverlay(touch: boolean) {

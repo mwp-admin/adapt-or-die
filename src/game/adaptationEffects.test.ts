@@ -168,24 +168,26 @@ describe('infection (proc)', () => {
 });
 
 describe('shockwave_rings (proc)', () => {
-  const landed = (rank: number, germs: [number, number][]) => {
-    const a = arena(germs, rank ? [['shockwave_rings', rank]] : [], new Vector3(0, 3, 0));
+  const dashed = (rank: number, germs: [number, number][]) => {
+    const a = arena(germs, rank ? [['shockwave_rings', rank]] : []);
+    a.run(0.1);
+    a.p.input.tap('dash');
     a.run(2);
     return a;
   };
-  it('landing sends a ring that hits germs in its radius and spares the far ones', () => {
-    const a = landed(1, [[3, 0], [12, 0]]);
+  it('a dash sends a ring that hits germs in its radius and spares the far ones', () => {
+    const a = dashed(1, [[3, 0], [12, 0]]);
     expect(a.hp(a.targets[0]!)).toBe(30 - 8);
     expect(a.hp(a.targets[1]!)).toBe(30);
   });
 
-  it('nothing happens on landing without it', () => {
-    const a = landed(0, [[3, 0]]);
+  it('nothing happens on a dash without it', () => {
+    const a = dashed(0, [[3, 0]]);
     expect(a.hp(a.targets[0]!)).toBe(30);
   });
 
   it('rank 3 sends three rings, so a germ in range is hit three times', () => {
-    const a = landed(3, [[3, 0]]);
+    const a = dashed(3, [[3, 0]]);
     expect(a.hp(a.targets[0]!)).toBeLessThan(30 - 8 * 2);
   });
 });

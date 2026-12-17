@@ -258,15 +258,15 @@ describe('Lunge (rewrite) and Charged Slam (bind + mod)', () => {
 });
 
 describe('Procs: events, filters, depth', () => {
-  it('Shockwave Rings: land event with cooldown and per-rank count', () => {
+  it('Shockwave Rings: dash event with cooldown and per-rank count', () => {
     const { make, spawned } = setup({ adaptations: ['shockwave_rings', 'shockwave_rings'] });
     const p = make('player');
-    p.ch.events.emit('landed', { fallHeight: 2 });
+    p.ch.events.emit('cast', { skill: 'dash', tags: ['dash'] });
     expect(spawned.filter((s) => s.type === 'ring').map((s) => s.count)).toEqual([2]);
-    p.ch.events.emit('landed', { fallHeight: 2 });
+    p.ch.events.emit('cast', { skill: 'dash', tags: ['dash'] });
     expect(spawned.filter((s) => s.type === 'ring')).toHaveLength(1); // cooldown 0.5
     p.tick(0.6);
-    p.ch.events.emit('landed', { fallHeight: 2 });
+    p.ch.events.emit('cast', { skill: 'dash', tags: ['dash'] });
     expect(spawned.filter((s) => s.type === 'ring')).toHaveLength(2);
   });
 

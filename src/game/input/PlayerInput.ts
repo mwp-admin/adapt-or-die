@@ -6,14 +6,15 @@ import { type Button, InputComponent } from './Input';
 const STICK_DEADZONE = 0.2;
 
 const KEY_BUTTONS: Record<string, Button> = {
-  Space: 'jump',
+  // No jump for now (Kreso playtest): Space dashes, Shift too.
+  Space: 'dash',
   ShiftLeft: 'dash',
   ShiftRight: 'dash',
   KeyE: 'special',
 };
 const MOUSE_BUTTONS: Record<number, Button> = { 0: 'primary', 2: 'secondary' };
 // Standard gamepad mapping: A, B, Y, LT, RT.
-const PAD_BUTTONS: Record<number, Button> = { 0: 'jump', 1: 'dash', 3: 'special', 6: 'secondary', 7: 'primary' };
+const PAD_BUTTONS: Record<number, Button> = { 0: 'dash', 1: 'dash', 3: 'special', 6: 'secondary', 7: 'primary' };
 
 export interface PlayerInputSources {
   /** Element for mouse events (the canvas); keys are read from window. */

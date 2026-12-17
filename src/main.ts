@@ -517,7 +517,7 @@ function frame(now: number) {
   const v = player.rb.velocity;
   const action = player.ac.current as SkillAction | null;
   hud.textContent =
-    `WASD move · Space jump · Shift dash · mouse aim (gamepad works too)\n` +
+    `WASD move · Space dash · mouse aim (gamepad works too)\n` +
     `speed ${Math.hypot(v.x, v.z).toFixed(1)}  vy ${v.y.toFixed(1)}  ${action ? `${action.id}:${action.state?.name ?? ''}` : ''}\n` +
     `tags ${player.ch.tags.list().join(' ')}\n` +
     `wave ${director.wave}  germs ${germCount()}${director.pending.length ? `  (+${director.pending.length} incoming)` : ''}`;
