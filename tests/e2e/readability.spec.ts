@@ -6,6 +6,7 @@ test('low HP: red vignette + heartbeat, cleared on restart; the cell dims while 
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
   await page.goto('./?autostart');
+  await page.waitForFunction(() => window.__game !== undefined); // models load before the game starts, so input listeners come later than `load`
   await page.mouse.click(200, 200); // unlock audio
   const vignette = page.locator('[data-role=lowhp-vignette]');
   await expect.poll(() => vignette.evaluate((e) => Number(getComputedStyle(e).opacity))).toBe(0);

@@ -21,6 +21,7 @@ test('title card pauses the sim until the first click; ?autostart skips it', asy
 
 test('any key starts the run', async ({ page }) => {
   await page.goto('./');
+  await page.waitForFunction(() => window.__game !== undefined); // models load before the game starts, so input listeners come later than `load`
   await page.keyboard.press('KeyW');
   await expect(page.getByText('ADAPT OR DIE')).toBeHidden();
 });
