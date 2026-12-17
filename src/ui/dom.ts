@@ -25,6 +25,16 @@ export function createMeter() {
   const ticks = el('div', 'position:absolute;inset:0', track);
   let tickCount = -1;
   return {
+    /** the bar swells and glows for a moment: DNA just landed */
+    flash(l: { color: string; meterTime: number; meterScale: number }): void {
+      track.animate(
+        [
+          { transform: `scale(${l.meterScale})`, boxShadow: `0 0 16px 4px ${l.color}`, filter: 'brightness(1.6)' },
+          { transform: 'scale(1)', boxShadow: '0 0 0 0 transparent', filter: 'brightness(1)' },
+        ],
+        { duration: l.meterTime * 1000, easing: 'ease-out' },
+      );
+    },
     set(dna: number, threshold: number, picks: number, level: number): void {
       bar.style.width = `${Math.min(100, (dna / threshold) * 100)}%`;
       label.textContent = `DNA ${dna}/${threshold}`;

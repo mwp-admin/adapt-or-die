@@ -589,6 +589,8 @@ const loop = new FixedLoop(configJson.fixedHz, (dt) => {
   const got = dna.step(dt, { x: at.x, y: at.y + 0.5, z: at.z });
   if (got > 0) {
     sfx.event('pickup');
+    trails.land({ x: at.x, y: at.y + 0.5, z: at.z });
+    meter.flash(store.content.tuning.trails.land);
     player.ch.events.emit('eat', { tags: ['dna'], amount: got, pos: { x: at.x, y: at.y, z: at.z } });
   }
   if (dna.pending > pendingBefore) sfx.event('meterFull');
@@ -749,6 +751,7 @@ function frame(now: number) {
   trails.update(frameDt);
   syncTells();
   syncDrops(now / 1000);
+  trails.track('dna', dna.drops, frameDt, iso.camera);
   env.update(frameDt, lerped);
   if ((frameNo++ & 15) === 0) for (const a of actors) env.markShadows(a.view);
   env.render();

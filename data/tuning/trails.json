@@ -1,6 +1,6 @@
 {
   "id": "trails",
   "projectile": { "life": 0.25, "width": 1.8, "opacity": 0.9, "fallbackColor": "#ffffff" },
-  "dna": { "life": 0.3, "width": 0.14, "opacity": 0.8, "color": "#6fffd8" },
+  "dna": { "life": 0.3, "width": 0.22, "opacity": 0.9, "color": "#6fffd8" },
   "land": { "color": "#9fffe8", "radius": 1.1, "time": 0.28, "opacity": 0.85, "meterTime": 0.32, "meterScale": 1.12 }
 }
