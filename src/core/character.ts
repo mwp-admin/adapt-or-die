@@ -14,6 +14,7 @@ export interface CharacterEvents {
   /** a proc rule passed its filters and rolled its chance */
   procRoll: { adaptation: string; on: string; chance: number; ok: boolean; depth: number };
   finisher: { skill: string; tags: readonly string[] };
+  chargeFull: { skill: string; tags: readonly string[] };
   stateStart: { action: string; state: string; index: number };
 }
 

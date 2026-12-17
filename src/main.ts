@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BUILD, buildLabel } from './build';
-import { type CharacterDef, ContentStore, formatError, registry, type SkillAction } from './core';
+import { type CharacterDef, ContentStore, formatError, missingBehaviours, registry, type SkillAction } from './core';
 import { dataFiles } from './core/content/dataFiles';
 import { installDebugPanel } from './debug';
 import { CameraShake } from './game/camera/CameraShake';
@@ -21,6 +21,7 @@ import { PlayerInput } from './game/input/PlayerInput';
 import { Fx } from './game/render/Fx';
 import { buildWorld } from './game/room';
 import { type Body, spawnCharacter } from './game/spawn';
+import { registerCharge } from './game/tags/charge';
 import { registerMovementTags } from './game/tags/movement';
 import { createDeathScreen, createHpBar, createMeter, createOffer, createSystemsHud } from './ui/dom';
 import { SystemsFeed } from './ui/systemsFeed';
@@ -76,10 +77,15 @@ const combat = new CombatWorld({
 });
 registerMovementTags(registry, combat);
 registerCombatEffects(registry, combat);
+registerCharge(registry);
 
 // Every effect type is registered now: data that names an unknown one fails here, at boot, not mid-fight.
 const unknownEffects = store.requireEffectTypes(registry.effects.keys());
 if (unknownEffects.length) throw new Error(`data/ uses unregistered effect types:\n${unknownEffects.map(formatError).join('\n')}`);
+
+// A tag with data and no behaviour would silently do nothing (that is how Lunge and Charged Slam went dead).
+const deadTags = missingBehaviours(content, registry.tags.keys());
+if (deadTags.length) throw new Error(`data/ uses tags with no behaviour:\n${deadTags.join('\n')}`);
 
 // --- Room (grey box) ----------------------------------------------------
 const [fw, fd] = room.floor.size;

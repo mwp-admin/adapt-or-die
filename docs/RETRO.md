@@ -15,18 +15,18 @@ Source for each row: `data/adaptations/*.json` plus the code that runs it.
 | Shockwave Rings | proc | JSON only | `ring` effect + `Transients` ring sim |
 | Infection | proc | JSON only | `status` effect + `StatusComponent` (DoT); the `kill` event with a `target` tag filter |
 | Cytokine Storm | mod + proc | JSON only | `damageSelf` effect; `proc` event for proc-on-proc (needed a `!drawback` tag match so it can't loop) |
-| Pseudopod Lunge | rewrite | JSON only | **`lunge` tag behaviour is not registered in the game.** See "Gaps" |
-| Charged Slam | rewrite | JSON only | **`charge` tag behaviour is not registered in the game.** See "Gaps" |
+| Pseudopod Lunge | rewrite | JSON only | needed the `lunge` tag behaviour (`src/game/tags/lunge.ts`), which was missing at first. See "Gaps" |
+| Charged Slam | rewrite | JSON only | needed the `charge` tag behaviour (`src/game/tags/charge.ts`), which was missing at first. See "Gaps" |
 
-The count: **0 of 8** needed per-adaptation special cases in the runtime. **6 of 8** work end to end, and all use building blocks shared with the base kit: effects `projectile`, `ring`, `status`, `damageSelf`, and the `Transients` sim. The effects were written because the adaptations needed them, so "JSON only" means "no code once the effect type exists". A brand-new effect type is still code.
+The count: **0 of 8** needed per-adaptation special cases in the runtime. **all 8** work end to end now (6 did until the two tag behaviours were registered), and all use building blocks shared with the base kit: effects `projectile`, `ring`, `status`, `damageSelf`, and the `Transients` sim. The effects were written because the adaptations needed them, so "JSON only" means "no code once the effect type exists". A brand-new effect type is still code.
 
 Covered by tests: `src/core/adapt/adaptations.test.ts` (runtime), `src/game/adaptations.test.ts` (grant/revoke/ranks of the real JSON), `tests/e2e/adapt-play.spec.ts` (grants all 8 through the panel and exercises inputs).
 
 ## Gaps found while writing this (not hidden)
 
-- `registerTag` in the game only has `steer`, `gravity`, `face` and `velocity` (`src/game/tags/movement.ts`). `charge` (fills `vars.charge`) is registered only in a core test, and `lunge` is registered nowhere.
-  - **Charged Slam:** the hold and the fall work (`velocity`), but `charge` never fills, so every slam uses `charge = 0` (radius 3, damage 20).
-  - **Lunge:** granting it adds the tag to the swing states, but nothing reads it, so there is no lunge movement.
+- **Fixed:** `charge` and `lunge` are registered now (`src/game/tags/`); charge tests are in `charge.test.ts`. Before, the game only registered `steer`, `gravity`, `face`, `velocity`, and an unknown tag was a silent no-op, so Lunge did nothing and Charged Slam never charged.
+  - **Guard:** `missingBehaviours()` runs at boot in `main.ts`; a tag that carries data but has no behaviour now throws instead of doing nothing.
+  - **Lunge:** ivy registered it (0947669, `src/game/tags/lunge.ts`, tests in `lunge.test.ts`) while this was being written.
 - Why the tests didn't catch it: the data validates, and a tag with no registered behaviour is a silent no-op by design (the skill loader only validates tag data when a schema is registered). The e2e only checks that inputs don't throw. Candidate fixes: fail at boot on a tag name with no behaviour (we already do this for effect types, 35af01d), and a test per adaptation that asserts its observable result.
 
 ## JSON to live: does hot reload work?

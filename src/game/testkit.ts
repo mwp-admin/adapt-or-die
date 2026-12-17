@@ -8,6 +8,7 @@ import { registerCombatEffects } from './effects';
 import { AIInput } from './input/AIInput';
 import { PhysicsWorld } from './physics/World';
 import { spawnCharacter } from './spawn';
+import { registerCharge } from './tags/charge';
 import { registerMovementTags } from './tags/movement';
 
 export const CONTENT = loadContent(readDataDir('data')).content!;
@@ -28,6 +29,7 @@ export function makeRegistry(combat = makeCombat().combat): { registry: Registry
   const registry = new Registry();
   registerMovementTags(registry, combat);
   registerCombatEffects(registry, combat);
+  registerCharge(registry);
   return { registry };
 }
 

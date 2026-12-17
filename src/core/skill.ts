@@ -44,6 +44,7 @@ export class SkillAction implements Action {
   private stateDuration = 0;
   private exitNow = false;
   private ended = false;
+  private cancelled = false;
 
   constructor(
     readonly def: SkillDef,
@@ -83,6 +84,11 @@ export class SkillAction implements Action {
     this.enterState(0);
   }
 
+  /** Drops the rest of the skill (a tag calls it from `end` or `update`). The current state still ends normally. */
+  cancel(): void {
+    if (!this.ended) this.cancelled = true;
+  }
+
   /** exitOn signal: 'release' | 'landed' | 'hitWall' | 'hitTarget'. */
   signal(kind: string): void {
     if (kind === 'release') this.released = true;
@@ -109,6 +115,7 @@ export class SkillAction implements Action {
   }
 
   private enterState(index: number): void {
+    if (this.cancelled) index = this.def.states.length;
     this.stateIndex = index;
     this.stateTime = 0;
     this.exitNow = false;
