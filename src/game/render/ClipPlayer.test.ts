@@ -72,8 +72,8 @@ describe('ClipPlayer', () => {
     p.update(0, casting('swing_1'));
     const t = skillTime(swing)!;
     const action = p.mixer.clipAction(clips[1]!);
-    const start = tuning().states.swing_1!.start;
-    expect(action.timeScale).toBeCloseTo((1 - start) / t, 5);
+    const { start, speed } = tuning().states.swing_1!;
+    expect(action.timeScale).toBeCloseTo(speed * (1 - start) / t, 5);
     // it starts at the clip's own strike, not at its wind-up
     expect(action.time).toBeCloseTo(start, 5);
     // after the skill's time the clip has just ended: its last frame, not looped back to 0
