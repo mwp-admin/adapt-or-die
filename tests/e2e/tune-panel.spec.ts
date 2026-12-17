@@ -15,14 +15,22 @@ test('F1 opens the tuning panel; move speed applies live; Copy JSON holds only t
   await expect(panel).toBeVisible();
   await expect(panel).toContainText('dash speed');
 
+  // Top speed while a key is held, read from the cell's velocity. It waits for the speed to stop rising instead of timing a
+  // fixed window, so a slow machine (fewer sim steps per second) doesn't change the answer.
   const run = async (key: string) => {
-    const a = await page.evaluate(() => ({ ...window.__game!.player }));
+    const speed = () => page.evaluate(() => { const v = window.__game!.actors[0]!.rb.velocity; return Math.hypot(v.x, v.z); });
     await page.keyboard.down(key);
-    await page.waitForTimeout(400);
+    let top = 0;
+    let steady = 0;
+    for (let i = 0; i < 40 && steady < 3; i++) {
+      await page.waitForTimeout(100);
+      const s = await speed();
+      steady = s > 1 && s <= top * 1.02 ? steady + 1 : 0;
+      top = Math.max(top, s);
+    }
     await page.keyboard.up(key);
-    const b = await page.evaluate(() => ({ ...window.__game!.player }));
-    await page.waitForTimeout(300);
-    return Math.hypot(b.x - a.x, b.z - a.z);
+    await page.waitForTimeout(500);
+    return top;
   };
   // opposite directions: the second run must not be clamped by the arena wall
   const slow = await run('KeyD');
