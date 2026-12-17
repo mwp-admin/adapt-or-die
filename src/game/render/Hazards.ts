@@ -41,8 +41,8 @@ export function puddleTexture(size = 256, seed = 7): THREE.CanvasTexture {
   g.fillStyle = fill;
   blob(mid * 0.86, 0.05);
   g.fill();
-  g.lineWidth = size * 0.035;
-  g.strokeStyle = 'rgba(255,255,255,0.95)';
+  g.lineWidth = size * 0.04;
+  g.strokeStyle = 'rgba(120,120,120,0.95)'; // grey, so the zone's colour tints the rim darker than the fill
   blob(mid * 0.84, 0.05);
   g.stroke();
   for (let i = 0; i < 14; i++) {
@@ -157,7 +157,7 @@ export class Hazards {
     const p = l.age / l.time;
     // the fill climbs to the full circle as the shot comes down; the edge blinks faster near the end
     v.fill.scale.setScalar(Math.max(0.05, p));
-    (v.fill.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.35 * p;
+    (v.fill.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.3 * p;
     (v.edge.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.4 * Math.sin(time * (6 + p * 14)) ** 2;
   }
 

@@ -8,7 +8,7 @@
       "tags": { "velocity": { "forward": 0, "hold": true } },
       "effects": [ { "type": "lob", "time": 1.1, "arc": 3.2, "range": 14, "size": 0.45, "color": "#b6ff3a", "impactSfx": "glob_splat", "vfx": "lob_trail",
                      "onGround": [ { "type": "shockwave", "targets": "all", "tags": ["blast", "acid"], "radius": 2.2, "damage": 10, "knockback": 6, "vfx": "shockwave", "color": "#b6ff3a" },
-                                   { "type": "zone", "radius": 2.2, "duration": 4, "dps": 6, "slow": 0.55, "targets": "all", "status": "acid", "vfx": "splash", "sfx": "puddle_sizzle", "color": "#b6ff3a" },
+                                   { "type": "zone", "radius": 2.2, "duration": 4, "dps": 6, "slow": 0.55, "targets": "all", "status": "acid", "vfx": "splash", "sfx": "puddle_sizzle", "color": "#7fae1e" },
                                    { "type": "shake", "amount": 0.2 }, { "type": "sfx", "sfx": "slam", "pitch": 1.1, "volume": 0.4 } ] },
                    { "type": "sfx", "sfx": "lob" } ] },
     { "name": "recover", "duration": 0.7, "steer": 0,
