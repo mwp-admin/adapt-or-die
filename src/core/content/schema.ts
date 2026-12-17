@@ -1208,6 +1208,10 @@ export const ParticleLayer = z.strictObject({
   stretch: z.number().min(0).optional(),
   /** lies on the floor facing up (rings, splats) instead of facing the camera */
   flat: z.boolean().optional(),
+  /** alpha-blended goo (opaque body, wet highlight) instead of additive light; `alpha` is then its opacity (0..1) */
+  solid: z.boolean().optional(),
+  /** multiplies the colour (darker floor splats, brighter wet blobs); default 1 */
+  shade: z.number().min(0).max(3).optional(),
   /** where it starts: spread over a disc of this radius, and this high above the origin */
   radius: range.optional(),
   height: range.optional(),

@@ -11,8 +11,11 @@ attribute vec3 aVel;
 varying vec2 vUv;
 varying vec4 vColor;
 varying vec4 vRect;
+varying float vSolid;
+varying float vRot;
 void main() {
   vUv = position.xy + 0.5;
+  vSolid = aShape.z > 1.5 ? 1.0 : 0.0;
   vColor = aColor;
   vRect = aUv;
   float size = aShape.x;
@@ -27,10 +30,11 @@ void main() {
     rot += atan(d.y, d.x);
     q.x *= 1.0 + aShape.w * speed;
   }
+  vRot = rot;
   float c = cos(rot);
   float s = sin(rot);
   vec2 o = vec2(c * q.x - s * q.y, s * q.x + c * q.y) * size;
-  if (aShape.z > 0.5) {
+  if (mod(aShape.z, 2.0) > 0.5) {
     gl_Position = projectionMatrix * viewMatrix * vec4(aPos + vec3(o.x, 0.0, o.y), 1.0);
   } else {
     vec4 vp = viewMatrix * vec4(aPos, 1.0);
@@ -44,10 +48,25 @@ uniform sampler2D map;
 varying vec2 vUv;
 varying vec4 vColor;
 varying vec4 vRect;
+varying float vSolid;
+varying float vRot;
 void main() {
   vec4 t = texture2D(map, mix(vRect.xy, vRect.zw, vUv));
-  // additive: the sprite's alpha is its shape, the recipe's alpha its brightness over life
-  gl_FragColor = vec4(vColor.rgb * t.a * vColor.a, 1.0);
+  if (vSolid > 0.5) {
+    // wet goo: an opaque body with a specular glint fixed to the upper left of the screen, whatever the sprite's spin
+    float a = clamp(smoothstep(0.15, 0.6, t.a) * vColor.a, 0.0, 1.0);
+    vec2 q = vUv - 0.5;
+    float c = cos(vRot);
+    float s = sin(vRot);
+    q = vec2(c * q.x + s * q.y, -s * q.x + c * q.y);
+    float glint = smoothstep(0.2, 0.0, length(q - vec2(-0.1, 0.12)));
+    float body = 0.72 + 0.28 * smoothstep(0.3, 1.0, t.a);
+    // premultiplied: alpha is coverage, so the floor shows through the fade
+    gl_FragColor = vec4((vColor.rgb * body + vec3(0.9) * glint * 0.35) * a, a);
+    return;
+  }
+  // additive: the sprite's alpha is its shape, the recipe's alpha its brightness over life (alpha 0 = adds, never covers)
+  gl_FragColor = vec4(vColor.rgb * t.a * vColor.a, 0.0);
 }`;
 
 /** A soft round dot per cell, for when the atlas image can't load: effects stay visible instead of vanishing. */
@@ -105,10 +124,11 @@ export class Particles {
       depthWrite: false,
       depthTest: true,
       side: THREE.DoubleSide, // flat sprites are wound the other way round once laid on the floor
+      // premultiplied: additive sprites write alpha 0 (dst + src), solid goo writes its coverage (src + dst * (1 - a))
       blending: THREE.CustomBlending,
       blendEquation: THREE.AddEquation,
       blendSrc: THREE.OneFactor,
-      blendDst: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
       toneMapped: false,
       fog: false,
     });
