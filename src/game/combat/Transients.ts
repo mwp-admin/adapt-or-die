@@ -109,11 +109,15 @@ export interface Zone {
   targets: 'enemies' | 'all';
   /** the dps x this on the player's team */
   playerMul: number;
+  /** a sound (preset) played when it opens and again every ZONE_SFX_EVERY s: the sizzle of a puddle */
+  sfx?: string;
+  sfxIn: number;
   color?: string;
 }
 
 /** The status a zone keeps refreshed on whoever stands in it; it runs out this long after they leave. */
 export const ZONE_LINGER = 0.6;
+export const ZONE_SFX_EVERY = 2.4;
 
 const CHAIN_RANGE = 8;
 /** Homing shots only see enemies this close. */
@@ -170,6 +174,10 @@ export class Transients {
       if (z.time <= 0) {
         this.zones.splice(i, 1);
         continue;
+      }
+      if (z.sfx && (z.sfxIn -= dt) <= 0) {
+        z.sfxIn = ZONE_SFX_EVERY;
+        this.sound(z.sfx);
       }
       const owner = z.ctx.ch;
       const inside = z.targets === 'all' ? this.everyone() : this.enemiesOf(owner);

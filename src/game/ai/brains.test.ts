@@ -7,7 +7,7 @@ import { RigidbodyComponent } from '../RigidbodyComponent';
 import { CONTENT, DT, makeBody, makeCombat } from '../testkit';
 import { attachBrain } from './brains';
 
-function arena(germ: 'chaser' | 'spitter' | 'brute', germAt: Vector3) {
+function arena(germ: 'chaser' | 'spitter' | 'brute' | 'lobber', germAt: Vector3) {
   const world = new PhysicsWorld();
   const fx = makeCombat();
   const player = makeBody(world, new Vector3(0, 0, 0), undefined, fx);
@@ -63,6 +63,18 @@ describe('germ brains', () => {
     a.g.ch.events.on('actionStart', (e) => ['spit', 'spit_burst'].includes(e.id) && seen.push(e.id));
     a.run(14);
     expect(seen.slice(0, 3)).toEqual(['spit', 'spit', 'spit_burst']);
+  });
+
+  it('a lobber lobs at the player and the shot lands on it, wherever it walked to meanwhile', () => {
+    const a = arena('lobber', new Vector3(9, 0, 0));
+    let landing: { x: number; z: number } | undefined;
+    for (let i = 0; i < 400 && !landing; i++) {
+      a.run(0.05);
+      landing = a.fx.combat.transients.lobs[0]?.to;
+    }
+    expect(landing).toBeDefined();
+    const p = a.player.ch.get(RigidbodyComponent).position;
+    expect(Math.hypot(landing!.x - p.x, landing!.z - p.z)).toBeLessThan(0.6);
   });
 
   it('a dead chaser stops chasing', () => {

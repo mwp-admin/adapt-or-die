@@ -32,7 +32,7 @@ function aimedEnemy(combat: CombatWorld, ctx: EffectContext, pos: { x: number; z
 /**
  * `lob`: a shot thrown along an arc to a point on the floor, `time` s in the air, rising `arc` m above the straight line
  * (so gravity is 8 x arc / time²). It lands on the enemy nearest the aim line within `range`, else `range` x 0.75 ahead,
- * and spawns its `onGround` effects there. Hits nothing on the way: what it does is up to `onGround` (a blast, a `zone`).
+ * and spawns its `onGround` effects there (`impactSfx` plays on landing, `vfx` is the particle recipe trailing the shot). Hits nothing on the way: what it does is up to `onGround` (a blast, a `zone`).
  * A proc that gives a point (`origin.pos` on a `kill` / `hit`) throws from there.
  */
 export function registerLob(reg: Registry, combat: CombatWorld): void {
@@ -71,7 +71,7 @@ export function registerLob(reg: Registry, combat: CombatWorld): void {
 /**
  * `zone`: a puddle on the floor at the spawn point (a lob's landing, else the owner's feet) for `duration` s.
  * Whoever stands in it gets `status` (default `acid`: a tag) with `dps` damage per second and `slow` x move speed.
- * `targets: "all"` makes it work on everyone alive, the owner too; `playerDamageMul` softens it for the player's team.
+ * `sfx` sizzles while it lasts, `vfx` is the splash recipe where it opens. `targets: "all"` makes it work on everyone alive, the owner too; `playerDamageMul` softens it for the player's team.
  */
 export function registerZone(reg: Registry, combat: CombatWorld): void {
   reg.registerEffect('zone', {
@@ -93,6 +93,8 @@ export function registerZone(reg: Registry, combat: CombatWorld): void {
         slow: Math.min(1, Math.max(0.05, stat(def, ctx, 'slow', 1))),
         targets: def.targets ?? 'enemies',
         playerMul: def.playerDamageMul ?? 1,
+        sfx: def.sfx,
+        sfxIn: 0,
         color: def.color as string | undefined,
       });
     },

@@ -9,6 +9,9 @@ const GROW = 0.25;
 const FADE = 0.8;
 /** A puddle bubbles this often (s), if the particle recipe exists. */
 const BUBBLE_EVERY = 0.18;
+/** Particle recipes (data/tuning/particles.json) a zone falls back to when its effect names none. */
+const SPLASH = 'splash';
+const BUBBLES = 'puddle_tick';
 
 /** A soft irregular puddle with a brighter rim and a few bubbles, white so the zone's colour tints it. */
 export function puddleTexture(size = 256, seed = 7): THREE.CanvasTexture {
@@ -122,7 +125,7 @@ export class Hazards {
       let v = this.zones.get(z);
       if (!v) {
         this.zones.set(z, (v = this.makeZone(z)));
-        this.fx?.emit(typeof z.def.vfx === 'string' ? z.def.vfx : 'acid_splash', { x: z.x, y: z.y + 0.1, z: z.z }, { color: z.color, scale: z.radius / 2.2 });
+        this.fx?.emit(typeof z.def.vfx === 'string' ? z.def.vfx : SPLASH, { x: z.x, y: z.y + 0.1, z: z.z }, { color: z.color, scale: z.radius / 2.2 });
       }
       this.updateZone(z, v, dt, time);
     }
@@ -150,6 +153,7 @@ export class Hazards {
 
   private updateLob(l: Lob, v: LobView, time: number): void {
     v.shot.position.set(l.x, l.y, l.z);
+    if (typeof l.def.vfx === 'string') this.fx?.emit(l.def.vfx, { x: l.x, y: l.y, z: l.z }, { color: l.color });
     const p = l.age / l.time;
     // the fill climbs to the full circle as the shot comes down; the edge blinks faster near the end
     v.fill.scale.setScalar(Math.max(0.05, p));
@@ -186,7 +190,7 @@ export class Hazards {
       v.bubbleIn = BUBBLE_EVERY;
       const a = Math.random() * Math.PI * 2;
       const d = Math.sqrt(Math.random()) * z.radius * 0.8;
-      this.fx?.emit('acid_bubble', { x: z.x + Math.cos(a) * d, y: z.y + 0.08, z: z.z + Math.sin(a) * d }, { color: z.color });
+      this.fx?.emit(BUBBLES, { x: z.x + Math.cos(a) * d, y: z.y + 0.08, z: z.z + Math.sin(a) * d }, { color: z.color });
     }
   }
 

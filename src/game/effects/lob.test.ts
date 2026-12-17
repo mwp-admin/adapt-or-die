@@ -108,6 +108,18 @@ describe('zone', () => {
     expect(inside.mover.speedMul).toBe(1);
   });
 
+  it('sizzles when it opens and again every 2.4 s while it lasts', () => {
+    const { p, fire, run, fx } = arena([]);
+    fire(p, { ...PUDDLE, sfx: 'puddle_sizzle' }, { pos: { x: 9, y: 0, z: 9 } });
+    run(0.1);
+    const sizzles = () => fx.sfx.filter((s) => s.name === 'puddle_sizzle').length;
+    expect(sizzles()).toBe(1);
+    run(2.5);
+    expect(sizzles()).toBe(2);
+    run(2);
+    expect(sizzles()).toBe(2); // the zone ended at 4 s
+  });
+
   it('stops working on a germ that walks out', () => {
     const { targets, p, fire, run } = arena([[0, 1]]);
     const t = targets[0]!;
