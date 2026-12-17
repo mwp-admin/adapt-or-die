@@ -342,6 +342,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   });
   // Every hit reads, whatever dealt it: flash, squash, sparks, number (skills add hitstop/shake on top).
   body.ch.events.on('damaged', (e) => {
+    if (e.tags.includes('silent')) return;
     const quiet = e.tags.some((t) => t === 'dot' || t === 'self');
     fx.hit(body.ch, { amount: e.amount, dir: e.dir, onPlayer: def.team === 'player', quiet, mul: e.mul });
     if (!quiet) anim.hit(e.dir, body.mover.facingAngle, Math.min(1.6, 0.6 + e.amount / 25));

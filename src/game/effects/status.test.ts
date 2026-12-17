@@ -39,6 +39,18 @@ describe('status', () => {
     expect(start - hp(germ)).toBeLessThanOrEqual(12.001); // 2s of 6 dps, no more after expiry
   });
 
+  it('a silent status tags its ticks `silent` (no floating number), a plain one does not', () => {
+    const { germ, player, run } = setup();
+    const seen: string[][] = [];
+    germ.ch.events.on('damaged', (e) => seen.push(e.tags));
+    const comp = germ.ch.add(new StatusComponent());
+    comp.apply('acid', 1, 6, player.ch, 1, true);
+    comp.apply('infected', 1, 6, player.ch);
+    run(STATUS_TICK + 0.05);
+    expect(seen.find((t) => t.includes('acid'))).toContain('silent');
+    expect(seen.find((t) => t.includes('infected'))).not.toContain('silent');
+  });
+
   it('refreshes instead of stacking, keeping the stronger dps', () => {
     const { germ, fire, run, hp } = setup();
     fire({ type: 'status', status: 'infected', duration: 1, dps: 3 }, germ.ch);

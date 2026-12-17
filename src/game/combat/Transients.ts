@@ -187,7 +187,7 @@ export class Transients {
         const trb = target.find(RigidbodyComponent);
         if (!trb || Math.hypot(trb.position.x - z.x, trb.position.z - z.z) > z.radius + trb.radius * 0.5) continue;
         const comp = target.find(StatusComponent) ?? target.add(new StatusComponent());
-        comp.apply(z.status, ZONE_LINGER, z.dps * (health.team === 'player' ? z.playerMul : 1), owner, z.slow);
+        comp.apply(z.status, ZONE_LINGER, z.dps * (health.team === 'player' ? z.playerMul : 1), owner, z.slow, true);
       }
     }
   }

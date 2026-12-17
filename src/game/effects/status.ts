@@ -15,6 +15,8 @@ interface Active {
   /** puts the move speed back (only when the status slowed it) */
   unslow: () => void;
   tickIn: number;
+  /** ticks carry the `silent` tag: no floating number (puddles) */
+  silent: boolean;
 }
 
 /** Timed statuses on a character (`infected`, `burning`): a tag while active, plus optional damage over time. */
@@ -28,8 +30,9 @@ export class StatusComponent extends Component {
   /**
    * Applying again refreshes the duration and keeps the stronger dps; it never stacks a second copy.
    * `slow` (0..1) multiplies the move speed while the status lasts (acid puddles: 0.5 = half speed).
+   * `silent`: the damage ticks show no number (a puddle ticking on five germs would be a wall of 3s).
    */
-  apply(status: string, duration: number, dps: number, source: Character | null, slow = 1): void {
+  apply(status: string, duration: number, dps: number, source: Character | null, slow = 1, silent = false): void {
     const cur = this.active.get(status);
     if (cur) {
       cur.remaining = Math.max(cur.remaining, duration);
@@ -38,7 +41,7 @@ export class StatusComponent extends Component {
     }
     const mover = slow < 1 ? this.ch.find(MoverComponent) : undefined;
     const unslow = mover ? mover.slow(slow) : () => {};
-    this.active.set(status, { remaining: duration, dps, source, untag: this.ch.tags.add(status), unslow, tickIn: STATUS_TICK });
+    this.active.set(status, { remaining: duration, dps, source, untag: this.ch.tags.add(status), unslow, tickIn: STATUS_TICK, silent });
   }
 
   override update(dt: number): void {
@@ -49,7 +52,7 @@ export class StatusComponent extends Component {
       while (s.tickIn <= EPS && s.dps > 0) {
         s.tickIn += STATUS_TICK;
         const was = health?.alive;
-        health?.damage(s.dps * STATUS_TICK, { source: s.source, dir: { x: 0, z: 0 }, tags: ['status', 'dot', name] });
+        health?.damage(s.dps * STATUS_TICK, { source: s.source, dir: { x: 0, z: 0 }, tags: s.silent ? ['status', 'dot', 'silent', name] : ['status', 'dot', name] });
         if (was && health && !health.alive) this.reportKill(s.source, name);
       }
       if (s.remaining <= EPS || (health && !health.alive)) this.end(name);
