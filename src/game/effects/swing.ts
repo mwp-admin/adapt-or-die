@@ -27,14 +27,14 @@ export function landHit(ctx: EffectContext, def: EffectDef, target: Character, d
 }
 
 /** Hit every enemy once in the sector in front of the owner: damage, knockback, `hitTarget`, then `onHit`. */
-export function strike(combat: CombatWorld, ctx: EffectContext, def: EffectDef, defaults: StrikeDefaults): void {
+export function strike(combat: CombatWorld, ctx: EffectContext, def: EffectDef, defaults: StrikeDefaults, at?: { x: number; y: number; z: number }): void {
   const owner = ctx.ch;
   const rb = owner.get(RigidbodyComponent);
   const mover = owner.get(MoverComponent);
   const facing = mover.facing;
   const stat = (k: 'damage' | 'radius' | 'arc' | 'knockback') => (def[k] === undefined ? defaults[k] : num(def[k] as number, ctx.vars));
   const [damage, radius, arc, knockback] = [stat('damage'), stat('radius'), stat('arc'), stat('knockback')];
-  const origin = rb.position;
+  const origin = at ?? rb.position;
   combat.feel.vfx(def.vfx ?? defaults.vfx, origin, { radius, arc, yaw: mover.facingAngle, color: def.color });
 
   for (const target of combat.enemiesOf(owner)) {
@@ -62,6 +62,7 @@ export function registerSwing(reg: Registry, combat: CombatWorld): void {
 /** `shockwave`: the same strike, all the way around (slam impacts). Adaptations match it by its `aoe` tag. */
 export function registerShockwave(reg: Registry, combat: CombatWorld): void {
   reg.registerEffect('shockwave', {
-    spawn: (ctx, def) => strike(combat, ctx, def, { damage: 1, radius: 3, arc: 360, knockback: 0, vfx: 'shockwave' }),
+    // A proc's shockwave goes off where the proc says (on the hit germ); a skill's at the owner.
+    spawn: (ctx, def) => strike(combat, ctx, def, { damage: 1, radius: 3, arc: 360, knockback: 0, vfx: 'shockwave' }, ctx.origin?.pos),
   });
 }

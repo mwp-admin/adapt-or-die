@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BUILD, buildLabel } from './build';
-import { type CharacterDef, ContentStore, formatError, missingBehaviours, registry, type SkillAction } from './core';
+import { type AdaptationDef, type CharacterDef, ContentStore, formatError, missingBehaviours, registry, type SkillAction } from './core';
 import { dataFiles } from './core/content/dataFiles';
 import { installDebugPanel } from './debug';
 import { CameraShake } from './game/camera/CameraShake';
@@ -10,6 +10,7 @@ import { CombatWorld } from './game/combat/CombatWorld';
 import { HealthComponent } from './game/combat/HealthComponent';
 import { stepCharacter } from './game/combat/HitstopComponent';
 import { attachBrain } from './game/ai/brains';
+import { rollAdaptation } from './core/adapt/generate';
 import { registerCombatEffects } from './game/effects';
 import { DnaSystem, dropOnDeath } from './game/dna/DnaSystem';
 import { FixedLoop } from './game/FixedLoop';
@@ -120,14 +121,55 @@ const systemsHud = createSystemsHud();
 const adaptationName = (id: string) => store.content.adaptations.get(id)?.name ?? id;
 const feed = new SystemsFeed(adaptationName);
 
+// Rolled adaptations (tuning/gen.json): made fresh for each offer; the picked ones join the content
+// store so grant() and the HUD find them, and leave it on restart. Hot reload puts them back.
+const rolled = new Map<string, AdaptationDef>();
+let rolls = 0;
+store.onChange((c) => {
+  for (const [id, def] of rolled) c.adaptations.set(id, def);
+});
+function forgetRolled(): void {
+  for (const id of rolled.keys()) store.content.adaptations.delete(id);
+  rolled.clear();
+}
+
+/** Each card is a fresh roll (chance `gen.share`), else the next hand-made one or a rank-up. One risky card at most. */
+function buildOffer(): AdaptationDef[] {
+  const { dna: t, gen } = store.content.tuning;
+  const owned = player.ad.owned();
+  // Rolled ones come back only as rank-ups of what you own.
+  const fixed = dna.offer([...store.content.adaptations.values()].filter((a) => !rolled.has(a.id) || player.ad.rankOf(a.id) > 0), owned);
+  const out: AdaptationDef[] = [];
+  const sigs = new Set<string>();
+  let risky = 0;
+  while (out.length < t.offer.choices) {
+    let def: AdaptationDef | undefined;
+    if (!fixed.length || Math.random() < gen.share) {
+      const r = rollAdaptation(gen, `rolled_${++rolls}`, Math.random, { avoid: sigs, allowRisky: risky < t.offer.maxRisky });
+      sigs.add(r.sig);
+      def = r.def;
+    } else {
+      def = fixed.shift()!;
+      if (def.risk === 'risky' && risky >= t.offer.maxRisky) continue;
+    }
+    if (def.risk === 'risky') risky++;
+    out.push(def);
+  }
+  return out;
+}
+
 // Picks wait their turn: while the overlay is open the sim is paused (tuning/dna.json `offer.pause`).
 function openOfferIfDue(): void {
   while (!offer.open && dna.pending > 0) {
-    const choices = dna.offer(store.content.adaptations.values(), player.ad.owned()).map((def) => ({ def, rank: player.ad.rankOf(def.id) }));
+    const choices = buildOffer().map((def) => ({ def, rank: player.ad.rankOf(def.id) }));
     dna.consume();
     if (!choices.length) continue; // everything is maxed
     banner.hide(); // the offer owns the screen
     offer.show(choices, (def) => {
+      if (!store.content.adaptations.has(def.id)) {
+        rolled.set(def.id, def);
+        store.content.adaptations.set(def.id, def);
+      }
       player.ad.grant(def.id);
       openOfferIfDue();
     });
@@ -315,6 +357,7 @@ const resetWorld = () => {
   clearGerms();
   combat.transients.clear();
   dna.reset();
+  forgetRolled();
   feed.lines.length = 0;
   director.reset();
   player.revive();

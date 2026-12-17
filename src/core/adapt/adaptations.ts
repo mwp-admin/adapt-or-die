@@ -53,6 +53,7 @@ export class Adaptations extends Component {
   private procs: ProcRuntime[] = [];
   private procState = new Map<string, ProcState>();
   private time = 0;
+  private tickIn = 1;
   private depthGuard = 0;
   private offs: (() => void)[] = [];
 
@@ -73,6 +74,12 @@ export class Adaptations extends Component {
 
   override update(dt: number): void {
     this.time += dt;
+    // `tick` once a second, for timed procs ("every 3 s": on tick, every 3). Only when someone listens.
+    this.tickIn -= dt;
+    if (this.tickIn <= 0) {
+      this.tickIn += 1;
+      if (this.procs.some((p) => p.rule.on === 'tick')) this.ch.events.emit('tick', { tags: ['tick'] });
+    }
   }
 
   // ---- owning ----

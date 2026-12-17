@@ -152,7 +152,7 @@ export const Character = z.strictObject({
 export type CharacterDef = z.infer<typeof Character> & { stats: Record<string, number> };
 
 export const EVENTS = [
-  'cast', 'hit', 'kill', 'finisher', 'chargeFull', 'jump', 'land', 'dash', 'damaged', 'eat', 'proc', 'stateStart',
+  'cast', 'hit', 'kill', 'finisher', 'chargeFull', 'jump', 'land', 'dash', 'damaged', 'eat', 'proc', 'stateStart', 'tick',
 ] as const;
 
 const Proc = z.strictObject({
@@ -278,5 +278,53 @@ export const Camera = z.strictObject({
     .optional(),
 });
 
-export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera } as const;
+/** data/tuning/gen.json: the parts random adaptations are rolled from (src/core/adapt/generate.ts). */
+const words = z.array(z.string().min(1)).min(1);
+export const Gen = z.strictObject({
+  id: z.literal('gen'),
+  /** chance each offer card is freshly rolled (the rest: hand-made ones and rank-ups) */
+  share: z.number().min(0).max(1),
+  /** of the rolled ones: trigger -> effect (the rest are boosts) */
+  procShare: z.number().min(0).max(1),
+  riskyChance: z.number().min(0).max(1),
+  /** risky rolls are this much stronger, and get a drawback */
+  riskyPower: z.number().min(1),
+  maxRank: z.number().int().min(1),
+  /** strength per rank (index 0 = rank 1) */
+  rankPower: z.array(z.number().positive()).min(1),
+  /** every roll is scaled by a random number in this range */
+  roll: z.tuple([z.number().positive(), z.number().positive()]),
+  triggers: z.array(z.strictObject({
+    id, word: words, text: z.string(), weight: z.number().positive().default(1),
+    /** how strong a payload is on this trigger (rare triggers hit harder) */
+    power: z.number().positive(),
+    /** where `at: target` payloads land, for the text: "it" or "you" */
+    where: z.string(),
+    proc: z.strictObject({
+      on: z.enum(EVENTS), match: tagList.optional(), target: tagList.optional(), chance: z.number().min(0).max(1).optional(),
+      cooldown: z.number().min(0).optional(), every: z.number().int().positive().optional(), at: z.enum(['self', 'target', 'event']),
+    }),
+  })).min(1),
+  payloads: z.array(z.strictObject({
+    id, word: words, text: z.string(), weight: z.number().positive().default(1),
+    dir: z.enum(['aim', 'facing', 'event', 'nearestEnemy']).optional(),
+    /** stats scaled by power x roll x rank */
+    scale: z.array(z.enum(EFFECT_STATS)).default(['damage']),
+    spawn: Effect,
+  })).min(1),
+  boosts: z.array(z.strictObject({
+    id, word: words, text: z.string(), weight: z.number().positive().default(1),
+    match: tagList, stat: z.string(), op: z.enum(['add', 'mul']), value: z.number(),
+  })).min(1),
+  drawbacks: z.array(z.strictObject({
+    id, text: z.string(), weight: z.number().positive().default(1),
+    /** only on trigger -> effect rolls ("each trigger costs 1 HP") */
+    procOnly: z.boolean().default(false),
+    /** a rule; the tag "SELF" is replaced by the rolled adaptation's id */
+    rule: Rule,
+  })).min(1),
+});
+export type GenDef = z.infer<typeof Gen>;
+
+export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };

@@ -1,0 +1,166 @@
+// Rolled adaptations (tuning/gen.json): every roll is valid data, and every trigger x payload
+// pair and every boost does something in the real runtime (more germ damage than without it).
+import { Vector3 } from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { rollAdaptation } from '../core/adapt/generate';
+import type { AdaptationDef } from '../core';
+import type { GenDef } from '../core/content/schema';
+import { HealthComponent } from './combat/HealthComponent';
+import { stepCharacter } from './combat/HitstopComponent';
+import { PhysicsWorld } from './physics/World';
+import { CONTENT, DT, makeBody, makeCombat } from './testkit';
+
+afterEach(() => vi.restoreAllMocks());
+
+const GEN = CONTENT.tuning.gen;
+
+/** Deterministic 0..1 stream. */
+function seeded(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+}
+
+/** Only this trigger + payload (or boost), never risky. */
+function only(parts: Partial<Pick<GenDef, 'triggers' | 'payloads' | 'boosts'>>, procShare: number): GenDef {
+  return { ...GEN, ...parts, procShare, riskyChance: 0 };
+}
+
+let n = 0;
+function install(def: AdaptationDef): string {
+  CONTENT.adaptations.set(def.id, def);
+  return def.id;
+}
+
+/** Germ HP lost while the player does `drive`, with `grant` owned (or nothing). */
+function damageDealt(grant: string | null, drive: (a: ReturnType<typeof arena>) => void, layout = PROCS): number {
+  const a = arena(layout);
+  if (grant) a.p.ad.grant(grant);
+  const before = a.targets.reduce((s, t) => s + t.ch.get(HealthComponent).hp, 0);
+  drive(a);
+  a.run(1.5);
+  const after = a.targets.reduce((s, t) => s + Math.max(0, t.ch.get(HealthComponent).hp), 0);
+  // where they ended up too, so a knockback change shows
+  const moved = a.targets.reduce((s, t) => s + Math.hypot(t.rb.position.x, t.rb.position.z), 0);
+  if (grant) a.p.ad.revoke(grant);
+  return before - after + (layout === PROCS ? 0 : moved);
+}
+
+/** Procs: one germ in swing range with low HP (so swings kill it), the rest spread around. */
+const PROCS = { low: true, at: [[0, 1.6], [2.2, 2.2], [-2.2, 2.2], [0, 5], [3, -1]] };
+/** Boosts: tough germs, one ahead, one just outside the swing's arc, one just outside its reach, one just outside a ring. */
+const BOOSTS = { low: false, at: [[0, 1.6], [1.87, 0.33], [0, 2.75], [0, 7.3]] };
+
+function arena(layout = PROCS) {
+  const world = new PhysicsWorld();
+  const fx = makeCombat();
+  const p = makeBody(world, new Vector3(), undefined, fx);
+  const chaser = CONTENT.characters.get('chaser')!;
+  // One in swing range (low HP, so swings kill it), the rest spread around.
+  const targets = layout.at.map(([x, z]) => makeBody(world, new Vector3(x, 0, z), chaser, fx));
+  if (layout.low) targets[0]!.ch.get(HealthComponent).hp = 10;
+  else for (const t of targets) t.ch.get(HealthComponent).hp = 500; // nobody dies, so extra damage shows
+  p.input.setAim(p.v2(0, 1));
+  const run = (seconds: number) => {
+    for (let i = 0; i < Math.round(seconds / DT); i++) {
+      for (const b of [p, ...targets]) stepCharacter(b.ch, DT);
+      fx.combat.step(DT);
+    }
+  };
+  const tap = (button: 'primary' | 'dash') => {
+    p.input.press(button);
+    run(0.1);
+    p.input.release(button);
+    run(button === 'primary' ? 0.3 : 0.5); // inside the combo window
+  };
+  run(0.3); // land first, so primary is a swing and not an air slam
+  return { p, targets, run, tap };
+}
+
+const DRIVE: Record<string, (a: ReturnType<typeof arena>) => void> = {
+  hit: (a) => [1, 2, 3].forEach(() => a.tap('primary')),
+  swing: (a) => [1, 2, 3].forEach(() => a.tap('primary')),
+  finisher: (a) => [1, 2, 3].forEach(() => a.tap('primary')),
+  kill: (a) => [1, 2, 3].forEach(() => a.tap('primary')),
+  dash: (a) => a.tap('dash'),
+  hurt: (a) => a.p.ch.get(HealthComponent).damage(5, { source: null, dir: { x: 0, z: 1 }, tags: ['bite'] }),
+  pulse: (a) => a.run(3.5),
+  eat: (a) => a.p.ch.events.emit('eat', { tags: ['dna'], amount: 1 }),
+};
+
+describe('rolling', () => {
+  it('2000 rolls are all valid adaptations with a name and a description', () => {
+    const rand = seeded(7);
+    const names = new Set<string>();
+    for (let i = 0; i < 2000; i++) {
+      const { def } = rollAdaptation(GEN, `rolled_${i}`, rand);
+      expect(def.name.length).toBeGreaterThan(0);
+      expect(def.desc).not.toMatch(/\{\w+\}/); // every placeholder filled
+      expect(def.maxRank).toBe(GEN.maxRank);
+      if (def.risk === 'risky') expect(def.desc).toContain('RISKY');
+      names.add(def.name);
+    }
+    expect(names.size).toBeGreaterThan(60);
+  });
+
+  it('allowRisky: false never rolls a risky one; avoid skips sigs on the table', () => {
+    const rand = seeded(3);
+    const seen = new Set<string>();
+    for (let i = 0; i < 3; i++) {
+      const r = rollAdaptation(GEN, `rolled_${i}`, rand, { allowRisky: false, avoid: seen });
+      expect(r.def.risk).toBe('safe');
+      expect(seen.has(r.sig)).toBe(false);
+      seen.add(r.sig);
+    }
+  });
+
+  it('a risky roll is stronger than the same safe roll and carries a drawback rule', () => {
+    const g = only({ triggers: [GEN.triggers.find((t) => t.id === 'dash')!], payloads: [GEN.payloads.find((p) => p.id === 'burst')!] }, 1);
+    const safe = rollAdaptation({ ...g, roll: [1, 1] }, 'rolled_a', () => 0.99).def;
+    const risky = rollAdaptation({ ...g, roll: [1, 1], riskyChance: 1 }, 'rolled_b', () => 0.5).def;
+    const dmg = (d: AdaptationDef) => ((d.rules[0] as unknown as { proc: { spawn: { damage: number[] } } }).proc.spawn.damage)[0]!;
+    expect(risky.risk).toBe('risky');
+    expect(dmg(risky)).toBeGreaterThan(dmg(safe));
+    expect(risky.rules.length).toBe(2);
+  });
+});
+
+describe('every trigger x payload does damage in the world', () => {
+  for (const trigger of GEN.triggers) {
+    for (const payload of GEN.payloads) {
+      it(`${trigger.id} -> ${payload.id}`, () => {
+        vi.spyOn(Math, 'random').mockReturnValue(0); // every chance roll succeeds
+        const id = install(rollAdaptation(only({ triggers: [trigger], payloads: [payload] }, 1), `rolled_t${n++}`, seeded(n)).def);
+        const drive = DRIVE[trigger.id]!;
+        expect(damageDealt(id, drive)).toBeGreaterThan(damageDealt(null, drive));
+      });
+    }
+  }
+});
+
+describe('every boost changes the game', () => {
+  // Boosts need something to boost: swings for swing boosts, a dash ring / spores for proc and projectile ones.
+  const helper: Record<string, string> = {};
+  for (const boost of GEN.boosts) {
+    it(boost.id, () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      const id = install(rollAdaptation({ ...only({ boosts: [boost] }, 0), roll: [1, 1] }, `rolled_b${n++}`, seeded(n)).def);
+      const needs = boost.match.includes('swing') ? null : boost.match.includes('projectile') ? 'spores' : 'ring';
+      if (needs && !helper[needs]) {
+        const g = only({ triggers: [GEN.triggers.find((t) => t.id === 'swing')!], payloads: [GEN.payloads.find((p) => p.id === needs)!] }, 1);
+        // chance-based trigger so the chance boost has something to lift
+        helper[needs] = install(rollAdaptation({ ...g, roll: [1, 1] }, `rolled_h${n++}`, () => 0.5).def);
+      }
+      const drive = (a: ReturnType<typeof arena>) => {
+        if (needs) a.p.ad.grant(helper[needs]!);
+        a.tap('primary');
+        a.tap('primary');
+      };
+      const isChance = boost.stat === 'chance';
+      if (isChance) {
+        // the boosted chance has to win a roll the base chance loses
+        vi.spyOn(Math, 'random').mockReturnValue(0.32);
+      }
+      expect(damageDealt(id, drive, BOOSTS)).not.toBe(damageDealt(null, drive, BOOSTS));
+    });
+  }
+});
