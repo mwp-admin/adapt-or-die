@@ -1,0 +1,210 @@
+{
+ "version": 1,
+ "basePath": "sfx/",
+ "formats": [
+  "mp3"
+ ],
+ "note": "Files in public/sfx/<id>.mp3 (mono, RMS -20 dBFS, true peak <= -1 dB). volume 0..1; pitchJitter = +-fraction of playbackRate; cooldownMs = min gap per event. Music in public/music/<id>.mp3 (see music).",
+ "events": {
+  "swing": {
+   "files": [
+    "swing_1",
+    "swing_2",
+    "swing_3"
+   ],
+   "volume": 0.7,
+   "pitchJitter": 0.08,
+   "cooldownMs": 60,
+   "note": "player attack cast"
+  },
+  "hit": {
+   "files": [
+    "hit_1",
+    "hit_2",
+    "hit_3"
+   ],
+   "volume": 0.9,
+   "pitchJitter": 0.1,
+   "cooldownMs": 40,
+   "note": "player hits germ (squelch)"
+  },
+  "kill": {
+   "files": [
+    "kill_1",
+    "kill_2",
+    "kill_3",
+    "kill_4"
+   ],
+   "volume": 1.0,
+   "pitchJitter": 0.08,
+   "cooldownMs": 50,
+   "note": "germ dies (splat)"
+  },
+  "dash": {
+   "files": [
+    "dash"
+   ],
+   "volume": 0.7,
+   "pitchJitter": 0.05,
+   "note": "dash start"
+  },
+  "player_hurt": {
+   "files": [
+    "hurt"
+   ],
+   "volume": 0.9,
+   "pitchJitter": 0.05,
+   "cooldownMs": 120,
+   "note": "player damaged"
+  },
+  "player_death": {
+   "files": [
+    "death"
+   ],
+   "volume": 1.0,
+   "pitchJitter": 0,
+   "note": "player dies"
+  },
+  "dna_pickup": {
+   "files": [
+    "dna"
+   ],
+   "volume": 0.6,
+   "pitchJitter": 0.12,
+   "cooldownMs": 30,
+   "note": "eat DNA orb; raise pitch with combo in code"
+  },
+  "meter_full": {
+   "files": [
+    "meter"
+   ],
+   "volume": 0.8,
+   "pitchJitter": 0,
+   "note": "DNA meter full"
+  },
+  "card_appear": {
+   "files": [
+    "card_appear"
+   ],
+   "volume": 0.7,
+   "pitchJitter": 0.03,
+   "note": "adaptation card shown"
+  },
+  "card_pick": {
+   "files": [
+    "card_pick"
+   ],
+   "volume": 0.8,
+   "pitchJitter": 0.03,
+   "note": "card picked"
+  },
+  "adapt_safe": {
+   "files": [
+    "adapt_safe"
+   ],
+   "volume": 0.9,
+   "pitchJitter": 0,
+   "note": "safe adaptation applied (shimmer)"
+  },
+  "adapt_risky": {
+   "files": [
+    "adapt_risky"
+   ],
+   "volume": 0.9,
+   "pitchJitter": 0,
+   "note": "risky adaptation applied (dissonant)"
+  },
+  "germ_windup": {
+   "files": [
+    "windup"
+   ],
+   "volume": 0.6,
+   "pitchJitter": 0.08,
+   "cooldownMs": 100,
+   "note": "germ attack tell"
+  },
+  "germ_spit": {
+   "files": [
+    "spit"
+   ],
+   "volume": 0.7,
+   "pitchJitter": 0.08,
+   "cooldownMs": 60,
+   "note": "spitter shot"
+  },
+  "projectile_hit": {
+   "files": [
+    "proj_impact"
+   ],
+   "volume": 0.7,
+   "pitchJitter": 0.08,
+   "cooldownMs": 60,
+   "note": "projectile impact"
+  },
+  "bloater_pop": {
+   "files": [
+    "bloater"
+   ],
+   "volume": 1.0,
+   "pitchJitter": 0.05,
+   "note": "bloater bursts"
+  },
+  "shell_clink": {
+   "files": [
+    "clink"
+   ],
+   "volume": 0.8,
+   "pitchJitter": 0.1,
+   "cooldownMs": 60,
+   "note": "resisted hit"
+  },
+  "wave_start": {
+   "files": [
+    "wave_start"
+   ],
+   "volume": 0.8,
+   "pitchJitter": 0,
+   "note": "wave banner"
+  },
+  "wave_clear": {
+   "files": [
+    "wave_clear"
+   ],
+   "volume": 0.8,
+   "pitchJitter": 0,
+   "note": "wave cleared"
+  },
+  "low_hp_loop": {
+   "files": [
+    "heartbeat"
+   ],
+   "volume": 0.6,
+   "pitchJitter": 0,
+   "loop": true,
+   "note": "loop while HP low; start/stop by code"
+  },
+  "ui_click": {
+   "files": [
+    "ui_click"
+   ],
+   "volume": 0.6,
+   "pitchJitter": 0.03,
+   "cooldownMs": 30,
+   "note": "button"
+  }
+ },
+ "music": {
+  "basePath": "music/",
+  "combat": {
+   "file": "music_combat",
+   "loop": true,
+   "volume": 0.5,
+   "bpm": 120
+  },
+  "title": {
+   "file": "music_title",
+   "loop": true,
+   "volume": 0.45
+  }
+ }
+}
