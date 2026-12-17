@@ -1,5 +1,5 @@
 import type { Vector3 } from 'three';
-import { ActionController, Character, type CharacterDef, type Content, type Registry } from '../core';
+import { ActionController, Character, type CharacterDef, type Content, ContentSkillSource, type Registry, SlotController } from '../core';
 import { HealthComponent } from './combat/HealthComponent';
 import { HitstopComponent } from './combat/HitstopComponent';
 import type { InputComponent } from './input/Input';
@@ -7,7 +7,6 @@ import { MoverComponent } from './MoverComponent';
 import type { PhysicsWorld } from './physics/World';
 import { RigidbodyComponent } from './RigidbodyComponent';
 import { movementStats } from './stats';
-import { TempSlotsComponent } from './TempSlotsComponent';
 
 export interface Body {
   ch: Character;
@@ -29,7 +28,7 @@ export function spawnCharacter(
   const ch = new Character(def.id);
   for (const t of def.tags) ch.tags.add(t);
   ch.add(input);
-  ch.add(new TempSlotsComponent(def.slots, content.skills, registry, content.config.inputBuffer));
+  ch.add(new SlotController({ input, source: new ContentSkillSource({ content }, def), registry, inputBuffer: content.config.inputBuffer }));
   ch.add(new HealthComponent(def.team, def.stats.maxHp ?? 1));
   ch.add(new HitstopComponent());
   const ac = ch.add(new ActionController());
