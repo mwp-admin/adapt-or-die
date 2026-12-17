@@ -868,6 +868,17 @@ export const Scene = z.strictObject({
     roughness: z.number().min(0).max(1),
     /** the outside of the arena is this much darker (multiplier) */
     outsideDim: z.number().min(0).max(1),
+    /** optional painted tile (public/ path) used instead of the procedural cells; `?lowfx`, a load failure or no entry keep the procedural floor */
+    texture: z
+      .strictObject({
+        url: z.string(),
+        /** tiles across the room's width */
+        repeat: z.number().positive(),
+        /** colour multiplier on the texture (white = as painted; darker cuts brightness) */
+        tint: color,
+        roughness: z.number().min(0).max(1).optional(),
+      })
+      .optional(),
   }),
   /** the wall ring: lumpy flesh instead of a grey box */
   wall: z.strictObject({

@@ -81,6 +81,8 @@ export class Environment {
   private floorMesh: THREE.Mesh | null = null;
   private floorKey = '';
   private floorTextures: THREE.Texture[] = [];
+  /** painted floor textures by url, kept so a data edit doesn't reload them */
+  private floorPhotos = new Map<string, THREE.Texture>();
   private wallMaterials: THREE.MeshStandardMaterial[] = [];
   private rims: THREE.Mesh[] = [];
   private disposables: { dispose(): void }[] = [];
@@ -279,6 +281,8 @@ export class Environment {
     for (const t of [map, normalMap]) t.repeat.set(reps, reps);
 
     const mat = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1, 1), roughness: c.roughness, vertexColors: true });
+    // a painted tile replaces the procedural one once it has loaded; ?lowfx or no texture keeps the procedural floor
+    if (c.texture && !this.lowfx) this.applyFloorTexture(mat, c.texture, this.floorKey);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.y = this.floorBox.y;
@@ -293,6 +297,34 @@ export class Environment {
     this.floorTextures = [map, normalMap];
     this.floorMesh = mesh;
     this.scene.add(mesh);
+  }
+
+  private applyFloorTexture(mat: THREE.MeshStandardMaterial, c: NonNullable<SceneTuning['floor']['texture']>, key: string): void {
+    const apply = (tex: THREE.Texture): void => {
+      if (key !== this.floorKey) return; // the floor was rebuilt since: this material is gone
+      // `repeat` counts tiles across the room's width; the plane is wider than the room
+      const reps = (220 / this.floorBox.size[0]) * c.repeat;
+      tex.repeat.set(reps, reps);
+      mat.map = tex;
+      mat.normalMap = null;
+      mat.color.set(c.tint);
+      mat.roughness = c.roughness ?? mat.roughness;
+      mat.needsUpdate = true;
+    };
+    const have = this.floorPhotos.get(c.url);
+    if (have) return apply(have);
+    new THREE.TextureLoader().load(
+      `${import.meta.env.BASE_URL}${c.url}`,
+      (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+        this.floorPhotos.set(c.url, tex);
+        apply(tex);
+      },
+      undefined,
+      () => console.warn(`floor texture ${c.url} failed to load; keeping the procedural floor`),
+    );
   }
 
   private bake(px: Uint8ClampedArray, size: number, space: THREE.ColorSpace): THREE.DataTexture {
