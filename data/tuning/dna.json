@@ -3,8 +3,8 @@
   "magnetRadius": 5,
   "magnetSpeed": 18,
   "pickupRadius": 0.8,
-  "firstPick": 6,
-  "growth": 1.4,
+  "firstPick": 3,
+  "growth": 1.35,
   "offer": {
     "choices": 3,
     "maxRisky": 1,
