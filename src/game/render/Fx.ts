@@ -145,6 +145,28 @@ export class Fx {
     }
   }
 
+  /**
+   * Compile the kill vfx shaders once up front (dummy meshes in the scene for one `compile`), so the first death of a run
+   * doesn't stall the frame on a GPU shader build (a 300 ms hitch on Metal).
+   */
+  warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void {
+    const mats = [
+      new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial(),
+      new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true }),
+      new THREE.MeshStandardMaterial({ roughness: 0.35, flatShading: true }),
+    ];
+    const meshes = mats.map((m) => {
+      const mesh = new THREE.Mesh(DISC, m);
+      mesh.position.y = -100;
+      this.scene.add(mesh);
+      return mesh;
+    });
+    renderer.compile(this.scene, camera);
+    for (const m of meshes) this.scene.remove(m);
+    for (const m of mats) m.dispose();
+  }
+
   bind(ch: Character, view: THREE.Group): void {
     const mats: THREE.MeshStandardMaterial[] = [];
     view.traverse((o) => {

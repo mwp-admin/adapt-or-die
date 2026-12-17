@@ -107,6 +107,7 @@ const fx = new Fx(scene, {
   hitFlash: () => store.content.tuning.readability.hitFlash,
   light: !wantsLowFx(location.search, renderer),
 });
+if (!wantsLowFx(location.search, renderer)) fx.warm(renderer, iso.camera);
 const trails = new Trails(scene, () => store.content.tuning.trails);
 const smear = new Smear(scene, () => store.content.tuning.smear);
 const hints = new Hints(() => store.content.tuning.hints);
