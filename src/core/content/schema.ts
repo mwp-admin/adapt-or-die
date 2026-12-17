@@ -203,6 +203,21 @@ const ModelGlb = z.strictObject({
   rim: z.strictObject({ color: z.string(), power: z.number().positive(), strength: z.number().min(0) }).optional(),
   /** tuning/clips.json clip name -> the clip's name in this file, where the file names it differently (`{ "run": "Armature|Run_A" }`) */
   clipNames: z.record(z.string(), z.string()).optional(),
+  /** the wet-jelly look (game/render/GlbMaterial.ts): gloss, rim, fake translucency, a pulsing core. Every colour defaults to the character's `model.color`. */
+  material: z
+    .strictObject({
+      /** 0..1: clearcoat + a view-space specular glint that doesn't depend on where the key light is */
+      wet: z.number().min(0).max(1).default(0),
+      /** physical sheen (a soft grazing-angle haze) */
+      sheen: z.number().min(0).max(1).default(0),
+      /** fresnel glow at the silhouette; overrides `glb.rim` */
+      rim: z.strictObject({ color: z.string().optional(), power: z.number().positive().default(2.2), strength: z.number().min(0).default(1.2) }).optional(),
+      /** fake subsurface: light bleeding through the thin edges and the thick middle */
+      translucency: z.strictObject({ color: z.string().optional(), strength: z.number().min(0).default(0.4), power: z.number().positive().default(1.6) }).optional(),
+      /** an emissive core seen through the body that pulses (`hz` should match anim.json idle.breath.hz so it breathes with the vertex deform) */
+      core: z.strictObject({ color: z.string().optional(), strength: z.number().min(0).default(0.5), sharpness: z.number().positive().default(2.5), hz: z.number().min(0).default(0.55), depth: z.number().min(0).max(1).default(0.45) }).optional(),
+    })
+    .optional(),
 });
 export type GlbDef = z.infer<typeof ModelGlb>;
 
