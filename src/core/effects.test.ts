@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeEffectContext } from './effects';
-import type { EffectDef, EffectInit, EffectOrigin } from './effects';
+import type { EffectDef } from './content/schema';
+import type { EffectInit, EffectOrigin } from './effects';
 
 const def = (type: string): EffectDef => ({ type }) as EffectDef;
 
@@ -13,7 +14,7 @@ describe('EffectContext.spawn', () => {
     const ctx = makeEffectContext(init, def('swing'), spawn);
     ctx.spawn([def('a'), def('b')], { target });
     expect(seen.map((s) => s.type)).toEqual(['a', 'b']);
-    expect(seen[0].origin).toEqual({ pos: { x: 1, y: 0, z: 0 }, target });
+    expect(seen[0]?.origin).toEqual({ pos: { x: 1, y: 0, z: 0 }, target });
     expect(ctx.origin?.target).toBeUndefined();
   });
 });
