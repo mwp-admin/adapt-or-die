@@ -15,23 +15,24 @@ test('F1 opens the tuning panel; move speed applies live; Copy JSON holds only t
   await expect(panel).toBeVisible();
   await expect(panel).toContainText('dash speed');
 
-  const run = async () => {
+  const run = async (key: string) => {
     const a = await page.evaluate(() => ({ ...window.__game!.player }));
-    await page.keyboard.down('KeyD');
+    await page.keyboard.down(key);
     await page.waitForTimeout(400);
-    await page.keyboard.up('KeyD');
+    await page.keyboard.up(key);
     const b = await page.evaluate(() => ({ ...window.__game!.player }));
     await page.waitForTimeout(300);
     return Math.hypot(b.x - a.x, b.z - a.z);
   };
-  const slow = await run();
+  // opposite directions: the second run must not be clamped by the arena wall
+  const slow = await run('KeyD');
 
   // typing in the panel must not move the cell; Enter hands the keys back to the game
   const row = panel.locator('.tn-item', { hasText: 'move speed' }).first();
   await row.locator('input[type=number]').fill('16');
   await page.keyboard.press('Enter');
   await expect(row).toHaveClass(/tn-changed/);
-  const fast = await run();
+  const fast = await run('KeyA');
   expect(fast, 'twice the move speed should carry the cell clearly further').toBeGreaterThan(slow * 1.4);
 
   await panel.getByRole('button', { name: /^Copy JSON/ }).click();
