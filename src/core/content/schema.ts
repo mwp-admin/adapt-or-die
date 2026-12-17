@@ -97,6 +97,8 @@ export const State = z.strictObject({
   gravity: Num.optional(),
   face: z.enum(FACE).optional(),
   interruptible: z.boolean().optional(),
+  /** body-animation pose this state plays (a key of tuning/anim.json `poses`); defaults to `states[name]` there */
+  anim: id.optional(),
   /** behaviour tags with data; `true` for tags without data */
   tags: z.record(tag, z.unknown()).optional(),
   effects: z.array(Effect).optional(),
@@ -155,6 +157,8 @@ export const Character = z.strictObject({
     radius: z.number().positive(),
     /** the body breathes: scale swings by +-`amount` at `hz` */
     pulse: z.strictObject({ amount: z.number().positive(), hz: z.number().positive(), /** emissive intensity at the top of the pulse (0 at the bottom), in the body colour */ glow: z.number().min(0).optional() }).optional(),
+    /** overrides on top of tuning/anim.json, merged key by key (`{ "amount": 0.6, "poses": { "strike": { "stretch": 0.9 } } }`); checked by resolveAnim */
+    anim: z.record(z.string(), z.unknown()).optional(),
   }),
   stats: z.strictObject({
     maxHp: z.number().positive(),
@@ -558,5 +562,84 @@ export const Adapt = z.strictObject({
 });
 export type AdaptTuning = z.infer<typeof Adapt>;
 
-export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt } as const;
+const Spring = z.strictObject({
+  /** oscillations per second */
+  freq: z.number().positive(),
+  /** 0 never settles, 1 settles without overshoot */
+  damp: z.number().min(0),
+});
+
+/** One body pose, drawn on top of everything else. Springs chase it, so entering and leaving it overshoots. */
+export const AnimPose = z.strictObject({
+  /** along the facing: > 0 long and thin (a strike), < 0 short and wide (a squash back). Volume is kept. */
+  stretch: z.number().default(0),
+  /** height only: > 0 taller, < 0 flatter (the sides give way) */
+  lift: z.number().default(0),
+  /** the body moves along its facing, in radii (negative pulls back) */
+  shift: z.number().default(0),
+  /** uniform growth: 0.4 = 40% bigger */
+  scale: z.number().default(0),
+  /** rocking amplitude (radians) at the pose's full strength */
+  tremble: z.number().min(0).default(0),
+  /** reach the pose over the whole state instead of at once (wind-ups) */
+  build: z.boolean().default(false),
+  /** how fast the springs chase this pose (defaults to `pose.spring`) */
+  spring: Spring.optional(),
+});
+export type AnimPoseDef = z.infer<typeof AnimPose>;
+
+const AnimNode = z.strictObject({
+  /** `sine` rotates about `axis`, `drift` wanders the node's position, `pulse` swells it */
+  kind: z.enum(['sine', 'drift', 'pulse']),
+  axis: z.enum(['x', 'y', 'z']).default('y'),
+  /** radians (sine), radii (drift) or scale (pulse) */
+  amount: z.number(),
+  hz: z.number().positive(),
+  /** phase added per node of the same kind (`cilia_0`, `cilia_1`...), so they wave instead of nodding together */
+  phaseStep: z.number().default(0),
+  /** moving speeds the wiggle up: hz and amount grow by this much at full speed */
+  moveBoost: z.number().min(0).default(0),
+});
+
+/** data/tuning/anim.json: how every body moves (src/game/render/Animator.ts). A character's `model.anim` overrides it. */
+export const Anim = z.strictObject({
+  id: z.literal('anim'),
+  /** every deviation from the rest pose is scaled by this (a heavy germ moves less) */
+  amount: z.number().min(0).default(1),
+  idle: z.strictObject({
+    /** height breathing, fraction of height */
+    breath: z.strictObject({ amount: z.number().min(0), hz: z.number().positive() }),
+    /** the membrane quivering: width and depth swell out of phase */
+    wobble: z.strictObject({ amount: z.number().min(0), hz: z.number().positive() }),
+  }),
+  move: z.strictObject({
+    /** tilt into the velocity, radians at full speed */
+    lean: z.strictObject({ angle: z.number().min(0), spring: Spring }),
+    /** hop per step, in radii; `hz` steps per second at full speed */
+    bob: z.strictObject({ amount: z.number().min(0), hz: z.number().positive() }),
+    /** squash on starting, stretch on stopping: speed change (fraction of move speed) x `kick` becomes a velocity on the squash spring */
+    squash: z.strictObject({ kick: z.number().min(0), spring: Spring }),
+    air: z.strictObject({
+      /** height stretch per m/s of vertical speed, up to `max` */
+      stretch: z.number().min(0),
+      max: z.number().min(0),
+      /** crouch on take-off; landing squash scales with the fall speed (1 at `landSpeed` m/s) */
+      jumpKick: z.number().min(0),
+      landKick: z.number().min(0),
+      landSpeed: z.number().positive(),
+    }),
+  }),
+  /** the default springs chasing a pose */
+  pose: z.strictObject({ spring: Spring }),
+  /** a hit: the body jiggles, kicked along the hit */
+  hurt: z.strictObject({ kick: z.number().min(0), spring: Spring, tilt: z.number().min(0) }),
+  /** skill state name -> pose name (a state's own `anim` wins). Unlisted states settle to rest. */
+  states: z.record(z.string(), z.string()),
+  poses: z.record(z.string(), AnimPose),
+  /** wiggle for the named nodes of a body: `tail`, `cilia_0`, `cilia_1`, `tentacle_0`, `nucleus` */
+  nodes: z.record(z.string(), AnimNode),
+});
+export type AnimTuning = z.infer<typeof Anim>;
+
+export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };

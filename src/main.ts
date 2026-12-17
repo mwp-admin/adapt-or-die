@@ -24,6 +24,7 @@ import type { InputComponent } from './game/input/Input';
 import { PlayerInput } from './game/input/PlayerInput';
 import { buildShell } from './game/render/Shell';
 import { CellLook, resolveLooks } from './game/render/CellLook';
+import { Animator } from './game/render/Animator';
 import { Fx } from './game/render/Fx';
 import { Turntable } from './game/render/Turntable';
 import { buildDeathCard } from './game/deathCard';
@@ -242,6 +243,7 @@ interface Actor extends Body {
   revive(): void;
   /** the body colour, for off-screen arrows */
   color: string;
+  anim: Animator;
   /** the body breathes (`model.pulse`): called every frame with the clock */
   breathe?: (t: number) => void;
   /** the die skill has finished: a germ in this state is swept out of `actors` */
@@ -262,8 +264,9 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   cell.position.y = r;
   // The hit squash scales this inner group (pivot at the feet), leaving `view` to swell/pop.
   const body3d = new THREE.Group();
-  view.add(body3d);
   view.userData.squash = body3d;
+  // Idle, lean, squash and stretch, attack tells and node wiggles (data/tuning/anim.json + model.anim).
+  const anim = new Animator(view, body3d, () => store.content.tuning.anim, def.model?.anim, r, def.stats.moveSpeed, Math.random());
   body3d.add(cell);
   if (def.model?.shape === 'blob') {
     // The player's blob gets a nose cone on the facing side: that is how aim reads.
@@ -276,8 +279,10 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
     // Nucleus shows which way the body faces.
     const nucleus = new THREE.Mesh(new THREE.SphereGeometry(r * 0.35, 12, 8), new THREE.MeshStandardMaterial({ color: 0x7a5cff }));
     nucleus.position.set(0, r, r * 0.75);
+    nucleus.name = 'nucleus';
     body3d.add(nucleus);
   }
+  anim.bindNodes();
   scene.add(view);
   fx.bind(body.ch, view);
   if (input instanceof AIInput) attachBrain(input, body.ch, def, combat);
@@ -296,6 +301,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
     }),
     view,
     shadow,
+    anim,
     color: def.model?.color ?? '#cccccc',
     gone: false,
     revive() {
@@ -319,7 +325,9 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   });
   // Every hit reads, whatever dealt it: flash, squash, sparks, number (skills add hitstop/shake on top).
   body.ch.events.on('damaged', (e) => {
-    fx.hit(body.ch, { amount: e.amount, dir: e.dir, onPlayer: def.team === 'player', quiet: e.tags.some((t) => t === 'dot' || t === 'self'), mul: e.mul });
+    const quiet = e.tags.some((t) => t === 'dot' || t === 'self');
+    fx.hit(body.ch, { amount: e.amount, dir: e.dir, onPlayer: def.team === 'player', quiet, mul: e.mul });
+    if (!quiet) anim.hit(e.dir, body.mover.facingAngle, Math.min(1.6, 0.6 + e.amount / 25));
     if ((e.mul ?? 1) < 1) sfx.event('resist');
     const hint = hints.onDamaged({ onPlayer: def.team === 'player', byPlayer: e.source === player.ch, mul: e.mul });
     if (hint) pendingHint = { ch: body.ch, hint };
@@ -697,6 +705,15 @@ function frame(now: number) {
     a.view.position.copy(lerped);
     a.view.rotation.y = a.mover.facingAngle;
     a.breathe?.(now / 1000);
+    const turn = a.ac.current as SkillAction | null;
+    a.anim.update(a.gone ? 0 : frameDt * slow, {
+      facing: a.mover.facingAngle,
+      vx: a.rb.velocity.x,
+      vy: a.rb.velocity.y,
+      vz: a.rb.velocity.z,
+      grounded: a.rb.grounded,
+      state: turn?.state ? { name: turn.state.name, anim: turn.state.anim, progress: turn.stateProgress } : null,
+    });
     const ground = world.surfaceBelow(lerped);
     a.shadow.position.set(lerped.x, ground + 0.02, lerped.z);
     a.shadow.scale.setScalar(Math.max(0.4, 1 - (lerped.y - ground) * 0.12));

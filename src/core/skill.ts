@@ -60,6 +60,11 @@ export class SkillAction implements Action {
     return this.def.states[this.stateIndex];
   }
 
+  /** how far through the current state (0..1): what a wind-up animation builds on */
+  get stateProgress(): number {
+    return this.stateDuration > 0 ? Math.min(1, this.stateTime / this.stateDuration) : 1;
+  }
+
   get interruptible(): boolean {
     return this.state?.interruptible ?? false;
   }
