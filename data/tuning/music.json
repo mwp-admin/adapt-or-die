@@ -28,8 +28,8 @@
       "steps": [null, 1, null, 1, null, 1, null, 1, null, 1, null, 1, null, 1, null, 1] }
   ],
   "loops": { "base": "music/", "ease": 0.8, "idle": 0.7, "tracks": [
-      {"name": "calm", "file": "music_title.mp3", "volume": 0.4, "curve": [[0, 1], [0.15, 1], [0.55, 0]]},
-      {"name": "combat", "file": "music_combat.mp3", "volume": 0.45, "curve": [[0.15, 0], [0.55, 1], [1, 1]]}
+      {"name": "calm", "file": "music_title.mp3", "volume": 0.45, "curve": [[0, 1], [0.15, 1], [0.55, 0]]},
+      {"name": "combat", "file": "music_combat.mp3", "volume": 0.5, "curve": [[0.15, 0], [0.55, 1], [1, 1]]}
   ] },
   "ambient": {
     "heartbeat": { "preset": "bed_beat", "bpm": 56, "volume": 0.5 },
