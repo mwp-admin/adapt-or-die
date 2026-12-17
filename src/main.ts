@@ -402,7 +402,7 @@ debug.setSandbox({
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
   interface Window {
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number } };
   }
 }
 window.__game = {
@@ -411,6 +411,7 @@ window.__game = {
   dna,
   run,
   killPlayer: () => void player.ch.get(HealthComponent).damage(1e6, { source: null, dir: { x: 0, z: 0 }, tags: [] }),
+  playerView: () => ({ visible: player.view.visible, scale: player.view.scale.x }),
 };
 
 const buildEl = document.getElementById('build');

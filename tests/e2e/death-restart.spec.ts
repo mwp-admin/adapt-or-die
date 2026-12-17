@@ -20,6 +20,9 @@ test('player death shows the screen; R restarts a fresh run', async ({ page }) =
   expect(await page.evaluate(() => window.__game!.run.state)).toBe('playing');
   expect(await page.evaluate(() => window.__game!.actors.length)).toBe(start);
 
+  // the body is drawn again: dying shrinks it to nothing, restart must bring it back
+  await expect.poll(() => page.evaluate(() => window.__game!.playerView())).toEqual({ visible: true, scale: 1 });
+
   // alive again: it can die a second time
   await page.evaluate(() => window.__game!.killPlayer());
   await expect(page.getByText('INFECTED')).toBeVisible();
