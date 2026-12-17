@@ -897,6 +897,8 @@ export const Scene = z.strictObject({
     hemi: z.strictObject({ sky: color, ground: color, intensity: z.number().min(0) }),
     /** from behind the cells (opposite the camera) so they pop off the floor */
     rim: z.strictObject({ color, intensity: z.number().min(0), position: z.tuple([z.number(), z.number(), z.number()]) }),
+    /** a second, differently coloured light from the other back corner: two-colour edge light on every actor */
+    back: z.strictObject({ color, intensity: z.number().min(0), position: z.tuple([z.number(), z.number(), z.number()]) }),
   }),
   post: z.strictObject({
     bloom: z.strictObject({
@@ -905,7 +907,59 @@ export const Scene = z.strictObject({
       /** only pixels brighter than this glow (linear, before tone mapping) */
       threshold: z.number().min(0),
     }),
-    vignette: z.strictObject({ strength: z.number().min(0).max(1), softness: z.number().min(0.01).max(2) }),
+    /** the corners fade toward `color` (a deep tint, not black) */
+    vignette: z.strictObject({ strength: z.number().min(0).max(1), softness: z.number().min(0.01).max(2), color }),
+    /** colour grade after tone mapping: shadows and highlights are pushed toward a tint, then contrast and saturation */
+    grade: z.strictObject({
+      saturation: z.number().min(0),
+      contrast: z.number().min(0),
+      shadows: color,
+      highlights: color,
+      /** 0..1: how hard the tints bite */
+      tint: z.number().min(0).max(1),
+    }),
+  }),
+  /** the soft dark pool under every actor and along the wall feet (fake ambient occlusion) */
+  contact: z.strictObject({
+    opacity: z.number().min(0).max(1),
+    /** blob diameter as a multiple of the body diameter */
+    size: z.number().positive(),
+    /** darkness of the strip at the base of the walls */
+    wallAo: z.number().min(0).max(1),
+  }),
+  /** branching capillaries painted on the floor and glowing in the walls */
+  veins: z.strictObject({
+    seed: z.number().int(),
+    /** vessels per texture (floor: whole room; each wall face gets its own) */
+    trunks: z.number().int().min(0).max(80),
+    depth: z.number().int().min(0).max(4),
+    width: z.number().positive(),
+    floorColor: color,
+    floorCore: color,
+    floorOpacity: z.number().min(0).max(1),
+    wallColor: color,
+    wallCore: color,
+    /** emissive strength of the wall veins; 0 keeps the plain wall glow */
+    wallGlow: z.number().min(0),
+    pulseHz: z.number().min(0),
+    /** 0..1 of the glow that breathes */
+    pulseDepth: z.number().min(0).max(1),
+  }),
+  /** floating dust and big soft out-of-focus blobs that drift between the camera and the fight */
+  motes: z.strictObject({
+    dust: z.number().int().min(0).max(600),
+    bokeh: z.number().int().min(0).max(100),
+    color,
+    bokehColor: color,
+    dustSize: z.number().positive(),
+    bokehSize: z.number().positive(),
+    dustOpacity: z.number().min(0).max(1),
+    bokehOpacity: z.number().min(0).max(1),
+    /** metres from the player the cloud reaches (it wraps, so it follows) */
+    radius: z.number().positive(),
+    maxHeight: z.number().positive(),
+    /** metres per second */
+    drift: z.number().min(0),
   }),
   /** procedural tissue: voronoi cells, soft red/pink, a slight normal map; one tile repeats over the whole floor */
   floor: z.strictObject({

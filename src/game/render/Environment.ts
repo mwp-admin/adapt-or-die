@@ -8,6 +8,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { SceneTuning } from '../../core/content/schema';
+import { drawVeins, veinSegments } from './veins';
 import { lumpyBox, normalsFromHeight, redCellProfile, rng, tissueField, tissueHeight } from './tissue';
 
 interface FloorBox {
@@ -20,15 +21,37 @@ interface Box {
   kind: string;
 }
 
-const VignetteShader = {
-  uniforms: { tDiffuse: { value: null as THREE.Texture | null }, strength: { value: 0.4 }, softness: { value: 0.5 } },
+/** Display-space finish: tinted shadows/highlights, contrast, saturation, and a vignette that fades to a colour. */
+const GradeShader = {
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+    strength: { value: 0.4 },
+    softness: { value: 0.5 },
+    vignetteColor: { value: new THREE.Color() },
+    saturation: { value: 1 },
+    contrast: { value: 1 },
+    shadows: { value: new THREE.Color() },
+    highlights: { value: new THREE.Color() },
+    tint: { value: 0 },
+  },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float strength; uniform float softness; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float strength; uniform float softness; uniform vec3 vignetteColor;
+    uniform float saturation; uniform float contrast; uniform vec3 shadows; uniform vec3 highlights; uniform float tint;
+    varying vec2 vUv;
     void main(){
       vec4 c = texture2D(tDiffuse, vUv);
+      vec3 rgb = c.rgb;
+      float l = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+      // split-tone: shadows lean one way, highlights the other
+      rgb = mix(rgb, rgb * mix(vec3(1.0), shadows * 2.0, 1.0 - smoothstep(0.0, 0.5, l)), tint);
+      rgb = mix(rgb, rgb * mix(vec3(1.0), highlights * 1.6, smoothstep(0.45, 1.0, l)), tint);
+      rgb = (rgb - 0.5) * contrast + 0.5;
+      float g = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+      rgb = mix(vec3(g), rgb, saturation);
       float d = distance(vUv, vec2(0.5)) * 1.4142;
       float v = smoothstep(1.0 - softness, 1.0, d);
-      gl_FragColor = vec4(c.rgb * (1.0 - v * strength), c.a);
+      rgb = mix(rgb, vignetteColor, v * strength);
+      gl_FragColor = vec4(max(rgb, 0.0), c.a);
     }`,
 };
 
@@ -72,11 +95,12 @@ export class Environment {
   private key = new THREE.DirectionalLight();
   private hemi = new THREE.HemisphereLight();
   private rim = new THREE.DirectionalLight();
+  private back = new THREE.DirectionalLight();
   private keyOffset = new THREE.Vector3();
 
   private composer: EffectComposer | null = null;
   private bloom: UnrealBloomPass | null = null;
-  private vignette: ShaderPass | null = null;
+  private grade: ShaderPass | null = null;
 
   private floorMesh: THREE.Mesh | null = null;
   private floorKey = '';
@@ -88,6 +112,16 @@ export class Environment {
   private disposables: { dispose(): void }[] = [];
 
   private life: Life | null = null;
+  private motes: Motes | null = null;
+
+  private contactTex: THREE.CanvasTexture;
+  private contactMat: THREE.MeshBasicMaterial;
+  private aoStrips: THREE.MeshBasicMaterial[] = [];
+  private veinKey = '';
+  private veinFloor: THREE.Mesh | null = null;
+  private veinWallTex: THREE.CanvasTexture | null = null;
+  /** wall materials that carry the vein glow */
+  private glowWalls: THREE.MeshStandardMaterial[] = [];
 
   constructor(o: EnvironmentOptions) {
     this.scene = o.scene;
@@ -107,7 +141,9 @@ export class Environment {
 
     this.scene.background = new THREE.Color(c.fog.color);
     this.scene.fog = new THREE.Fog(c.fog.color, c.fog.near, c.fog.far);
-    this.scene.add(this.hemi, this.key, this.key.target, this.rim, this.rim.target);
+    this.scene.add(this.hemi, this.key, this.key.target, this.rim, this.rim.target, this.back, this.back.target);
+    this.contactTex = softDiscTexture();
+    this.contactMat = new THREE.MeshBasicMaterial({ map: this.contactTex, color: 0x000000, transparent: true, depthWrite: false, fog: false });
     this.key.castShadow = !this.lowfx;
     const sm = this.key.shadow;
     sm.mapSize.set(c.renderer.shadowMap, c.renderer.shadowMap);
@@ -118,6 +154,8 @@ export class Environment {
 
     this.buildFloor();
     if (!this.lowfx) this.life = new Life(this.scene, c.life);
+    if (!this.lowfx) this.motes = new Motes(this.scene, c.motes);
+    this.buildVeins();
     this.buildComposer();
     this.update(0, new THREE.Vector3());
   }
@@ -137,11 +175,18 @@ export class Environment {
       mat.map.needsUpdate = true;
     }
     this.wallMaterials.push(mat);
+    if (b.kind === 'wall') {
+      this.glowWalls.push(mat);
+      this.applyWallVeins(mat);
+    }
     const geo = lumpyBox(b.size, lump, c.lumpFrequency, 11 + index, this.lowfx ? 1.5 : 3);
     const m = new THREE.Mesh(geo, mat);
     m.position.set(...b.pos);
     m.castShadow = m.receiveShadow = !this.lowfx;
-    if (b.kind === 'wall') this.addRim(b);
+    if (b.kind === 'wall') {
+      this.addRim(b);
+      this.addAo(b);
+    }
     return m;
   }
 
@@ -181,10 +226,20 @@ export class Environment {
     this.rim.position.copy(focus).add(new THREE.Vector3(...c.lights.rim.position));
     this.rim.target.position.copy(focus);
 
+    this.back.color.set(c.lights.back.color);
+    this.back.intensity = c.lights.back.intensity;
+    this.back.position.copy(focus).add(new THREE.Vector3(...c.lights.back.position));
+    this.back.target.position.copy(focus);
+
+    this.contactMat.opacity = c.contact.opacity;
+    for (const m of this.aoStrips) m.opacity = c.contact.wallAo;
+
     for (const m of this.wallMaterials) {
       m.color.set(c.wall.color);
-      m.emissive.set(c.wall.emissive);
-      m.emissiveIntensity = c.wall.emissiveIntensity;
+      if (!this.glowWalls.includes(m) || c.veins.wallGlow === 0) {
+        m.emissive.set(c.wall.emissive);
+        m.emissiveIntensity = c.wall.emissiveIntensity;
+      }
       m.roughness = c.wall.roughness;
     }
     for (const r of this.rims) {
@@ -198,14 +253,23 @@ export class Environment {
       this.bloom.radius = c.post.bloom.radius;
       this.bloom.threshold = c.post.bloom.threshold;
     }
-    if (this.vignette) {
-      this.vignette.uniforms.strength!.value = c.post.vignette.strength;
-      this.vignette.uniforms.softness!.value = c.post.vignette.softness;
+    if (this.grade) {
+      const u = this.grade.uniforms;
+      u.strength!.value = c.post.vignette.strength;
+      u.softness!.value = c.post.vignette.softness;
+      (u.vignetteColor!.value as THREE.Color).set(c.post.vignette.color);
+      u.saturation!.value = c.post.grade.saturation;
+      u.contrast!.value = c.post.grade.contrast;
+      (u.shadows!.value as THREE.Color).set(c.post.grade.shadows);
+      (u.highlights!.value as THREE.Color).set(c.post.grade.highlights);
+      u.tint!.value = c.post.grade.tint;
     }
 
     // a data edit to the floor re-bakes the tissue
     if (JSON.stringify(c.floor) !== this.floorKey) this.buildFloor();
     this.life?.update(dt, c.life, focus, this.camera.position);
+    this.motes?.update(dt, c.motes, focus);
+    this.updateVeins(dt, c.veins);
   }
 
   render(): void {
@@ -230,9 +294,97 @@ export class Environment {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), b.strength, b.radius, b.threshold);
     composer.addPass(this.bloom);
     composer.addPass(new OutputPass());
-    this.vignette = new ShaderPass(VignetteShader);
-    composer.addPass(this.vignette);
+    this.grade = new ShaderPass(GradeShader);
+    composer.addPass(this.grade);
     this.composer = composer;
+  }
+
+  /** A soft dark pool for an actor `radius` metres wide: lay it flat, then move and scale it with the actor. */
+  contactShadow(radius: number): THREE.Mesh {
+    const d = radius * 2 * this.cfg().contact.size;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(d, d).rotateX(-Math.PI / 2), this.contactMat);
+    m.renderOrder = 1;
+    return m;
+  }
+
+  /** Dark strip on the floor along the foot of a wall (the glow strip sits on top of it). */
+  private addAo(b: Box): void {
+    const alongX = b.size[0] >= b.size[2];
+    const len = alongX ? b.size[0] : b.size[2];
+    const inward = alongX ? -Math.sign(b.pos[2]) : -Math.sign(b.pos[0]);
+    const width = 3.2;
+    const mat = new THREE.MeshBasicMaterial({ map: this.gradient(), color: 0x000000, transparent: true, opacity: this.cfg().contact.wallAo, depthWrite: false, fog: false });
+    this.aoStrips.push(mat);
+    const wx = alongX ? 0 : -inward;
+    const wz = alongX ? -inward : 0;
+    const geo = new THREE.PlaneGeometry(len, width).rotateX(-Math.PI / 2);
+    this.disposables.push(geo, mat);
+    const m = new THREE.Mesh(geo, mat);
+    m.rotation.y = Math.atan2(-wx, -wz);
+    const offset = (alongX ? b.size[2] : b.size[0]) / 2 + width / 2 - 0.3;
+    m.position.set(b.pos[0] + (alongX ? 0 : inward * offset), this.floorBox.y + 0.02, b.pos[2] + (alongX ? inward * offset : 0));
+    this.scene.add(m);
+  }
+
+  private gradientTex: THREE.CanvasTexture | null = null;
+  private gradient(): THREE.CanvasTexture {
+    if (!this.gradientTex) {
+      this.gradientTex = gradientTexture();
+      this.disposables.push(this.gradientTex);
+    }
+    return this.gradientTex;
+  }
+
+  /** Capillaries: a dark overlay on the floor and a glowing map on the walls. Re-painted when the data changes. */
+  private buildVeins(): void {
+    const v = this.cfg().veins;
+    this.veinKey = JSON.stringify(v);
+    const size = this.lowfx ? 512 : 1024;
+    const paint = (seed: number, trunks: number, color: string, core: string, background: string): THREE.CanvasTexture => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      drawVeins(canvas, veinSegments({ seed, trunks, depth: v.depth, width: v.width, reach: 0.5 }), { color, core, background });
+      const t = new THREE.CanvasTexture(canvas);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+      return t;
+    };
+    const floorTex = paint(v.seed, v.trunks, v.floorColor, v.floorCore, 'transparent');
+    // the wall faces are long and low: one square vein map is stretched over each face, with more vessels so it stays busy
+    const wallTex = paint(v.seed + 1, Math.round(v.trunks * 1.4), v.wallColor, v.wallCore, '#4a0f20');
+    const [rw, rd] = this.floorBox.size;
+    const mat = new THREE.MeshBasicMaterial({ map: floorTex, transparent: true, opacity: v.floorOpacity, depthWrite: false, fog: false });
+    if (this.veinFloor) {
+      this.scene.remove(this.veinFloor);
+      this.veinFloor.geometry.dispose();
+      (this.veinFloor.material as THREE.MeshBasicMaterial).map?.dispose();
+      (this.veinFloor.material as THREE.Material).dispose();
+    }
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(rw, rd).rotateX(-Math.PI / 2), mat);
+    m.position.y = this.floorBox.y + 0.012;
+    m.renderOrder = 0;
+    this.veinFloor = m;
+    this.scene.add(m);
+    this.veinWallTex?.dispose();
+    this.veinWallTex = wallTex;
+    for (const w of this.glowWalls) this.applyWallVeins(w);
+  }
+
+  private applyWallVeins(mat: THREE.MeshStandardMaterial): void {
+    const v = this.cfg().veins;
+    mat.emissiveMap = this.veinWallTex;
+    mat.emissive.set('#ffffff');
+    mat.emissiveIntensity = v.wallGlow;
+    mat.needsUpdate = true;
+  }
+
+  private veinT = 0;
+  private updateVeins(dt: number, v: SceneTuning['veins']): void {
+    if (JSON.stringify(v) !== this.veinKey) this.buildVeins();
+    this.veinT += dt;
+    // a slow heartbeat: the glow swells, never goes out
+    const beat = 1 - v.pulseDepth * (0.5 - 0.5 * Math.sin(this.veinT * v.pulseHz * Math.PI * 2));
+    if (v.wallGlow > 0) for (const w of this.glowWalls) w.emissiveIntensity = v.wallGlow * beat;
   }
 
   /** The floor is one big plane (the arena and the dim tissue around it) with the tissue tile repeated on it. */
@@ -465,5 +617,81 @@ class Life {
       this.specks.setMatrixAt(i, this.m.compose(this.p, this.q, this.s));
     }
     this.specks.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/** A round blob, opaque in the middle and falling off smoothly to nothing at the edge. */
+function softDiscTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.35, 'rgba(255,255,255,0.7)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+/** Dust and big soft out-of-focus blobs in a box that follows the player, so some always drift between camera and fight. */
+class Motes {
+  private layers: { points: THREE.Points; base: Float32Array; vel: Float32Array; phase: Float32Array }[] = [];
+  private t = 0;
+  private tex = softDiscTexture();
+
+  constructor(
+    private scene: THREE.Scene,
+    cfg: SceneTuning['motes'],
+  ) {
+    const rand = rng(77);
+    const make = (n: number, size: number): void => {
+      const base = new Float32Array(n * 3);
+      const vel = new Float32Array(n * 3);
+      const phase = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        base.set([(rand() * 2 - 1) * cfg.radius, 0.4 + rand() * cfg.maxHeight, (rand() * 2 - 1) * cfg.radius], i * 3);
+        vel.set([rand() - 0.5, (rand() - 0.5) * 0.3, rand() - 0.5], i * 3);
+        phase[i] = rand() * 10;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+      const mat = new THREE.PointsMaterial({ map: this.tex, size, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, sizeAttenuation: true });
+      const points = new THREE.Points(geo, mat);
+      points.frustumCulled = false;
+      this.scene.add(points);
+      this.layers.push({ points, base, vel, phase });
+    };
+    make(cfg.dust, cfg.dustSize);
+    make(cfg.bokeh, cfg.bokehSize);
+    this.update(0, cfg, new THREE.Vector3());
+  }
+
+  update(dt: number, cfg: SceneTuning['motes'], focus: THREE.Vector3): void {
+    this.t += dt;
+    const span = cfg.radius * 2;
+    const looks = [
+      { color: cfg.color, opacity: cfg.dustOpacity, size: cfg.dustSize, count: cfg.dust },
+      { color: cfg.bokehColor, opacity: cfg.bokehOpacity, size: cfg.bokehSize, count: cfg.bokeh },
+    ];
+    this.layers.forEach((l, li) => {
+      const look = looks[li]!;
+      const mat = l.points.material as THREE.PointsMaterial;
+      mat.color.set(look.color);
+      mat.opacity = look.opacity;
+      mat.size = look.size;
+      const pos = l.points.geometry.attributes.position as THREE.BufferAttribute;
+      const n = Math.min(look.count, pos.count);
+      l.points.geometry.setDrawRange(0, n);
+      for (let i = 0; i < n; i++) {
+        // drift, then wrap into the box around the player (so the cloud follows without sliding with them)
+        const wrap = (v: number, f: number): number => ((((v - f + cfg.radius) % span) + span) % span) - cfg.radius + f;
+        const x = wrap(l.base[i * 3]! + l.vel[i * 3]! * cfg.drift * this.t, focus.x);
+        const z = wrap(l.base[i * 3 + 2]! + l.vel[i * 3 + 2]! * cfg.drift * this.t, focus.z);
+        const y = l.base[i * 3 + 1]! + Math.sin(this.t * 0.4 + l.phase[i]!) * 0.5 + l.vel[i * 3 + 1]! * this.t * 0.2;
+        pos.setXYZ(i, x, Math.min(cfg.maxHeight, Math.max(0.3, y)), z);
+      }
+      pos.needsUpdate = true;
+    });
   }
 }

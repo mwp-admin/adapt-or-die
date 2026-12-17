@@ -276,7 +276,6 @@ interface Actor extends Body {
 }
 const actors: Actor[] = [];
 let frameNo = 0;
-const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false });
 
 /** each spawn's body noise differs */
 let modelSeed = 1;
@@ -301,8 +300,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   fx.bind(body.ch, view);
   if (input instanceof AIInput) attachBrain(input, body.ch, def, combat);
 
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(r * 0.95, 20), shadowMat);
-  shadow.rotation.x = -Math.PI / 2;
+  const shadow = env.contactShadow(r);
   scene.add(shadow);
 
   const pulse = def.model?.pulse;
