@@ -11,9 +11,13 @@
     "cardPick":   { "sfx": "card_pick" },
     "waveStart":  { "sfx": "wave_start" },
     "waveClear":  { "sfx": "wave_clear" },
-    "resist":     { "sfx": "clink" }
+    "resist":     { "sfx": "clink" },
+    "heartbeat":  { "sfx": "heartbeat" }
   },
   "presets": {
+    "heartbeat": { "cooldown": 0.2, "jitter": 0.02, "layers": [
+      { "wave": "sine", "freq": [78, 46], "attack": 0.01, "decay": 0.13, "gain": 0.55 },
+      { "wave": "sine", "freq": [66, 40], "attack": 0.01, "decay": 0.15, "gain": 0.4, "delay": 0.17 } ] },
     "swing": { "cooldown": 0.05, "layers": [
       { "wave": "noise", "filter": { "type": "bandpass", "freq": [500, 2400], "q": 1.4 }, "attack": 0.015, "decay": 0.13, "gain": 0.55 } ] },
     "swing_heavy": { "cooldown": 0.05, "layers": [

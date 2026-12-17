@@ -24,11 +24,12 @@ import { PlayerInput } from './game/input/PlayerInput';
 import { buildShell } from './game/render/Shell';
 import { CellLook, resolveLooks } from './game/render/CellLook';
 import { Fx } from './game/render/Fx';
+import { alertPulse, blinkHidden, edgeMark, LowHpWarning } from './game/readability';
 import { buildWorld } from './game/room';
 import { type Body, spawnCharacter } from './game/spawn';
 import { registerCharge } from './game/tags/charge';
 import { registerMovementTags } from './game/tags/movement';
-import { createBanner, createDeathScreen, createHpBar, createMeter, createOffer, createPauseOverlay, createStartOverlay, createSystemsHud } from './ui/dom';
+import { createBanner, createDeathScreen, createEdgeArrows, createHpBar, createVignette, createMeter, createOffer, createPauseOverlay, createStartOverlay, createSystemsHud } from './ui/dom';
 import { SystemsFeed } from './ui/systemsFeed';
 
 const loaded = ContentStore.load(dataFiles);
@@ -142,6 +143,11 @@ for (const b of room.boxes) {
 const dna = new DnaSystem(() => store.content.tuning.dna);
 const meter = createMeter();
 const hpBar = createHpBar();
+// Readability under a fixed camera: low-HP vignette + heartbeat, off-screen germ arrows, i-frame blink (data/tuning/readability.json).
+const readability = () => store.content.tuning.readability;
+const vignette = createVignette();
+const edgeArrows = createEdgeArrows();
+const lowHp = new LowHpWarning(() => readability().lowHp);
 const deathScreen = createDeathScreen();
 const banner = createBanner();
 const offer = createOffer();
@@ -211,6 +217,8 @@ interface Actor extends Body {
   shadow: THREE.Mesh;
   /** undoes `despawn` (a dead player comes back on restart) */
   revive(): void;
+  /** the body colour, for off-screen arrows */
+  color: string;
   /** the die skill has finished: a germ in this state is swept out of `actors` */
   gone: boolean;
 }
@@ -256,6 +264,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
     ...body,
     view,
     shadow,
+    color: def.model?.color ?? '#cccccc',
     gone: false,
     revive() {
       actor.gone = false;
@@ -499,7 +508,7 @@ debug.setSandbox({
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
   interface Window {
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number }; sfx: SfxEngine };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void };
   }
 }
 window.__game = {
@@ -508,6 +517,9 @@ window.__game = {
   dna,
   run,
   killPlayer: () => void player.ch.get(HealthComponent).damage(1e6, { source: null, dir: { x: 0, z: 0 }, tags: [] }),
+  hurtPlayer: (amount, self = false) => void player.ch.get(HealthComponent).damage(amount, { source: null, dir: { x: 1, z: 0 }, tags: self ? ['self'] : [] }),
+  hp: () => player.ch.get(HealthComponent).hp,
+  holdPlayerTag: (tag) => player.ch.tags.add(tag),
   sfx,
   playerView: () => ({ visible: player.view.visible, scale: player.view.scale.x }),
 };
@@ -520,6 +532,8 @@ const loop = new FixedLoop(configJson.fixedHz, (dt) => {
   for (const a of actors) stepCharacter(a.ch, dt);
   combat.step(dt);
   const at = player.rb.position;
+  const php = player.ch.get(HealthComponent);
+  if (lowHp.step(dt, php.hp, php.maxHp, php.alive)) sfx.event('heartbeat');
   const pendingBefore = dna.pending;
   const got = dna.step(dt, { x: at.x, y: at.y + 0.5, z: at.z });
   if (got > 0) {
@@ -575,6 +589,41 @@ addEventListener('blur', () => autoPause() && pause.set(true));
 document.addEventListener('visibilitychange', () => document.hidden && autoPause() && pause.set(true));
 
 const lerped = new THREE.Vector3();
+const projected = new THREE.Vector3();
+let blinkHid = false;
+function updateReadability(t: number): void {
+  const cfg = readability();
+  vignette.set(lowHp.alpha, cfg.lowHp.color);
+
+  // The cell blinks while it can't be hurt. Only this code hides the view, so it only ever undoes its own hide.
+  const hp = player.ch.get(HealthComponent);
+  const blink = hp.alive && !player.gone && cfg.iframes.tags.some((tag) => player.ch.tags.has(tag)) && blinkHidden(t, cfg.iframes.blinkHz);
+  if (blink) {
+    player.view.visible = false;
+    blinkHid = true;
+  } else if (blinkHid) {
+    blinkHid = false;
+    if (!player.gone) player.view.visible = true;
+  }
+
+  // An arrow at the screen edge for every living germ that is off camera; it pulses red during a wind-up.
+  const o = cfg.offscreen;
+  const [w, h] = [innerWidth, innerHeight];
+  edgeArrows.begin();
+  for (const a of actors) {
+    if (a === player || a.gone || !a.ch.get(HealthComponent).alive) continue;
+    projected.set(a.rb.position.x, a.rb.position.y + 0.5, a.rb.position.z).project(iso.camera);
+    // behind the camera the projection mirrors; point away from it instead
+    const k = projected.z > 1 ? -1 : 1;
+    const m = edgeMark(((k * projected.x + 1) / 2) * w, ((1 - k * projected.y) / 2) * h, w, h, o.inset);
+    if (!m) continue;
+    const base = a.color;
+    const winding = fx.isTelegraphing(a.ch);
+    const pulse = winding ? alertPulse(t, o.alertPulseHz) : 0;
+    edgeArrows.mark(m.x, m.y, m.angle, o.size, winding && pulse > 0.5 ? o.alertColor : base, o.opacity, winding ? 1 + 0.35 * pulse : 1);
+  }
+  edgeArrows.end();
+}
 let last = performance.now();
 
 function frame(now: number) {
@@ -619,6 +668,7 @@ function frame(now: number) {
       flashes.splice(i, 1);
     }
   }
+  updateReadability(now / 1000);
   syncTransients();
   syncTells();
   syncDrops(now / 1000);

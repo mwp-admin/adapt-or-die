@@ -402,5 +402,36 @@ export const Sfx = z.strictObject({
 export type SfxTuning = z.infer<typeof Sfx>;
 export type SfxPresetDef = z.infer<typeof SfxPreset>;
 
-export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx } as const;
+/** data/tuning/readability.json: what the HUD shows so a fixed camera stays fair (src/game/readability.ts). */
+const color = z.string().regex(/^#[0-9a-fA-F]{3,8}$/);
+export const Readability = z.strictObject({
+  id: z.literal('readability'),
+  /** an edge arrow, in the germ's colour, for each germ off screen */
+  offscreen: z.strictObject({
+    /** px the arrow sits in from the screen edge */
+    inset: z.number().min(0),
+    /** px */
+    size: z.number().positive(),
+    opacity: z.number().min(0).max(1),
+    /** while that germ is winding up an attack */
+    alertColor: color,
+    alertPulseHz: z.number().positive(),
+  }),
+  /** red screen-edge vignette and a heartbeat (sfx event `heartbeat`) below `threshold` of max HP */
+  lowHp: z.strictObject({
+    /** 0..1 fraction of max HP */
+    threshold: z.number().min(0).max(1),
+    color,
+    /** vignette opacity at 1 HP; it grows from 0 at the threshold */
+    maxAlpha: z.number().min(0).max(1),
+    /** seconds between beats at the threshold, and at 0 HP */
+    beatSlow: z.number().positive(),
+    beatFast: z.number().positive(),
+  }),
+  /** the cell blinks while it carries one of these tags */
+  iframes: z.strictObject({ tags: z.array(z.string()).min(1), blinkHz: z.number().positive() }),
+});
+export type ReadabilityTuning = z.infer<typeof Readability>;
+
+export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };

@@ -1,0 +1,6 @@
+{
+  "id": "readability",
+  "offscreen": { "inset": 28, "size": 22, "opacity": 0.85, "alertColor": "#ff2a2a", "alertPulseHz": 4 },
+  "lowHp": { "threshold": 0.3, "color": "#e01020", "maxAlpha": 0.6, "beatSlow": 1.0, "beatFast": 0.55 },
+  "iframes": { "tags": ["invulnerable"], "blinkHz": 12 }
+}

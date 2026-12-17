@@ -282,3 +282,55 @@ export function createSystemsHud() {
     },
   };
 }
+
+/** Red screen-edge vignette for low HP. `set(alpha, color)` every frame. */
+export function createVignette() {
+  const root = el('div', 'position:fixed;inset:0;pointer-events:none;opacity:0;z-index:4');
+  root.dataset.role = 'lowhp-vignette';
+  let shown = '';
+  return {
+    set(alpha: number, color: string): void {
+      root.style.opacity = alpha.toFixed(3);
+      if (color !== shown) {
+        shown = color;
+        root.style.background = `radial-gradient(ellipse at center, transparent 30%, ${color} 115%)`;
+      }
+    },
+  };
+}
+
+/** One arrow per off-screen germ, pooled. `begin()`, then `mark()` for each, then `end()`. */
+export function createEdgeArrows() {
+  const pool: HTMLElement[] = [];
+  let used = 0;
+  const make = (): HTMLElement => {
+    const a = el('div', 'position:fixed;left:0;top:0;pointer-events:none;z-index:4;display:none;will-change:transform');
+    a.dataset.role = 'edge-arrow';
+    pool.push(a);
+    return a;
+  };
+  return {
+    begin(): void {
+      used = 0;
+    },
+    mark(x: number, y: number, angle: number, size: number, color: string, opacity: number, scale = 1): void {
+      const a = pool[used] ?? make();
+      used++;
+      a.style.display = 'block';
+      a.style.opacity = String(opacity);
+      a.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${angle.toFixed(3)}rad) scale(${scale.toFixed(2)})`;
+      // a triangle pointing +x (the angle 0 direction), centred on its anchor
+      a.style.width = '0';
+      a.style.height = '0';
+      a.style.marginLeft = `${-size / 2}px`;
+      a.style.marginTop = `${-size / 2}px`;
+      a.style.borderTop = `${size / 2}px solid transparent`;
+      a.style.borderBottom = `${size / 2}px solid transparent`;
+      a.style.borderLeft = `${size}px solid ${color}`;
+      a.style.filter = 'drop-shadow(0 0 3px #000)';
+    },
+    end(): void {
+      for (let i = used; i < pool.length; i++) pool[i]!.style.display = 'none';
+    },
+  };
+}

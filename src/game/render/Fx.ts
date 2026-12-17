@@ -67,6 +67,8 @@ const BIG_HIT = 25;
 export class Fx {
   private bound = new Map<Character, Bound>();
   private timed: Timed[] = [];
+  /** characters with a telegraph still winding up (not cut) */
+  private telegraphs = new Set<{ ch: Character; live: boolean }>();
   private stains: { m: THREE.Mesh; mat: THREE.Material; gone: boolean }[] = [];
 
   constructor(private scene: THREE.Scene) {}
@@ -84,6 +86,12 @@ export class Fx {
     squash?.scale.setScalar(1);
     const mid = new THREE.Box3().setFromObject(view).getSize(new THREE.Vector3()).y / 2 || 0.5;
     this.bound.set(ch, { view, mats, color: body ? body.color.clone() : new THREE.Color('#ffffff'), charge: 0, squash, mid, lastDir: null });
+  }
+
+  /** Is `ch` in the middle of a telegraphed wind-up? Drives the off-screen alert. */
+  isTelegraphing(ch: Character): boolean {
+    for (const t of this.telegraphs) if (t.ch === ch && t.live) return true;
+    return false;
   }
 
   unbind(ch: Character): void {
@@ -436,6 +444,8 @@ export class Fx {
     this.scene.add(holder);
     const ac = ch.find(ActionController);
     const action = ac?.current ?? null;
+    const mark = { ch, live: true };
+    this.telegraphs.add(mark);
     const follow = () => {
       holder.position.set(b.view.position.x, b.view.position.y + 0.06, b.view.position.z);
       holder.rotation.y = b.view.rotation.y;
@@ -444,12 +454,16 @@ export class Fx {
     this.add(
       info.duration ?? 0.6,
       (t) => {
-        if (ac && ac.current !== action) holder.visible = false;
+        if (ac && ac.current !== action) {
+          holder.visible = false;
+          mark.live = false;
+        }
         follow();
         fill.scale.setScalar(Math.max(0.001, radius * t));
         fillMat.opacity = 0.35 + 0.4 * t;
       },
       () => {
+        this.telegraphs.delete(mark);
         this.scene.remove(holder);
         geo.dispose();
         zoneMat.dispose();

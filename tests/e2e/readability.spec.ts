@@ -1,0 +1,49 @@
+import { expect, test } from '@playwright/test';
+
+test('low HP: red vignette + heartbeat, cleared on restart; the cell blinks while invulnerable', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+  await page.goto('./?autostart');
+  await page.mouse.click(200, 200); // unlock audio
+  const vignette = page.locator('[data-role=lowhp-vignette]');
+  await expect.poll(() => vignette.evaluate((e) => Number(getComputedStyle(e).opacity))).toBe(0);
+
+  // Blink: while the cell carries `invulnerable` its view flickers (software GL is too slow to catch the 0.15 s hurt window, so hold the tag).
+  await page.evaluate(() => {
+    (window as unknown as { release: () => void }).release = window.__game!.holdPlayerTag('invulnerable');
+  });
+  const seen = await page.evaluate(
+    () =>
+      new Promise<boolean[]>((resolve) => {
+        const out: boolean[] = [];
+        const t0 = performance.now();
+        const tick = () => {
+          out.push(window.__game!.playerView().visible);
+          if (performance.now() - t0 > 1200) resolve(out);
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+  expect(seen).toContain(false);
+  expect(seen).toContain(true);
+  await page.evaluate(() => (window as unknown as { release: () => void }).release());
+  await expect.poll(() => page.evaluate(() => window.__game!.playerView().visible)).toBe(true);
+
+  // Under 30%: vignette up, heartbeat plays.
+  await page.waitForTimeout(300);
+  await page.evaluate(() => window.__game!.hurtPlayer(75, true));
+  expect(await page.evaluate(() => window.__game!.hp())).toBeLessThan(30);
+  await expect.poll(() => vignette.evaluate((e) => Number(getComputedStyle(e).opacity))).toBeGreaterThan(0.1);
+  await expect.poll(() => page.evaluate(() => window.__game!.sfx.played.heartbeat ?? 0)).toBeGreaterThan(0);
+
+  // Dying and restarting clears it.
+  await page.evaluate(() => window.__game!.killPlayer());
+  await expect.poll(() => vignette.evaluate((e) => Number(getComputedStyle(e).opacity))).toBe(0);
+  await page.evaluate(() => window.__game!.run.restart());
+  await page.waitForTimeout(300);
+  expect(await vignette.evaluate((e) => Number(getComputedStyle(e).opacity))).toBe(0);
+  expect(errors).toEqual([]);
+});
