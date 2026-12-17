@@ -723,6 +723,8 @@ export const DeathCard = z.strictObject({
     /** the height the camera looks at, in cell radii (a tall model with a sword needs it above the cell centre) */
     focus: z.number(),
     background: color,
+    /** the stand's lights: a cool tint keeps the pale knight from reading pink against the red card */
+    light: z.strictObject({ sky: color, ground: color, sun: color }),
   }),
 });
 export type DeathCardTuning = z.infer<typeof DeathCard>;

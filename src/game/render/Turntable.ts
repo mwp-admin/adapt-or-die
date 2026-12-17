@@ -24,8 +24,8 @@ export class Turntable {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.1));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+    this.scene.add(new THREE.HemisphereLight(c.light.sky, c.light.ground, 1.1));
+    const sun = new THREE.DirectionalLight(c.light.sun, 1.6);
     sun.position.set(2, 4, 3);
     this.scene.add(sun);
 
