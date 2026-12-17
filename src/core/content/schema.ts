@@ -1054,5 +1054,56 @@ export const Telegraph = z.strictObject({
 });
 export type TelegraphTuning = z.infer<typeof Telegraph>;
 
-export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, afterimage: Afterimage , telegraph: Telegraph } as const;
+const range = z.union([z.number(), z.tuple([z.number(), z.number()])]);
+/** One burst of soft atlas sprites. Every number may be a `[min, max]` pair (rolled per sprite). */
+export const ParticleLayer = z.strictObject({
+  /** atlas cell name(s) (`cells` below); a list picks one per sprite */
+  frame: z.union([z.string(), z.array(z.string()).min(1)]),
+  count: range,
+  /** seconds before the sprite appears (staggers rings) */
+  delay: range.optional(),
+  life: range,
+  /** metres per second along the aim */
+  speed: range.optional(),
+  /** half-angle (degrees) the speed fans around the aim; 180 = all round. Ignored when there is no aim. */
+  spread: z.number().min(0).max(180).optional(),
+  /** upward speed on top of `speed` */
+  lift: range.optional(),
+  gravity: z.number().optional(),
+  /** share of the speed lost per second */
+  drag: z.number().min(0).optional(),
+  /** diameter in metres at birth and at death */
+  size: range,
+  sizeEnd: range.optional(),
+  /** start angle (degrees) and spin (degrees per second) */
+  rot: range.optional(),
+  spin: range.optional(),
+  /** stretch along the way it moves: length x (1 + stretch * speed); 0 = round billboard */
+  stretch: z.number().min(0).optional(),
+  /** lies on the floor facing up (rings, splats) instead of facing the camera */
+  flat: z.boolean().optional(),
+  /** where it starts: spread over a disc of this radius, and this high above the origin */
+  radius: range.optional(),
+  height: range.optional(),
+  /** colour over life, evenly spaced; "$" is the colour the caller passes (team / germ colour) */
+  color: z.array(z.union([color, z.literal('$')])).min(1),
+  /** brightness over life, evenly spaced (above 1 burns out additively) */
+  alpha: z.array(z.number().min(0).max(4)).min(1),
+});
+export type ParticleLayerDef = z.infer<typeof ParticleLayer>;
+
+/** data/tuning/particles.json: the sprite atlas and the recipes (src/game/render/Particles.ts). New look = a new recipe. */
+export const Particles = z.strictObject({
+  id: z.literal('particles'),
+  /** atlas image under public/, its grid, and the cell names row-major from the top-left */
+  atlas: z.strictObject({ image: z.string(), grid: z.number().int().min(1), cells: z.array(z.string()).min(1) }),
+  /** most sprites alive at once */
+  capacity: z.number().int().min(16),
+  /** share of every count kept on ?lowfx */
+  lowfxCount: z.number().min(0).max(1),
+  recipes: z.record(z.string(), z.strictObject({ layers: z.array(ParticleLayer).min(1) })),
+});
+export type ParticlesTuning = z.infer<typeof Particles>;
+
+export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, afterimage: Afterimage , telegraph: Telegraph, particles: Particles } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };

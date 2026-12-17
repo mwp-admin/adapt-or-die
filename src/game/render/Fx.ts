@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ActionController, type Character } from '../../core';
+import type { Particles } from './Particles';
 import type { AdaptTuning, AfterimageTuning, KillPopTuning, ReadabilityTuning, TelegraphTuning } from '../../core/content/schema';
 
 export interface FxInfo {
@@ -57,15 +58,10 @@ export interface HitInfo {
   mul?: number;
 }
 
-const BURST = new THREE.SphereGeometry(0.12, 8, 6);
 const DISC = new THREE.CircleGeometry(0.4, 16);
-const RING = new THREE.RingGeometry(0.9, 1, 48);
 const STREAK = new THREE.PlaneGeometry(1, 1);
 const GHOST = new THREE.SphereGeometry(1, 20, 14);
-const SPARK = new THREE.BoxGeometry(0.07, 0.07, 0.5);
-const STAR = new THREE.SphereGeometry(0.5, 12, 8);
 const CHUNK = new THREE.IcosahedronGeometry(1, 0);
-const DROP = new THREE.SphereGeometry(1, 8, 6);
 const STAIN = new THREE.CircleGeometry(1, 20);
 /**
  * The outline of a wedge in unit radius, lying in XY like CircleGeometry: a band along the outer arc and, unless the
@@ -127,6 +123,8 @@ export class Fx {
   private telegraphLook?: () => TelegraphTuning;
   private afterimage?: () => AfterimageTuning;
   private hitFlash?: () => ReadabilityTuning['hitFlash'];
+  /** the sprite bursts (data/tuning/particles.json); without it the effects that are only sprites draw nothing */
+  private particles?: Pick<Particles, 'emit'>;
 
   /**
    * `killPop`, `telegraph` and `afterimage` are the data for those vfx (without them the vfx draw nothing); `light` false skips
@@ -134,12 +132,13 @@ export class Fx {
    */
   constructor(
     private scene: THREE.Scene,
-    opts: { killPop?: () => KillPopTuning; telegraph?: () => TelegraphTuning; afterimage?: () => AfterimageTuning; hitFlash?: () => ReadabilityTuning['hitFlash']; light?: boolean } = {},
+    opts: { killPop?: () => KillPopTuning; telegraph?: () => TelegraphTuning; afterimage?: () => AfterimageTuning; hitFlash?: () => ReadabilityTuning['hitFlash']; light?: boolean; particles?: Pick<Particles, 'emit'> } = {},
   ) {
     this.killPop = opts.killPop;
     this.telegraphLook = opts.telegraph;
     this.afterimage = opts.afterimage;
     this.hitFlash = opts.hitFlash;
+    this.particles = opts.particles;
     if (opts.killPop && opts.light) {
       const l = new THREE.PointLight('#ffffff', 0, opts.killPop().light.distance, 2);
       scene.add(l);
@@ -211,7 +210,7 @@ export class Fx {
       case 'afterimage':
         return this.ghosts(b, info.duration ?? 0.18, info.color);
       case 'dust_puff':
-        return this.dust(b, info.duration ?? 0.35);
+        return this.dust(b);
       case 'telegraph':
         return this.telegraph(b, ch, info);
       case 'gibs':
@@ -237,7 +236,8 @@ export class Fx {
     if (info.onPlayer) this.flash(b, hf.color, hf.duration, false, hf.peak, hf.rimMul, hf.bodyTint);
     else this.flash(b, '#ffffff', 0.18, false);
     this.squashBody(b, big ? 0.32 : 0.22, 0.16);
-    if (!info.onPlayer) this.impact(b, info.dir, big);
+    if (info.onPlayer) this.particles?.emit('hurt', { x: b.view.position.x, y: b.view.position.y + b.mid, z: b.view.position.z }, { dir: info.dir });
+    else this.impact(b, info.dir, big);
   }
 
   /**
@@ -268,25 +268,8 @@ export class Fx {
   chargeFullPop(ch: Character): void {
     const b = this.bound.get(ch);
     if (!b) return;
-    const mat = new THREE.MeshBasicMaterial({ color: '#bff', transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-    const m = new THREE.Mesh(DISC, mat);
-    m.rotation.x = -Math.PI / 2;
-    m.position.copy(b.view.position);
-    m.position.y += 0.1;
-    this.scene.add(m);
-    this.add(
-      0.3,
-      (t) => {
-        m.scale.setScalar(1.5 + 3 * t);
-        mat.opacity = 0.9 * (1 - t);
-        m.position.x = b.view.position.x;
-        m.position.z = b.view.position.z;
-      },
-      () => {
-        this.scene.remove(m);
-        mat.dispose();
-      },
-    );
+    const p = b.view.position;
+    this.particles?.emit('charge_full', { x: p.x, y: p.y, z: p.z });
     this.flash(b, '#ffffff', 0.2, false);
   }
 
@@ -294,31 +277,10 @@ export class Fx {
   adaptBurst(ch: Character, color: string, ring: AdaptTuning['ring']): void {
     const b = this.bound.get(ch);
     if (!b) return;
-    for (let i = 0; i < ring.count; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-      const m = new THREE.Mesh(RING, mat);
-      m.rotation.x = -Math.PI / 2;
-      m.visible = false;
-      this.scene.add(m);
-      const delay = i * ring.stagger;
-      const life = delay + ring.duration;
-      this.add(
-        life,
-        (t) => {
-          const k = (t * life - delay) / ring.duration; // 0..1 once this ring's turn comes
-          m.visible = k > 0;
-          if (k <= 0) return;
-          const ease = 1 - (1 - k) * (1 - k);
-          m.scale.setScalar(ring.from + (ring.to - ring.from) * ease);
-          mat.opacity = ring.opacity * (1 - k);
-          m.position.set(b.view.position.x, b.view.position.y + 0.1, b.view.position.z);
-        },
-        () => {
-          this.scene.remove(m);
-          mat.dispose();
-        },
-      );
-    }
+    const p = b.view.position;
+    this.particles?.emit('adapt', { x: p.x, y: p.y, z: p.z }, { color });
+    // `ring` is how many shockwaves, how far apart in time and how wide (data/tuning/adapt.json)
+    for (let i = 0; i < ring.count; i++) this.particles?.emit('shockwave', { x: p.x, y: p.y, z: p.z }, { color, scale: ring.to, delay: i * ring.stagger });
     if (ring.flash > 0) this.flash(b, color, ring.flash, false);
   }
 
@@ -409,34 +371,8 @@ export class Fx {
       (t) => b.view.scale.setScalar(Math.max(0.001, 1 - t * t)),
       () => b.view.scale.setScalar(0.001),
     );
-    const n = 12;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + Math.random() * 0.4;
-      const speed = 3 + Math.random() * 3;
-      const mat = new THREE.MeshBasicMaterial({ color: c, transparent: true });
-      const m = new THREE.Mesh(BURST, mat);
-      m.position.copy(b.view.position);
-      m.position.y += 0.5;
-      this.scene.add(m);
-      const vx = Math.cos(a) * speed;
-      const vz = Math.sin(a) * speed;
-      let vy = 2 + Math.random() * 3;
-      this.add(
-        duration * 2,
-        (t, dt) => {
-          vy -= 18 * dt;
-          m.position.x += vx * dt;
-          m.position.z += vz * dt;
-          m.position.y = Math.max(0.05, m.position.y + vy * dt);
-          m.scale.setScalar(1 - t);
-          mat.opacity = 1 - t;
-        },
-        () => {
-          this.scene.remove(m);
-          mat.dispose();
-        },
-      );
-    }
+    const p = b.view.position;
+    this.particles?.emit('pop', { x: p.x, y: p.y, z: p.z }, { color: '#' + c.getHexString(), scale: Math.max(0.8, b.mid / 0.55) });
   }
 
   /** Flattens and widens the body, then springs back with a little overshoot. */
@@ -453,58 +389,10 @@ export class Fx {
     );
   }
 
-  /** A white star that pops and fades on the body, plus sparks thrown along the hit. */
+  /** Flash, burst, sparks and droplets thrown along the hit (recipe `hit` / `hit_big`). */
   private impact(b: Bound, dir: { x: number; z: number }, big: boolean): void {
-    const r = b.mid;
-    const cx = b.view.position.x;
-    const cy = b.view.position.y + r;
-    const cz = b.view.position.z;
-    const starMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending });
-    const star = new THREE.Mesh(STAR, starMat);
-    star.position.set(cx, cy, cz);
-    this.scene.add(star);
-    const size = (big ? 1.5 : 1.0) * Math.max(0.6, r * 1.6);
-    this.add(
-      0.12,
-      (t) => {
-        star.scale.setScalar(size * (0.5 + t));
-        starMat.opacity = 1 - t;
-      },
-      () => {
-        this.scene.remove(star);
-        starMat.dispose();
-      },
-    );
-    const base = Math.atan2(dir.x, dir.z);
-    const n = big ? 10 : 6;
-    for (let i = 0; i < n; i++) {
-      const a = base + (Math.random() - 0.5) * 1.6;
-      const speed = 7 + Math.random() * 6;
-      const vx = Math.sin(a) * speed;
-      const vz = Math.cos(a) * speed;
-      let vy = 1 + Math.random() * 3;
-      const mat = new THREE.MeshBasicMaterial({ color: i % 2 ? '#ffffff' : '#fff2a0', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-      const m = new THREE.Mesh(SPARK, mat);
-      m.position.set(cx, cy, cz);
-      this.scene.add(m);
-      const life = 0.18 + Math.random() * 0.1;
-      this.add(
-        life,
-        (t, dt) => {
-          vy -= 20 * dt;
-          m.position.x += vx * dt * (1 - t);
-          m.position.z += vz * dt * (1 - t);
-          m.position.y += vy * dt;
-          m.lookAt(m.position.x + vx, m.position.y + vy * 0.2, m.position.z + vz);
-          m.scale.setScalar(1 - t);
-          mat.opacity = 1 - t * t;
-        },
-        () => {
-          this.scene.remove(m);
-          mat.dispose();
-        },
-      );
-    }
+    const p = b.view.position;
+    this.particles?.emit(big ? 'hit_big' : 'hit', { x: p.x, y: p.y + b.mid, z: p.z }, { dir, color: '#' + b.color.getHexString(), scale: Math.max(0.7, b.mid / 0.55) });
   }
 
   /** A tip floated over a germ that follows it for `life` seconds (data/tuning/hints.json), popping in and fading out. */
@@ -665,6 +553,8 @@ export class Fx {
     const width = 0.7;
     const fade = 0.2;
     let len = 0;
+    let lastTrail = from.clone();
+    this.particles?.emit('dash', { x: from.x, y: from.y, z: from.z });
     this.add(
       duration + fade,
       (t) => {
@@ -674,6 +564,13 @@ export class Fx {
           const dx = to.x - from.x;
           const dz = to.z - from.z;
           len = Math.hypot(dx, dz);
+          // wisps shed behind the body every ~0.35 m it travels, flying back the way it came
+          const sx = to.x - lastTrail.x;
+          const sz = to.z - lastTrail.z;
+          if (Math.hypot(sx, sz) > 0.35) {
+            this.particles?.emit('dash_trail', { x: to.x, y: to.y, z: to.z }, { dir: { x: -sx, z: -sz } });
+            lastTrail = to.clone();
+          }
           if (len > 0.05) {
             holder.visible = true;
             holder.position.set((from.x + to.x) / 2, from.y + 0.15, (from.z + to.z) / 2);
@@ -800,40 +697,8 @@ export class Fx {
     if (!t) return;
     const p = b.view.position;
     const size = Math.max(0.4, b.mid);
-    const make = (geo: THREE.BufferGeometry, color: string, opacity: number, y: number) => {
-      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-      const m = new THREE.Mesh(geo, mat);
-      m.rotation.x = -Math.PI / 2;
-      m.position.set(p.x, p.y + y, p.z);
-      this.scene.add(m);
-      return { m, mat };
-    };
-    const ring = make(RING, t.ring.color, t.ring.opacity, 0.08);
-    const ringR = t.ring.radiusPerSize * size;
-    this.add(
-      t.ring.time,
-      (k) => {
-        ring.m.scale.setScalar(ringR * (0.25 + 0.75 * (1 - (1 - k) * (1 - k)))); // fast out, slow in
-        ring.mat.opacity = t.ring.opacity * (1 - k);
-      },
-      () => {
-        this.scene.remove(ring.m);
-        ring.mat.dispose();
-      },
-    );
-    const disc = make(DISC, '#ffffff', t.flash.opacity, 0.12);
-    const discR = t.flash.radiusPerSize * size;
-    this.add(
-      t.flash.time,
-      (k) => {
-        disc.m.scale.setScalar((discR / 0.4) * (0.6 + 0.4 * k));
-        disc.mat.opacity = t.flash.opacity * (1 - k);
-      },
-      () => {
-        this.scene.remove(disc.m);
-        disc.mat.dispose();
-      },
-    );
+    // the white ring spreading over the floor (sprite flash and burst come with the `kill` recipe)
+    this.particles?.emit('shockwave', { x: p.x, y: p.y, z: p.z }, { scale: t.ring.radiusPerSize * size, color: t.ring.color });
     const g = this.glow;
     if (g) {
       g.light.color.set(t.light.color);
@@ -923,43 +788,8 @@ export class Fx {
       );
     }
 
-    // Goo droplets: arc out, stain the floor where they land.
-    const nDrops = 16;
-    for (let i = 0; i < nDrops; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color: goo });
-      const m = new THREE.Mesh(DROP, mat);
-      const size = r * (0.08 + Math.random() * 0.1);
-      m.scale.setScalar(size);
-      m.position.set(p.x, floor + r, p.z);
-      this.scene.add(m);
-      const a = throwAngle();
-      const speed = 3 + Math.random() * 8;
-      const vx = Math.sin(a) * speed;
-      const vz = Math.cos(a) * speed;
-      let vy = 2 + Math.random() * 6;
-      let landed = false;
-      this.add(
-        1.2,
-        (_t, dt) => {
-          if (landed) return;
-          vy -= 26 * dt;
-          m.position.x += vx * dt;
-          m.position.z += vz * dt;
-          m.position.y += vy * dt;
-          // stretch along the fall, like a drop
-          m.scale.set(size, size * (1 + Math.min(1.5, Math.hypot(vx, vy, vz) * 0.08)), size);
-          if (m.position.y <= floor) {
-            landed = true;
-            m.visible = false;
-            this.stain(m.position.x, m.position.z, floor, size * (2 + Math.random() * 2), dark, 0);
-          }
-        },
-        () => {
-          this.scene.remove(m);
-          mat.dispose();
-        },
-      );
-    }
+    // Splat, goo drops, puffs and stars in the body colour (recipe `kill`), thrown along the killing blow.
+    this.particles?.emit('kill', { x: p.x, y: floor, z: p.z }, { dir: aimed ? dir : undefined, color: '#' + goo.getHexString(), scale: Math.max(0.8, r / 0.55) });
   }
 
   /** A flat goo stain on the floor that splats in over `delay`, stays, then fades. */
@@ -1002,32 +832,14 @@ export class Fx {
     );
   }
 
-  /** A few flat discs puffing outward from the feet. */
-  private dust(b: Bound, duration: number): void {
-    const n = 5;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + Math.random() * 0.8;
-      const mat = new THREE.MeshBasicMaterial({ color: '#d8dbe2', transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
-      const m = new THREE.Mesh(DISC, mat);
-      m.rotation.x = -Math.PI / 2;
-      const x0 = b.view.position.x;
-      const z0 = b.view.position.z;
-      m.position.set(x0, b.view.position.y + 0.08, z0);
-      this.scene.add(m);
-      const reach = 0.9 + Math.random() * 0.5;
-      this.add(
-        duration,
-        (t) => {
-          m.position.x = x0 + Math.cos(a) * reach * t;
-          m.position.z = z0 + Math.sin(a) * reach * t;
-          m.scale.setScalar(0.5 + t);
-          mat.opacity = 0.6 * (1 - t);
-        },
-        () => {
-          this.scene.remove(m);
-          mat.dispose();
-        },
-      );
-    }
+  /** Dust puffing outward from the feet (recipe `dust`). */
+  private dust(b: Bound): void {
+    const p = b.view.position;
+    this.particles?.emit('dust', { x: p.x, y: p.y, z: p.z });
+  }
+
+  /** The DNA pickup: orb flash, ring, stars and bubbles on the cell (recipe `pickup`). */
+  pickup(at: { x: number; y: number; z: number }): void {
+    this.particles?.emit('pickup', at);
   }
 }

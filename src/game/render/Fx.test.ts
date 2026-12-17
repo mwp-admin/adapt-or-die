@@ -16,6 +16,12 @@ function body() {
   return { view, ch };
 }
 
+/** a stand-in for Particles that records what was asked for */
+function recorder() {
+  const calls: { recipe: string; at: { x: number; y: number; z: number }; opts?: import('./ParticleSim').EmitOpts }[] = [];
+  return { calls, emit: (recipe: string, at: { x: number; y: number; z: number }, opts?: import('./ParticleSim').EmitOpts) => void calls.push({ recipe, at, opts }) };
+}
+
 describe('Fx revive', () => {
   it('binding again after a pop puts the body back (restart showed an invisible cell)', () => {
     const fx = new Fx(new THREE.Scene());
@@ -55,9 +61,10 @@ describe('Fx gibs', () => {
 });
 
 describe('Fx kill pop', () => {
-  it('a kill flashes a ring and a disc that grow with the body, lights the shared light, and cleans up', () => {
+  it('a kill sends a shockwave that grows with the body, lights the shared light, and cleans up', () => {
     const scene = new THREE.Scene();
-    const fx = new Fx(scene, { killPop: () => killpop, light: true });
+    const sprites = recorder();
+    const fx = new Fx(scene, { killPop: () => killpop, light: true, particles: sprites });
     const light = scene.children.find((c) => c instanceof THREE.PointLight) as THREE.PointLight;
     expect(light.intensity).toBe(0);
     const small = body();
@@ -69,16 +76,15 @@ describe('Fx kill pop', () => {
     }
     const before = scene.children.length;
     fx.play('kill_pop', small.ch, {});
-    const ringOf = (n: number) => scene.children[before + n] as THREE.Mesh;
     fx.update(0.05);
-    const smallR = ringOf(0).scale.x;
+    const smallR = sprites.calls.find((c) => c.recipe === 'shockwave')!.opts!.scale!;
     expect(light.intensity).toBeGreaterThan(0);
     fx.update(1);
     expect(scene.children.length).toBe(before);
     expect(light.intensity).toBe(0);
+    sprites.calls.length = 0;
     fx.play('kill_pop', big.ch, {});
-    fx.update(0.05);
-    expect(ringOf(0).scale.x).toBeGreaterThan(smallR * 1.5);
+    expect(sprites.calls.find((c) => c.recipe === 'shockwave')!.opts!.scale!).toBeGreaterThan(smallR * 1.5);
   });
 
   it('without the look, or without the light (?lowfx), it does nothing extra', () => {
@@ -336,5 +342,76 @@ describe('Fx on a GLB body', () => {
     const chunks = scene.children.filter((o) => !before.has(o) && o instanceof THREE.Mesh && (o.material as THREE.MeshStandardMaterial).flatShading);
     expect(chunks.length).toBeGreaterThan(3);
     for (const c of chunks) expect(((c as THREE.Mesh).material as THREE.MeshStandardMaterial).color.getHexString()).toBe('b65cff');
+  });
+});
+
+describe('Fx sprites', () => {
+  // the floating damage number draws on a canvas, which the node test env doesn't have
+  beforeEach(() => {
+    const g2d = new Proxy({}, { get: () => () => {}, set: () => true });
+    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => g2d }) });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const setup = () => {
+    const scene = new THREE.Scene();
+    const sprites = recorder();
+    const fx = new Fx(scene, { particles: sprites });
+    const b = body();
+    scene.add(b.view);
+    fx.bind(b.ch, b.view);
+    return { fx, sprites, b };
+  };
+  const recipes = (s: ReturnType<typeof recorder>) => s.calls.map((c) => c.recipe);
+
+  it('a hit on a germ throws the hit recipe along the blow, a big one the big recipe, the player the hurt one', () => {
+    const { fx, sprites, b } = setup();
+    fx.hit(b.ch, { amount: 5, dir: { x: 1, z: 0 }, onPlayer: false, quiet: false });
+    expect(recipes(sprites)).toEqual(['hit']);
+    expect(sprites.calls[0]!.opts!.dir).toEqual({ x: 1, z: 0 });
+    fx.hit(b.ch, { amount: 40, dir: { x: 1, z: 0 }, onPlayer: false, quiet: false });
+    expect(recipes(sprites)).toEqual(['hit', 'hit_big']);
+    fx.hit(b.ch, { amount: 5, dir: { x: 1, z: 0 }, onPlayer: true, quiet: false });
+    expect(recipes(sprites)).toEqual(['hit', 'hit_big', 'hurt']);
+  });
+
+  it('gibs, pop, dust, charge-full and pickup each ask for their recipe', () => {
+    const { fx, sprites, b } = setup();
+    fx.play('gibs', b.ch, {});
+    fx.play('pop', b.ch, { duration: 0.1 });
+    fx.play('dust_puff', b.ch, {});
+    fx.chargeFullPop(b.ch);
+    fx.pickup({ x: 0, y: 0, z: 0 });
+    expect(recipes(sprites)).toEqual(['kill', 'pop', 'dust', 'charge_full', 'pickup']);
+  });
+
+  it('the adapt burst is one burst plus a shockwave per ring, staggered', () => {
+    const { fx, sprites, b } = setup();
+    fx.adaptBurst(b.ch, '#ff00ff', { count: 3, stagger: 0.1, duration: 0.5, from: 1, to: 6, opacity: 0.8, flash: 0 });
+    expect(recipes(sprites)).toEqual(['adapt', 'shockwave', 'shockwave', 'shockwave']);
+    expect(sprites.calls.slice(1).map((c) => c.opts!.delay)).toEqual([0, 0.1, 0.2]);
+    expect(sprites.calls[0]!.opts!.color).toBe('#ff00ff');
+  });
+
+  it('a dash starts with a burst and sheds wisps behind as the body travels', () => {
+    const { fx, sprites, b } = setup();
+    fx.play('streak', b.ch, { duration: 0.2 });
+    expect(recipes(sprites)).toEqual(['dash']);
+    b.view.position.x += 1;
+    fx.update(0.05);
+    expect(recipes(sprites)).toEqual(['dash', 'dash_trail']);
+    expect(sprites.calls[1]!.opts!.dir!.x).toBeLessThan(0); // flies back the way it came
+  });
+
+  it('without particles those effects draw nothing and do not throw', () => {
+    const scene = new THREE.Scene();
+    const fx = new Fx(scene);
+    const b = body();
+    scene.add(b.view);
+    fx.bind(b.ch, b.view);
+    expect(() => {
+      fx.hit(b.ch, { amount: 5, dir: { x: 1, z: 0 }, onPlayer: false, quiet: false });
+      fx.play('gibs', b.ch, {});
+      fx.pickup({ x: 0, y: 0, z: 0 });
+    }).not.toThrow();
   });
 });

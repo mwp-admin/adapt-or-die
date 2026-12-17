@@ -30,6 +30,7 @@ import { CellLook, resolveLooks } from './game/render/CellLook';
 import { Animator } from './game/render/Animator';
 import { Fx } from './game/render/Fx';
 import { DnaOrbs } from './game/render/DnaOrbs';
+import { Particles } from './game/render/Particles';
 import { Trails } from './game/render/Trails';
 import { Smear } from './game/render/Smear';
 import { Turntable } from './game/render/Turntable';
@@ -103,7 +104,10 @@ const env = new Environment({
 });
 
 // Swing arcs: a curved smear (data/tuning/smear.json); any other area vfx is a flat wedge that fades out.
+// Soft additive sprites from the VFX atlas (data/tuning/particles.json): hits, kills, dashes, pickups and the adapt burst.
+const particles = new Particles(scene, store.content.tuning.particles, { lowfx: wantsLowFx(location.search, renderer) });
 const fx = new Fx(scene, {
+  particles,
   killPop: () => store.content.tuning.killpop,
   telegraph: () => store.content.tuning.telegraph,
   afterimage: () => store.content.tuning.afterimage,
@@ -550,7 +554,7 @@ debug.setSandbox({
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
   interface Window {
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles };
   }
 }
 window.__game = {
@@ -566,6 +570,7 @@ window.__game = {
   spawnGerm: sandboxSpawn,
   sfx,
   env,
+  particles,
   playerView: () => {
     let opacity = 1; // the dimmest material: the i-frame blink dims the cell instead of hiding it
     player.view.traverse((o) => {
@@ -591,6 +596,7 @@ const loop = new FixedLoop(configJson.fixedHz, (dt) => {
   if (got > 0) {
     sfx.event('pickup');
     trails.land({ x: at.x, y: at.y + 0.5, z: at.z });
+    fx.pickup({ x: at.x, y: at.y, z: at.z });
     meter.flash(store.content.tuning.trails.land);
     player.ch.events.emit('eat', { tags: ['dna'], amount: got, pos: { x: at.x, y: at.y, z: at.z } });
   }
@@ -724,6 +730,7 @@ function frame(now: number) {
     pendingHint = null;
   }
   fx.update(frameDt * slow);
+  particles.update(frameDt * slow);
   soundscape.update(frameDt, { wave: director.wave, combat: germCount() > 0 || director.pending.length > 0, playing: started && !run.dead && !deathScreen.open });
   cellLook.update(frameDt);
   shake.update(frameDt, iso.shakeOffset); // real time: shake plays through hitstop
