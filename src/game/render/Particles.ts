@@ -62,7 +62,7 @@ void main() {
     float glint = smoothstep(0.2, 0.0, length(q - vec2(-0.1, 0.12)));
     float body = 0.72 + 0.28 * smoothstep(0.3, 1.0, t.a);
     // premultiplied: alpha is coverage, so the floor shows through the fade
-    gl_FragColor = vec4((vColor.rgb * body + vec3(0.9) * glint * 0.35) * a, a);
+    gl_FragColor = vec4((vColor.rgb * body + vec3(0.95) * glint * 0.6) * a, a);
     return;
   }
   // additive: the sprite's alpha is its shape, the recipe's alpha its brightness over life (alpha 0 = adds, never covers)

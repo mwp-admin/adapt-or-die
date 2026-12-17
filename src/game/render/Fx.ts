@@ -730,15 +730,7 @@ export class Fx {
     // Where to throw: mostly along the hit (±70°) when there was one, all round otherwise.
     const throwAngle = () => (aimed && Math.random() < 0.75 ? base + (Math.random() - 0.5) * 2.4 : Math.random() * Math.PI * 2);
 
-    // Big splat under the body: a cluster of overlapping discs.
-    const dark = goo.clone().multiplyScalar(0.62); // darker than the living germ, so a splat never reads as one
-    this.stain(p.x, p.z, floor, r * 1.5, dark, 0);
-    for (let i = 0; i < 5; i++) {
-      const a = throwAngle();
-      const d = r * (0.6 + Math.random() * 1.4);
-      this.stain(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d, floor, r * (0.35 + Math.random() * 0.5), dark, 0.03 + Math.random() * 0.05);
-    }
-
+    // The floor splat is the `kill` recipe's (particles.json); no second stain here.
     // Chunks of the body: low-poly bits, the body colour plus any other part colours (the nucleus). A GLB body names its colour in `view.userData.color` (its materials are textured, so white).
     const colors = b.view.userData.color ? [b.color] : [b.color, ...b.mats.slice(1).map((m) => m.color)];
     const nChunks = 6 + Math.floor(r * 3);
@@ -758,7 +750,6 @@ export class Fx {
       let vy = 4 + Math.random() * 5;
       const spin = new THREE.Vector3((Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20);
       const life = 1.6 + Math.random() * 0.8;
-      let trail = 0;
       this.add(
         life,
         (t, dt) => {
@@ -770,9 +761,8 @@ export class Fx {
           if (m.position.y < rest) {
             m.position.y = rest;
             if (vy < -2) {
-              // bounce, and leave a smear where it hit
+              // bounce
               vy = -vy * 0.35;
-              if (trail++ < 2) this.stain(m.position.x, m.position.z, floor, size * 1.2, dark, 0);
             } else vy = 0;
             vx *= 0.6;
             vz *= 0.6;
