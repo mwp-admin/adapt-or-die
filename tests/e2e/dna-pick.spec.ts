@@ -27,6 +27,10 @@ test('DNA fills the meter, the pick screen pauses and grants, Tab shows it', asy
   // Pick card 1, then Tab shows it as owned.
   await page.keyboard.press('Digit1');
   await expect(page.getByText('ADAPT', { exact: true })).toBeHidden();
+  // The adapt moment: a hit right after the pick does nothing (the cell can't be hurt during it).
+  const hp0 = await page.evaluate(() => (window as any).__game.hp());
+  await page.evaluate(() => (window as any).__game.hurtPlayer(1));
+  expect(await page.evaluate(() => (window as any).__game.hp())).toBe(hp0);
   await page.keyboard.press('Tab');
   await expect(page.getByText('SYSTEMS (Tab)')).toBeVisible();
   await expect(page.getByText('none yet: kill germs, eat DNA')).toBeHidden();

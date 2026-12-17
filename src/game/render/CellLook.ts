@@ -3,7 +3,8 @@
 // A new look is a JSON entry; a new kind of part is one builder in PARTS + its name in LOOK_PARTS.
 import * as THREE from 'three';
 import { resolveRank, type AdaptationDef } from '../../core';
-import type { LookDef } from '../../core/content/schema';
+import type { AdaptTuning, LookDef } from '../../core/content/schema';
+import { elastic, pulse } from '../adaptMoment';
 
 type Part = LookDef['part'];
 type At = NonNullable<LookDef['at']>;
@@ -218,6 +219,9 @@ export class CellLook {
   private updaters: ((time: number) => void)[] = [];
   private time = 0;
   private looks: ResolvedLook[] = [];
+  /** each adaptation's parts, scaled about the body's centre by `play` */
+  private pivots = new Map<string, THREE.Object3D[]>();
+  private playing: { id: string; kind: 'grow' | 'pulse'; age: number }[] = [];
 
   /** `parent` is the body's inner group (feet at its origin), so squash and facing carry over. */
   constructor(
@@ -254,17 +258,53 @@ export class CellLook {
     }
     for (const look of looks) {
       const built = PARTS[look.part](look, this.radius);
-      this.group.add(built.obj);
+      // The pivot sits at the body's centre, so scaling a part swells it out of the cell instead of off the floor.
+      const pivot = new THREE.Group();
+      pivot.position.y = this.radius;
+      const inner = new THREE.Group();
+      inner.position.y = -this.radius;
+      inner.add(built.obj);
+      pivot.add(inner);
+      this.group.add(pivot);
+      const list = this.pivots.get(look.from) ?? [];
+      list.push(pivot);
+      this.pivots.set(look.from, list);
       if (built.update) {
         built.update(this.time);
         this.updaters.push(built.update);
       }
     }
+    this.animate();
+  }
+
+  /** Animate what adaptation `id` put on the cell: a new part grows in from nothing, a rank-up pulses. Call after `set`. */
+  play(id: string, kind: 'grow' | 'pulse', cfg: () => AdaptTuning): void {
+    this.cfg = cfg;
+    this.playing = this.playing.filter((p) => p.id !== id);
+    this.playing.push({ id, kind, age: 0 });
+    this.animate();
   }
 
   update(dt: number): void {
     this.time += dt;
     for (const u of this.updaters) u(this.time);
+    for (const p of this.playing) p.age += dt;
+    this.animate();
+  }
+
+  private cfg: (() => AdaptTuning) | null = null;
+
+  /** Scales the parts of everything playing; drops what has finished. */
+  private animate(): void {
+    const cfg = this.cfg?.();
+    if (!cfg) return;
+    this.playing = this.playing.filter((p) => {
+      const { duration } = p.kind === 'grow' ? cfg.grow : cfg.pulse;
+      const t = p.age / duration;
+      const s = t >= 1 ? 1 : p.kind === 'grow' ? elastic(t, cfg.grow.peak, cfg.grow.wobbles) : pulse(t, cfg.pulse.scale);
+      for (const o of this.pivots.get(p.id) ?? []) o.scale.setScalar(Math.max(1e-4, s));
+      return t < 1;
+    });
   }
 
   dispose(): void {
@@ -284,6 +324,7 @@ export class CellLook {
     geos.forEach((g) => g.dispose());
     mats.forEach((m) => m.dispose());
     this.group.clear();
+    this.pivots.clear();
     this.updaters = [];
     this.looks = [];
   }

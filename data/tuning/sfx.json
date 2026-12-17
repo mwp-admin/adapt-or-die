@@ -9,6 +9,8 @@
     "pickup":     { "sfx": "pickup" },
     "meterFull":  { "sfx": "meter_full" },
     "cardPick":   { "sfx": "card_pick" },
+    "adapt":      { "sfx": "adapt" },
+    "adaptRisky": { "sfx": "adapt_risky" },
     "waveStart":  { "sfx": "wave_start" },
     "waveClear":  { "sfx": "wave_clear" },
     "resist":     { "sfx": "clink" },
@@ -62,6 +64,16 @@
     "card_pick": { "layers": [
       { "wave": "triangle", "freq": [523, 784], "decay": 0.15, "gain": 0.5 },
       { "wave": "sine", "freq": 1047, "decay": 0.2, "delay": 0.06, "gain": 0.4 } ] },
+    "adapt": { "layers": [
+      { "wave": "triangle", "freq": [330, 660], "decay": 0.28, "gain": 0.45 },
+      { "wave": "sine", "freq": [660, 1320], "decay": 0.3, "delay": 0.07, "gain": 0.4 },
+      { "wave": "sine", "freq": 1760, "decay": 0.45, "delay": 0.15, "gain": 0.3 },
+      { "wave": "noise", "filter": { "type": "highpass", "freq": [1500, 6000] }, "attack": 0.1, "decay": 0.25, "gain": 0.12 } ] },
+    "adapt_risky": { "layers": [
+      { "wave": "sawtooth", "freq": [110, 220], "filter": { "type": "lowpass", "freq": [300, 1400], "q": 2 }, "decay": 0.45, "gain": 0.5 },
+      { "wave": "square", "freq": [165, 311], "decay": 0.3, "delay": 0.06, "gain": 0.18 },
+      { "wave": "sine", "freq": [233, 466], "decay": 0.4, "delay": 0.1, "gain": 0.3 },
+      { "wave": "noise", "filter": { "type": "bandpass", "freq": [200, 1200], "q": 1.5 }, "attack": 0.05, "decay": 0.35, "gain": 0.3 } ] },
     "wave_start": { "layers": [
       { "wave": "sawtooth", "freq": 110, "filter": { "type": "lowpass", "freq": [200, 1200], "q": 3 }, "attack": 0.05, "decay": 0.5, "gain": 0.4 },
       { "wave": "sine", "freq": [220, 330], "decay": 0.4, "delay": 0.1, "gain": 0.4 },

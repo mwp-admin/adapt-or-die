@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ActionController, type Character } from '../../core';
+import type { AdaptTuning } from '../../core/content/schema';
 
 export interface FxInfo {
   duration?: number;
@@ -46,6 +47,7 @@ export interface HitInfo {
 
 const BURST = new THREE.SphereGeometry(0.12, 8, 6);
 const DISC = new THREE.CircleGeometry(0.4, 16);
+const RING = new THREE.RingGeometry(0.9, 1, 48);
 const STREAK = new THREE.PlaneGeometry(1, 1);
 const SPARK = new THREE.BoxGeometry(0.07, 0.07, 0.5);
 const STAR = new THREE.SphereGeometry(0.5, 12, 8);
@@ -185,6 +187,38 @@ export class Fx {
       },
     );
     this.flash(b, '#ffffff', 0.2, false);
+  }
+
+  /** The adapt moment: rings of `color` spreading over the floor from the body, and a flash on it. */
+  adaptBurst(ch: Character, color: string, ring: AdaptTuning['ring']): void {
+    const b = this.bound.get(ch);
+    if (!b) return;
+    for (let i = 0; i < ring.count; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+      const m = new THREE.Mesh(RING, mat);
+      m.rotation.x = -Math.PI / 2;
+      m.visible = false;
+      this.scene.add(m);
+      const delay = i * ring.stagger;
+      const life = delay + ring.duration;
+      this.add(
+        life,
+        (t) => {
+          const k = (t * life - delay) / ring.duration; // 0..1 once this ring's turn comes
+          m.visible = k > 0;
+          if (k <= 0) return;
+          const ease = 1 - (1 - k) * (1 - k);
+          m.scale.setScalar(ring.from + (ring.to - ring.from) * ease);
+          mat.opacity = ring.opacity * (1 - k);
+          m.position.set(b.view.position.x, b.view.position.y + 0.1, b.view.position.z);
+        },
+        () => {
+          this.scene.remove(m);
+          mat.dispose();
+        },
+      );
+    }
+    if (ring.flash > 0) this.flash(b, color, ring.flash, false);
   }
 
   update(dt: number): void {

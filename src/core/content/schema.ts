@@ -452,7 +452,12 @@ export const Readability = z.strictObject({
     beatFast: z.number().positive(),
   }),
   /** the cell blinks while it carries one of these tags */
-  iframes: z.strictObject({ tags: z.array(z.string()).min(1), blinkHz: z.number().positive() }),
+  iframes: z.strictObject({
+    tags: z.array(z.string()).min(1),
+    blinkHz: z.number().positive(),
+    /** no blink while the cell also carries one of these (the adapt moment: the new part grows in view) */
+    steadyTags: z.array(z.string()).default([]),
+  }),
 });
 export type ReadabilityTuning = z.infer<typeof Readability>;
 
@@ -515,5 +520,38 @@ export const DeathCard = z.strictObject({
 });
 export type DeathCardTuning = z.infer<typeof DeathCard>;
 
-export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard } as const;
+/** data/tuning/adapt.json: the beat after a card is picked (src/game/adaptMoment.ts, CellLook.play, Fx.adaptBurst). */
+export const Adapt = z.strictObject({
+  id: z.literal('adapt'),
+  /** real seconds: the world runs at `scale` for `hold`, then eases back to full speed over `recover` */
+  slowmo: z.strictObject({ scale: z.number().positive().max(1), hold: z.number().min(0), recover: z.number().min(0) }),
+  /** real seconds germs can't hurt the cell (tag `invulnerable`), and the tag that stops its blink meanwhile */
+  invulnerable: z.strictObject({ duration: z.number().min(0), tag: z.string().min(1), steadyTag: z.string().min(1) }),
+  /** a new part: scale 0 -> 1 with an elastic overshoot (`peak` = the first swing's height, 1.4 = 40% past full size) */
+  grow: z.strictObject({ duration: z.number().positive(), peak: z.number().min(1), wobbles: z.number().min(0) }),
+  /** a rank-up: the part swells by `scale` and settles */
+  pulse: z.strictObject({ duration: z.number().positive(), scale: z.number().min(1) }),
+  /** rings on the floor, in the adaptation's colour */
+  ring: z.strictObject({
+    count: z.number().int().min(0),
+    /** seconds between rings */
+    stagger: z.number().min(0),
+    duration: z.number().positive(),
+    /** radius in metres, start and end */
+    from: z.number().min(0),
+    to: z.number().positive(),
+    opacity: z.number().min(0).max(1),
+    /** white flash on the body, seconds (0 = none) */
+    flash: z.number().min(0),
+  }),
+  /** risky picks: ring and flash move toward `color` by `mix`, and the sound is `sfx` */
+  risky: z.strictObject({ color, mix: z.number().min(0).max(1), sfx: z.string().min(1) }),
+  /** the sound event for a safe pick (see sfx.json) */
+  sfx: z.string().min(1),
+  /** colour when the adaptation has no look */
+  fallbackColor: color,
+});
+export type AdaptTuning = z.infer<typeof Adapt>;
+
+export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };

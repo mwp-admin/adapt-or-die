@@ -17,6 +17,7 @@ import { createWebAudioBackend } from './audio/WebAudioBackend';
 import { DnaSystem, dropOnDeath } from './game/dna/DnaSystem';
 import { FixedLoop } from './game/FixedLoop';
 import { Run } from './game/run';
+import { AdaptMoment } from './game/adaptMoment';
 import { WaveDirector } from './game/waves';
 import { AIInput } from './game/input/AIInput';
 import type { InputComponent } from './game/input/Input';
@@ -213,10 +214,24 @@ function openOfferIfDue(): void {
         rolled.set(def.id, def);
         store.content.adaptations.set(def.id, def);
       }
+      const rankUp = player.ad.rankOf(def.id) > 0;
       player.ad.grant(def.id);
+      playAdaptMoment(def, rankUp);
       openOfferIfDue();
     });
   }
+}
+
+/** The beat after a pick: slow-mo, the part grows in (or pulses on a rank-up), a ring burst, a chime, no damage (data/tuning/adapt.json). */
+function playAdaptMoment(def: AdaptationDef, rankUp: boolean): void {
+  const t = store.content.tuning.adapt;
+  const risky = def.risk === 'risky';
+  const base = def.look?.[0]?.color ?? t.fallbackColor;
+  const color = risky ? '#' + new THREE.Color(base).lerp(new THREE.Color(t.risky.color), t.risky.mix).getHexString() : base;
+  adapting.start();
+  cellLook.play(def.id, rankUp ? 'pulse' : 'grow', () => store.content.tuning.adapt);
+  fx.adaptBurst(player.ch, color, t.ring);
+  sfx.event(risky ? t.risky.sfx : t.sfx);
 }
 
 // --- Characters ---------------------------------------------------------
@@ -438,6 +453,8 @@ const resetWorld = () => {
   banner.hide();
 };
 const run = new Run(player.ch, resetWorld);
+const adapting = new AdaptMoment(player.ch, () => store.content.tuning.adapt);
+run.onRestarted(() => adapting.end());
 
 // Waves (data/tuning/waves.json). Tells are rings on the floor; the germ appears when the tell runs out.
 const germCount = () => actors.filter((a) => a !== player && !a.gone && a.ch.get(HealthComponent).alive).length;
@@ -626,7 +643,8 @@ function updateReadability(t: number): void {
 
   // The cell blinks while it can't be hurt. Only this code hides the view, so it only ever undoes its own hide.
   const hp = player.ch.get(HealthComponent);
-  const blink = hp.alive && !player.gone && cfg.iframes.tags.some((tag) => player.ch.tags.has(tag)) && blinkHidden(t, cfg.iframes.blinkHz);
+  const steady = cfg.iframes.steadyTags.some((tag) => player.ch.tags.has(tag));
+  const blink = hp.alive && !player.gone && !steady && cfg.iframes.tags.some((tag) => player.ch.tags.has(tag)) && blinkHidden(t, cfg.iframes.blinkHz);
   if (blink) {
     player.view.visible = false;
     blinkHid = true;
@@ -662,7 +680,10 @@ function frame(now: number) {
   startOverlay?.pollPad();
   deathScreen.pollPad();
   if (pause.open || canPause()) pause.pollPad();
-  const alpha = pausePicks || !started || pause.open ? 1 : loop.advance(frameDt);
+  const frozen = pausePicks || !started || pause.open;
+  const slow = adapting.timeScale(); // the adapt moment's slow-mo (real time keeps the shake, camera and part animations going)
+  if (!frozen) adapting.step(frameDt);
+  const alpha = frozen ? 1 : loop.advance(frameDt * slow);
 
   for (const a of actors) {
     lerped.lerpVectors(a.rb.prevPosition, a.rb.position, alpha);
@@ -681,7 +702,7 @@ function frame(now: number) {
     fx.hint(pendingHint.ch, pendingHint.hint.text, pendingHint.hint.color, pendingHint.hint.life, pendingHint.hint.size, pendingHint.hint.height);
     pendingHint = null;
   }
-  fx.update(frameDt);
+  fx.update(frameDt * slow);
   cellLook.update(frameDt);
   shake.update(frameDt, iso.shakeOffset); // real time: shake plays through hitstop
   iso.update(frameDt, lerped, playerInput.axis('aim'));
