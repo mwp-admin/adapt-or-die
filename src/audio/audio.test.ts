@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT } from '../game/testkit';
 import { type Bus, type SfxBackend, SfxEngine } from './SfxEngine';
-import { intensityFor, loopGain, noteHz, Soundscape } from './Soundscape';
+import { intensityFor, loopFile, loopGain, noteHz, Soundscape } from './Soundscape';
 import type { VoicePlan } from './plan';
 
 const sfxCfg = CONTENT.tuning.sfx;
@@ -123,6 +123,13 @@ describe('buses', () => {
     expect(sfxCfg.presets[music.ambient.heartbeat.preset]!.bus).toBe('ambient');
     expect(sfxCfg.presets[music.ambient.flow.preset]!.bus).toBe('ambient');
     for (const [ev, e] of Object.entries(sfxCfg.events)) expect(sfxCfg.presets[e.sfx] ?? sfxCfg.samples[e.sfx], ev).toBeDefined();
+  });
+});
+
+describe('loop file', () => {
+  it('swaps .mp3 for .ogg only when the browser plays opus', () => {
+    expect(loopFile('music_combat.mp3', true)).toBe('music_combat.ogg');
+    expect(loopFile('music_combat.mp3', false)).toBe('music_combat.mp3');
   });
 });
 

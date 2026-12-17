@@ -44,6 +44,17 @@ export function loopGain(curve: readonly (readonly [number, number])[], intensit
   return Math.sqrt(last[1]);
 }
 
+/** Opus in ogg where the browser plays it (smaller), else the mp3 the data names. `canOgg` is injectable for tests. */
+export function loopFile(file: string, canOgg: boolean = canPlayOgg()): string {
+  return canOgg ? file.replace(/\.mp3$/, '.ogg') : file;
+}
+
+let oggOk: boolean | undefined;
+function canPlayOgg(): boolean {
+  oggOk ??= typeof document !== 'undefined' && document.createElement('audio').canPlayType('audio/ogg; codecs=opus') !== '';
+  return oggOk;
+}
+
 type LoopEngine = Pick<SfxEngine, 'play' | 'time' | 'live' | 'fetch' | 'buffer' | 'settled' | 'startLoop' | 'busGain'>;
 
 export class Soundscape {
@@ -106,7 +117,8 @@ export class Soundscape {
     const set = cfg.loops;
     const e = this.sfx;
     if (!set || !e.fetch || !e.buffer || !e.settled || !e.startLoop || !e.busGain) return false;
-    const paths = set.tracks.map((t) => set.base + t.file);
+    const ogg = canPlayOgg();
+    const paths = set.tracks.map((t) => set.base + loopFile(t.file, ogg));
     for (const p of paths) if (!e.settled(p)) void e.fetch(p);
     if (this.loops.size === 0) {
       if (!paths.every((p) => e.buffer!(p))) return !paths.every((p) => e.settled!(p));
