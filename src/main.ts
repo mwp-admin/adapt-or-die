@@ -36,6 +36,7 @@ import { buildWorld } from './game/room';
 import { type Body, spawnCharacter } from './game/spawn';
 import { registerCharge } from './game/tags/charge';
 import { registerMovementTags } from './game/tags/movement';
+import { installHud } from './ui/theme';
 import { createBanner, createDeathScreen, createEdgeArrows, createHpBar, createVignette, createMeter, createOffer, createPauseOverlay, createStartOverlay, createSystemsHud } from './ui/dom';
 import { SystemsFeed } from './ui/systemsFeed';
 
@@ -146,6 +147,7 @@ room.boxes.forEach((b, i) => {
 
 // --- DNA + adaptation picks ---------------------------------------------
 const dna = new DnaSystem(() => store.content.tuning.dna);
+installHud(content.tuning.hud);
 const meter = createMeter();
 const hpBar = createHpBar();
 // Readability under a fixed camera: low-HP vignette + heartbeat, off-screen germ arrows, i-frame blink (data/tuning/readability.json).
@@ -602,6 +604,7 @@ document.body.appendChild(hud);
 
 // Title card: the sim waits for the first click / key / gamepad A. ?autostart (or ?debug) skips it for e2e and the debug panel.
 const params = new URLSearchParams(location.search);
+hud.style.display = params.has('debug') ? 'block' : 'none'; // the developer read-out; the ~ panel has the same and more
 let started = params.has('autostart') || params.has('debug');
 const startOverlay = started ? null : createStartOverlay(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
 startOverlay?.show(() => {

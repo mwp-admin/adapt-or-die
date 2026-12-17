@@ -3,6 +3,7 @@
 import type { AdaptationDef } from '../core';
 import type { DeathCardModel } from '../game/deathCard';
 import type { FeedLine } from './systemsFeed';
+import { cardStyle } from './theme';
 
 const FONT = 'font:12px/1.4 ui-monospace,monospace;';
 
@@ -14,34 +15,64 @@ function el(tag: string, css: string, parent: HTMLElement = document.body): HTML
 }
 
 export function createMeter() {
-  const root = el('div', `position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:320px;${FONT}color:#cfe;pointer-events:none;text-align:center`);
-  const label = el('div', 'margin-bottom:3px', root);
-  const track = el('div', 'height:10px;background:#0008;border:1px solid #6fd;border-radius:6px;overflow:hidden', root);
-  const bar = el('div', 'height:100%;width:0;background:#6fd', track);
+  const root = el('div', 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:380px;color:var(--text);pointer-events:none;font:600 13px var(--hud-body);letter-spacing:.04em');
+  const top = el('div', 'display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;text-shadow:0 1px 3px #000', root);
+  const label = el('div', 'font-weight:800;color:var(--dna);letter-spacing:.1em', top);
+  const info = el('div', 'color:var(--dim);font-weight:600', top);
+  const track = el('div', 'position:relative;height:14px;background:#12070e;border:1px solid var(--edge);border-radius:8px;overflow:hidden;box-shadow:inset 0 2px 4px #000a', root);
+  const bar = el('div', 'height:100%;width:0;background:linear-gradient(90deg,var(--dna2),var(--dna));border-radius:8px;transition:width .25s ease-out;box-shadow:0 0 10px var(--dna)', track);
+  el('div', 'position:absolute;left:0;right:0;top:0;height:45%;background:linear-gradient(#ffffff40,#ffffff00);border-radius:8px 8px 0 0', track);
+  const ticks = el('div', 'position:absolute;inset:0', track);
+  let tickCount = -1;
   return {
     set(dna: number, threshold: number, picks: number, level: number): void {
       bar.style.width = `${Math.min(100, (dna / threshold) * 100)}%`;
-      label.textContent = `DNA ${dna}/${threshold}  ·  adaptations ${level}${picks ? `  ·  ${picks} waiting` : ''}`;
+      label.textContent = `DNA ${dna}/${threshold}`;
+      info.textContent = `adaptations ${level}${picks ? `  ·  ${picks} waiting` : ''}`;
+      info.style.color = picks ? 'var(--gold)' : 'var(--dim)';
+      // one divider between each DNA the next adaptation costs
+      if (threshold !== tickCount) {
+        tickCount = threshold;
+        ticks.replaceChildren();
+        for (let i = 1; i < threshold && i < 24; i++) el('div', `position:absolute;top:0;bottom:0;left:${(i / threshold) * 100}%;width:1px;background:#0009`, ticks);
+      }
+      const full = dna >= threshold || picks > 0;
+      track.classList.toggle('hud-full', full);
     },
   };
 }
 
 export function createHpBar() {
-  const root = el('div', `position:fixed;left:50%;top:14px;transform:translateX(-50%);width:320px;${FONT}color:#fdd;pointer-events:none;text-align:center`);
-  const track = el('div', 'height:16px;background:#0008;border:1px solid #f66;border-radius:6px;overflow:hidden;position:relative', root);
-  const bar = el('div', 'height:100%;width:100%;background:#e24;transition:width .08s', track);
-  const label = el('div', 'position:absolute;inset:0;line-height:16px;font-weight:bold;text-shadow:0 0 3px #000', track);
+  const root = el('div', 'position:fixed;left:50%;top:14px;transform:translateX(-50%);width:360px;display:flex;align-items:center;gap:8px;pointer-events:none;font:700 13px var(--hud-body);color:var(--text)');
+  const heart = el('div', 'font-size:22px;line-height:1;color:var(--hp);text-shadow:0 0 8px var(--hp2),0 1px 2px #000', root);
+  heart.textContent = '♥';
+  const track = el('div', 'position:relative;flex:1;height:20px;background:#12070e;border:1px solid var(--edge);border-radius:10px;overflow:hidden;box-shadow:inset 0 2px 4px #000a,0 2px 8px #0008', root);
+  const trail = el('div', 'position:absolute;left:0;top:0;height:100%;width:100%;background:var(--trail);opacity:.85;transition:width .45s ease-out .25s', track);
+  const bar = el('div', 'position:absolute;left:0;top:0;height:100%;width:100%;background:linear-gradient(90deg,var(--hp2),var(--hp));border-radius:10px;transition:width .08s;box-shadow:0 0 8px var(--hp)', track);
+  el('div', 'position:absolute;left:0;right:0;top:0;height:45%;background:linear-gradient(#ffffff45,#ffffff00)', track);
+  const label = el('div', 'position:absolute;inset:0;line-height:20px;text-align:center;font-weight:800;letter-spacing:.06em;text-shadow:0 1px 3px #000,0 0 3px #000', track);
+  let last = -1;
   return {
     set(hp: number, max: number): void {
-      bar.style.width = `${Math.max(0, Math.min(100, (hp / max) * 100))}%`;
+      const pct = Math.max(0, Math.min(100, (hp / max) * 100));
+      bar.style.width = `${pct}%`;
+      trail.style.width = `${pct}%`;
       label.textContent = `${Math.ceil(Math.max(0, hp))} / ${max}`;
+      if (last >= 0 && hp < last) {
+        // a hit: the bar shakes and the pale trail takes its time catching up
+        root.classList.remove('hud-hit');
+        void root.offsetWidth;
+        root.classList.add('hud-hit');
+      }
+      heart.classList.toggle('hud-pulse', pct <= 30 && pct > 0);
+      last = hp;
     },
   };
 }
 
 /** Big centre text that fades out: WAVE N on waveStart, CLEARED on cleared. */
 export function createBanner(holdMs = 1000) {
-  const root = el('div', 'position:fixed;left:0;right:0;top:28%;text-align:center;font:bold 64px ui-monospace,monospace;letter-spacing:6px;color:#fff;text-shadow:0 0 12px #000,0 0 28px #e24;pointer-events:none;opacity:0;transition:opacity .35s');
+  const root = el('div', 'position:fixed;left:0;right:0;top:28%;text-align:center;font:64px var(--hud-display);letter-spacing:.14em;color:#fff;text-shadow:0 3px 0 #0006,0 0 14px #000,0 0 30px #e24;pointer-events:none;opacity:0;transition:opacity .35s');
   let timer: ReturnType<typeof setTimeout> | undefined;
   let up = false;
   const hide = (): void => {
@@ -134,6 +165,17 @@ export function createDeathScreen(turntable?: { canvas: HTMLCanvasElement }) {
   };
 }
 
+/** the title card's controls: keys, then what they do (the pause card keeps the plain START_CONTROLS text) */
+const START_KEYS: [string[], string][] = [
+  [['W', 'A', 'S', 'D'], 'move'],
+  [['Space'], 'dash'],
+  [['Mouse'], 'aim'],
+  [['LMB'], 'attack (hold to keep swinging)'],
+  [['Tab'], 'systems'],
+  [['Esc'], 'pause'],
+  [['R'], 'restart'],
+];
+
 export const START_CONTROLS =
   'WASD move · Space dash · mouse aim\nLMB attack (hold to keep swinging)\nTab systems · Esc / P pause · R restart · M sound · gamepad OK';
 
@@ -149,13 +191,23 @@ function soundLine(parent: HTMLElement): (muted: boolean) => void {
 
 /** Full-screen title card. `start` fires once, on click, any key or (via `pollPad`) gamepad A. */
 export function createStartOverlay(touch: boolean) {
-  const root = el('div', `position:fixed;inset:0;z-index:50;background:#000c;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:18px;cursor:pointer;${FONT}color:#eee;text-align:center`);
-  el('div', 'font:bold 64px ui-monospace,monospace;letter-spacing:6px;color:#fff;text-shadow:0 0 12px #000,0 0 28px #e24', root).textContent = 'ADAPT OR DIE';
-  el('div', 'font-size:18px;color:#6fd', root).textContent = 'You are a white blood cell. Eat germs. Adapt.';
-  el('div', 'white-space:pre;line-height:1.8;font-size:14px', root).textContent = START_CONTROLS;
+  const root = el('div', `position:fixed;inset:0;z-index:50;background:radial-gradient(ellipse at 50% 45%,#3a0f1f99 0%,#14040bee 70%,#070208f5 100%);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:20px;cursor:pointer;font:14px var(--hud-body);color:var(--text);text-align:center`);
+  const title = el('div', 'font:104px/1 var(--hud-display);letter-spacing:.1em;color:#fff;filter:drop-shadow(0 4px 0 #6a0f24) drop-shadow(0 0 26px #ff2a4a99);margin-top:-30px', root);
+  title.className = 'hud-float';
+  title.textContent = 'ADAPT OR DIE';
+  el('div', 'font:600 20px var(--hud-body);letter-spacing:.05em;color:var(--accent);text-shadow:0 0 14px #0008', root).textContent = 'You are a white blood cell. Eat germs. Adapt.';
+  const grid = el('div', 'display:grid;grid-template-columns:auto auto;gap:8px 16px;align-items:center;text-align:left;margin-top:10px;padding:16px 24px;background:#1a0a1288;border:1px solid var(--edge);border-radius:12px', root);
+  for (const [keys, what] of START_KEYS) {
+    const k = el('div', 'display:flex;gap:4px;justify-content:flex-end', grid);
+    for (const key of keys) el('span', '', k).className = 'hud-key';
+    [...k.children].forEach((c, i) => (c.textContent = keys[i]!));
+    el('div', 'color:var(--dim)', grid).textContent = what;
+  }
   const setMuted = soundLine(root);
   if (touch) el('div', 'font-size:14px;color:#f96', root).textContent = 'Needs keyboard + mouse or a gamepad';
-  el('div', 'margin-top:10px;padding:10px 22px;border:2px solid #6fd;border-radius:8px;color:#6fd;font-weight:bold', root).textContent = 'Click, press any key or gamepad A to start';
+  const go0 = el('div', 'margin-top:6px;padding:12px 28px;border:2px solid var(--accent);border-radius:10px;color:var(--accent);font:800 15px var(--hud-body);letter-spacing:.08em;background:#7ff0d414;box-shadow:0 0 16px #7ff0d433', root);
+  go0.className = 'hud-pulse';
+  go0.textContent = 'Click, press any key or gamepad A to start';
   let onStart: (() => void) | null = null;
   const go = (): void => {
     if (!onStart) return;
@@ -226,11 +278,11 @@ export interface OfferChoice {
 }
 
 export function createOffer() {
-  const root = el('div', `position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px;${FONT}color:#eee`);
-  const title = el('div', 'font:bold 22px ui-monospace,monospace;color:#6fd', root);
+  const root = el('div', 'position:fixed;inset:0;background:radial-gradient(ellipse at 50% 50%,#2a0c1acc 0%,#0a0308ee 100%);display:none;align-items:center;justify-content:center;flex-direction:column;gap:22px;font:13px var(--hud-body);color:var(--text)');
+  const title = el('div', 'font:48px var(--hud-display);letter-spacing:.2em;color:var(--accent);text-shadow:0 0 22px #7ff0d466,0 3px 0 #0008', root);
   title.textContent = 'ADAPT';
-  const row = el('div', 'display:flex;gap:18px', root);
-  const hint = el('div', 'opacity:.7', root);
+  const row = el('div', 'display:flex;gap:22px;align-items:stretch', root);
+  const hint = el('div', 'color:var(--dim);letter-spacing:.06em', root);
   hint.textContent = 'click a card, or press 1 / 2 / 3';
   let current: { choices: OfferChoice[]; pick: (i: number) => void } | null = null;
 
@@ -250,12 +302,35 @@ export function createOffer() {
     show(choices: OfferChoice[], onPick: (def: AdaptationDef) => void): void {
       row.replaceChildren();
       choices.forEach(({ def, rank, fed }, i) => {
-        const risky = def.risk === 'risky';
-        const card = el('div', `width:210px;padding:14px;background:#1b1e24;border:2px solid ${risky ? '#ff5a5a' : '#6fd'};border-radius:10px;cursor:pointer`, row);
-        el('div', 'font:bold 15px ui-monospace,monospace;margin-bottom:6px', card).textContent = `${i + 1}. ${def.name}`;
-        el('div', `margin-bottom:8px;color:${risky ? '#ff8a8a' : '#9fe'}`, card).textContent = `${def.kind}${risky ? ' · RISKY' : ''} · ${rank ? `rank ${rank} -> ${rank + 1}/${def.maxRank}` : `new (max ${def.maxRank})`}`;
-        el('div', 'opacity:.85', card).textContent = def.desc;
-        if (fed) el('div', 'margin-top:8px;font-size:12px;color:#ffd34d', card).textContent = fed;
+        const st = cardStyle(def);
+        const c = st.color;
+        const card = el(
+          'div',
+          `--i:${i};position:relative;width:236px;padding:16px 16px 14px;background:linear-gradient(170deg,#2c1424,#170a13);border:2px solid ${c};border-radius:14px;cursor:pointer;display:flex;flex-direction:column;gap:9px;box-shadow:0 8px 28px #000a,0 0 18px ${c}44,inset 0 0 30px ${c}14`,
+          row,
+        );
+        card.className = 'hud-card';
+        card.addEventListener('mouseenter', () => (card.style.boxShadow = `0 12px 34px #000c,0 0 30px ${c}88,inset 0 0 36px ${c}28`));
+        card.addEventListener('mouseleave', () => (card.style.boxShadow = `0 8px 28px #000a,0 0 18px ${c}44,inset 0 0 30px ${c}14`));
+        const head = el('div', 'display:flex;align-items:center;gap:10px', card);
+        const badge = el('div', `width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;color:${c};background:radial-gradient(circle at 35% 30%,${c}44,#0006);border:2px solid ${c};text-shadow:0 0 10px ${c}`, head);
+        badge.textContent = st.icon;
+        const meta = el('div', 'display:flex;flex-direction:column;gap:3px;flex:1', head);
+        el('div', `font:800 11px var(--hud-body);letter-spacing:.14em;color:${c}`, meta).textContent = st.label === def.kind.toUpperCase() ? st.label : `${st.label} · ${def.kind.toUpperCase()}`;
+        const keyChip = el('span', '', head);
+        keyChip.className = 'hud-key';
+        keyChip.textContent = String(i + 1);
+        el('div', 'font:800 19px/1.15 var(--hud-body);letter-spacing:.01em;text-shadow:0 2px 4px #000a', card).textContent = def.name;
+        el('div', 'color:#e6d3da;line-height:1.45;font-size:13.5px;flex:1', card).textContent = def.desc;
+        const pips = el('div', 'display:flex;align-items:center;gap:4px;margin-top:2px', card);
+        for (let p = 0; p < def.maxRank; p++) {
+          const next = p === rank;
+          const own = p < rank;
+          el('span', `width:11px;height:11px;border-radius:50%;border:2px solid ${own || next ? c : '#ffffff30'};background:${own ? c : next ? `${c}55` : 'transparent'};${next ? `box-shadow:0 0 8px ${c}` : ''}`, pips);
+        }
+        el('div', `margin-left:8px;font:700 11px var(--hud-body);letter-spacing:.1em;color:${rank ? 'var(--gold)' : 'var(--dim)'}`, pips).textContent = rank ? `RANK ${rank} -> ${rank + 1}/${def.maxRank}` : `NEW · MAX ${def.maxRank}`;
+        if (st.risky) el('div', `padding:5px 8px;border-radius:6px;background:${c}22;border:1px solid ${c}88;color:${c};font:800 11px var(--hud-body);letter-spacing:.14em;text-align:center`, card).textContent = 'RISKY · HAS A DRAWBACK';
+        if (fed) el('div', 'font-size:12px;color:var(--gold);text-shadow:0 0 8px #ffd34d44', card).textContent = fed;
         card.addEventListener('click', () => current?.pick(i));
       });
       current = {

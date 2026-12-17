@@ -824,5 +824,35 @@ export const Scene = z.strictObject({
 });
 export type SceneTuning = z.infer<typeof Scene>;
 
-export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, music: Music, scene: Scene } as const;
+/** data/tuning/hud.json: fonts, palette and the per-tag icon/colour of the pick cards (src/ui/theme.ts, src/ui/dom.ts). */
+export const Hud = z.strictObject({
+  id: z.literal('hud'),
+  /** CSS font stacks (system fonts only, nothing to download) */
+  fonts: z.strictObject({ body: z.string().min(1), display: z.string().min(1) }),
+  palette: z.strictObject({
+    panel: color,
+    panelEdge: color,
+    text: color,
+    dim: color,
+    accent: color,
+    danger: color,
+    dna: color,
+    dnaDeep: color,
+    hp: color,
+    hpDeep: color,
+    hpTrail: color,
+    gold: color,
+  }),
+  /** the card shows the first of these an adaptation has, in this order; `kinds` is the fallback by adaptation kind */
+  tags: z.array(z.strictObject({ tag: z.string().min(1), icon: z.string().min(1), color, label: z.string().min(1) })),
+  kinds: z.record(z.string(), z.strictObject({ icon: z.string().min(1), color, label: z.string().min(1) })),
+  risky: z.strictObject({ icon: z.string().min(1), color, label: z.string().min(1) }),
+  /** the pick cards slide in one after the other */
+  cardStagger: z.number().min(0),
+  /** seconds a hit's white trail takes to catch up on the HP bar */
+  hpTrail: z.number().min(0),
+});
+export type HudTuning = z.infer<typeof Hud>;
+
+export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, music: Music, scene: Scene, hud: Hud } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };
