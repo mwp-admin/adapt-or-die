@@ -840,6 +840,8 @@ const ClipEntry = z.strictObject({
   hold: z.boolean().default(false),
   /** squeeze or stretch the clip so it lasts as long as the skill (every state's duration added up) */
   fit: z.boolean().default(false),
+  /** seconds into the clip where it starts: skips a wind-up the skill already has, so the clip's strike lands in the skill's strike */
+  start: z.number().min(0).default(0),
   /** playback speed on top of `fit` */
   speed: z.number().positive().default(1),
   /** crossfade into this clip, seconds (default: the tuning's `fade`) */

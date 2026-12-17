@@ -72,7 +72,10 @@ describe('ClipPlayer', () => {
     p.update(0, casting('swing_1'));
     const t = skillTime(swing)!;
     const action = p.mixer.clipAction(clips[1]!);
-    expect(action.timeScale).toBeCloseTo(1 / t, 5);
+    const start = tuning().states.swing_1!.start;
+    expect(action.timeScale).toBeCloseTo((1 - start) / t, 5);
+    // it starts at the clip's own strike, not at its wind-up
+    expect(action.time).toBeCloseTo(start, 5);
     // after the skill's time the clip has just ended: its last frame, not looped back to 0
     for (let i = 0; i < 100; i++) p.update(t / 100, casting('swing_1'));
     p.update(0.05, casting('swing_1'));
@@ -92,7 +95,7 @@ describe('ClipPlayer', () => {
     expect(action.time).toBeGreaterThan(t);
     p.update(0.016, still);
     p.update(0.016, casting('swing_1'));
-    expect(action.time).toBeLessThan(0.1);
+    expect(action.time).toBeLessThan(tuning().states.swing_1!.start + 0.1);
   });
 
   it('die holds its last frame', () => {

@@ -46,7 +46,7 @@ export class ClipPlayer {
     return this.current?.key ?? null;
   }
 
-  has(entry: string, e: ClipEntryDef = this.tuning().states[entry] ?? { loop: false, hold: false, fit: false, speed: 1 }): boolean {
+  has(entry: string, e: ClipEntryDef = this.tuning().states[entry] ?? { loop: false, hold: false, fit: false, start: 0, speed: 1 }): boolean {
     return this.clips.has(this.clipName(entry, e));
   }
 
@@ -94,9 +94,10 @@ export class ClipPlayer {
     let scale = e.speed;
     if (e.fit && f.skill && f.skill.id === key) {
       const t = skillTime(f.skill.def);
-      if (t && clip.duration > 0) scale *= clip.duration / t;
+      if (t && clip.duration > e.start) scale *= (clip.duration - e.start) / t;
     }
     action.timeScale = scale;
+    action.time = Math.min(e.start, clip.duration);
     const fade = e.fade ?? cfg.fade;
     if (this.current) {
       this.current.action.fadeOut(fade);
