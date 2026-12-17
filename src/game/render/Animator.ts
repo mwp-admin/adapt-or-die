@@ -66,6 +66,11 @@ export class Animator {
     return resolveAnim(this.tuning(), this.override);
   }
 
+  /** how many nodes are being wiggled (tests, debug) */
+  get wiggling(): number {
+    return this.wiggles.length;
+  }
+
   get poseName(): string | null {
     return this.solver.poseName;
   }

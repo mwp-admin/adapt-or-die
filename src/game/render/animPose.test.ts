@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CONTENT } from '../testkit';
 import { Animator } from './Animator';
+import { buildModel, FALLBACK_MODEL } from './Model';
 import { type AnimFrame, mergeDeep, PoseSolver, resolveAnim } from './animPose';
 
 const cfg = CONTENT.tuning.anim;
@@ -209,5 +210,23 @@ describe('Animator', () => {
     const s = a.root.scale.y;
     a.update(0, src);
     expect(a.root.scale.y).toBeCloseTo(s, 6);
+  });
+});
+
+describe('real models', () => {
+  it('every named node a character model builds has a wiggle rule', () => {
+    for (const def of CONTENT.characters.values()) {
+      const view = new THREE.Group();
+      const body = new THREE.Group();
+      const a = new Animator(view, body, () => cfg, def.model?.anim, 0.5, 4, 0.5);
+      buildModel(def.model ?? FALLBACK_MODEL, 0.5, 1, body);
+      a.bindNodes();
+      const named: string[] = [];
+      body.traverse((o) => /^(tail|cilia|tentacle|nucleus|pseudopod|pore|bubble)(_\d+)?$/.test(o.name) && named.push(o.name));
+      expect(a.wiggling, def.id).toBe(named.length);
+      const unknown: string[] = [];
+      body.traverse((o) => o.name && !['body', 'shell'].includes(o.name) && !named.includes(o.name) && !/^(cilia|tentacle|bubble)_\d+$/.test(o.name) && unknown.push(o.name));
+      expect(unknown, `${def.id}: names with no rule`).toEqual([]);
+    }
   });
 });
