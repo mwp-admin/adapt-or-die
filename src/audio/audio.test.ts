@@ -242,7 +242,7 @@ describe('Soundscape', () => {
 class SampleRecorder extends Recorder {
   loaded: string[] = [];
   shots: { path: string; rate: number; gain: number; delay: number }[] = [];
-  loops: { path: string; gain: number[]; stopped: boolean }[] = [];
+  loops: { path: string; gain: number[]; stopped: boolean; region?: { start?: number; end?: number } }[] = [];
   fail = new Set<string>();
   async load(path: string) {
     this.loaded.push(path);
@@ -252,8 +252,8 @@ class SampleRecorder extends Recorder {
     this.shots.push({ path: (buf as unknown as { path: string }).path, ...o });
     return { stop: () => this.stopped++ };
   }
-  loop(buf: { seconds: number }, gain: number) {
-    const l = { path: (buf as unknown as { path: string }).path, gain: [gain], stopped: false };
+  loop(buf: { seconds: number }, gain: number, region?: { start?: number; end?: number }) {
+    const l = { path: (buf as unknown as { path: string }).path, gain: [gain], stopped: false, region };
     this.loops.push(l);
     return { setGain: (g: number) => void l.gain.push(g), stop: () => void (l.stopped = true) };
   }
@@ -383,6 +383,14 @@ describe('recorded music loops', () => {
       expect(a * a + b * b).toBeCloseTo(1, 5); // equal power
     }
     expect(loopGain(calm!, 0.35)).toBeGreaterThan(loopGain(calm!, 0.45)); // calm only fades as it rises
+  });
+  it('passes each loop its loopStart/loopEnd from the data', async () => {
+    const { rec, sfx } = await makeSampled();
+    const cut = { ...music, loops: { ...loops, tracks: loops.tracks.map((t, i) => ({ ...t, loopStart: 0.1 * i, loopEnd: 16.9 })) } };
+    const sc = new Soundscape(sfx, () => cut);
+    await warm(sc, { wave: 1, combat: true, playing: true });
+    sc.update(0.016, { wave: 1, combat: true, playing: true });
+    expect(rec.loops.map((l) => l.region)).toEqual(loops.tracks.map((_, i) => ({ start: 0.1 * i, end: 16.9 })));
   });
   it('starts both loops together once loaded and eases their gains with the intensity', async () => {
     const { rec, sfx } = await makeSampled();

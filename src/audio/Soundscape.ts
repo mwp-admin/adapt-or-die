@@ -112,7 +112,7 @@ export class Soundscape {
       if (!paths.every((p) => e.buffer!(p))) return !paths.every((p) => e.settled!(p));
       // all start on the same tick, so loops of one length stay in step
       set.tracks.forEach((t, i) => {
-        const h = e.startLoop!(paths[i]!, 0);
+        const h = e.startLoop!(paths[i]!, 0, { start: t.loopStart, end: t.loopEnd });
         if (h) this.loops.set(t.name, h);
       });
       if (this.loops.size !== set.tracks.length) return this.stopLoops(), false;

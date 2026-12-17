@@ -14,7 +14,7 @@ export interface SfxBackend {
   /** One-shot: `rate` is the playback speed (= pitch), `gain` is linear. `seconds` is how long it lasts (at that rate). */
   playSample?(buf: SampleBuffer, o: { rate: number; gain: number; delay: number }): { stop(): void };
   /** A looping sample whose gain can be eased. */
-  loop?(buf: SampleBuffer, gain: number): LoopHandle;
+  loop?(buf: SampleBuffer, gain: number, region?: { start?: number; end?: number }): LoopHandle;
 }
 
 /** A decoded sound; opaque to the engine. */
@@ -124,11 +124,11 @@ export class SfxEngine {
   }
 
   /** Starts a looping file (music). Null until it has loaded, or without a backend. */
-  startLoop(path: string, gain: number): LoopHandle | null {
+  startLoop(path: string, gain: number, region?: { start?: number; end?: number }): LoopHandle | null {
     const buf = this.buffers.get(path);
     if (!this.backend?.loop || !buf) return null;
     this.backend.setMaster(this.opts.volume());
-    return this.backend.loop(buf, gain);
+    return this.backend.loop(buf, gain, region);
   }
 
   /** The volume control of a bus (what loops multiply their gain by). */

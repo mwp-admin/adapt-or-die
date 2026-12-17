@@ -578,6 +578,9 @@ export const Music = z.strictObject({
             name: id,
             file: z.string().min(1),
             volume: z.number().min(0).max(2).default(1),
+            /** seconds into the file where the loop begins and ends (mp3 padding leaves a gap at the file's own ends); omitted = the whole file */
+            loopStart: z.number().min(0).optional(),
+            loopEnd: z.number().positive().optional(),
             /** [intensity, gain] points, linear between them and flat outside; the gain is square-rooted so a crossfade keeps its power */
             curve: z.array(z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)])).min(1),
           }),

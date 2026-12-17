@@ -76,10 +76,12 @@ export class WebAudioBackend implements SfxBackend {
     };
   }
 
-  loop(buf: SampleBuffer, gain: number): LoopHandle {
+  loop(buf: SampleBuffer, gain: number, region?: { start?: number; end?: number }): LoopHandle {
     const src = this.ctx.createBufferSource();
     src.buffer = (buf as unknown as { audio: AudioBuffer }).audio;
     src.loop = true;
+    if (region?.start !== undefined) src.loopStart = region.start;
+    if (region?.end !== undefined) src.loopEnd = region.end;
     const g = this.ctx.createGain();
     g.gain.value = gain;
     src.connect(g).connect(this.master);
