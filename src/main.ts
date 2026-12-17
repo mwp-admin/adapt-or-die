@@ -23,7 +23,7 @@ import { buildWorld } from './game/room';
 import { type Body, spawnCharacter } from './game/spawn';
 import { registerCharge } from './game/tags/charge';
 import { registerMovementTags } from './game/tags/movement';
-import { createBanner, createDeathScreen, createHpBar, createMeter, createOffer, createStartOverlay, createSystemsHud } from './ui/dom';
+import { createBanner, createDeathScreen, createHpBar, createMeter, createOffer, createPauseOverlay, createStartOverlay, createSystemsHud } from './ui/dom';
 import { SystemsFeed } from './ui/systemsFeed';
 
 const loaded = ContentStore.load(dataFiles);
@@ -445,6 +445,22 @@ startOverlay?.show(() => {
   playerInput.clearStartPress();
 });
 
+// Pause: Esc / P / gamepad Start, and on its own when the tab loses focus. Not during the title card or a pick.
+const pause = createPauseOverlay((open) => {
+  if (!open) playerInput.clearStartPress(); // the click / key that resumed is not an attack
+});
+const canPause = (): boolean => started && !offer.open && !run.dead && !deathScreen.open;
+addEventListener('keydown', (e) => {
+  if (e.repeat || (e.code !== 'Escape' && e.code !== 'KeyP')) return;
+  if (pause.open) pause.set(false);
+  else if (canPause()) pause.set(true);
+  e.preventDefault();
+});
+// ?autostart / ?debug runs (e2e, bots, tuning) skip the auto-pause: headless and side-by-side windows lose focus.
+const autoPause = (): boolean => !params.has('autostart') && !params.has('debug') && canPause();
+addEventListener('blur', () => autoPause() && pause.set(true));
+document.addEventListener('visibilitychange', () => document.hidden && autoPause() && pause.set(true));
+
 const lerped = new THREE.Vector3();
 let last = performance.now();
 
@@ -453,7 +469,8 @@ function frame(now: number) {
   last = now;
   const pausePicks = store.content.tuning.dna.offer.pause && offer.open;
   startOverlay?.pollPad();
-  const alpha = pausePicks || !started ? 1 : loop.advance(frameDt);
+  if (pause.open || canPause()) pause.pollPad();
+  const alpha = pausePicks || !started || pause.open ? 1 : loop.advance(frameDt);
 
   for (const a of actors) {
     lerped.lerpVectors(a.rb.prevPosition, a.rb.position, alpha);

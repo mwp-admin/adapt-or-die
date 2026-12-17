@@ -103,7 +103,7 @@ export function createDeathScreen() {
 }
 
 export const START_CONTROLS =
-  'WASD move · Space jump · Shift dash · mouse aim\nLMB tap combo / hold spin / in air slam\nTab systems · R restart · gamepad OK';
+  'WASD move · Space jump · Shift dash · mouse aim\nLMB attack (hold to keep swinging) · LMB in air: slam\nTab systems · Esc / P pause · R restart · gamepad OK';
 
 /** Full-screen title card. `start` fires once, on click, any key or (via `pollPad`) gamepad A. */
 export function createStartOverlay(touch: boolean) {
@@ -136,6 +136,38 @@ export function createStartOverlay(touch: boolean) {
       for (const p of navigator.getGamepads()) if (p?.connected && p.buttons[0]?.pressed) return go();
     },
     skip: go,
+  };
+}
+
+/** Pause card: Esc / P / gamepad Start toggles it, a click resumes. `onChange` fires on every open/close. */
+export function createPauseOverlay(onChange: (open: boolean) => void) {
+  const root = el('div', `position:fixed;inset:0;z-index:40;background:#000b;display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px;cursor:pointer;${FONT}color:#eee;text-align:center`);
+  el('div', 'font:bold 48px ui-monospace,monospace;letter-spacing:6px;color:#fff', root).textContent = 'PAUSED';
+  el('div', 'white-space:pre;line-height:1.8;font-size:14px', root).textContent = START_CONTROLS;
+  el('div', 'margin-top:10px;padding:10px 22px;border:2px solid #6fd;border-radius:8px;color:#6fd;font-weight:bold', root).textContent = 'Click, Esc, P or gamepad Start to resume';
+  let open = false;
+  let padWas = false;
+  const set = (v: boolean): void => {
+    if (v === open) return;
+    open = v;
+    root.style.display = v ? 'flex' : 'none';
+    onChange(v);
+  };
+  root.addEventListener('pointerdown', () => set(false));
+  return {
+    get open(): boolean {
+      return open;
+    },
+    set,
+    toggle: (): void => set(!open),
+    /** Call every frame: gamepad Start (button 9) toggles, on press only. */
+    pollPad(): void {
+      if (typeof navigator === 'undefined' || !navigator.getGamepads) return;
+      let down = false;
+      for (const p of navigator.getGamepads()) if (p?.connected && p.buttons[9]?.pressed) down = true;
+      if (down && !padWas) set(!open);
+      padWas = down;
+    },
   };
 }
 
