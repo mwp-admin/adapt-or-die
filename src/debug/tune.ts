@@ -77,6 +77,17 @@ export const TUNABLES: Tunable[] = [
   { id: 'wave.every', group: 'Spawning', label: 'next wave every', unit: 's', targets: [at('tuning/waves.json', 'nextAfter')] },
   { id: 'wave.cleared', group: 'Spawning', label: 'next wave after clear', unit: 's', range: [0, 5], targets: [at('tuning/waves.json', 'nextWhenClearedAfter')] },
   { id: 'wave.tell', group: 'Spawning', label: 'spawn tell', unit: 's', targets: [at('tuning/waves.json', 'spawnTell')] },
+
+  { id: 'look.exposure', group: 'Look', label: 'exposure', range: [0.5, 1.8], targets: [at('tuning/scene.json', 'renderer.exposure')] },
+  { id: 'look.key', group: 'Look', label: 'key light (warm, from above)', range: [0, 2.5], targets: [at('tuning/scene.json', 'lights.key.intensity')] },
+  { id: 'look.hemi', group: 'Look', label: 'sky light (cool pink)', range: [0, 2.5], targets: [at('tuning/scene.json', 'lights.hemi.intensity')] },
+  { id: 'look.rim', group: 'Look', label: 'rim light (from behind)', range: [0, 3], targets: [at('tuning/scene.json', 'lights.rim.intensity')] },
+  { id: 'look.bloom', group: 'Look', label: 'bloom strength', range: [0, 3], targets: [at('tuning/scene.json', 'post.bloom.strength')] },
+  { id: 'look.bloomThreshold', group: 'Look', label: 'bloom threshold (only brighter glows)', range: [0.3, 1.6], targets: [at('tuning/scene.json', 'post.bloom.threshold')] },
+  { id: 'look.vignette', group: 'Look', label: 'vignette', range: [0, 2], targets: [at('tuning/scene.json', 'post.vignette.strength')] },
+  { id: 'look.fogNear', group: 'Look', label: 'fog starts', unit: 'm', range: [0.3, 2], targets: [at('tuning/scene.json', 'fog.near')] },
+  { id: 'look.fogFar', group: 'Look', label: 'fog ends', unit: 'm', range: [0.5, 2], targets: [at('tuning/scene.json', 'fog.far')] },
+  { id: 'look.life', group: 'Look', label: 'drifting cells speed', unit: 'm/s', range: [0, 5], targets: [at('tuning/scene.json', 'life.speed')] },
 ];
 
 /** Dotted path into JSON. A segment is an object key, an array index, or (in an array) an element's `name`/`type`. */

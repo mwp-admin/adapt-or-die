@@ -24,6 +24,7 @@ import { AIInput } from './game/input/AIInput';
 import type { InputComponent } from './game/input/Input';
 import { PlayerInput } from './game/input/PlayerInput';
 import { buildModel, FALLBACK_MODEL } from './game/render/Model';
+import { Environment, wantsLowFx } from './game/render/Environment';
 import { CellLook, resolveLooks } from './game/render/CellLook';
 import { Animator } from './game/render/Animator';
 import { Fx } from './game/render/Fx';
@@ -81,14 +82,18 @@ renderer.setSize(innerWidth, innerHeight);
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x2a2d34);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x404050, 1.4));
-const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-sun.position.set(8, 20, 6);
-scene.add(sun);
-
 const iso = new IsoCamera(innerWidth / innerHeight, cameraJson);
 const shake = new CameraShake();
+// Lights, shadows, post, tissue floor and drifting life (data/tuning/scene.json). ?lowfx turns the heavy parts off (automatic
+// on a software renderer, like headless CI); ?fx keeps them on.
+const env = new Environment({
+  scene,
+  renderer,
+  camera: iso.camera,
+  floor: room.floor,
+  cfg: () => store.content.tuning.scene,
+  lowfx: wantsLowFx(location.search, renderer),
+});
 
 // Swing arcs: a flat wedge that fades out. Placeholder look until real art.
 const fx = new Fx(scene);
@@ -132,24 +137,12 @@ if (deadTags.length) throw new Error(`data/ uses tags with no behaviour:\n${dead
 
 // --- Room (grey box) ----------------------------------------------------
 const [fw, fd] = room.floor.size;
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(fw, fd), new THREE.MeshStandardMaterial({ color: 0x6b6f78 }));
-floor.rotation.x = -Math.PI / 2;
-floor.position.y = room.floor.y;
-scene.add(floor);
-const grid = new THREE.GridHelper(Math.max(fw, fd), Math.max(fw, fd) / 2, 0x575a62, 0x5f636b);
-grid.position.y = room.floor.y + 0.01;
-scene.add(grid);
-const kindColor: Record<string, number> = { wall: 0x8a8e98, step: 0xa3a7b0, pillar: 0x7d818b };
 const wallMeshes: { mesh: THREE.Mesh; box: (typeof room.boxes)[number] }[] = [];
-for (const b of room.boxes) {
-  const m = new THREE.Mesh(
-    new THREE.BoxGeometry(...b.size),
-    new THREE.MeshStandardMaterial({ color: kindColor[b.kind] ?? 0x999999 }),
-  );
-  m.position.set(...b.pos);
+room.boxes.forEach((b, i) => {
+  const m = env.buildBox({ pos: b.pos, size: b.size, kind: b.kind }, i);
   scene.add(m);
   if (b.kind === 'wall') wallMeshes.push({ mesh: m, box: b });
-}
+});
 
 // --- DNA + adaptation picks ---------------------------------------------
 const dna = new DnaSystem(() => store.content.tuning.dna);
@@ -254,7 +247,8 @@ interface Actor extends Body {
   gone: boolean;
 }
 const actors: Actor[] = [];
-const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false });
+let frameNo = 0;
+const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false });
 
 /** each spawn's body noise differs */
 let modelSeed = 1;
@@ -558,7 +552,7 @@ debug.setSandbox({
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
   interface Window {
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; env: Environment };
   }
 }
 window.__game = {
@@ -572,6 +566,7 @@ window.__game = {
   holdPlayerTag: (tag) => player.ch.tags.add(tag),
   grantPlayer: (id) => void player.ad.grant(id),
   sfx,
+  env,
   playerView: () => ({ visible: player.view.visible, scale: player.view.scale.x }),
 };
 
@@ -745,7 +740,9 @@ function frame(now: number) {
   syncTransients();
   syncTells();
   syncDrops(now / 1000);
-  renderer.render(scene, iso.camera);
+  env.update(frameDt, lerped);
+  if ((frameNo++ & 15) === 0) for (const a of actors) env.markShadows(a.view);
+  env.render();
   if (deathScreen.open) turntable.render(frameDt);
 
   const g = window.__game!;
@@ -777,6 +774,7 @@ requestAnimationFrame(frame);
 
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
+  env.resize(innerWidth, innerHeight);
   iso.camera.aspect = innerWidth / innerHeight;
   iso.camera.updateProjectionMatrix();
 });

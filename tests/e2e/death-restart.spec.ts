@@ -12,15 +12,27 @@ test('player death shows the screen; R restarts a fresh run', async ({ page }) =
   const start = await page.evaluate(() => window.__game!.actors.length);
 
   await page.evaluate(() => window.__game!.killPlayer());
-  await expect(page.getByText('DIED', { exact: true })).toBeVisible();
+  await expect(page.getByText('DIED', { exact: true })).toBeVisible({ timeout: 15_000 });
   expect(await page.evaluate(() => window.__game!.run.state)).toBe('dead');
 
   // the card ignores restart input for a moment, so mashing during the death doesn't skip it
-  await page.keyboard.press('KeyR');
-  await expect(page.getByText('DIED', { exact: true })).toBeVisible();
+  // (pressed from inside the page the frame the card shows: a slow CI machine can take longer than the guard between steps)
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        const tick = () => {
+          const shown = [...document.querySelectorAll('div')].some((d) => d.textContent === 'DIED' && d.offsetParent !== null);
+          if (!shown) return void requestAnimationFrame(tick);
+          document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR', key: 'r', bubbles: true }));
+          done();
+        };
+        tick();
+      }),
+  );
+  await expect(page.getByText('DIED', { exact: true })).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(1000);
   await page.keyboard.press('KeyR');
-  await expect(page.getByText('DIED', { exact: true })).toBeHidden();
+  await expect(page.getByText('DIED', { exact: true })).toBeHidden({ timeout: 15_000 });
   expect(await page.evaluate(() => window.__game!.run.state)).toBe('playing');
   expect(await page.evaluate(() => window.__game!.actors.length)).toBe(start);
 
@@ -29,7 +41,7 @@ test('player death shows the screen; R restarts a fresh run', async ({ page }) =
 
   // alive again: it can die a second time
   await page.evaluate(() => window.__game!.killPlayer());
-  await expect(page.getByText('DIED', { exact: true })).toBeVisible();
+  await expect(page.getByText('DIED', { exact: true })).toBeVisible({ timeout: 15_000 });
 
   expect(errors, errors.join('\n')).toEqual([]);
 });

@@ -1,13 +1,17 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // Smoke tests run against the production build (same base path as Pages).
+// PW_PORT lets each worktree use its own port; a server is never reused, so a test can't hit another worktree's build.
+const port = Number(process.env.PW_PORT ?? 4173);
+const base = `http://localhost:${port}/adapt-or-die/`;
+
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 30_000,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL: 'http://localhost:4173/adapt-or-die/',
+    baseURL: base,
     trace: 'retain-on-failure',
   },
   projects: [
@@ -20,9 +24,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run build && npm run preview -- --port 4173 --strictPort',
-    url: 'http://localhost:4173/adapt-or-die/',
-    reuseExistingServer: !process.env.CI,
+    command: `npm run build && npm run preview -- --port ${port} --strictPort`,
+    url: base,
+    reuseExistingServer: false,
     timeout: 60_000,
   },
 });

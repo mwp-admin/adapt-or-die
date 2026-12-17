@@ -741,5 +741,88 @@ export const Anim = z.strictObject({
 });
 export type AnimTuning = z.infer<typeof Anim>;
 
-export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, music: Music } as const;
+/** data/tuning/scene.json: renderer, lights, post-processing and the look of the world (src/game/render/Environment.ts). */
+export const Scene = z.strictObject({
+  id: z.literal('scene'),
+  renderer: z.strictObject({
+    /** tone-mapping exposure (ACES) */
+    exposure: z.number().positive(),
+    /** shadow map size in pixels, set at boot */
+    shadowMap: z.number().int().min(256).max(4096),
+  }),
+  /** the body-coloured fog, also the clear colour */
+  fog: z.strictObject({ color, near: z.number().min(0), far: z.number().positive() }),
+  lights: z.strictObject({
+    /** warm key from above, casts the soft shadows */
+    key: z.strictObject({ color, intensity: z.number().min(0), position: z.tuple([z.number(), z.number(), z.number()]), shadowRadius: z.number().min(0), shadowBias: z.number() }),
+    /** cool-pink sky over a deep red ground */
+    hemi: z.strictObject({ sky: color, ground: color, intensity: z.number().min(0) }),
+    /** from behind the cells (opposite the camera) so they pop off the floor */
+    rim: z.strictObject({ color, intensity: z.number().min(0), position: z.tuple([z.number(), z.number(), z.number()]) }),
+  }),
+  post: z.strictObject({
+    bloom: z.strictObject({
+      strength: z.number().min(0),
+      radius: z.number().min(0).max(1),
+      /** only pixels brighter than this glow (linear, before tone mapping) */
+      threshold: z.number().min(0),
+    }),
+    vignette: z.strictObject({ strength: z.number().min(0).max(1), softness: z.number().min(0.01).max(2) }),
+  }),
+  /** procedural tissue: voronoi cells, soft red/pink, a slight normal map; one tile repeats over the whole floor */
+  floor: z.strictObject({
+    seed: z.number().int(),
+    /** texture size in pixels (power of two) */
+    resolution: z.number().int().min(64).max(2048),
+    /** voronoi cells per tile side */
+    cells: z.number().int().min(2).max(64),
+    /** metres per tile side */
+    tileSize: z.number().positive(),
+    cellColor: color,
+    edgeColor: color,
+    /** 0..1: how much each cell's colour varies */
+    variation: z.number().min(0).max(1),
+    /** width of the dark seam between cells, 0..1 of a cell */
+    seam: z.number().min(0).max(1),
+    normalStrength: z.number().min(0),
+    roughness: z.number().min(0).max(1),
+    /** the outside of the arena is this much darker (multiplier) */
+    outsideDim: z.number().min(0).max(1),
+  }),
+  /** the wall ring: lumpy flesh instead of a grey box */
+  wall: z.strictObject({
+    color,
+    emissive: color,
+    emissiveIntensity: z.number().min(0),
+    roughness: z.number().min(0).max(1),
+    /** how far the surface bulges, metres */
+    lumpiness: z.number().min(0),
+    /** how many lumps along a metre */
+    lumpFrequency: z.number().positive(),
+    /** a glowing rim light along the base of the wall */
+    rimColor: color,
+    rimOpacity: z.number().min(0).max(1),
+  }),
+  /** instanced red blood cells and specks drifting outside the arena */
+  life: z.strictObject({
+    cells: z.number().int().min(0).max(1000),
+    specks: z.number().int().min(0).max(2000),
+    color,
+    speckColor: color,
+    /** the ring they live in: metres from the arena centre */
+    innerRadius: z.number().min(0),
+    outerRadius: z.number().positive(),
+    minHeight: z.number(),
+    maxHeight: z.number(),
+    size: z.tuple([z.number().positive(), z.number().positive()]),
+    /** metres per second, drift direction in degrees */
+    speed: z.number().min(0),
+    directionDeg: z.number(),
+    /** tumbling, radians per second */
+    spin: z.number().min(0),
+  }),
+});
+export type SceneTuning = z.infer<typeof Scene>;
+
+export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, music: Music, scene: Scene } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };
