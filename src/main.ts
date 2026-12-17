@@ -376,6 +376,8 @@ function syncTransients(): void {
       return made;
     });
     m.position.set(p.x, p.y, p.z);
+    // a homing glob wobbles like jelly
+    m.scale.setScalar(p.homing > 0 ? 1 + 0.12 * Math.sin(p.age * 9) : 1);
   }
   for (const r of combat.transients.rings) {
     if (r.delay > 0) continue;
