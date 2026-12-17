@@ -86,7 +86,8 @@ export class DnaSystem {
     return true;
   }
 
-  /** Up to `offer.choices` adaptations that can still gain a rank, at most `maxRisky` of them risky. */
+  /** Up to `offer.choices` adaptations that can still gain a rank, at most `maxRisky` of them risky.
+   *  While any adaptation is unowned, at least one of the offered is new (rank-ups fill the rest). */
   offer(all: Iterable<AdaptationDef>, owned: readonly Owned[]): AdaptationDef[] {
     const t = this.tuning().offer;
     const rank = new Map(owned.map((o) => [o.id, o.rank]));
@@ -96,6 +97,9 @@ export class DnaSystem {
       const j = Math.floor(this.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j]!, pool[i]!];
     }
+    // Float one unowned adaptation to the front so every offer shows breadth.
+    const firstNew = pool.findIndex((a) => !rank.has(a.id) && (a.risk !== 'risky' || t.maxRisky > 0));
+    if (firstNew > 0) pool.unshift(...pool.splice(firstNew, 1));
     const out: AdaptationDef[] = [];
     let risky = 0;
     for (const a of pool) {

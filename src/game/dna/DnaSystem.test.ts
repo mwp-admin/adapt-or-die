@@ -104,6 +104,16 @@ describe('DnaSystem offer', () => {
     expect(ids([{ id: 'lunge', rank: lunge.maxRank }])).not.toContain('lunge');
   });
 
+  it('always includes at least one unowned adaptation while any remain', () => {
+    const safe = all.filter((a) => a.risk === 'safe' && a.maxRank > 1);
+    const owned = safe.slice(0, -1).map((a) => ({ id: a.id, rank: 1 }));
+    const have = new Set(owned.map((o) => o.id));
+    for (let seed = 1; seed < 40; seed++) {
+      const pick = new DnaSystem(() => ({ ...tuning, offer: { ...tuning.offer, maxRisky: 0 } }), seeded(seed)).offer(all, owned);
+      expect(pick.some((a) => !have.has(a.id))).toBe(true);
+    }
+  });
+
   it('can offer fewer than `choices` when little is left', () => {
     const d = new DnaSystem(() => tuning, seeded(2));
     const owned = all.slice(1).map((a) => ({ id: a.id, rank: a.maxRank }));
