@@ -22,7 +22,7 @@ import { WaveDirector } from './game/waves';
 import { AIInput } from './game/input/AIInput';
 import type { InputComponent } from './game/input/Input';
 import { PlayerInput } from './game/input/PlayerInput';
-import { buildShell } from './game/render/Shell';
+import { buildModel, FALLBACK_MODEL } from './game/render/Model';
 import { CellLook, resolveLooks } from './game/render/CellLook';
 import { Animator } from './game/render/Animator';
 import { Fx } from './game/render/Fx';
@@ -157,7 +157,7 @@ const vignette = createVignette();
 const edgeArrows = createEdgeArrows();
 const lowHp = new LowHpWarning(() => readability().lowHp);
 const playerDef = store.content.characters.get('player')!;
-const turntable = new Turntable(playerDef.model?.radius ?? 0.6, playerDef.model?.color ?? '#cccccc', () => store.content.tuning.deathcard.turntable);
+const turntable = new Turntable(playerDef.model?.radius ?? 0.6, playerDef.model ?? FALLBACK_MODEL, () => store.content.tuning.deathcard.turntable);
 const deathScreen = createDeathScreen(turntable);
 const banner = createBanner();
 const offer = createOffer();
@@ -252,36 +252,21 @@ interface Actor extends Body {
 const actors: Actor[] = [];
 const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false });
 
+/** each spawn's body noise differs */
+let modelSeed = 1;
+
 function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Actor {
   const body = spawnCharacter(def, store, registry, input, world, at, combat);
   const r = body.rb.radius;
   const view = new THREE.Group();
-  const cell = new THREE.Mesh(
-    new THREE.SphereGeometry(r, 24, 16),
-    new THREE.MeshStandardMaterial({ color: def.model?.color ?? '#cccccc', roughness: 0.4, emissive: def.model?.color ?? '#000000', emissiveIntensity: 0 }),
-  );
-  const cellMat = cell.material as THREE.MeshStandardMaterial;
-  cell.position.y = r;
   // The hit squash scales this inner group (pivot at the feet), leaving `view` to swell/pop.
   const body3d = new THREE.Group();
   view.userData.squash = body3d;
   // Idle, lean, squash and stretch, attack tells and node wiggles (data/tuning/anim.json + model.anim).
   const anim = new Animator(view, body3d, () => store.content.tuning.anim, def.model?.anim, r, def.stats.moveSpeed, Math.random());
-  body3d.add(cell);
-  if (def.model?.shape === 'blob') {
-    // The player's blob gets a nose cone on the facing side: that is how aim reads.
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(r * 0.28, r * 0.7, 12), new THREE.MeshStandardMaterial({ color: 0xff8a3d }));
-    nose.rotation.x = Math.PI / 2; // the cone's tip points +Z, the facing at yaw 0
-    nose.position.set(0, r, r + r * 0.25);
-    body3d.add(nose);
-  } else {
-    if (def.model?.shape === 'shelled') body3d.add(buildShell(r));
-    // Nucleus shows which way the body faces.
-    const nucleus = new THREE.Mesh(new THREE.SphereGeometry(r * 0.35, 12, 8), new THREE.MeshStandardMaterial({ color: 0x7a5cff }));
-    nucleus.position.set(0, r, r * 0.75);
-    nucleus.name = 'nucleus';
-    body3d.add(nucleus);
-  }
+  // Body + parts from the character's `model` data (game/render/Model.ts); each germ gets its own noise seed.
+  const cell = buildModel(def.model ?? FALLBACK_MODEL, r, modelSeed++, body3d);
+  const cellMat = cell.material as THREE.MeshStandardMaterial;
   anim.bindNodes();
   scene.add(view);
   fx.bind(body.ch, view);

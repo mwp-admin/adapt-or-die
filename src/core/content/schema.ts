@@ -136,6 +136,41 @@ export const CHARACTER_STATS = [
   'gravity', 'fallGravityMul', 'coyoteTime', 'size', 'poise', 'knockTime', 'knockScale',
 ] as const;
 
+/** Parts a model can carry (builders in game/render/Model.ts). Animatable ones are named nodes: tail, cilia_N, tentacle_N, nucleus, pore, bubble_N. */
+export const MODEL_PARTS = ['nucleus', 'tail', 'cilia', 'tentacles', 'pore', 'bubbles', 'bumps', 'shell', 'pseudopod'] as const;
+const ModelPart = z.strictObject({
+  part: z.enum(MODEL_PARTS),
+  color: z.string().optional(),
+  /** how many (cilia, tentacles, bumps, bubbles, nucleus lobes) */
+  count: z.number().int().min(1).max(40).optional(),
+  /** thickness / blob size, relative to the body radius */
+  size: z.number().positive().optional(),
+  /** how far it reaches, relative to the body radius */
+  length: z.number().positive().optional(),
+  /** where on the body it sits (+Z is the face) */
+  at: z.enum(['front', 'back', 'around', 'top', 'inside']).optional(),
+});
+const ModelBody = z.strictObject({
+  /** `lobed` merges `lobes` overlapping blobs into one lumpy body */
+  kind: z.enum(['sphere', 'capsule', 'lobed']).default('sphere'),
+  /** sphere/lobed: radius multiplier per axis; capsule: [width, _, total length] */
+  axes: z.tuple([z.number().positive(), z.number().positive(), z.number().positive()]).optional(),
+  lobes: z.number().int().min(2).max(8).optional(),
+  /** seeded vertex noise: no two germs are the same shape */
+  noise: z.strictObject({ amount: z.number().min(0), freq: z.number().positive() }).optional(),
+  /** `membrane` is the translucent physical look: sheen, clearcoat, fresnel rim */
+  material: z
+    .strictObject({
+      kind: z.enum(['matte', 'membrane']).default('matte'),
+      opacity: z.number().min(0.1).max(1).optional(),
+      roughness: z.number().min(0).max(1).optional(),
+      sheen: z.number().min(0).max(1).optional(),
+      clearcoat: z.number().min(0).max(1).optional(),
+      rim: z.strictObject({ color: z.string(), power: z.number().positive(), strength: z.number().min(0) }).optional(),
+    })
+    .optional(),
+});
+
 export const Character = z.strictObject({
   id,
   extends: id.optional(),
@@ -155,6 +190,8 @@ export const Character = z.strictObject({
     shape: z.string(),
     color: z.string(),
     radius: z.number().positive(),
+    body: ModelBody.optional(),
+    parts: z.array(ModelPart).default([]),
     /** the body breathes: scale swings by +-`amount` at `hz` */
     pulse: z.strictObject({ amount: z.number().positive(), hz: z.number().positive(), /** emissive intensity at the top of the pulse (0 at the bottom), in the body colour */ glow: z.number().min(0).optional() }).optional(),
     /** overrides on top of tuning/anim.json, merged key by key (`{ "amount": 0.6, "poses": { "strike": { "stretch": 0.9 } } }`); checked by resolveAnim */
@@ -175,6 +212,7 @@ export const Character = z.strictObject({
   resist: z.record(typeName, z.number().min(0)).default({}),
 });
 export type CharacterDef = z.infer<typeof Character> & { stats: Record<string, number> };
+export type ModelDef = NonNullable<CharacterDef['model']>;
 
 export const EVENTS = [
   'cast', 'hit', 'kill', 'finisher', 'chargeFull', 'jump', 'land', 'dash', 'damaged', 'eat', 'proc', 'stateStart', 'tick',

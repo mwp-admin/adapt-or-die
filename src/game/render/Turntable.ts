@@ -1,7 +1,8 @@
 // The final cell on a slow turntable (death card): its own small renderer and scene, drawn only while the card is open.
-// The body is a plain copy of the player's (sphere + nose), with the same CellLook parts on it.
+// The body is a copy of the player's model, with the same CellLook parts on it.
 import * as THREE from 'three';
-import type { DeathCardTuning } from '../../core/content/schema';
+import type { DeathCardTuning, ModelDef } from '../../core/content/schema';
+import { buildModel } from './Model';
 import { CellLook, type ResolvedLook } from './CellLook';
 
 export class Turntable {
@@ -17,7 +18,7 @@ export class Turntable {
 
   constructor(
     private radius: number,
-    bodyColor: string,
+    model: ModelDef,
     private cfg: () => DeathCardTuning['turntable'],
   ) {
     const c = cfg();
@@ -29,23 +30,13 @@ export class Turntable {
     sun.position.set(2, 4, 3);
     this.scene.add(sun);
 
-    const r = radius;
-    const mat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.4 });
-    const nose = new THREE.MeshStandardMaterial({ color: 0xff8a3d });
-    const body = new THREE.SphereGeometry(r, 32, 20);
-    const cone = new THREE.ConeGeometry(r * 0.28, r * 0.7, 12);
-    this.mats.push(mat, nose);
-    this.geos.push(body, cone);
     const inner = new THREE.Group();
-    const cell = new THREE.Mesh(body, mat);
-    cell.position.y = r;
-    const tip = new THREE.Mesh(cone, nose);
-    tip.rotation.x = Math.PI / 2;
-    tip.position.set(0, r, r + r * 0.25);
-    inner.add(cell, tip);
+    const cell = buildModel(model, radius, 1, inner);
+    this.geos.push(cell.geometry);
+    this.mats.push(cell.material as THREE.Material);
     this.spinner.add(inner);
     this.scene.add(this.spinner);
-    this.look = new CellLook(inner, r, mat);
+    this.look = new CellLook(inner, radius, cell.material as THREE.MeshStandardMaterial);
     this.resize(c.size);
   }
 
