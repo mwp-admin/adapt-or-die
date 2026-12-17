@@ -12,7 +12,7 @@ test('dash spam + attacks, then idle: no sliding, control comes back', async ({ 
 
   const dirs = ['KeyD', 'KeyW', 'KeyA', 'KeyS'];
   for (let i = 0; i < 40; i++) {
-    const k = dirs[i % 4];
+    const k = dirs[i % 4]!;
     await page.keyboard.down(k);
     await page.keyboard.press('Space');
     await page.keyboard.press('ShiftLeft');
