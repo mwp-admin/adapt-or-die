@@ -11,8 +11,8 @@ function gitSha(): string {
 }
 
 // GitHub Pages serves the repo at /adapt-or-die/.
-export default defineConfig(({ command }) => ({
-  base: command === 'build' ? '/adapt-or-die/' : '/',
+export default defineConfig(({ command, isPreview }) => ({
+  base: command === 'build' || isPreview ? '/adapt-or-die/' : '/',
   define: {
     __BUILD_NUMBER__: JSON.stringify(process.env.GITHUB_RUN_NUMBER ?? 'dev'),
     __COMMIT__: JSON.stringify(gitSha()),
