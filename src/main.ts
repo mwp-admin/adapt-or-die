@@ -108,7 +108,7 @@ const player = spawn(playerJson, playerInput, new THREE.Vector3(...room.spawn));
 // Dummies: chasers with no brain yet (stand still, get pushed around later).
 for (const d of room.dummies) spawn(chaserJson, new AIInput(), new THREE.Vector3(...d));
 iso.snapTo(player.rb.position);
-// TODO(ivy): once src/game uses src/core's Character: debug?.setPlayer(player.ch)
+debug?.setPlayer(player.ch);
 
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
