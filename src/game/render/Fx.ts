@@ -103,6 +103,8 @@ const MAX_STAINS = 160;
 const BIG_HIT = 25;
 /** the player's hit flash when no data is given (data/tuning/readability.json `hitFlash` is the real one) */
 const HIT_FLASH = { color: '#ff4a10', peak: 0.8, duration: 0.15, rimMul: 0.25, bodyTint: 0.85 };
+/** a germ's hit flash when no data is given (`germHitFlash` in the same file is the real one) */
+const GERM_HIT_FLASH = { whiteMix: 0.35, peak: 0.5, duration: 0.12 };
 
 /**
  * The named `vfx` effects (flash_white, flash_red, swell, pop, streak, dust_puff, telegraph),
@@ -123,6 +125,7 @@ export class Fx {
   private telegraphLook?: () => TelegraphTuning;
   private afterimage?: () => AfterimageTuning;
   private hitFlash?: () => ReadabilityTuning['hitFlash'];
+  private germHitFlash?: () => ReadabilityTuning['germHitFlash'];
   /** the sprite bursts (data/tuning/particles.json); without it the effects that are only sprites draw nothing */
   private particles?: Pick<Particles, 'emit'>;
 
@@ -132,12 +135,13 @@ export class Fx {
    */
   constructor(
     private scene: THREE.Scene,
-    opts: { killPop?: () => KillPopTuning; telegraph?: () => TelegraphTuning; afterimage?: () => AfterimageTuning; hitFlash?: () => ReadabilityTuning['hitFlash']; light?: boolean; particles?: Pick<Particles, 'emit'> } = {},
+    opts: { killPop?: () => KillPopTuning; telegraph?: () => TelegraphTuning; afterimage?: () => AfterimageTuning; hitFlash?: () => ReadabilityTuning['hitFlash']; germHitFlash?: () => ReadabilityTuning['germHitFlash']; light?: boolean; particles?: Pick<Particles, 'emit'> } = {},
   ) {
     this.killPop = opts.killPop;
     this.telegraphLook = opts.telegraph;
     this.afterimage = opts.afterimage;
     this.hitFlash = opts.hitFlash;
+    this.germHitFlash = opts.germHitFlash;
     this.particles = opts.particles;
     if (opts.killPop && opts.light) {
       const l = new THREE.PointLight('#ffffff', 0, opts.killPop().light.distance, 2);
@@ -234,7 +238,11 @@ export class Fx {
     // white on a pale membrane is invisible, so the player flashes warm and the translucent body goes opaque for the flash
     const hf = this.hitFlash?.() ?? HIT_FLASH;
     if (info.onPlayer) this.flash(b, hf.color, hf.duration, false, hf.peak, hf.rimMul, hf.bodyTint);
-    else this.flash(b, '#ffffff', 0.18, false);
+    else {
+      // a germ flashes its own colour with a white core, short: pure white hid which germ it was
+      const gf = this.germHitFlash?.() ?? GERM_HIT_FLASH;
+      this.flash(b, '#' + b.color.clone().lerp(new THREE.Color('#ffffff'), gf.whiteMix).getHexString(), gf.duration, false, gf.peak);
+    }
     this.squashBody(b, big ? 0.32 : 0.22, 0.16);
     if (info.onPlayer) this.particles?.emit('hurt', { x: b.view.position.x, y: b.view.position.y + b.mid, z: b.view.position.z }, { dir: info.dir });
     else this.impact(b, info.dir, big);

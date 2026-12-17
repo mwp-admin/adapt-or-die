@@ -196,6 +196,20 @@ describe('Fx hit flash on a translucent membrane', () => {
     expect(mat.emissiveIntensity).toBe(0);
     expect(mat.opacity).toBeCloseTo(0.8);
   });
+  it('a germ flashes toward its own colour, with a short white core at <= 0.5', () => {
+    const fx = new Fx(new THREE.Scene());
+    const { view, mat, ch } = membrane();
+    view.userData.color = '#4fd36a';
+    fx.bind(ch, view);
+    fx.hit(ch, { ...hit, onPlayer: false });
+    fx.update(0.01);
+    expect(mat.emissiveIntensity).toBeLessThanOrEqual(0.5);
+    expect(mat.emissiveIntensity).toBeGreaterThan(0.3);
+    expect(mat.emissive.g).toBeGreaterThan(mat.emissive.r); // still green, not white
+    expect(mat.emissive.getHex()).not.toBe(0xffffff);
+    fx.update(0.2);
+    expect(mat.emissiveIntensity).toBe(0); // gone within 0.12s
+  });
   it('turns the cyan rim down while the player flashes, then restores it', () => {
     const fx = new Fx(new THREE.Scene());
     const { view, mat, ch } = membrane();

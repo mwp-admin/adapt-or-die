@@ -114,6 +114,7 @@ const fx = new Fx(scene, {
   telegraph: () => store.content.tuning.telegraph,
   afterimage: () => store.content.tuning.afterimage,
   hitFlash: () => store.content.tuning.readability.hitFlash,
+  germHitFlash: () => store.content.tuning.readability.germHitFlash,
   light: !wantsLowFx(location.search, renderer),
 });
 if (!wantsLowFx(location.search, renderer)) fx.warm(renderer, iso.camera);

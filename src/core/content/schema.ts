@@ -678,6 +678,16 @@ export const Readability = z.strictObject({
     /** how far the body's base colour is lerped toward `color` at the first frame (0 = off); it eases back with the flash */
     bodyTint: z.number().min(0).max(1).default(0),
   }),
+  /** a germ's hit flash: its own colour with a white core, so a 3-hit combo never turns every germ the same white */
+  germHitFlash: z
+    .strictObject({
+      /** how far the germ's colour is lerped toward white (0 = its own colour, 1 = pure white) */
+      whiteMix: z.number().min(0).max(1),
+      /** emissive intensity at the first frame (kept <= 0.5 so the germ stays recognisable) */
+      peak: z.number().positive().max(1),
+      duration: z.number().positive(),
+    })
+    .default({ whiteMix: 0.35, peak: 0.5, duration: 0.12 }),
 });
 export type ReadabilityTuning = z.infer<typeof Readability>;
 
