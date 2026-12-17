@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// Kreso's tuning panel: F1 / ?tune, sliders change the running game with no reload, Copy JSON lists only the changes.
+// Tuning panel: F1 / ?tune, sliders change the running game with no reload, Copy JSON lists only the changes.
 test('F1 opens the tuning panel; move speed applies live; Copy JSON holds only the change', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

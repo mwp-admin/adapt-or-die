@@ -1,6 +1,6 @@
 # Test Jam 1: workflow retro (facts only)
 
-Written 17 Dec 04:20 against `main` @ 229395f/179dfe6. Gale and Kreso fill in the rest after the playtest.
+Written 17 Dec 04:20 against `main` @ 229395f/179dfe6. Gale and the owner fill in the rest after the playtest.
 Source for each row: `data/adaptations/*.json` plus the code that runs it.
 
 ## The 8 adaptations: JSON only, or code?
@@ -61,4 +61,4 @@ Covered by tests: `src/core/adapt/adaptations.test.ts` (runtime), `src/game/adap
 
 - What was slow.
 - Which edits Gale made directly in JSON and how long each took to see.
-- Whether any adaptation needed a code change after Kreso's playtest.
+- Whether any adaptation needed a code change after the playtest.

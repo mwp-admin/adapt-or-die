@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeBody } from './testkit';
 
-// Kreso playtest: "lost control, only dashing works, keeps moving after a dash in the dash direction".
+// Playtest: "lost control, only dashing works, keeps moving after a dash in the dash direction".
 // That is steer stuck at 0 with no action running: an override that was never given back.
 describe('no leaked overrides', () => {
   it('an action cut in while another is starting (on its cast) leaves nothing behind', () => {

@@ -50,7 +50,7 @@ export function installDebugPanel(opts: InstallOptions): DebugPanel {
   });
   if (new URLSearchParams(location.search).has('debug')) panel.toggle(true);
 
-  // Tuning sliders for Kreso: F1 or `?tune`. Same data path as the JSON editor, so edits are validated and live.
+  // Tuning sliders for playtests: F1 or `?tune`. Same data path as the JSON editor, so edits are validated and live.
   const tune = new TunePanel(panel.data, opts.store);
   window.__tune = tune;
   window.addEventListener('keydown', (e) => {

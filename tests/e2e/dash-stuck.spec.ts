@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// Kreso playtest: "lost control, only dashing works, keeps sliding in the dash direction".
+// Playtest: "lost control, only dashing works, keeps sliding in the dash direction".
 // Spam dash + attack while germs hit us, then let go of everything: the cell must stop, and WASD must steer again.
 test('dash spam + attacks, then idle: no sliding, control comes back', async ({ page }) => {
   const errors: string[] = [];
