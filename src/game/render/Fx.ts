@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ActionController, type Character } from '../../core';
-import type { AdaptTuning, AfterimageTuning, KillPopTuning, TelegraphTuning } from '../../core/content/schema';
+import type { AdaptTuning, AfterimageTuning, KillPopTuning, ReadabilityTuning, TelegraphTuning } from '../../core/content/schema';
 
 export interface FxInfo {
   duration?: number;
@@ -25,6 +25,14 @@ interface Bound {
   color: THREE.Color;
   /** the materials' own opacity at bind, which a flash raises and restores (overlapping flashes must not drift it) */
   opacity: number[];
+  /** each material's own `transparent` at bind, which dimming turns on and puts back */
+  transparent: boolean[];
+  /** flashes playing on the body: while one is, the body stays solid and dimming waits */
+  flashing: number;
+  /** the fraction of its own opacity the body is dimmed to (1 = not dimmed) */
+  dim: number;
+  /** the body's opacity is currently ours (dim applied), so it must be put back once */
+  dimmed: boolean;
   /** charge build-up currently drawn (0..1), so it only resets once */
   charge: number;
   /** inner group the hit squash scales (feet pivot), so it never fights swell/pop on `view` */
@@ -95,6 +103,8 @@ const STAIN_LIFE = 4;
 const MAX_STAINS = 160;
 /** Hits at or above this read as big: gold number, bigger burst. */
 const BIG_HIT = 25;
+/** the player's hit flash when no data is given (data/tuning/readability.json `hitFlash` is the real one) */
+const HIT_FLASH = { color: '#ff6a3a', peak: 0.8, duration: 0.15 };
 
 /**
  * The named `vfx` effects (flash_white, flash_red, swell, pop, streak, dust_puff, telegraph),
@@ -114,6 +124,7 @@ export class Fx {
   private killPop?: () => KillPopTuning;
   private telegraphLook?: () => TelegraphTuning;
   private afterimage?: () => AfterimageTuning;
+  private hitFlash?: () => ReadabilityTuning['hitFlash'];
 
   /**
    * `killPop`, `telegraph` and `afterimage` are the data for those vfx (without them the vfx draw nothing); `light` false skips
@@ -121,11 +132,12 @@ export class Fx {
    */
   constructor(
     private scene: THREE.Scene,
-    opts: { killPop?: () => KillPopTuning; telegraph?: () => TelegraphTuning; afterimage?: () => AfterimageTuning; light?: boolean } = {},
+    opts: { killPop?: () => KillPopTuning; telegraph?: () => TelegraphTuning; afterimage?: () => AfterimageTuning; hitFlash?: () => ReadabilityTuning['hitFlash']; light?: boolean } = {},
   ) {
     this.killPop = opts.killPop;
     this.telegraphLook = opts.telegraph;
     this.afterimage = opts.afterimage;
+    this.hitFlash = opts.hitFlash;
     if (opts.killPop && opts.light) {
       const l = new THREE.PointLight('#ffffff', 0, opts.killPop().light.distance, 2);
       scene.add(l);
@@ -145,7 +157,7 @@ export class Fx {
     const squash = (view.userData.squash as THREE.Object3D | undefined) ?? null;
     squash?.scale.setScalar(1);
     const mid = new THREE.Box3().setFromObject(view).getSize(new THREE.Vector3()).y / 2 || 0.5;
-    this.bound.set(ch, { view, mats, opacity: mats.map((m) => m.opacity), color: body ? body.color.clone() : new THREE.Color('#ffffff'), charge: 0, squash, mid, lastDir: null });
+    this.bound.set(ch, { view, mats, opacity: mats.map((m) => m.opacity), transparent: mats.map((m) => m.transparent), flashing: 0, dim: 1, dimmed: false, color: body ? body.color.clone() : new THREE.Color('#ffffff'), charge: 0, squash, mid, lastDir: null });
   }
 
   /** Is `ch` in the middle of a telegraphed wind-up? Drives the off-screen alert. */
@@ -196,8 +208,10 @@ export class Fx {
     if (info.dir.x || info.dir.z) b.lastDir = { x: info.dir.x, z: info.dir.z };
     this.number(b, info);
     if (info.quiet) return;
-    // white on a pale membrane is invisible, so the player flashes hot and the translucent body goes opaque for the flash
-    this.flash(b, info.onPlayer ? '#ff6a3a' : '#ffffff', info.onPlayer ? 0.26 : 0.18, false, info.onPlayer ? 1.6 : 1);
+    // white on a pale membrane is invisible, so the player flashes warm and the translucent body goes opaque for the flash
+    const hf = this.hitFlash?.() ?? HIT_FLASH;
+    if (info.onPlayer) this.flash(b, hf.color, hf.duration, false, hf.peak);
+    else this.flash(b, '#ffffff', 0.18, false);
     this.squashBody(b, big ? 0.32 : 0.22, 0.16);
     if (!info.onPlayer) this.impact(b, info.dir, big);
   }
@@ -299,6 +313,26 @@ export class Fx {
         this.timed.splice(i, 1);
       }
     }
+    for (const b of this.bound.values()) this.applyDim(b);
+  }
+
+  /**
+   * Dim the body to `k` of its own opacity (1 puts it back), e.g. for the i-frame blink: never hidden, and solid
+   * while a flash plays, so the flash reads. Applied at the end of `update`, after the flashes have set the body.
+   */
+  dim(ch: Character, k: number): void {
+    const b = this.bound.get(ch);
+    if (b) b.dim = Math.min(1, Math.max(0, k));
+  }
+
+  private applyDim(b: Bound): void {
+    if (b.flashing > 0 || (b.dim >= 1 && !b.dimmed)) return;
+    b.dimmed = b.dim < 1;
+    b.mats.forEach((m, i) => {
+      if (b.dim < 1) m.transparent = true;
+      else m.transparent = b.transparent[i]!;
+      m.opacity = b.opacity[i]! * b.dim;
+    });
   }
 
   private add(life: number, tick: Timed['tick'], end: Timed['end']): void {
@@ -309,6 +343,7 @@ export class Fx {
   private flash(b: Bound, color: string, duration: number, ramp: boolean, peak = 1): void {
     const c = new THREE.Color(color);
     const base = b.opacity;
+    b.flashing++;
     this.add(
       duration,
       (t) => {
@@ -320,6 +355,7 @@ export class Fx {
         });
       },
       () => {
+        b.flashing--;
         b.mats.forEach((m, i) => {
           m.emissiveIntensity = 0;
           m.opacity = base[i]!;

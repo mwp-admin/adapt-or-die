@@ -183,8 +183,9 @@ describe('Fx hit flash on a translucent membrane', () => {
     fx.hit(ch, { ...hit, onPlayer: true });
     fx.update(0.01);
     expect(mat.emissive.r).toBeGreaterThan(mat.emissive.b); // warm, not white-on-white
-    expect(mat.emissiveIntensity).toBeGreaterThan(1);
-    expect(mat.opacity).toBeGreaterThan(0.95);
+    expect(mat.emissiveIntensity).toBeLessThanOrEqual(0.8); // hitFlash.peak: warm, not blown out
+    expect(mat.emissiveIntensity).toBeGreaterThan(0.6);
+    expect(mat.opacity).toBeGreaterThan(0.85);
     fx.update(0.5);
     expect(mat.emissiveIntensity).toBe(0);
     expect(mat.opacity).toBeCloseTo(0.8);
@@ -198,6 +199,51 @@ describe('Fx hit flash on a translucent membrane', () => {
     fx.hit(ch, { ...hit, onPlayer: true });
     fx.update(1);
     expect(mat.opacity).toBeCloseTo(0.8);
+  });
+});
+
+describe('Fx dim (the i-frame blink)', () => {
+  const hit = { amount: 10, dir: { x: 1, z: 0 }, quiet: false, onPlayer: true };
+  const setup = () => {
+    const g2d = new Proxy({}, { get: () => () => {}, set: () => true });
+    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => g2d }) });
+    const mat = new THREE.MeshStandardMaterial({ transparent: false, opacity: 1 });
+    const view = new THREE.Group();
+    view.add(new THREE.Mesh(new THREE.SphereGeometry(1), mat));
+    const ch = {} as Character;
+    const fx = new Fx(new THREE.Scene(), { hitFlash: () => ({ color: '#ff6a3a', peak: 0.8, duration: 0.15 }) });
+    fx.bind(ch, view);
+    return { fx, mat, ch, view };
+  };
+  afterEach(() => vi.unstubAllGlobals());
+  it('dims the body to a fraction of its opacity, keeps it visible, and puts it back', () => {
+    const { fx, mat, ch, view } = setup();
+    fx.dim(ch, 0.35);
+    fx.update(0.016);
+    expect(mat.opacity).toBeCloseTo(0.35);
+    expect(mat.transparent).toBe(true);
+    expect(view.visible).toBe(true);
+    fx.dim(ch, 1);
+    fx.update(0.016);
+    expect(mat.opacity).toBe(1);
+    expect(mat.transparent).toBe(false);
+  });
+  it('stays solid while the hit flash plays, then dims', () => {
+    const { fx, mat, ch } = setup();
+    fx.hit(ch, hit);
+    fx.dim(ch, 0.35);
+    fx.update(0.05);
+    expect(mat.opacity).toBe(1);
+    expect(mat.emissiveIntensity).toBeGreaterThan(0);
+    fx.update(0.2); // past the 0.15 s flash
+    expect(mat.emissiveIntensity).toBe(0);
+    expect(mat.opacity).toBeCloseTo(0.35);
+  });
+  it('leaves opacity alone when never dimmed', () => {
+    const { fx, mat } = setup();
+    mat.opacity = 0.5;
+    fx.update(0.016);
+    expect(mat.opacity).toBe(0.5);
   });
 });
 

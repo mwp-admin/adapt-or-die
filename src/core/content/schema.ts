@@ -564,8 +564,17 @@ export const Readability = z.strictObject({
   iframes: z.strictObject({
     tags: z.array(z.string()).min(1),
     blinkHz: z.number().positive(),
+    /** opacity of the cell in the "off" half of the blink (a fraction of its own): dimmed, never hidden */
+    dimOpacity: z.number().min(0.05).max(1),
     /** no blink while the cell also carries one of these (the adapt moment: the new part grows in view) */
     steadyTags: z.array(z.string()).default([]),
+  }),
+  /** the warm pulse on the cell when it takes a hit; the blink leaves the cell solid while it plays */
+  hitFlash: z.strictObject({
+    color,
+    /** emissive intensity at the first frame; it fades to 0 */
+    peak: z.number().positive(),
+    duration: z.number().positive(),
   }),
 });
 export type ReadabilityTuning = z.infer<typeof Readability>;

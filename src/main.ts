@@ -104,6 +104,7 @@ const fx = new Fx(scene, {
   killPop: () => store.content.tuning.killpop,
   telegraph: () => store.content.tuning.telegraph,
   afterimage: () => store.content.tuning.afterimage,
+  hitFlash: () => store.content.tuning.readability.hitFlash,
   light: !wantsLowFx(location.search, renderer),
 });
 const trails = new Trails(scene, () => store.content.tuning.trails);
@@ -642,22 +643,15 @@ document.addEventListener('visibilitychange', () => document.hidden && autoPause
 
 const lerped = new THREE.Vector3();
 const projected = new THREE.Vector3();
-let blinkHid = false;
 function updateReadability(t: number): void {
   const cfg = readability();
   vignette.set(lowHp.alpha, cfg.lowHp.color);
 
-  // The cell blinks while it can't be hurt. Only this code hides the view, so it only ever undoes its own hide.
+  // The cell blinks while it can't be hurt: it dims, never hides, and a hit flash keeps it solid (Fx.dim).
   const hp = player.ch.get(HealthComponent);
   const steady = cfg.iframes.steadyTags.some((tag) => player.ch.tags.has(tag));
   const blink = hp.alive && !player.gone && !steady && cfg.iframes.tags.some((tag) => player.ch.tags.has(tag)) && blinkHidden(t, cfg.iframes.blinkHz);
-  if (blink) {
-    player.view.visible = false;
-    blinkHid = true;
-  } else if (blinkHid) {
-    blinkHid = false;
-    if (!player.gone) player.view.visible = true;
-  }
+  fx.dim(player.ch, blink ? cfg.iframes.dimOpacity : 1);
 
   // An arrow at the screen edge for every living germ that is off camera; it pulses red during a wind-up.
   const o = cfg.offscreen;
