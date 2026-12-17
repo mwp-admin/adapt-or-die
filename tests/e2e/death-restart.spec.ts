@@ -37,7 +37,7 @@ test('player death shows the screen; R restarts a fresh run', async ({ page }) =
   expect(await page.evaluate(() => window.__game!.actors.length)).toBe(start);
 
   // the body is drawn again: dying shrinks it to nothing, restart must bring it back
-  await expect.poll(() => page.evaluate(() => window.__game!.playerView())).toEqual({ visible: true, scale: 1 });
+  await expect.poll(() => page.evaluate(() => window.__game!.playerView())).toMatchObject({ visible: true, scale: 1 }); // opacity is the membrane's base, not asserted
 
   // alive again: it can die a second time
   await page.evaluate(() => window.__game!.killPlayer());

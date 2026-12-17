@@ -22,7 +22,7 @@ test('F1 opens the tuning panel; move speed applies live; Copy JSON holds only t
     await page.keyboard.down(key);
     let top = 0;
     let steady = 0;
-    for (let i = 0; i < 40 && steady < 3; i++) {
+    for (let i = 0; i < 60 && steady < 6; i++) {
       await page.waitForTimeout(100);
       const s = await speed();
       steady = s > 1 && s <= top * 1.02 ? steady + 1 : 0;
