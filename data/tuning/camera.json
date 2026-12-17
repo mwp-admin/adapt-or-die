@@ -2,7 +2,7 @@
   "id": "camera",
   "pitchDeg": 55,
   "yawDeg": 45,
-  "distance": 22,
+  "distance": 19,
   "fov": 40,
   "followSharpness": 10,
   "aimLead": 1.5

@@ -2,6 +2,6 @@
   "states": [
     { "duration": 0.12, "steer": 0.1, "tags": { "velocity": { "forward": 7 } } },
     { "duration": 0.12,
-      "effects": [ { "damage": 22, "radius": 2.4, "arc": 160, "knockback": 9, "vfx": "arc_big",
+      "effects": [ { "damage": 22, "radius": 2.4, "arc": 160, "knockback": 9, "vfx": "arc_big", "color": "#ffffff",
                      "onHit": [ { "time": 0.08 }, { "type": "shake", "amount": 0.25 } ] } ] },
     { "duration": 0.25 } ] }
