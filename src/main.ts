@@ -17,7 +17,7 @@ import { type Body, spawnCharacter } from './game/spawn';
 import { registerMovementTags } from './game/tags/movement';
 
 registerMovementTags(registry);
-// TEMP until ivy's effect types land: these spawn nothing yet (swing, hitstop, shake are real).
+// TEMP until ivy's effect types land: these spawn nothing yet (swing, hitstop, shake, status, damageSelf are real; hitbox is a placeholder in game/effects/stubs.ts).
 for (const type of ['vfx', 'projectile', 'ring']) {
   registry.registerEffect(type, { spawn: () => {} });
 }
@@ -69,6 +69,10 @@ const combat = new CombatWorld({
   },
 });
 registerCombatEffects(registry, combat);
+
+// Every effect type is registered now: data that names an unknown one fails here, at boot, not mid-fight.
+const unknownEffects = store.requireEffectTypes(registry.effects.keys());
+if (unknownEffects.length) throw new Error(`data/ uses unregistered effect types:\n${unknownEffects.map(formatError).join('\n')}`);
 
 // --- Room (grey box) ----------------------------------------------------
 const [fw, fd] = room.floor.size;

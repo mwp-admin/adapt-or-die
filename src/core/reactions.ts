@@ -26,6 +26,9 @@ export interface ReactionsOptions {
 /** The events a character file can map (schema: reactions). */
 const REACTION_EVENTS = ['damaged', 'death'] as const;
 
+/** Damage with these tags hurts but never staggers: damage over time and self-inflicted drawbacks. */
+const NO_STAGGER = ['dot', 'self'];
+
 /** Events that always win: they skip the priority check and lock the character out of new casts. */
 const FINAL = new Set(['death']);
 
@@ -58,6 +61,7 @@ export class Reactions extends Component {
     if (!id || this.dead) return;
     // The killing blow emits `damaged` (hp 0) just before `death`: no stagger for a hit that kills.
     if (!FINAL.has(event) && (payload as { hp?: number } | undefined)?.hp === 0) return;
+    if (event === 'damaged' && (payload as { tags?: readonly string[] } | undefined)?.tags?.some((t) => NO_STAGGER.includes(t))) return;
     const final = FINAL.has(event);
     const action = new SkillAction(this.opts.source.skill(id), this.ch, { registry: this.opts.registry, spawn: this.opts.spawn });
     if (final) {

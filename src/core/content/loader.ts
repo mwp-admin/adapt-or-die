@@ -246,16 +246,30 @@ function isObject(v: unknown): v is Record<string, unknown> {
 export class ContentStore {
   private listeners = new Set<(c: Content) => void>();
 
+  private files: Record<string, unknown> | null = null;
+
   constructor(public content: Content, private opts: LoadOptions = {}) {}
 
   static load(files: Record<string, unknown>, opts: LoadOptions = {}): { store: ContentStore | null; errors: ContentError[] } {
     const { content, errors } = loadContent(files, opts);
-    return { store: content ? new ContentStore(content, opts) : null, errors };
+    const store = content ? new ContentStore(content, opts) : null;
+    if (store) store.files = files;
+    return { store, errors };
+  }
+
+  /**
+   * Check every effect `type` in the data against the registered ones, now and on every reload.
+   * Call it once all effect types are registered; boot should throw on the errors it returns.
+   */
+  requireEffectTypes(types: Iterable<string>): ContentError[] {
+    this.opts = { ...this.opts, effectTypes: [...types] };
+    return this.files ? loadContent(this.files, this.opts).errors : [];
   }
 
   reload(files: Record<string, unknown>): ContentError[] {
     const { content, errors } = loadContent(files, this.opts);
     if (!content) return errors;
+    this.files = files;
     this.content = content;
     for (const cb of [...this.listeners]) cb(content);
     return [];

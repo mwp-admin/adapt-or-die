@@ -1,0 +1,80 @@
+import { Component, type Character, num, type Registry } from '../../core';
+import { HealthComponent } from '../combat/HealthComponent';
+
+/** Damage over time lands in ticks, not every frame: one `damaged` event per tick. */
+export const STATUS_TICK = 0.5;
+const EPS = 1e-6;
+
+interface Active {
+  remaining: number;
+  dps: number;
+  source: Character | null;
+  untag: () => void;
+  tickIn: number;
+}
+
+/** Timed statuses on a character (`infected`, `burning`): a tag while active, plus optional damage over time. */
+export class StatusComponent extends Component {
+  private active = new Map<string, Active>();
+
+  has(status: string): boolean {
+    return this.active.has(status);
+  }
+
+  /** Applying again refreshes the duration and keeps the stronger dps; it never stacks a second copy. */
+  apply(status: string, duration: number, dps: number, source: Character | null): void {
+    const cur = this.active.get(status);
+    if (cur) {
+      cur.remaining = Math.max(cur.remaining, duration);
+      cur.dps = Math.max(cur.dps, dps);
+      return;
+    }
+    this.active.set(status, { remaining: duration, dps, source, untag: this.ch.tags.add(status), tickIn: STATUS_TICK });
+  }
+
+  override update(dt: number): void {
+    const health = this.ch.find(HealthComponent);
+    for (const [name, s] of this.active) {
+      s.remaining -= dt;
+      s.tickIn -= dt;
+      while (s.tickIn <= EPS && s.dps > 0) {
+        s.tickIn += STATUS_TICK;
+        health?.damage(s.dps * STATUS_TICK, { source: s.source, dir: { x: 0, z: 0 }, tags: ['status', 'dot', name] });
+      }
+      if (s.remaining <= EPS || (health && !health.alive)) this.end(name);
+    }
+  }
+
+  override onRemoved(): void {
+    for (const name of [...this.active.keys()]) this.end(name);
+  }
+
+  private end(name: string): void {
+    this.active.get(name)?.untag();
+    this.active.delete(name);
+  }
+}
+
+/**
+ * `status`: puts a timed status (`status`, `duration`, optional `dps`) on the hit target,
+ * or on the owner when there is none. Adds a tag with the status name, so rules can match it.
+ */
+export function registerStatus(reg: Registry): void {
+  reg.registerEffect('status', {
+    spawn(ctx, def) {
+      const target = ctx.origin?.target ?? ctx.ch;
+      if (!def.status || target.find(HealthComponent)?.alive === false) return;
+      const comp = target.find(StatusComponent) ?? target.add(new StatusComponent());
+      comp.apply(def.status, num((def.duration as number | undefined) ?? 3, ctx.vars), num((def.dps as number | undefined) ?? 0, ctx.vars), ctx.ch);
+    },
+  });
+}
+
+/** `damageSelf`: the owner takes `damage` (default 1). Curse drawbacks; never staggers (tag `self`). */
+export function registerDamageSelf(reg: Registry): void {
+  reg.registerEffect('damageSelf', {
+    spawn(ctx, def) {
+      ctx.ch.find(HealthComponent)?.damage(num((def.damage as number | undefined) ?? 1, ctx.vars), { source: null, dir: { x: 0, z: 0 }, tags: [...ctx.tags, 'self'] });
+    },
+  });
+}

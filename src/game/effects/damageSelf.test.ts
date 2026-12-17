@@ -14,10 +14,10 @@ describe('damageSelf and placeholder effects', () => {
     p.registry.effects.get('damageSelf')!.spawn({ ch: p.ch, tags: ['damageSelf', 'drawback'], vars: {} } as unknown as EffectContext, def);
     expect(health.hp).toBe(before - 1);
     expect(damaged).toHaveLength(1);
-    expect(damaged[0]).toMatchObject({ amount: 1, source: null, tags: ['damageSelf', 'drawback'] });
+    expect(damaged[0]).toMatchObject({ amount: 1, source: null, tags: expect.arrayContaining(['damageSelf', 'drawback', 'self']) });
   });
 
-  it('registers hitbox and status so data referencing them does not throw', () => {
+  it('registers hitbox (placeholder) and status so data referencing them does not throw', () => {
     const { registry } = makeBody();
     expect(registry.effects.has('hitbox')).toBe(true);
     expect(registry.effects.has('status')).toBe(true);
