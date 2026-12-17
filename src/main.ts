@@ -100,7 +100,7 @@ const env = new Environment({
 });
 
 // Swing arcs: a curved smear (data/tuning/smear.json); any other area vfx is a flat wedge that fades out.
-const fx = new Fx(scene);
+const fx = new Fx(scene, () => store.content.tuning.killpop, !wantsLowFx(location.search, renderer));
 const trails = new Trails(scene, () => store.content.tuning.trails);
 const smear = new Smear(scene, () => store.content.tuning.smear);
 const hints = new Hints(() => store.content.tuning.hints);

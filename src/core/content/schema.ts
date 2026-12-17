@@ -934,5 +934,17 @@ export const Smear = z.strictObject({
 });
 export type SmearTuning = z.infer<typeof Smear>;
 
-export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear } as const;
+/** data/tuning/killpop.json: the flash a kill leaves at the death spot (src/game/render/Fx.ts, vfx 'kill_pop'). Sizes scale with the body, so a brute pops bigger than a chaser. */
+export const KillPop = z.strictObject({
+  id: z.literal('killpop'),
+  /** the white ring that spreads over the floor */
+  ring: z.strictObject({ color, radiusPerSize: z.number().positive(), time: z.number().positive(), opacity: z.number().min(0).max(1) }),
+  /** the hot disc at the centre */
+  flash: z.strictObject({ radiusPerSize: z.number().positive(), time: z.number().positive(), opacity: z.number().min(0).max(1) }),
+  /** one shared point light (none on ?lowfx), moved to the latest kill */
+  light: z.strictObject({ color, intensity: z.number().min(0), distance: z.number().positive(), height: z.number().min(0), time: z.number().positive() }),
+});
+export type KillPopTuning = z.infer<typeof KillPop>;
+
+export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };

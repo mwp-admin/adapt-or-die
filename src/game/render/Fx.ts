@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ActionController, type Character } from '../../core';
-import type { AdaptTuning } from '../../core/content/schema';
+import type { AdaptTuning, KillPopTuning } from '../../core/content/schema';
 
 export interface FxInfo {
   duration?: number;
@@ -75,7 +75,21 @@ export class Fx {
   private telegraphs = new Set<{ ch: Character; live: boolean }>();
   private stains: { m: THREE.Mesh; mat: THREE.Material; gone: boolean }[] = [];
 
-  constructor(private scene: THREE.Scene) {}
+  /** the shared kill light: one PointLight for the life of the scene, so the shader's light count never changes mid-fight */
+  private glow: { light: THREE.PointLight; age: number; time: number; peak: number } | null = null;
+
+  /** `killPop` is the kill_pop look (without it the vfx does nothing); `light` false skips its point light (?lowfx) */
+  constructor(
+    private scene: THREE.Scene,
+    private killPop?: () => KillPopTuning,
+    light = false,
+  ) {
+    if (killPop && light) {
+      const l = new THREE.PointLight('#ffffff', 0, killPop().light.distance, 2);
+      scene.add(l);
+      this.glow = { light: l, age: 1, time: 1, peak: 0 };
+    }
+  }
 
   bind(ch: Character, view: THREE.Group): void {
     const mats: THREE.MeshStandardMaterial[] = [];
@@ -122,6 +136,8 @@ export class Fx {
         return this.telegraph(b, ch, info);
       case 'gibs':
         return this.gibs(b, info.color);
+      case 'kill_pop':
+        return this.killFlash(b);
     }
   }
 
@@ -225,6 +241,11 @@ export class Fx {
   }
 
   update(dt: number): void {
+    const g = this.glow;
+    if (g && g.age < g.time) {
+      g.age += dt;
+      g.light.intensity = g.peak * Math.max(0, 1 - g.age / g.time);
+    }
     for (let i = this.timed.length - 1; i >= 0; i--) {
       const f = this.timed[i]!;
       f.age += dt;
@@ -555,6 +576,61 @@ export class Fx {
         fillMat.dispose();
       },
     );
+  }
+
+  /**
+   * A white ring spreading over the floor, a hot disc at the centre and a brief point light at the death
+   * spot, all sized by the body (data/tuning/killpop.json). Sits on top of the gibs.
+   */
+  private killFlash(b: Bound): void {
+    const t = this.killPop?.();
+    if (!t) return;
+    const p = b.view.position;
+    const size = Math.max(0.4, b.mid);
+    const make = (geo: THREE.BufferGeometry, color: string, opacity: number, y: number) => {
+      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+      const m = new THREE.Mesh(geo, mat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(p.x, p.y + y, p.z);
+      this.scene.add(m);
+      return { m, mat };
+    };
+    const ring = make(RING, t.ring.color, t.ring.opacity, 0.08);
+    const ringR = t.ring.radiusPerSize * size;
+    this.add(
+      t.ring.time,
+      (k) => {
+        ring.m.scale.setScalar(ringR * (0.25 + 0.75 * (1 - (1 - k) * (1 - k)))); // fast out, slow in
+        ring.mat.opacity = t.ring.opacity * (1 - k);
+      },
+      () => {
+        this.scene.remove(ring.m);
+        ring.mat.dispose();
+      },
+    );
+    const disc = make(DISC, '#ffffff', t.flash.opacity, 0.12);
+    const discR = t.flash.radiusPerSize * size;
+    this.add(
+      t.flash.time,
+      (k) => {
+        disc.m.scale.setScalar((discR / 0.4) * (0.6 + 0.4 * k));
+        disc.mat.opacity = t.flash.opacity * (1 - k);
+      },
+      () => {
+        this.scene.remove(disc.m);
+        disc.mat.dispose();
+      },
+    );
+    const g = this.glow;
+    if (g) {
+      g.light.color.set(t.light.color);
+      g.light.distance = t.light.distance * Math.max(1, size);
+      g.light.position.set(p.x, p.y + t.light.height, p.z);
+      g.peak = t.light.intensity * Math.max(1, size);
+      g.time = t.light.time;
+      g.age = 0;
+      g.light.intensity = g.peak;
+    }
   }
 
   /**

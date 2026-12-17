@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Character } from '../../core';
+import { TUNING } from '../../core/content/schema';
+import killpopJson from '../../../data/tuning/killpop.json';
 import { Fx } from './Fx';
+
+const killpop = TUNING.killpop.parse(killpopJson);
 
 function body() {
   const view = new THREE.Group();
@@ -45,6 +49,48 @@ describe('Fx gibs', () => {
     expect(scene.children.length).toBeGreaterThan(before + 10);
     for (let i = 0; i < 60; i++) fx.update(0.1); // 6 s: past chunks, drops and stain life
     expect(scene.children.length).toBe(before);
+  });
+});
+
+describe('Fx kill pop', () => {
+  it('a kill flashes a ring and a disc that grow with the body, lights the shared light, and cleans up', () => {
+    const scene = new THREE.Scene();
+    const fx = new Fx(scene, () => killpop, true);
+    const light = scene.children.find((c) => c instanceof THREE.PointLight) as THREE.PointLight;
+    expect(light.intensity).toBe(0);
+    const small = body();
+    const big = body();
+    big.view.children[0]!.scale.setScalar(2); // bind resets the view scale, so grow the mesh
+    for (const b of [small, big]) {
+      scene.add(b.view);
+      fx.bind(b.ch, b.view);
+    }
+    const before = scene.children.length;
+    fx.play('kill_pop', small.ch, {});
+    const ringOf = (n: number) => scene.children[before + n] as THREE.Mesh;
+    fx.update(0.05);
+    const smallR = ringOf(0).scale.x;
+    expect(light.intensity).toBeGreaterThan(0);
+    fx.update(1);
+    expect(scene.children.length).toBe(before);
+    expect(light.intensity).toBe(0);
+    fx.play('kill_pop', big.ch, {});
+    fx.update(0.05);
+    expect(ringOf(0).scale.x).toBeGreaterThan(smallR * 1.5);
+  });
+
+  it('without the look, or without the light (?lowfx), it does nothing extra', () => {
+    const scene = new THREE.Scene();
+    const none = new Fx(scene);
+    const { view, ch } = body();
+    scene.add(view);
+    none.bind(ch, view);
+    none.play('kill_pop', ch, {});
+    expect(scene.children).toHaveLength(1);
+    const noLight = new Fx(new THREE.Scene(), () => killpop);
+    noLight.bind(ch, view);
+    noLight.play('kill_pop', ch, {});
+    expect(() => noLight.update(1)).not.toThrow();
   });
 });
 

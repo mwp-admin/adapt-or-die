@@ -4,4 +4,4 @@
       "tags": { "invulnerable": true } },
     { "name": "die", "duration": 0.3, "steer": 0, "face": "lock",
       "tags": { "invulnerable": true },
-      "effects": [ { "type": "vfx", "vfx": "pop" }, { "type": "vfx", "vfx": "gibs" } ] } ] }
+      "effects": [ { "type": "vfx", "vfx": "pop" }, { "type": "vfx", "vfx": "gibs" }, { "type": "vfx", "vfx": "kill_pop" } ] } ] }
