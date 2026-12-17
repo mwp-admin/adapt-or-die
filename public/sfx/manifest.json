@@ -199,12 +199,18 @@
    "file": "music_combat",
    "loop": true,
    "volume": 0.5,
-   "bpm": 120
+   "bpm": 120,
+   "loopStart": 0,
+   "loopEnd": 16.85,
+   "ogg": true
   },
   "title": {
    "file": "music_title",
    "loop": true,
-   "volume": 0.45
+   "volume": 0.45,
+   "loopStart": 0,
+   "loopEnd": 16.85,
+   "ogg": true
   }
  }
 }
