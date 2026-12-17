@@ -12,7 +12,7 @@ test('player death shows the screen; R restarts a fresh run', async ({ page }) =
   const start = await page.evaluate(() => window.__game!.actors.length);
 
   await page.evaluate(() => window.__game!.killPlayer());
-  await expect(page.getByText('DIED', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('DIED', { exact: true })).toBeVisible({ timeout: process.env.CI ? 45_000 : 15_000 });
   expect(await page.evaluate(() => window.__game!.run.state)).toBe('dead');
 
   // the card ignores restart input for a moment, so mashing during the death doesn't skip it
@@ -29,10 +29,10 @@ test('player death shows the screen; R restarts a fresh run', async ({ page }) =
         tick();
       }),
   );
-  await expect(page.getByText('DIED', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('DIED', { exact: true })).toBeVisible({ timeout: process.env.CI ? 45_000 : 15_000 });
   await page.waitForTimeout(1000);
   await page.keyboard.press('KeyR');
-  await expect(page.getByText('DIED', { exact: true })).toBeHidden({ timeout: 15_000 });
+  await expect(page.getByText('DIED', { exact: true })).toBeHidden({ timeout: process.env.CI ? 45_000 : 15_000 });
   expect(await page.evaluate(() => window.__game!.run.state)).toBe('playing');
   expect(await page.evaluate(() => window.__game!.actors.length)).toBe(start);
 
@@ -41,7 +41,7 @@ test('player death shows the screen; R restarts a fresh run', async ({ page }) =
 
   // alive again: it can die a second time
   await page.evaluate(() => window.__game!.killPlayer());
-  await expect(page.getByText('DIED', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('DIED', { exact: true })).toBeVisible({ timeout: process.env.CI ? 45_000 : 15_000 });
 
   expect(errors, errors.join('\n')).toEqual([]);
 });

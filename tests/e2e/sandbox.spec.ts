@@ -12,12 +12,13 @@ test('sandbox: spawn at cursor, god mode, restart', async ({ page }) => {
   const start = await count();
 
   // Button spawn, with the cursor last seen over the arena.
-  await page.mouse.move(500, 400);
+  const vp = page.viewportSize()!;
+  await page.mouse.move(vp.width * 0.1, vp.height * 0.4);
   await panel.getByRole('button', { name: /chaser/ }).click();
   expect(await count()).toBe(start + 1);
 
   // Hotkey: 2 = second spawnable germ.
-  await page.mouse.move(600, 450);
+  await page.mouse.move(vp.width * 0.4, vp.height * 0.7);
   await page.keyboard.press('Digit2');
   expect(await count()).toBe(start + 2);
 

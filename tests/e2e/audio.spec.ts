@@ -19,11 +19,11 @@ test('sound starts on the title click; wave start and a swing play; M mutes', as
   await page.mouse.click(200, 200);
   await expect(page.getByText('ADAPT OR DIE')).toBeHidden();
   expect(await page.evaluate(() => window.__game!.sfx.unlocked)).toBe(true);
-  await expect.poll(() => page.evaluate(() => window.__game!.sfx.played.wave_start ?? 0), { timeout: 15_000 }).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => window.__game!.sfx.played.wave_start ?? 0), { timeout: process.env.CI ? 45_000 : 15_000 }).toBeGreaterThan(0);
 
   await page.mouse.down();
   await page.mouse.up();
-  await expect.poll(() => page.evaluate(() => window.__game!.sfx.played.swing ?? 0)).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => window.__game!.sfx.played.sword_swing ?? 0)).toBeGreaterThan(0);
 
   // Muted: nothing new plays, and the pause card shows it.
   await page.keyboard.press('KeyM');

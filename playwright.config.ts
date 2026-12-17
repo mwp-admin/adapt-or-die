@@ -7,7 +7,8 @@ const base = `http://localhost:${port}/adapt-or-die/`;
 
 export default defineConfig({
   testDir: 'tests/e2e',
-  timeout: 30_000,
+  // CI runs swiftshader at ~2 fps at full size; sim time is frame-driven, so give it room and render small.
+  timeout: process.env.CI ? 60_000 : 30_000,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
@@ -19,6 +20,7 @@ export default defineConfig({
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
+        ...(process.env.CI ? { viewport: { width: 800, height: 500 } } : {}),
         launchOptions: { args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] },
       },
     },
