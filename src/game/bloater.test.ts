@@ -28,10 +28,10 @@ describe('bloater: pops on death', () => {
     const [near, brute, far] = s.others;
     s.kill();
     s.run(1.2);
-    expect(s.hp(near!)).toBe(10); // 30 - 20
-    expect(s.hp(brute!)).toBe(120); // 140 - 20
+    expect(s.hp(near!)).toBe(0); // 30 HP: the payoff kills (35)
+    expect(s.hp(brute!)).toBe(105); // 140 - 35
     expect(s.hp(far!)).toBe(30);
-    expect(s.hp(s.p)).toBeLessThan(s.p.ch.get(HealthComponent).maxHp);
+    expect(s.hp(s.p)).toBe(s.p.ch.get(HealthComponent).maxHp - 17.5); // playerDamageMul 0.5
   });
 
   it('waits for the telegraph (0.5 s), then bursts once', () => {
@@ -41,9 +41,9 @@ describe('bloater: pops on death', () => {
     expect(s.hp(s.others[0]!)).toBe(30);
     expect(s.fx.fx).toContain('telegraph');
     s.run(0.3);
-    expect(s.hp(s.others[0]!)).toBe(10);
+    expect(s.hp(s.others[0]!)).toBe(0);
     s.run(1);
-    expect(s.hp(s.others[0]!)).toBe(10);
+    expect(s.hp(s.others[0]!)).toBe(0);
   });
 
   it('does not hit itself, and the pop reads as its own damage tag, not a player hit', () => {
@@ -60,7 +60,7 @@ describe('bloater: pops on death', () => {
     s.kill();
     s.run(1.5);
     expect(s.hp(second)).toBe(0);
-    expect(s.hp(s.others[1]!)).toBe(10); // 2.5 from the second bloater: inside its r 2.8
+    expect(s.hp(s.others[1]!)).toBe(0); // 2.5 from the second bloater: inside its r 2.8
   });
 
   it('alive, it never attacks: no slot to press', () => {
@@ -83,5 +83,13 @@ describe('bloater hint', () => {
 
   it('ships in data/tuning/hints.json', () => {
     expect(CONTENT.tuning.hints.list.bloater).toMatchObject({ on: 'spawn', germ: 'bloater' });
+  });
+});
+
+describe('bloater look', () => {
+  it('is acid lime and glows with its pulse', () => {
+    const m = CONTENT.characters.get('bloater')!.model!;
+    expect(m.color).toBe('#c8e83a');
+    expect(m.pulse?.glow).toBeGreaterThan(0);
   });
 });

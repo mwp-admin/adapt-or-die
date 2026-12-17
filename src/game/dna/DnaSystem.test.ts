@@ -4,7 +4,7 @@ import { Character } from '../../core';
 import { rollAdaptation } from '../../core/adapt/generate';
 import { DnaSystem, type DnaTuning, dropOnDeath } from './DnaSystem';
 
-const tuning: DnaTuning = { ...CONTENT.tuning.dna, magnetRadius: 5, magnetSpeed: 10, pickupRadius: 0.5, firstPick: 4, growth: 2, offer: { choices: 3, maxRisky: 1, pause: true, fedLabel: 'fed by' }, weightBoost: 4 };
+const tuning: DnaTuning = { ...CONTENT.tuning.dna, magnetRadius: 5, magnetSpeed: 10, pickupRadius: 0.5, firstPick: 4, growth: 2, offer: { choices: 3, maxRisky: 1, pause: true, fedLabel: 'fed by', afterDeath: 0.3 }, weightBoost: 4 };
 const at = { x: 0, y: 0, z: 0 };
 const all = [...CONTENT.adaptations.values()];
 
@@ -250,5 +250,27 @@ describe('you become what you eat', () => {
     dropOnDeath(d, ch, CONTENT.characters.get('shelled')!, () => at);
     ch.events.emit('death', { source: null });
     expect(d.drops[0]).toMatchObject({ source: 'shelled', tags: ['shockwave', 'dash'] });
+  });
+});
+
+describe('DnaSystem offerReady: a pick waits for death skills', () => {
+  it('is closed while anything is dying, and for afterDeath seconds after the last one ends', () => {
+    const d = new DnaSystem(() => tuning);
+    expect(d.offerReady(0.1, false)).toBe(true);
+    expect(d.offerReady(0.1, true)).toBe(false);
+    expect(d.offerReady(0.1, true)).toBe(false);
+    expect(d.offerReady(0.1, false)).toBe(false); // 0.2 s left
+    expect(d.offerReady(0.1, false)).toBe(false); // 0.1 s left
+    expect(d.offerReady(0.15, false)).toBe(true);
+  });
+
+  it('afterDeath 0 opens the moment nothing is dying', () => {
+    const d = new DnaSystem(() => ({ ...tuning, offer: { ...tuning.offer, afterDeath: 0 } }));
+    expect(d.offerReady(0.1, true)).toBe(false);
+    expect(d.offerReady(0.1, false)).toBe(true);
+  });
+
+  it('the delay ships in data/tuning/dna.json', () => {
+    expect(CONTENT.tuning.dna.offer.afterDeath).toBe(0.3);
   });
 });

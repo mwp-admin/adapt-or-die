@@ -256,8 +256,9 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   const view = new THREE.Group();
   const cell = new THREE.Mesh(
     new THREE.SphereGeometry(r, 24, 16),
-    new THREE.MeshStandardMaterial({ color: def.model?.color ?? '#cccccc', roughness: 0.4 }),
+    new THREE.MeshStandardMaterial({ color: def.model?.color ?? '#cccccc', roughness: 0.4, emissive: def.model?.color ?? '#000000', emissiveIntensity: 0 }),
   );
+  const cellMat = cell.material as THREE.MeshStandardMaterial;
   cell.position.y = r;
   // The hit squash scales this inner group (pivot at the feet), leaving `view` to swell/pop.
   const body3d = new THREE.Group();
@@ -288,7 +289,11 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   const pulse = def.model?.pulse;
   const actor: Actor = {
     ...body,
-    breathe: pulse && ((t) => cell.scale.setScalar(1 + pulse.amount * Math.sin(t * pulse.hz * Math.PI * 2))),
+    breathe: pulse && ((t) => {
+      const s = Math.sin(t * pulse.hz * Math.PI * 2);
+      cell.scale.setScalar(1 + pulse.amount * s);
+      cellMat.emissiveIntensity = (pulse.glow ?? 0) * (0.5 + 0.5 * s);
+    }),
     view,
     shadow,
     color: def.model?.color ?? '#cccccc',
@@ -587,7 +592,9 @@ const loop = new FixedLoop(configJson.fixedHz, (dt) => {
     player.ch.events.emit('eat', { tags: ['dna'], amount: got, pos: { x: at.x, y: at.y, z: at.z } });
   }
   if (dna.pending > pendingBefore) sfx.event('meterFull');
-  openOfferIfDue();
+  // A pick waits for pops and death throes to finish, so the card never hides what just happened.
+  const dying = actors.some((a) => a !== player && !a.gone && !a.ch.get(HealthComponent).alive);
+  if (dna.offerReady(dt, dying)) openOfferIfDue();
   run.step(dt);
   director.update(dt);
   for (const a of actors.filter((x) => x.gone && x !== player)) removeActor(a);

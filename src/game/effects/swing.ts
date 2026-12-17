@@ -45,7 +45,8 @@ export function strike(combat: CombatWorld, ctx: EffectContext, def: EffectDef, 
     const len = Math.hypot(dx, dz);
     // Dead-centre hits fall back to the swing direction.
     const dir = len > 1e-6 ? { x: dx / len, z: dz / len } : { x: facing.x, z: facing.y };
-    landHit(ctx, def, target, dir, damage, knockback);
+    const mul = def.playerDamageMul !== undefined && target.get(HealthComponent).team === 'player' ? def.playerDamageMul : 1;
+    landHit(ctx, def, target, dir, damage * mul, knockback);
   }
 }
 

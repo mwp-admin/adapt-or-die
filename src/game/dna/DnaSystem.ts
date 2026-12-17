@@ -37,6 +37,7 @@ export class DnaSystem {
   /** DNA eaten this run per tag: "you become what you eat" */
   readonly tally = new Map<string, number>();
   private readonly fed = new Map<string, Map<string, number>>();
+  private calm = 0;
 
   constructor(
     private tuning: () => DnaTuning,
@@ -55,6 +56,7 @@ export class DnaSystem {
     this.dna = this.level = this.pending = this.collected = 0;
     this.tally.clear();
     this.fed.clear();
+    this.calm = 0;
   }
 
   /** Share of all eaten DNA tags that is `tag` (0 before anything was eaten). */
@@ -96,6 +98,12 @@ export class DnaSystem {
       by.set(d.source, (by.get(d.source) ?? 0) + 1);
       this.fed.set(t, by);
     }
+  }
+
+  /** Whether a pick may open now: not while a death skill is still playing (`dying`), and `offer.afterDeath` seconds after the last one. Call once per step. */
+  offerReady(dt: number, dying: boolean): boolean {
+    this.calm = dying ? this.tuning().offer.afterDeath : Math.max(0, this.calm - dt);
+    return !dying && this.calm <= 0;
   }
 
   get fill(): number {

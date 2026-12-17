@@ -53,6 +53,7 @@ export interface EffectDef {
   color?: string;
   status?: string;
   targets?: 'enemies' | 'all';
+  playerDamageMul?: number;
   onHit?: EffectDef[];
   onExpire?: EffectDef[];
   [stat: string]: unknown;
@@ -73,6 +74,8 @@ function effectSchema(n: NumSchema): z.ZodType<EffectDef> {
       status: id.optional(),
       /** who a strike hits: the owner's enemies (default) or everyone alive but the owner (blasts) */
       targets: z.enum(['enemies', 'all']).optional(),
+      /** a strike's damage x this when the target is on the player's team (blasts that hurt germs more than you) */
+      playerDamageMul: z.number().min(0).optional(),
       onHit: z.array(schema).optional(),
       onExpire: z.array(schema).optional(),
       ...stats,
@@ -151,7 +154,7 @@ export const Character = z.strictObject({
     color: z.string(),
     radius: z.number().positive(),
     /** the body breathes: scale swings by +-`amount` at `hz` */
-    pulse: z.strictObject({ amount: z.number().positive(), hz: z.number().positive() }).optional(),
+    pulse: z.strictObject({ amount: z.number().positive(), hz: z.number().positive(), /** emissive intensity at the top of the pulse (0 at the bottom), in the body colour */ glow: z.number().min(0).optional() }).optional(),
   }),
   stats: z.strictObject({
     maxHp: z.number().positive(),
@@ -289,6 +292,8 @@ export const Dna = z.strictObject({
     pause: z.boolean(),
     /** card line on an option the DNA eaten favours: "<fedLabel>: shelled x3" */
     fedLabel: z.string().default('fed by'),
+    /** a pick waits until no death skill is still playing, plus this many seconds (so a pop reads before the card covers it) */
+    afterDeath: z.number().min(0).default(0),
   }),
   /** an adaptation's offer weight is x(1 + share of eaten DNA tags it matches x weightBoost); 0 = off */
   weightBoost: z.number().min(0).default(0),

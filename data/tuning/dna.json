@@ -8,6 +8,7 @@
   "weightBoost": 4,
   "offer": {
     "fedLabel": "fed by",
+    "afterDeath": 0.3,
     "choices": 3,
     "maxRisky": 1,
     "pause": true
