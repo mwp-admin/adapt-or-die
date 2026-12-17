@@ -14,6 +14,7 @@ import { registerCombatEffects } from './game/effects';
 import { DnaSystem, dropOnDeath } from './game/dna/DnaSystem';
 import { FixedLoop } from './game/FixedLoop';
 import { Run } from './game/run';
+import { WaveDirector } from './game/waves';
 import { AIInput } from './game/input/AIInput';
 import type { InputComponent } from './game/input/Input';
 import { PlayerInput } from './game/input/PlayerInput';
@@ -131,6 +132,8 @@ interface Actor extends Body {
   shadow: THREE.Mesh;
   /** undoes `despawn` (a dead player comes back on restart) */
   revive(): void;
+  /** the die skill has finished: a germ in this state is swept out of `actors` */
+  gone: boolean;
 }
 const actors: Actor[] = [];
 const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false });
@@ -169,7 +172,9 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
     ...body,
     view,
     shadow,
+    gone: false,
     revive() {
+      actor.gone = false;
       combat.add(body.ch);
       fx.bind(body.ch, view);
       view.visible = shadow.visible = true;
@@ -182,6 +187,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   dropOnDeath(dna, body.ch, def, () => body.rb.position);
   if (def.team !== 'player') body.ch.events.on('death', () => run.countKill());
   body.ch.events.on('despawn', () => {
+    actor.gone = true;
     combat.remove(body.ch);
     fx.unbind(body.ch);
     view.visible = shadow.visible = false;
@@ -281,11 +287,6 @@ const playerInput = new PlayerInput({
   cursorGround: () => (cursorSeen ? iso.groundPoint(ndc, player.rb.position.y) : null),
 });
 const player = spawn(content.characters.get('player')!, playerInput, new THREE.Vector3(...room.spawn));
-// Placeholder population until waves: the room's dummies, each with its brain (spawn() wires it).
-const spawnDummies = () => {
-  for (const d of room.dummies) spawn(content.characters.get('chaser')!, new AIInput(), new THREE.Vector3(...d));
-};
-spawnDummies();
 iso.setBounds(fw / 2, fd / 2);
 iso.snapTo(player.rb.position);
 debug.setPlayer(player.ch);
@@ -298,7 +299,7 @@ const resetWorld = () => {
   combat.transients.clear();
   dna.reset();
   feed.lines.length = 0;
-  spawnDummies();
+  director.reset();
   player.revive();
   player.rb.teleport(new THREE.Vector3(...room.spawn));
   player.rb.velocity.set(0, 0, 0);
@@ -306,7 +307,62 @@ const resetWorld = () => {
   deathScreen.hide();
 };
 const run = new Run(player.ch, resetWorld);
-run.onDeath(() => deathScreen.show({ time: run.time, kills: run.kills, dna: dna.collected, adaptations: player.ad.owned().length }, () => run.restart()));
+
+// Waves (data/tuning/waves.json). Tells are rings on the floor; the germ appears when the tell runs out.
+const germCount = () => actors.filter((a) => a !== player && !a.gone && a.ch.get(HealthComponent).alive).length;
+const director = new WaveDirector(() => store.content.tuning.waves, {
+  spawn(id, x, z, hpMul) {
+    const def = content.characters.get(id);
+    if (!def) return;
+    const a = spawn(def, new AIInput(), new THREE.Vector3(x, room.floor.y + 0.5, z));
+    if (hpMul !== 1) a.ch.get(HealthComponent).scaleMax(hpMul);
+    player.ch.events.emit('spawn', { target: a.ch, id });
+  },
+  pickPoint(minDist) {
+    const [hw, hd] = [fw / 2 - 2, fd / 2 - 2];
+    const at = player.rb.position;
+    for (let i = 0; i < 30; i++) {
+      const x = (Math.random() * 2 - 1) * hw;
+      const z = (Math.random() * 2 - 1) * hd;
+      if (Math.hypot(x - at.x, z - at.z) < minDist) continue;
+      // not inside a platform or pillar (plus a body's width of margin)
+      if (room.boxes.some((b) => b.kind !== 'wall' && Math.abs(x - b.pos[0]) < b.size[0] / 2 + 1 && Math.abs(z - b.pos[2]) < b.size[2] / 2 + 1)) continue;
+      if (director.pending.some((p) => Math.hypot(x - p.x, z - p.z) < 1.5)) continue;
+      return { x, z };
+    }
+    return null;
+  },
+  alive: germCount,
+  active: () => !run.dead && !deathScreen.open,
+  waveStart: (wave, total) => player.ch.events.emit('waveStart', { wave, total }),
+  cleared: (wave) => player.ch.events.emit('cleared', { wave }),
+});
+
+// Spawn tells: a ring that shrinks onto the spot.
+const tellViews = new Map<object, THREE.Mesh>();
+const tellGeo = new THREE.RingGeometry(0.85, 1, 32);
+function syncTells(): void {
+  const total = store.content.tuning.waves.spawnTell;
+  const live = new Set<object>(director.pending);
+  for (const p of director.pending) {
+    let m = tellViews.get(p);
+    if (!m) {
+      m = new THREE.Mesh(tellGeo, new THREE.MeshBasicMaterial({ color: 0xff5577, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+      m.rotation.x = -Math.PI / 2;
+      scene.add(m);
+      tellViews.set(p, m);
+    }
+    m.position.set(p.x, room.floor.y + 0.06, p.z);
+    m.scale.setScalar(0.6 + 1.4 * Math.max(0, p.left / total));
+  }
+  for (const [key, m] of tellViews) {
+    if (live.has(key)) continue;
+    scene.remove(m);
+    (m.material as THREE.Material).dispose();
+    tellViews.delete(key);
+  }
+}
+run.onDeath(() => deathScreen.show({ time: run.time, kills: run.kills, dna: dna.collected, adaptations: player.ad.owned().length, wave: director.wave }, () => run.restart()));
 const clearGerms = () => {
   for (const a of actors.filter((x) => x !== player)) removeActor(a);
 };
@@ -320,7 +376,10 @@ debug.setSandbox({
     const [hw, hd] = [fw / 2 - 1, fd / 2 - 1];
     spawn(def, new AIInput(), new THREE.Vector3(THREE.MathUtils.clamp(at.x, -hw, hw), room.floor.y + 0.5, THREE.MathUtils.clamp(at.z, -hd, hd)));
   },
-  clear: clearGerms,
+  clear: () => {
+    clearGerms();
+    director.pending.length = 0;
+  },
   restart: () => run.restart(),
   count: () => actors.length,
 });
@@ -351,6 +410,8 @@ const loop = new FixedLoop(configJson.fixedHz, (dt) => {
   if (got > 0) player.ch.events.emit('eat', { tags: ['dna'], amount: got, pos: { x: at.x, y: at.y, z: at.z } });
   openOfferIfDue();
   run.step(dt);
+  director.update(dt);
+  for (const a of actors.filter((x) => x.gone && x !== player)) removeActor(a);
 });
 
 const hud = document.createElement('div');
@@ -399,6 +460,7 @@ function frame(now: number) {
     }
   }
   syncTransients();
+  syncTells();
   syncDrops(now / 1000);
   renderer.render(scene, iso.camera);
 
@@ -411,7 +473,8 @@ function frame(now: number) {
   hud.textContent =
     `WASD move · Space jump · Shift dash · mouse aim (gamepad works too)\n` +
     `speed ${Math.hypot(v.x, v.z).toFixed(1)}  vy ${v.y.toFixed(1)}  ${action ? `${action.id}:${action.state?.name ?? ''}` : ''}\n` +
-    `tags ${player.ch.tags.list().join(' ')}`;
+    `tags ${player.ch.tags.list().join(' ')}\n` +
+    `wave ${director.wave}  germs ${germCount()}${director.pending.length ? `  (+${director.pending.length} incoming)` : ''}`;
   const hp = player.ch.get(HealthComponent);
   hpBar.set(hp.hp, hp.maxHp);
   meter.set(dna.dna, dna.threshold, dna.pending, dna.level);

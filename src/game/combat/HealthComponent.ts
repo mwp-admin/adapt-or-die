@@ -21,7 +21,7 @@ export class HealthComponent extends Component {
 
   constructor(
     readonly team: string,
-    readonly maxHp: number,
+    public maxHp: number,
   ) {
     super();
     this.hp = maxHp;
@@ -29,6 +29,12 @@ export class HealthComponent extends Component {
 
   get alive(): boolean {
     return this.hp > 0;
+  }
+
+  /** Tougher (or weaker) from now on: scales max HP and refills (wave scaling at spawn). */
+  scaleMax(mul: number): void {
+    this.maxHp = Math.round(this.maxHp * mul);
+    this.hp = this.maxHp;
   }
 
   /** Full health again (run restart). Does not touch the death reaction: see `Reactions.revive`. */

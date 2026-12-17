@@ -43,6 +43,8 @@ export interface DeathSummary {
   kills: number;
   dna: number;
   adaptations: number;
+  /** waves started */
+  wave?: number;
 }
 
 export function createDeathScreen() {
@@ -69,7 +71,7 @@ export function createDeathScreen() {
     },
     show(s: DeathSummary, restart: () => void): void {
       const m = Math.floor(s.time / 60);
-      stats.textContent = `survived ${m}:${String(Math.floor(s.time % 60)).padStart(2, '0')}\n${s.kills} germs killed\n${s.dna} DNA eaten · ${s.adaptations} adaptation${s.adaptations === 1 ? '' : 's'}`;
+      stats.textContent = `survived ${m}:${String(Math.floor(s.time % 60)).padStart(2, '0')}${s.wave ? ` · wave ${s.wave}` : ''}\n${s.kills} germs killed\n${s.dna} DNA eaten · ${s.adaptations} adaptation${s.adaptations === 1 ? '' : 's'}`;
       onRestart = restart;
       root.style.display = 'flex';
     },
