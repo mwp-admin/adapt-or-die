@@ -549,7 +549,9 @@ export class Fx {
    * started, it stretches to the body for `duration`, then fades. Follows the real motion, not the facing.
    */
   private streak(b: Bound, duration: number, color?: string): void {
-    const mat = new THREE.MeshBasicMaterial({ color: color ?? '#bfefff', transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const look = this.afterimage?.().streak;
+    const peak = look?.opacity ?? 0.8;
+    const mat = new THREE.MeshBasicMaterial({ color: color ?? look?.color ?? '#bfefff', transparent: true, opacity: peak, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     const m = new THREE.Mesh(STREAK, mat);
     m.rotation.x = -Math.PI / 2; // flat: the plane's long axis (local Y) lies along the holder's Z
     const holder = new THREE.Group();
@@ -587,7 +589,7 @@ export class Fx {
         }
         const k = age <= duration ? 0 : (age - duration) / fade;
         m.scale.set(width * (1 - 0.7 * k), Math.max(0.01, len), 1);
-        mat.opacity = 0.8 * (1 - k);
+        mat.opacity = peak * (1 - k);
       },
       () => {
         this.scene.remove(holder);

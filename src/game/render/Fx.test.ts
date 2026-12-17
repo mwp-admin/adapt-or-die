@@ -310,6 +310,23 @@ describe('Fx afterimage (dash ghosts)', () => {
     fx.update(0.5);
     expect(scene.children.length).toBe(1);
   });
+  it('the streak takes its peak brightness and colour from `streak` (and keeps 0.8 without it)', () => {
+    const peak = (streak?: { opacity: number; color: string }) => {
+      const scene = new THREE.Scene();
+      const fx = new Fx(scene, { afterimage: () => ({ ...look, streak }) });
+      const { view, ch } = body();
+      scene.add(view);
+      fx.bind(ch, view);
+      fx.play('streak', ch, { duration: 0.18 });
+      view.position.x += 1;
+      fx.update(0.02);
+      const m = (scene.children[1] as THREE.Group).children[0] as THREE.Mesh;
+      const mat = m.material as THREE.MeshBasicMaterial;
+      return { opacity: mat.opacity, color: mat.color.getHexString() };
+    };
+    expect(peak({ opacity: 0.4, color: '#7fd0ff' })).toEqual({ opacity: 0.4, color: '7fd0ff' });
+    expect(peak().opacity).toBeCloseTo(0.8);
+  });
   it('is a no-op without a tuning', () => {
     const scene = new THREE.Scene();
     const fx = new Fx(scene);

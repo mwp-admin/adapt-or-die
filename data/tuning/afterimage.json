@@ -1,10 +1,11 @@
 {
   "id": "afterimage",
-  "spacing": 1,
+  "spacing": 1.2,
   "max": 5,
   "life": 0.3,
-  "opacity": 0.55,
-  "color": "#3fd2ff",
-  "scale": 0.8,
-  "shrink": 0.25
+  "opacity": 0.16,
+  "color": "#2a8fc0",
+  "scale": 0.6,
+  "shrink": 0.25,
+  "streak": { "opacity": 0.5, "color": "#7fd0ff" }
 }

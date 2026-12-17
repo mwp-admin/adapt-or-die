@@ -1230,6 +1230,8 @@ export const Afterimage = z.strictObject({
   /** a ghost is a glowing ball of the body's size times this; it shrinks by `shrink` (0..1) as it fades */
   scale: z.number().positive(),
   shrink: z.number().min(0).max(1),
+  /** the floor smear of the same dash (vfx "streak"): its peak brightness 0..1 and colour; additive, so a hot value blows out under bloom */
+  streak: z.strictObject({ opacity: z.number().min(0).max(1), color }).optional(),
 });
 export type AfterimageTuning = z.infer<typeof Afterimage>;
 
