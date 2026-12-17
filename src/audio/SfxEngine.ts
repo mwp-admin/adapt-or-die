@@ -15,12 +15,18 @@ export interface PlayOptions {
   /** multiplies the preset's pitch */
   pitch?: number;
   volume?: number;
+  /** seconds from now to start (music notes are scheduled slightly ahead) */
+  delay?: number;
 }
+
+export type Bus = 'sfx' | 'music' | 'ambient';
 
 export interface SfxOptions {
   /** read on every play, so a hot-reloaded sfx.json applies at once */
   tuning: () => SfxTuning;
   volume: () => number;
+  /** each bus's own volume on top of the master (default 1) */
+  busVolume?: (bus: Bus) => number;
   /** called once, on the first user gesture (`unlock`): browsers keep audio locked until then */
   createBackend: () => SfxBackend | null;
   random?: () => number;
@@ -29,6 +35,7 @@ export interface SfxOptions {
 }
 
 interface Voice {
+  bus: Bus;
   end: number;
   stop(): void;
 }
@@ -57,6 +64,16 @@ export class SfxEngine {
     this.backend ??= this.opts.createBackend();
     this.backend?.setMaster(this.opts.volume());
     this.backend?.resume();
+  }
+
+  /** the audio clock in seconds (0 until unlocked) */
+  get time(): number {
+    return this.backend?.now() ?? 0;
+  }
+
+  /** Is anything going to sound: unlocked and not muted? */
+  get live(): boolean {
+    return this.backend !== null && !this.muted;
   }
 
   get unlocked(): boolean {
@@ -95,20 +112,32 @@ export class SfxEngine {
 
     let pitch = (o.pitch ?? 1) * preset.pitch;
     if (preset.chain) {
-      const c = this.chains.get(name);
+      const key = preset.chain.group ?? name;
+      const c = this.chains.get(key);
       const n = c && now - c.at <= preset.chain.window ? c.n + 1 : 0;
-      this.chains.set(name, { n, at: now });
+      this.chains.set(key, { n, at: now });
       pitch *= 2 ** ((Math.min(n, preset.chain.max) * preset.chain.step) / 12);
     }
-    const jitter = preset.jitter ?? t.jitter;
-    pitch *= 1 + (this.random() * 2 - 1) * jitter;
+    pitch *= 1 + (this.random() * 2 - 1) * (preset.jitter ?? t.jitter);
+    const vj = preset.volumeJitter ?? t.volumeJitter;
+    const volume = (o.volume ?? 1) * (1 + (this.random() * 2 - 1) * vj) * (this.opts.busVolume?.(preset.bus) ?? 1);
 
+    const bus = preset.bus;
+    const cap = bus === 'sfx' ? t.maxVoices : t.busVoices[bus];
     this.voices.splice(0, this.voices.length, ...this.voices.filter((v) => v.end > now));
-    while (this.voices.length >= t.maxVoices) this.voices.shift()?.stop();
+    for (let own = this.voices.filter((v) => v.bus === bus); own.length >= cap; ) {
+      const old = own.shift()!;
+      old.stop();
+      this.voices.splice(this.voices.indexOf(old), 1);
+    }
     backend.setMaster(this.opts.volume());
-    const plan = planVoice(preset, pitch, o.volume ?? 1);
+    const plan = planVoice(preset, pitch, volume);
+    if (o.delay) {
+      for (const l of plan.layers) l.start += o.delay;
+      plan.duration += o.delay;
+    }
     const handle = backend.play(plan);
-    this.voices.push({ end: now + plan.duration, stop: () => handle.stop() });
+    this.voices.push({ bus, end: now + plan.duration, stop: () => handle.stop() });
     this.played[name] = (this.played[name] ?? 0) + 1;
     return true;
   }

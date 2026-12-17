@@ -2,6 +2,7 @@
   "id": "sfx",
   "maxVoices": 12,
   "jitter": 0.06,
+  "volumeJitter": 0.1,
   "events": {
     "kill":       { "sfx": "kill" },
     "hurt":       { "sfx": "hurt" },
@@ -20,17 +21,19 @@
     "heartbeat": { "cooldown": 0.2, "jitter": 0.02, "layers": [
       { "wave": "sine", "freq": [78, 46], "attack": 0.01, "decay": 0.13, "gain": 0.55 },
       { "wave": "sine", "freq": [66, 40], "attack": 0.01, "decay": 0.15, "gain": 0.4, "delay": 0.17 } ] },
-    "swing": { "cooldown": 0.05, "layers": [
+    "swing": { "cooldown": 0.05, "chain": { "step": 1, "window": 0.8, "max": 4, "group": "swing" }, "layers": [
       { "wave": "noise", "filter": { "type": "bandpass", "freq": [500, 2400], "q": 1.4 }, "attack": 0.015, "decay": 0.13, "gain": 0.55 } ] },
-    "swing_heavy": { "cooldown": 0.05, "layers": [
+    "swing_heavy": { "cooldown": 0.05, "chain": { "step": 1, "window": 0.8, "max": 4, "group": "swing" }, "layers": [
       { "wave": "noise", "filter": { "type": "bandpass", "freq": [300, 1500], "q": 1 }, "attack": 0.02, "decay": 0.22, "gain": 0.7 },
       { "wave": "triangle", "freq": [150, 70], "decay": 0.2, "gain": 0.3 } ] },
-    "hit": { "cooldown": 0.04, "layers": [
+    "hit": { "cooldown": 0.04, "chain": { "step": 1.5, "window": 0.9, "max": 5, "group": "combo" }, "layers": [
       { "wave": "sine", "freq": [230, 70], "decay": 0.09, "gain": 0.9 },
+      { "wave": "sine", "freq": [95, 38], "decay": 0.16, "gain": 0.7 },
       { "wave": "noise", "filter": { "type": "highpass", "freq": 1500 }, "decay": 0.05, "gain": 0.5 },
       { "wave": "square", "freq": [400, 150], "decay": 0.04, "gain": 0.15 } ] },
-    "hit_heavy": { "cooldown": 0.05, "layers": [
+    "hit_heavy": { "cooldown": 0.05, "chain": { "step": 1.5, "window": 0.9, "max": 5, "group": "combo" }, "layers": [
       { "wave": "sine", "freq": [150, 45], "decay": 0.22, "gain": 1 },
+      { "wave": "sine", "freq": [70, 28], "decay": 0.32, "gain": 1 },
       { "wave": "noise", "filter": { "type": "lowpass", "freq": [2500, 400] }, "decay": 0.16, "gain": 0.7 },
       { "wave": "sawtooth", "freq": [200, 60], "decay": 0.12, "gain": 0.3 },
       { "wave": "noise", "filter": { "type": "highpass", "freq": 2000 }, "decay": 0.06, "gain": 0.4 } ] },
@@ -47,7 +50,8 @@
     "kill": { "cooldown": 0.05, "jitter": 0.12, "layers": [
       { "wave": "sawtooth", "freq": [260, 90], "filter": { "type": "lowpass", "freq": [1800, 200], "q": 8 }, "decay": 0.18, "gain": 0.5 },
       { "wave": "noise", "filter": { "type": "lowpass", "freq": [3000, 300] }, "decay": 0.14, "delay": 0.04, "gain": 0.7 },
-      { "wave": "sine", "freq": [500, 900], "decay": 0.06, "delay": 0.08, "gain": 0.2 } ] },
+      { "wave": "sine", "freq": [500, 900], "decay": 0.06, "delay": 0.08, "gain": 0.2 },
+      { "wave": "sine", "freq": [110, 32], "decay": 0.34, "gain": 0.9 } ] },
     "hurt": { "cooldown": 0.1, "layers": [
       { "wave": "sine", "freq": [180, 60], "decay": 0.25, "gain": 1.1 },
       { "wave": "sawtooth", "freq": [140, 70], "filter": { "type": "lowpass", "freq": 600 }, "decay": 0.2, "gain": 0.4 },
@@ -90,6 +94,32 @@
       { "wave": "sine", "freq": 2100, "decay": 0.12, "gain": 0.5 },
       { "wave": "square", "freq": 3150, "decay": 0.04, "gain": 0.12 },
       { "wave": "noise", "filter": { "type": "highpass", "freq": 5000 }, "decay": 0.03, "gain": 0.3 } ] },
+    "bed_beat": { "bus": "ambient", "jitter": 0.02, "volumeJitter": 0.05, "layers": [
+      { "wave": "sine", "freq": [64, 38], "attack": 0.01, "decay": 0.17, "gain": 0.8 },
+      { "wave": "sine", "freq": [54, 34], "attack": 0.01, "decay": 0.2, "gain": 0.6, "delay": 0.2 } ] },
+    "bed_flow": { "bus": "ambient", "jitter": 0.1, "layers": [
+      { "wave": "noise", "filter": { "type": "bandpass", "freq": [260, 620], "q": 0.7 }, "attack": 2, "decay": 3.6, "gain": 0.2 },
+      { "wave": "noise", "filter": { "type": "lowpass", "freq": [900, 280], "q": 0.5 }, "attack": 2.4, "decay": 3, "gain": 0.12, "delay": 0.6 } ] },
+    "m_kick": { "bus": "music", "jitter": 0, "volumeJitter": 0.04, "layers": [
+      { "wave": "sine", "freq": [120, 44], "decay": 0.22, "gain": 0.8 },
+      { "wave": "noise", "filter": { "type": "lowpass", "freq": 500 }, "decay": 0.03, "gain": 0.2 } ] },
+    "m_bass": { "bus": "music", "jitter": 0, "volumeJitter": 0.04, "layers": [
+      { "wave": "sine", "freq": 1, "attack": 0.01, "decay": 0.4, "gain": 0.5 },
+      { "wave": "triangle", "freq": 2, "decay": 0.2, "gain": 0.14 } ] },
+    "m_pad": { "bus": "music", "jitter": 0, "volumeJitter": 0, "layers": [
+      { "wave": "sawtooth", "freq": 1, "filter": { "type": "lowpass", "freq": [450, 900], "q": 1 }, "attack": 0.5, "decay": 2, "gain": 0.06 },
+      { "wave": "triangle", "freq": 2, "attack": 0.6, "decay": 1.8, "gain": 0.05 } ] },
+    "m_pluck": { "bus": "music", "jitter": 0, "volumeJitter": 0.08, "layers": [
+      { "wave": "triangle", "freq": 1, "decay": 0.26, "gain": 0.22 },
+      { "wave": "sine", "freq": 2, "decay": 0.12, "gain": 0.08 } ] },
+    "m_lead": { "bus": "music", "jitter": 0, "volumeJitter": 0.05, "layers": [
+      { "wave": "sine", "freq": 1, "attack": 0.02, "decay": 0.55, "gain": 0.14 },
+      { "wave": "triangle", "freq": 2, "attack": 0.02, "decay": 0.3, "gain": 0.04 } ] },
+    "m_hat": { "bus": "music", "jitter": 0.02, "volumeJitter": 0.25, "layers": [
+      { "wave": "noise", "filter": { "type": "highpass", "freq": 7000 }, "decay": 0.035, "gain": 0.1 } ] },
+    "m_snare": { "bus": "music", "jitter": 0.02, "volumeJitter": 0.1, "layers": [
+      { "wave": "noise", "filter": { "type": "bandpass", "freq": 1900, "q": 0.8 }, "decay": 0.13, "gain": 0.22 },
+      { "wave": "sine", "freq": [200, 120], "decay": 0.08, "gain": 0.15 } ] },
     "bite": { "cooldown": 0.05, "layers": [
       { "wave": "square", "freq": [220, 110], "decay": 0.08, "gain": 0.35 },
       { "wave": "noise", "filter": { "type": "bandpass", "freq": 900, "q": 1.5 }, "decay": 0.06, "gain": 0.5 } ] }

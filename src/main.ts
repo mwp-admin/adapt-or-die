@@ -13,6 +13,7 @@ import { attachBrain } from './game/ai/brains';
 import { rollAdaptation } from './core/adapt/generate';
 import { registerCombatEffects } from './game/effects';
 import { SfxEngine } from './audio/SfxEngine';
+import { Soundscape } from './audio/Soundscape';
 import { createWebAudioBackend } from './audio/WebAudioBackend';
 import { DnaSystem, dropOnDeath } from './game/dna/DnaSystem';
 import { FixedLoop } from './game/FixedLoop';
@@ -53,6 +54,7 @@ const MUTE_KEY = 'adapt-or-die.muted';
 const sfx = new SfxEngine({
   tuning: () => store.content.tuning.sfx,
   volume: () => store.content.config.volume,
+  busVolume: (bus) => store.content.config[`${bus}Volume`],
   createBackend: createWebAudioBackend,
   muted: (() => {
     try {
@@ -69,6 +71,8 @@ const sfx = new SfxEngine({
     }
   },
 });
+// The music loop and the ambient bed (data/tuning/music.json) ride on the same engine: mute, volumes and voice caps apply.
+const soundscape = new Soundscape(sfx, () => store.content.tuning.music);
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => sfx.unlock(), { capture: true });
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -452,7 +456,10 @@ const resetWorld = () => {
 };
 const run = new Run(player.ch, resetWorld);
 const adapting = new AdaptMoment(player.ch, () => store.content.tuning.adapt);
-run.onRestarted(() => adapting.end());
+run.onRestarted(() => {
+  adapting.end();
+  soundscape.reset();
+});
 
 // Waves (data/tuning/waves.json). Tells are rings on the floor; the germ appears when the tell runs out.
 const germCount = () => actors.filter((a) => a !== player && !a.gone && a.ch.get(HealthComponent).alive).length;
@@ -712,6 +719,7 @@ function frame(now: number) {
     pendingHint = null;
   }
   fx.update(frameDt * slow);
+  soundscape.update(frameDt, { wave: director.wave, combat: germCount() > 0 || director.pending.length > 0, playing: started && !run.dead && !deathScreen.open });
   cellLook.update(frameDt);
   shake.update(frameDt, iso.shakeOffset); // real time: shake plays through hitstop
   iso.update(frameDt, lerped, playerInput.axis('aim'));

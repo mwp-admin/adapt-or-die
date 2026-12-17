@@ -302,8 +302,12 @@ export const Config = z.strictObject({
   inputBuffer: z.number().min(0).default(0.12),
   procScale: z.number().min(0).max(1).default(0.5),
   maxProcDepth: z.number().int().min(0).default(2),
-  /** master volume of the sound effects, 0..1 (M mutes) */
+  /** master volume, 0..1 (M mutes everything) */
   volume: z.number().min(0).max(1).default(0.6),
+  /** per-bus volume on top of the master: sound effects, the music loop, the ambient bed (heartbeat + blood flow) */
+  sfxVolume: z.number().min(0).max(1).default(1),
+  musicVolume: z.number().min(0).max(1).default(0.5),
+  ambientVolume: z.number().min(0).max(1).default(0.6),
 });
 export type ConfigDef = z.infer<typeof Config>;
 
@@ -451,26 +455,84 @@ const SfxLayer = z
 const SfxPreset = z.strictObject({
   layers: z.array(SfxLayer).min(1),
   gain: z.number().min(0).max(2).default(1),
+  /** which volume control and voice pool it belongs to */
+  bus: z.enum(['sfx', 'music', 'ambient']).default('sfx'),
   /** base pitch multiplier */
   pitch: z.number().positive().default(1),
+  /** random volume, +-fraction (default: tuning `volumeJitter`) */
+  volumeJitter: z.number().min(0).max(0.9).optional(),
   /** random pitch, +-fraction (default: tuning `jitter`) */
   jitter: z.number().min(0).max(0.5).optional(),
   /** seconds before this sound may play again (a spin hitting five germs is one thwack) */
   cooldown: z.number().min(0).default(0),
   /** repeats within `window` seconds climb `step` semitones each, up to `max` steps */
-  chain: z.strictObject({ step: z.number(), window: z.number().positive(), max: z.number().int().positive() }).optional(),
+  chain: z.strictObject({ step: z.number(), window: z.number().positive(), max: z.number().int().positive(), /** presets with the same group climb one shared ladder (a combo's swing and finisher) */ group: id.optional() }).optional(),
 });
 export const Sfx = z.strictObject({
   id: z.literal('sfx'),
   /** voices playing at once; the oldest is cut */
   maxVoices: z.number().int().positive(),
   jitter: z.number().min(0).max(0.5),
+  /** random volume, +-fraction, so repeats never sound identical */
+  volumeJitter: z.number().min(0).max(0.9).default(0.1),
+  /** voices playing at once on the other buses */
+  busVoices: z.strictObject({ music: z.number().int().positive(), ambient: z.number().int().positive() }).default({ music: 32, ambient: 6 }),
   presets: z.record(id, SfxPreset),
   /** game event -> sound. Events: kill, hurt, playerDeath, pickup, meterFull, cardPick, waveStart, waveClear, resist */
   events: z.record(typeName, z.strictObject({ sfx: id, pitch: z.number().positive().optional(), volume: z.number().min(0).max(2).optional() })),
 });
 export type SfxTuning = z.infer<typeof Sfx>;
 export type SfxPresetDef = z.infer<typeof SfxPreset>;
+
+/** data/tuning/music.json: the music loop and the ambient bed (src/audio/Soundscape.ts). Notes play sfx presets on the `music` bus with pitch = Hz. */
+const Note = z.union([z.number().int(), z.array(z.number().int()).min(1), z.null()]);
+export const Music = z.strictObject({
+  id: z.literal('music'),
+  /** tempo at intensity 0 and 1 */
+  bpm: z.tuple([z.number().positive(), z.number().positive()]),
+  /** the wave at which the music is at full intensity (wave 1 is the quietest) */
+  rampWaves: z.number().int().min(2),
+  /** intensity moves toward its target by at most this per second */
+  smooth: z.number().positive(),
+  /** with no germs alive the target drops by this much */
+  lull: z.number().min(0).max(1),
+  /** a track fades in over this much intensity above its `from` */
+  fadeIn: z.number().positive(),
+  /** seconds of notes scheduled ahead of the audio clock */
+  lookahead: z.number().positive(),
+  /** Hz of the key's root note */
+  root: z.number().positive(),
+  /** semitones above the root: a note is a degree of this (past the end it wraps up an octave) */
+  scale: z.array(z.number().int()).min(1),
+  /** semitone shift per bar (the loop is as long as this) for tracks that follow it */
+  progression: z.array(z.number().int()).min(1),
+  tracks: z
+    .array(
+      z.strictObject({
+        name: id,
+        preset: id,
+        octave: z.number().int().default(0),
+        /** 16th notes in a bar: a scale degree, a chord (several), or null for a rest */
+        steps: z.array(Note).min(4),
+        /** intensity range (0..1) this track plays in */
+        from: z.number().min(0).max(1).default(0),
+        to: z.number().min(0).max(1).default(1),
+        volume: z.number().min(0).max(2).default(1),
+        /** false for noise / drums: the preset plays at its own pitch */
+        pitched: z.boolean().default(true),
+        /** shifts with the progression */
+        follow: z.boolean().default(true),
+      }),
+    )
+    .refine((t) => t.every((x) => x.steps.length === t[0]!.steps.length), { message: 'every track needs the same number of steps' }),
+  ambient: z.strictObject({
+    /** a slow thump under everything */
+    heartbeat: z.strictObject({ preset: id, bpm: z.number().positive(), volume: z.number().min(0).max(2) }),
+    /** filtered noise swells, like blood flow, started every `every` seconds */
+    flow: z.strictObject({ preset: id, every: z.number().positive(), volume: z.number().min(0).max(2) }),
+  }),
+});
+export type MusicTuning = z.infer<typeof Music>;
 
 /** data/tuning/readability.json: what the HUD shows so a fixed camera stays fair (src/game/readability.ts). */
 const color = z.string().regex(/^#[0-9a-fA-F]{3,8}$/);
@@ -679,5 +741,5 @@ export const Anim = z.strictObject({
 });
 export type AnimTuning = z.infer<typeof Anim>;
 
-export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim } as const;
+export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, music: Music } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };
