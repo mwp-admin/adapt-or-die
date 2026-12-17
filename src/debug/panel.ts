@@ -1,6 +1,6 @@
 // The in-game debug panel (`~`). Thin DOM layer over inspect / EventFeed /
 // TagForcer / LiveData, which hold the logic and have the tests.
-import { formatError, type Character, type ContentError, type ContentStore } from '../core';
+import { Adaptations, formatError, type Character, type ContentError, type ContentStore } from '../core';
 import { EventFeed } from './eventFeed';
 import { inspect } from './inspect';
 import { LiveData, dataName, knownTags } from './liveData';
@@ -33,6 +33,7 @@ export class DebugPanel {
   private adapt: AdaptHooks | undefined;
   private store: ContentStore;
   private timer = 0;
+  private offAdapt: (() => void) | null = null;
   private feedPaused = false;
   private lastFeedTop: unknown = null;
 
@@ -118,6 +119,8 @@ export class DebugPanel {
 
   setPlayer(ch: Character | null): void {
     this.player = ch;
+    this.offAdapt?.();
+    this.offAdapt = ch ? ch.events.on('adaptationChanged', () => this.renderAdapt()) : null;
     this.feed.attach(ch);
     this.forcer.attach(ch);
     this.renderTags();
@@ -202,7 +205,7 @@ export class DebugPanel {
 
   private renderAdapt(): void {
     const ch = this.player;
-    const adapt = this.adapt;
+    const adapt = this.hooks();
     const owned = new Map((ch && adapt ? adapt.owned(ch) : []).map((a) => [a.id, a.rank]));
     const rows = [...this.store.content.adaptations.values()].map((a) => {
       const rank = owned.get(a.id) ?? 0;
@@ -217,8 +220,15 @@ export class DebugPanel {
       return el('div', { class: `dbg-row${rank > 0 ? ' dbg-on-text' : ''}`, title: a.desc ?? '' },
         minus, plus, el('span', {}, ` ${a.name}  ${rank}/${a.maxRank}  (${a.kind})`));
     });
-    const note = !adapt ? [el('div', { class: 'dbg-dim' }, 'waiting on the adaptation runtime (panel.setAdapt)')] : [];
+    const note = !adapt ? [el('div', { class: 'dbg-dim' }, 'player has no Adaptations component yet')] : [];
     this.adaptEl.replaceChildren(...note, ...rows);
+  }
+
+  /** Explicit hooks win; otherwise the player's own Adaptations component. */
+  private hooks(): AdaptHooks | undefined {
+    if (this.adapt) return this.adapt;
+    const a = this.player?.find(Adaptations);
+    return a && { owned: () => a.owned(), grant: (_, id) => void a.grant(id), revoke: (_, id) => a.revoke(id) };
   }
 
   private renderFiles(): void {
