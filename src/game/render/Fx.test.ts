@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Character } from '../../core';
 import { Fx } from './Fx';
 
@@ -45,5 +45,44 @@ describe('Fx gibs', () => {
     expect(scene.children.length).toBeGreaterThan(before + 10);
     for (let i = 0; i < 60; i++) fx.update(0.1); // 6 s: past chunks, drops and stain life
     expect(scene.children.length).toBe(before);
+  });
+});
+
+describe('Fx hit flash on a translucent membrane', () => {
+  const membrane = () => {
+    const view = new THREE.Group();
+    const mat = new THREE.MeshPhysicalMaterial({ color: '#7fe8ff', transparent: true, opacity: 0.8 });
+    view.add(new THREE.Mesh(new THREE.SphereGeometry(1), mat));
+    return { view, mat, ch: {} as Character };
+  };
+  const hit = { amount: 10, dir: { x: 1, z: 0 }, quiet: false };
+  // the floating damage number draws on a canvas, which the node test env doesn't have
+  beforeEach(() => {
+    const g2d = new Proxy({}, { get: () => () => {}, set: () => true });
+    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => g2d }) });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  it('the player flashes hot and goes opaque, then the opacity comes back', () => {
+    const fx = new Fx(new THREE.Scene());
+    const { view, mat, ch } = membrane();
+    fx.bind(ch, view);
+    fx.hit(ch, { ...hit, onPlayer: true });
+    fx.update(0.01);
+    expect(mat.emissive.r).toBeGreaterThan(mat.emissive.b); // warm, not white-on-white
+    expect(mat.emissiveIntensity).toBeGreaterThan(1);
+    expect(mat.opacity).toBeGreaterThan(0.95);
+    fx.update(0.5);
+    expect(mat.emissiveIntensity).toBe(0);
+    expect(mat.opacity).toBeCloseTo(0.8);
+  });
+  it('overlapping hits do not leave the membrane more opaque', () => {
+    const fx = new Fx(new THREE.Scene());
+    const { view, mat, ch } = membrane();
+    fx.bind(ch, view);
+    fx.hit(ch, { ...hit, onPlayer: true });
+    fx.update(0.1);
+    fx.hit(ch, { ...hit, onPlayer: true });
+    fx.update(1);
+    expect(mat.opacity).toBeCloseTo(0.8);
   });
 });

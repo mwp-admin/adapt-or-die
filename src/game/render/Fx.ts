@@ -23,6 +23,8 @@ interface Bound {
   /** the body's own materials, tinted by flashes */
   mats: THREE.MeshStandardMaterial[];
   color: THREE.Color;
+  /** the materials' own opacity at bind, which a flash raises and restores (overlapping flashes must not drift it) */
+  opacity: number[];
   /** charge build-up currently drawn (0..1), so it only resets once */
   charge: number;
   /** inner group the hit squash scales (feet pivot), so it never fights swell/pop on `view` */
@@ -87,7 +89,7 @@ export class Fx {
     const squash = (view.userData.squash as THREE.Object3D | undefined) ?? null;
     squash?.scale.setScalar(1);
     const mid = new THREE.Box3().setFromObject(view).getSize(new THREE.Vector3()).y / 2 || 0.5;
-    this.bound.set(ch, { view, mats, color: body ? body.color.clone() : new THREE.Color('#ffffff'), charge: 0, squash, mid, lastDir: null });
+    this.bound.set(ch, { view, mats, opacity: mats.map((m) => m.opacity), color: body ? body.color.clone() : new THREE.Color('#ffffff'), charge: 0, squash, mid, lastDir: null });
   }
 
   /** Is `ch` in the middle of a telegraphed wind-up? Drives the off-screen alert. */
@@ -134,7 +136,8 @@ export class Fx {
     if (info.dir.x || info.dir.z) b.lastDir = { x: info.dir.x, z: info.dir.z };
     this.number(b, info);
     if (info.quiet) return;
-    this.flash(b, '#ffffff', 0.18, false);
+    // white on a pale membrane is invisible, so the player flashes hot and the translucent body goes opaque for the flash
+    this.flash(b, info.onPlayer ? '#ff6a3a' : '#ffffff', info.onPlayer ? 0.26 : 0.18, false, info.onPlayer ? 1.6 : 1);
     this.squashBody(b, big ? 0.32 : 0.22, 0.16);
     if (!info.onPlayer) this.impact(b, info.dir, big);
   }
@@ -238,19 +241,24 @@ export class Fx {
   }
 
   /** Emissive tint on the body: fades out after a hit (`ramp` false), builds up for a telegraph (`ramp` true). */
-  private flash(b: Bound, color: string, duration: number, ramp: boolean): void {
+  private flash(b: Bound, color: string, duration: number, ramp: boolean, peak = 1): void {
     const c = new THREE.Color(color);
+    const base = b.opacity;
     this.add(
       duration,
       (t) => {
         const k = ramp ? t : 1 - t;
-        for (const m of b.mats) {
+        b.mats.forEach((m, i) => {
           m.emissive.copy(c);
-          m.emissiveIntensity = k;
-        }
+          m.emissiveIntensity = k * peak;
+          if (m.transparent) m.opacity = base[i]! + (1 - base[i]!) * Math.min(1, k * peak);
+        });
       },
       () => {
-        for (const m of b.mats) m.emissiveIntensity = 0;
+        b.mats.forEach((m, i) => {
+          m.emissiveIntensity = 0;
+          m.opacity = base[i]!;
+        });
       },
     );
   }
