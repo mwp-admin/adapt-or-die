@@ -150,7 +150,7 @@ export class ParticleSim {
         const f = layer.frames[Math.floor(Math.random() * layer.frames.length)]!;
         this.uv.set(f, i * 4);
         this.shape[i * 4 + 1] = roll(d.rot ?? 0) * DEG;
-        this.shape[i * 4 + 2] = d.flat ? 1 : 0;
+        this.shape[i * 4 + 2] = (d.flat ? 1 : 0) + (d.solid ? 2 : 0); // bit 0 = lies flat, bit 1 = alpha-blended goo
         this.shape[i * 4 + 3] = d.stretch ?? 0;
         this.write(i, 0);
         if (this.age[i]! < 0) this.shape[i * 4] = 0;
@@ -193,7 +193,7 @@ export class ParticleSim {
     for (let c = 0; c < 3; c++) {
       const a = (stops[lo] ?? this.tintOf(i))[c]!;
       const b = (stops[hi] ?? this.tintOf(i))[c]!;
-      this.color[i * 4 + c] = a + (b - a) * f;
+      this.color[i * 4 + c] = (a + (b - a) * f) * (layer.def.shade ?? 1);
     }
     const al = layer.def.alpha;
     const q = t * (al.length - 1);

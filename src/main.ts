@@ -130,7 +130,12 @@ const combat = new CombatWorld({
   fx: (name, ch, info) => fx.play(name, ch, info),
   sfx: (name, info) => void sfx.play(name, info),
   vfx: (name, at, { radius, arc, yaw, color }) => {
-    if (smear.has(name)) return smear.spawn(name, at, radius, arc, yaw, color);
+    if (smear.has(name)) {
+      // the blade's sparks, air wisps and flash fly out ahead of the smear, in the swing's colour
+      const f = { x: Math.sin(yaw), z: Math.cos(yaw) };
+      particles.emit('swing_burst', { x: at.x + f.x * radius * 0.6, y: at.y, z: at.z + f.z * radius * 0.6 }, { dir: f, color, scale: Math.max(0.7, radius / 2) });
+      return smear.spawn(name, at, radius, arc, yaw, color);
+    }
     const rad = THREE.MathUtils.degToRad(Math.min(arc, 360));
     // CircleGeometry lies in XY from +X. Rotating -90° about X sends -Y to +Z, so centre the wedge on -Y
     // to land it on the facing (+Z at yaw 0), the same sector inSector() hits.
