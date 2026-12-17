@@ -2,7 +2,7 @@
   "tags": ["germ", "bacterium", "big"],
   "team": "germ",
   "input": { "ai": "chaser", "attackRange": 3.2, "attackCooldown": 3 },
-  "model": {"shape": "capsule", "color": "#2fa84f", "radius": 0.6, "body": {"kind": "lobed", "lobes": 5, "noise": {"amount": 0.05, "freq": 2}}, "parts": [{"part": "pore", "size": 0.2, "color": "#10200c"}]},
+  "model": {"shape": "capsule", "color": "#2fa84f", "radius": 0.6, "body": {"kind": "lobed", "lobes": 5, "noise": {"amount": 0.05, "freq": 2}}, "glb": {"file": "models/brute.glb", "scale": 1.3}, "parts": [{"part": "pore", "size": 0.2, "color": "#10200c"}]},
   "stats": { "maxHp": 140, "moveSpeed": 2.6, "accel": 12, "gravity": 30, "size": 1.8, "poise": 8 },
   "slots": { "primary": { "tap": ["brute_smash"] } },
   "reactions": { "damaged": "stagger", "death": "die" },
