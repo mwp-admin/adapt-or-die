@@ -37,7 +37,7 @@
   "volumeJitter": 0.1,
   "events": {
     "kill":       { "sfx": "kill" },
-    "hurt":       { "sfx": "hurt" },
+    "hurt":       { "sfx": "armor_clank" },
     "playerDeath": { "sfx": "player_death" },
     "pickup":     { "sfx": "pickup" },
     "meterFull":  { "sfx": "meter_full" },

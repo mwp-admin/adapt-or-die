@@ -25,7 +25,7 @@ describe('sfx effect', () => {
     const p = makeBody(world, new Vector3(), undefined, miss);
     p.cast('swing_1');
     p.run(0.4);
-    expect(miss.sfx.map((s) => s.name)).toEqual(['swing']);
+    expect(miss.sfx.map((s) => s.name)).toEqual(['sword_swing']);
 
     const fx = makeCombat();
     const w2 = new PhysicsWorld();
@@ -34,7 +34,7 @@ describe('sfx effect', () => {
     for (let i = 0; i < 6; i++) for (const b of [q, g]) stepCharacter(b.ch, DT);
     q.cast('swing_1');
     for (let i = 0; i < 30; i++) for (const b of [q, g]) stepCharacter(b.ch, DT);
-    expect(fx.sfx.map((s) => s.name).sort()).toEqual(['hit', 'swing']);
+    expect(fx.sfx.map((s) => s.name).sort()).toEqual(['hit', 'sword_swing']);
   });
 
   it('the combo climbs in pitch and the finisher is a heavier sound', () => {
