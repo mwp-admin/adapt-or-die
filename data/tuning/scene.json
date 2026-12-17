@@ -23,7 +23,7 @@
     "normalStrength": 0.6,
     "roughness": 0.72,
     "outsideDim": 0.4,
-    "texture": { "url": "textures/floor.webp", "repeat": 6, "tint": "#a8868e" }
+    "texture": { "url": "textures/floor2.webp", "repeat": 6, "tint": "#96767e" }
   },
   "wall": {
     "color": "#b04058",
