@@ -1,5 +1,7 @@
 import type { Character, EffectContext, EffectDef } from '../../core';
+import { StatusComponent } from '../effects/status';
 import { landHit } from '../effects/swing';
+import { HealthComponent } from './HealthComponent';
 import { MoverComponent } from '../MoverComponent';
 import { RigidbodyComponent } from '../RigidbodyComponent';
 
@@ -65,6 +67,54 @@ export interface Ring extends Transient {
   color?: string;
 }
 
+/** A shot thrown along a fixed arc to a point on the floor. On landing it spawns `onGround` there. */
+export interface Lob {
+  kind: 'lob';
+  ctx: EffectContext;
+  def: EffectDef;
+  /** where it is now (the renderer and trails read these) */
+  x: number;
+  y: number;
+  z: number;
+  from: { x: number; y: number; z: number };
+  /** the landing point, on the floor */
+  to: { x: number; y: number; z: number };
+  dir: Dir;
+  /** seconds in the air, and so far */
+  time: number;
+  age: number;
+  /** metres the arc rises above the straight line between the two points */
+  arc: number;
+  size: number;
+  color?: string;
+}
+
+/** A patch of floor that keeps working on whoever stands in it for `time` seconds: a status (damage over time and a slow). */
+export interface Zone {
+  kind: 'zone';
+  ctx: EffectContext;
+  def: EffectDef;
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  /** seconds left, and in all (the renderer fades it out) */
+  time: number;
+  life: number;
+  status: string;
+  dps: number;
+  /** speed multiplier while inside (1 = none) */
+  slow: number;
+  /** who it works on: the owner's enemies, or everyone alive (the owner too) */
+  targets: 'enemies' | 'all';
+  /** the dps x this on the player's team */
+  playerMul: number;
+  color?: string;
+}
+
+/** The status a zone keeps refreshed on whoever stands in it; it runs out this long after they leave. */
+export const ZONE_LINGER = 0.6;
+
 const CHAIN_RANGE = 8;
 /** Homing shots only see enemies this close. */
 const HOMING_RANGE = 14;
@@ -74,22 +124,64 @@ export class Transients {
   readonly projectiles: Projectile[] = [];
   readonly hitboxes: Hitbox[] = [];
   readonly rings: Ring[] = [];
+  readonly lobs: Lob[] = [];
+  readonly zones: Zone[] = [];
 
   constructor(
     private readonly enemiesOf: (owner: Character) => Character[],
     /** a sound by name (a projectile's `impactSfx` plays where it lands) */
     private readonly sound: (name: string) => void = () => {},
+    /** everyone alive but the owner (zones with `targets: "all"` also hurt the owner: see stepZones) */
+    private readonly everyone: () => Iterable<Character> = () => [],
   ) {}
 
   /** Drop everything in flight (room restart). */
   clear(): void {
-    this.projectiles.length = this.hitboxes.length = this.rings.length = 0;
+    this.projectiles.length = this.hitboxes.length = this.rings.length = this.lobs.length = this.zones.length = 0;
   }
 
   step(dt: number): void {
     this.stepProjectiles(dt);
     this.stepHitboxes(dt);
     this.stepRings(dt);
+    this.stepLobs(dt);
+    this.stepZones(dt);
+  }
+
+  private stepLobs(dt: number): void {
+    for (let i = this.lobs.length - 1; i >= 0; i--) {
+      const l = this.lobs[i]!;
+      l.age = Math.min(l.time, l.age + dt);
+      const s = l.age / l.time;
+      l.x = l.from.x + (l.to.x - l.from.x) * s;
+      l.z = l.from.z + (l.to.z - l.from.z) * s;
+      l.y = l.from.y + (l.to.y - l.from.y) * s + 4 * l.arc * s * (1 - s);
+      if (s < 1) continue;
+      this.lobs.splice(i, 1);
+      if (typeof l.def.impactSfx === 'string') this.sound(l.def.impactSfx);
+      if (l.def.onGround) l.ctx.spawn(l.def.onGround, { pos: { ...l.to }, dir: { x: l.dir.x, y: 0, z: l.dir.z } });
+    }
+  }
+
+  private stepZones(dt: number): void {
+    for (let i = this.zones.length - 1; i >= 0; i--) {
+      const z = this.zones[i]!;
+      z.time -= dt;
+      if (z.time <= 0) {
+        this.zones.splice(i, 1);
+        continue;
+      }
+      const owner = z.ctx.ch;
+      const inside = z.targets === 'all' ? this.everyone() : this.enemiesOf(owner);
+      for (const target of inside) {
+        const health = target.find(HealthComponent);
+        if (!health?.alive) continue;
+        const trb = target.find(RigidbodyComponent);
+        if (!trb || Math.hypot(trb.position.x - z.x, trb.position.z - z.z) > z.radius + trb.radius * 0.5) continue;
+        const comp = target.find(StatusComponent) ?? target.add(new StatusComponent());
+        comp.apply(z.status, ZONE_LINGER, z.dps * (health.team === 'player' ? z.playerMul : 1), owner, z.slow);
+      }
+    }
   }
 
   private stepProjectiles(dt: number): void {

@@ -3,11 +3,11 @@ import type { CombatWorld } from '../combat/CombatWorld';
 import { MoverComponent } from '../MoverComponent';
 import { RigidbodyComponent } from '../RigidbodyComponent';
 
-const stat = (def: EffectDef, ctx: EffectContext, key: string, fallback: number): number =>
+export const stat = (def: EffectDef, ctx: EffectContext, key: string, fallback: number): number =>
   def[key] === undefined ? fallback : num(def[key] as number, ctx.vars);
 
 /** Where the effect starts and which way it points: the proc's origin, else the owner's feet and facing. */
-function originOf(ctx: EffectContext) {
+export function originOf(ctx: EffectContext) {
   const rb = ctx.ch.get(RigidbodyComponent);
   const f = ctx.ch.get(MoverComponent).facing;
   const pos = ctx.origin?.pos ?? rb.position;

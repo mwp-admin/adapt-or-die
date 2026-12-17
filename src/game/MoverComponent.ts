@@ -17,6 +17,25 @@ export class MoverComponent extends Component {
   /** Yaw in radians; 0 faces +Z. */
   facingAngle = 0;
 
+  private readonly slows = new Set<{ k: number }>();
+
+  /**
+   * Slows the walk to `k` x (0..1) until the returned function is called; slows multiply.
+   * Not an override: those are wiped whenever no action runs. Dashes and other velocity states are not slowed.
+   */
+  slow(k: number): () => void {
+    const s = { k };
+    this.slows.add(s);
+    return () => this.slows.delete(s);
+  }
+
+  /** The product of every active slow (1 when none). */
+  get speedMul(): number {
+    let m = 1;
+    for (const s of this.slows) m *= s.k;
+    return m;
+  }
+
   /** Unit facing direction in world XZ. */
   get facing(): Vector2 {
     return new Vector2(Math.sin(this.facingAngle), Math.cos(this.facingAngle));
@@ -34,8 +53,9 @@ export class MoverComponent extends Component {
     if (this.steer <= 0) return;
     const s = rb.stats;
     const v = rb.velocity;
-    const goalX = move.x * s.moveSpeed;
-    const goalZ = move.y * s.moveSpeed;
+    const speed = s.moveSpeed * this.speedMul;
+    const goalX = move.x * speed;
+    const goalZ = move.y * speed;
     const moving = move.lengthSq() > 1e-6;
     const along = v.x * goalX + v.z * goalZ;
     const air = rb.grounded ? 1 : s.airControl;

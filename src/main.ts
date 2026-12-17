@@ -32,6 +32,7 @@ import { ClipPlayer } from './game/render/ClipPlayer';
 import { Fx } from './game/render/Fx';
 import { DnaOrbs } from './game/render/DnaOrbs';
 import { Particles } from './game/render/Particles';
+import { Hazards } from './game/render/Hazards';
 import { Trails } from './game/render/Trails';
 import { Smear } from './game/render/Smear';
 import { Turntable } from './game/render/Turntable';
@@ -413,6 +414,9 @@ function syncTransients(): void {
   }
 }
 
+// Lobs (a shot in the air and the circle where it will land) and the puddles they leave.
+const hazards = new Hazards(scene, particles, (l) => l.ctx.ch.find(HealthComponent)?.team === 'player');
+
 // DNA drops: glowing orbs tinted by the germ they came from, bobbing until the magnet takes them.
 const dnaOrbs = new DnaOrbs(scene, () => store.content.tuning.trails);
 
@@ -447,6 +451,7 @@ store.onChange(syncLook);
 const resetWorld = () => {
   clearGerms();
   combat.transients.clear();
+  hazards.clear();
   dna.reset();
   forgetRolled();
   feed.lines.length = 0;
@@ -772,7 +777,8 @@ function frame(now: number) {
   }
   updateReadability(now / 1000);
   syncTransients();
-  trails.track('projectile', combat.transients.projectiles, frameDt, iso.camera);
+  hazards.sync(combat.transients.lobs, combat.transients.zones, frameDt, now / 1000);
+  trails.track('projectile', [...combat.transients.projectiles, ...combat.transients.lobs], frameDt, iso.camera);
   trails.update(frameDt);
   smear.update(frameDt);
   syncTells();

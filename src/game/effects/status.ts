@@ -1,5 +1,6 @@
 import { Component, type Character, num, type Registry } from '../../core';
 import { HealthComponent } from '../combat/HealthComponent';
+import { MoverComponent } from '../MoverComponent';
 import { RigidbodyComponent } from '../RigidbodyComponent';
 
 /** Damage over time lands in ticks, not every frame: one `damaged` event per tick. */
@@ -11,6 +12,8 @@ interface Active {
   dps: number;
   source: Character | null;
   untag: () => void;
+  /** puts the move speed back (only when the status slowed it) */
+  unslow: () => void;
   tickIn: number;
 }
 
@@ -22,15 +25,20 @@ export class StatusComponent extends Component {
     return this.active.has(status);
   }
 
-  /** Applying again refreshes the duration and keeps the stronger dps; it never stacks a second copy. */
-  apply(status: string, duration: number, dps: number, source: Character | null): void {
+  /**
+   * Applying again refreshes the duration and keeps the stronger dps; it never stacks a second copy.
+   * `slow` (0..1) multiplies the move speed while the status lasts (acid puddles: 0.5 = half speed).
+   */
+  apply(status: string, duration: number, dps: number, source: Character | null, slow = 1): void {
     const cur = this.active.get(status);
     if (cur) {
       cur.remaining = Math.max(cur.remaining, duration);
       cur.dps = Math.max(cur.dps, dps);
       return;
     }
-    this.active.set(status, { remaining: duration, dps, source, untag: this.ch.tags.add(status), tickIn: STATUS_TICK });
+    const mover = slow < 1 ? this.ch.find(MoverComponent) : undefined;
+    const unslow = mover ? mover.slow(slow) : () => {};
+    this.active.set(status, { remaining: duration, dps, source, untag: this.ch.tags.add(status), unslow, tickIn: STATUS_TICK });
   }
 
   override update(dt: number): void {
@@ -65,13 +73,15 @@ export class StatusComponent extends Component {
   }
 
   private end(name: string): void {
-    this.active.get(name)?.untag();
+    const a = this.active.get(name);
+    a?.untag();
+    a?.unslow();
     this.active.delete(name);
   }
 }
 
 /**
- * `status`: puts a timed status (`status`, `duration`, optional `dps`) on the hit target,
+ * `status`: puts a timed status (`status`, `duration`, optional `dps` and `slow`) on the hit target,
  * or on the owner when there is none. Adds a tag with the status name, so rules can match it.
  */
 export function registerStatus(reg: Registry): void {
@@ -80,7 +90,7 @@ export function registerStatus(reg: Registry): void {
       const target = ctx.origin?.target ?? ctx.ch;
       if (!def.status || target.find(HealthComponent)?.alive === false) return;
       const comp = target.find(StatusComponent) ?? target.add(new StatusComponent());
-      comp.apply(def.status, num((def.duration as number | undefined) ?? 3, ctx.vars), num((def.dps as number | undefined) ?? 0, ctx.vars), ctx.ch);
+      comp.apply(def.status, num((def.duration as number | undefined) ?? 3, ctx.vars), num((def.dps as number | undefined) ?? 0, ctx.vars), ctx.ch, def.slow === undefined ? 1 : num(def.slow as number, ctx.vars));
     },
   });
 }

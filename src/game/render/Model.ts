@@ -398,6 +398,7 @@ function instantiate(glb: GlbDef, src: GlbSource, r: number): THREE.Group {
     const m = from instanceof THREE.MeshStandardMaterial ? from.clone() : new THREE.MeshStandardMaterial({ color: (from as THREE.MeshBasicMaterial).color, map: (from as THREE.MeshBasicMaterial).map });
     // an unlit-looking sheet reads wrong under our lights: no metal (nothing to reflect), matte-ish
     m.metalness = 0;
+    if (glb.tint) m.color.multiply(new THREE.Color(glb.tint));
     m.roughness = glb.roughness ?? Math.max(m.roughness, 0.55);
     if (glb.opacity !== undefined && glb.opacity < 1) {
       m.transparent = true;

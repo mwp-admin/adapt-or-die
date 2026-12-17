@@ -119,6 +119,18 @@
         { "frame": "flash", "count": 1, "height": 0.5, "life": 0.2, "size": 1.0, "sizeEnd": 2.6, "color": ["#ffffff", "#9ff"], "alpha": [0.9, 0] },
         { "frame": "ring", "count": 1, "flat": true, "height": 0.1, "life": 0.3, "size": 1.5, "sizeEnd": 5.0, "color": ["#bff", "#5cf"], "alpha": [1.4, 0] }
       ]
+    },
+    "acid_splash": {
+      "layers": [
+        { "frame": "splat", "count": 1, "flat": true, "height": 0.1, "life": 0.45, "size": 1.6, "sizeEnd": 4.2, "rot": [0, 360], "color": ["$", "$"], "alpha": [1.2, 0] },
+        { "frame": "drop", "count": [10, 14], "height": 0.2, "life": [0.4, 0.8], "speed": [2, 6], "lift": [3, 7], "gravity": -22, "size": [0.2, 0.36], "sizeEnd": 0.08, "color": ["$", "#ffffff"], "alpha": [1.6, 1.2, 0] },
+        { "frame": "puff", "count": [3, 4], "height": 0.2, "life": [0.4, 0.6], "speed": [0.5, 1.8], "drag": 3, "size": [0.8, 1.1], "sizeEnd": [1.8, 2.4], "spin": [-60, 60], "color": ["$", "#ffffff"], "alpha": [0.8, 0] }
+      ]
+    },
+    "acid_bubble": {
+      "layers": [
+        { "frame": "bubbles", "count": 1, "height": 0.1, "life": [0.5, 0.9], "speed": [0, 0.3], "lift": [0.8, 1.6], "drag": 2, "size": [0.18, 0.32], "sizeEnd": [0.3, 0.45], "color": ["$", "#ffffff"], "alpha": [0, 1.2, 0] }
+      ]
     }
   }
 }

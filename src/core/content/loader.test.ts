@@ -16,9 +16,10 @@ describe('loadContent: real data/', () => {
   it('loads every file in data/ with zero errors', () => {
     const { content, errors } = loadContent(real());
     expect(errors.map(formatError)).toEqual([]);
-    expect(content!.skills.size).toBe(17);
-    expect(content!.characters.size).toBe(6);
-    expect(content!.adaptations.size).toBe(8);
+    // lower bounds: every new skill/germ/adaptation would otherwise break this count for whoever adds it
+    expect(content!.skills.size).toBeGreaterThanOrEqual(18);
+    expect(content!.characters.size).toBeGreaterThanOrEqual(7);
+    expect(content!.adaptations.size).toBeGreaterThanOrEqual(9);
     expect(content!.config.inputBuffer).toBe(0.12);
     expect(content!.tuning.waves.list.length).toBeGreaterThan(0);
   });
@@ -35,7 +36,7 @@ describe('loadContent: real data/', () => {
   });
 
   it('checks effect types against the registry when given', () => {
-    const all = ['swing', 'hitbox', 'projectile', 'shockwave', 'ring', 'area', 'status', 'damageSelf', 'shake', 'hitstop', 'vfx', 'sfx'];
+    const all = ['swing', 'hitbox', 'projectile', 'shockwave', 'ring', 'lob', 'zone', 'area', 'status', 'damageSelf', 'shake', 'hitstop', 'vfx', 'sfx'];
     expect(messages(real(), { effectTypes: all })).toEqual([]);
     const errs = messages(real(), { effectTypes: all.filter((t) => t !== 'hitstop') });
     expect(errs.some((e) => e.startsWith('data/skills/swing_1.json › states[1].effects[0].onHit[0].type: unknown effect type "hitstop"'))).toBe(true);

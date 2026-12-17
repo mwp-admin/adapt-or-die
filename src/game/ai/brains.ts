@@ -1,5 +1,5 @@
 import { Vector2 } from 'three';
-import type { Character, CharacterDef } from '../../core';
+import { ActionController, type Character, type CharacterDef } from '../../core';
 import type { CombatWorld } from '../combat/CombatWorld';
 import type { AIInput } from '../input/AIInput';
 import { RigidbodyComponent } from '../RigidbodyComponent';
@@ -83,10 +83,16 @@ registerBrain('spitter', (self, def, combat) => {
   let walk = 0;
   let hasSpot = false;
   const spot = new Vector2();
+  const ac = self.get(ActionController);
   return (ai, dt) => {
     gap = Math.max(0, gap - dt);
     const t = senseTarget(self, combat);
     if (!t) return ai.setMove(move.set(0, 0));
+    // Mid-attack: keep facing the target. (Picking the next spot now would turn the tell, and the shot, toward it.)
+    if (ac.current) {
+      ai.setMove(move.set(0, 0));
+      return ai.setAim(t.dir);
+    }
     const me = self.get(RigidbodyComponent).position;
     if (!hasSpot) {
       const r = param(def, 'minRange', 8) + Math.random() * (param(def, 'maxRange', 12) - param(def, 'minRange', 8));

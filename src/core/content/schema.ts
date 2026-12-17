@@ -40,7 +40,7 @@ type NumSchema = typeof Num | typeof RankNum;
 /** Stats that mods can change by name. */
 export const EFFECT_STATS = [
   'damage', 'count', 'spread', 'size', 'speed', 'range', 'duration', 'chain', 'pierce',
-  'bounce', 'knockback', 'homing', 'radius', 'arc', 'amount', 'time', 'dps',
+  'bounce', 'knockback', 'homing', 'radius', 'arc', 'amount', 'time', 'dps', 'slow',
 ] as const;
 
 export interface EffectDef {
@@ -58,6 +58,8 @@ export interface EffectDef {
   playerDamageMul?: number;
   onHit?: EffectDef[];
   onExpire?: EffectDef[];
+  /** lobs: what spawns where the shot lands (at the landing point) */
+  onGround?: EffectDef[];
   [stat: string]: unknown;
 }
 
@@ -88,6 +90,7 @@ function effectSchema(n: NumSchema): z.ZodType<EffectDef> {
       playerDamageMul: z.number().min(0).optional(),
       onHit: z.array(schema).optional(),
       onExpire: z.array(schema).optional(),
+      onGround: z.array(schema).optional(),
       ...stats,
     }),
   ) as z.ZodType<EffectDef>;
@@ -189,6 +192,8 @@ const ModelGlb = z.strictObject({
   scale: z.number().positive().default(1),
   /** degrees about y added to the body's facing (a GLB is expected to face +Z) */
   yaw: z.number().default(0),
+  /** multiplies every material's colour (one GLB reused for another germ: a pale model, a warm tint) */
+  tint: z.string().regex(/^#[0-9a-fA-F]{3,8}$/).optional(),
   /** shift of the centre, in body radii: [right, up, forward] */
   offset: z.tuple([z.number(), z.number(), z.number()]).default([0, 0, 0]),
   /** < 1 makes every material translucent (the white cell's membrane) */

@@ -154,6 +154,7 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
       sfxRef(file, `${path}.impactSfx`, e.impactSfx);
       e.onHit?.forEach((c, i) => walk(file, `${path}.onHit[${i}]`, c));
       e.onExpire?.forEach((c, i) => walk(file, `${path}.onExpire[${i}]`, c));
+      e.onGround?.forEach((c, i) => walk(file, `${path}.onGround[${i}]`, c));
     };
     for (const [name, s] of skills) {
       const file = raw.skills.get(name)!.file;
@@ -175,6 +176,7 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
       if (!known.has(e.type)) err(file, `${path}.type`, `unknown effect type "${e.type}" (known: ${[...known].sort().join(', ')})`);
       e.onHit?.forEach((c, i) => check(file, `${path}.onHit[${i}]`, c));
       e.onExpire?.forEach((c, i) => check(file, `${path}.onExpire[${i}]`, c));
+      e.onGround?.forEach((c, i) => check(file, `${path}.onGround[${i}]`, c));
     };
     for (const [name, s] of skills) {
       const file = raw.skills.get(name)!.file;
