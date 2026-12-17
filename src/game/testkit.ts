@@ -42,8 +42,8 @@ export function makeBody(
   fx = makeCombat(),
 ) {
   const input = new AIInput();
-  const { registry } = makeRegistry(fx.combat);
-  const body = spawnCharacter(def, { content: CONTENT }, registry, input, world, at);
+  const { registry, spawned } = makeRegistry(fx.combat);
+  const body = spawnCharacter(def, { content: CONTENT, onChange: () => () => {} }, registry, input, world, at, fx.combat);
   const { ch, rb } = body;
   fx.combat.add(ch);
   const events: string[] = [];
@@ -62,7 +62,7 @@ export function makeBody(
   const cast = (id: string) => body.ac.tryStart(new SkillAction(CONTENT.skills.get(id)!, ch, { registry }));
   const hspeed = () => Math.hypot(rb.velocity.x, rb.velocity.z);
   const count = (e: string) => events.filter((x) => x === e).length;
-  return { ...body, input, registry, world, fx, cast, events, fallHeights, run, hspeed, count, v2: (x: number, y: number) => new Vector2(x, y) };
+  return { ...body, input, registry, spawned, world, fx, cast, events, fallHeights, run, hspeed, count, v2: (x: number, y: number) => new Vector2(x, y) };
 }
 
 export type TestBody = ReturnType<typeof makeBody>;

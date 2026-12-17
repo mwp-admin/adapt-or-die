@@ -98,7 +98,7 @@ const actors: Actor[] = [];
 const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false });
 
 function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Actor {
-  const body = spawnCharacter(def, store, registry, input, world, at);
+  const body = spawnCharacter(def, store, registry, input, world, at, combat);
   const r = body.rb.radius;
   const view = new THREE.Group();
   const cell = new THREE.Mesh(

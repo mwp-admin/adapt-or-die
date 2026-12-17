@@ -1,0 +1,46 @@
+import { Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { HealthComponent } from './combat/HealthComponent';
+import { PhysicsWorld } from './physics/World';
+import { CONTENT, makeBody, makeCombat } from './testkit';
+
+describe('player wired to the adaptation runtime', () => {
+  it('runs a granted proc through the real slot press (spore shot spawns a projectile)', () => {
+    const b = makeBody();
+    b.ad.grant('spore_shot');
+    b.ad.grant('spore_shot');
+    b.ad.grant('spore_shot'); // rank 3: 60% chance, so retry a few presses
+    b.run(0.1);
+    for (let i = 0; i < 20 && !b.spawned.includes('projectile'); i++) {
+      b.input.press('primary');
+      b.run(0.05);
+      b.input.release('primary');
+      b.run(0.6);
+    }
+    expect(b.spawned).toContain('projectile');
+  });
+
+  it('reports ownership through ad.owned() and emits adaptationChanged', () => {
+    const b = makeBody();
+    const changes: unknown[] = [];
+    b.ch.events.on('adaptationChanged', (e) => changes.push([e.id, e.rank]));
+    b.ad.grant('lunge');
+    b.ad.revoke('lunge');
+    expect(changes).toEqual([['lunge', 1], ['lunge', 0]]);
+    expect(b.ad.owned()).toEqual([]);
+  });
+
+  it('world queries find the nearest living enemy of the asker', () => {
+    const world = new PhysicsWorld();
+    const fx = makeCombat();
+    const p = makeBody(world, new Vector3(0, 0, 0), undefined, fx);
+    const chaser = CONTENT.characters.get('chaser')!;
+    const near = makeBody(world, new Vector3(2, 0, 0), chaser, fx);
+    makeBody(world, new Vector3(6, 0, 0), chaser, fx);
+    const hit = fx.combat.nearestEnemy(p.ch, fx.combat.position(p.ch));
+    expect(hit?.ch).toBe(near.ch);
+    expect(fx.combat.nearestEnemy(p.ch, { x: 0, y: 0, z: 0 }, near.ch)?.pos.x).toBe(6);
+    near.ch.get(HealthComponent).damage(999, { source: p.ch, dir: { x: 1, z: 0 }, tags: [] });
+    expect(fx.combat.nearestEnemy(p.ch, { x: 0, y: 0, z: 0 })?.pos.x).toBe(6);
+  });
+});

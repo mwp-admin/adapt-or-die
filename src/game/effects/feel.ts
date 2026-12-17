@@ -1,7 +1,6 @@
 import { num, type Registry } from '../../core';
 import type { CombatWorld } from '../combat/CombatWorld';
 import { HitstopComponent } from '../combat/HitstopComponent';
-import type { HitContext } from './context';
 
 /** `hitstop`: freezes the owner and (as an onHit child) the victim, never global time. */
 export function registerHitstop(reg: Registry): void {
@@ -9,7 +8,7 @@ export function registerHitstop(reg: Registry): void {
     spawn(ctx, def) {
       const time = num((def.time as number | undefined) ?? 0.05, ctx.vars);
       ctx.ch.find(HitstopComponent)?.freeze(time);
-      (ctx as HitContext).target?.find(HitstopComponent)?.freeze(time);
+      ctx.origin?.target?.find(HitstopComponent)?.freeze(time);
     },
   });
 }
