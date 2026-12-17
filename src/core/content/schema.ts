@@ -50,6 +50,8 @@ export interface EffectDef {
   vfx?: string;
   /** a preset in tuning/sfx.json (type `sfx`) */
   sfx?: string;
+  /** projectiles: a sound (preset or recording) played where the shot lands */
+  impactSfx?: string;
   color?: string;
   status?: string;
   targets?: 'enemies' | 'all';
@@ -68,6 +70,7 @@ function effectSchema(n: NumSchema): z.ZodType<EffectDef> {
       at: n.optional(),
       vfx: z.string().optional(),
       sfx: id.optional(),
+      impactSfx: id.optional(),
       pitch: n.optional(),
       volume: n.optional(),
       color: z.string().optional(),
@@ -486,8 +489,27 @@ const SfxPreset = z.strictObject({
   /** repeats within `window` seconds climb `step` semitones each, up to `max` steps */
   chain: z.strictObject({ step: z.number(), window: z.number().positive(), max: z.number().int().positive(), /** presets with the same group climb one shared ladder (a combo's swing and finisher) */ group: id.optional() }).optional(),
 });
+/** A recorded sound for a preset name (or a name with no preset): played instead of the synth once loaded, the synth stays the fallback. */
+const SfxSample = z.strictObject({
+  /** files under `sampleBase`; one is picked at random, never the same twice in a row */
+  files: z.array(z.string().min(1)).min(1),
+  volume: z.number().min(0).max(2).default(1),
+  /** random pitch, +-fraction */
+  pitchJitter: z.number().min(0).max(0.5).default(0.05),
+  /** base playback rate */
+  pitch: z.number().positive().default(1),
+  /** copies of this sound playing at once; the oldest is cut */
+  maxVoices: z.number().int().positive().default(3),
+  /** seconds before it may play again */
+  cooldown: z.number().min(0).default(0),
+  bus: z.enum(['sfx', 'music', 'ambient']).default('sfx'),
+});
 export const Sfx = z.strictObject({
   id: z.literal('sfx'),
+  /** folder of the sample files, relative to the site root (public/) */
+  sampleBase: z.string().default('sfx/'),
+  /** preset name -> recorded sound (`play(name)` uses it when loaded, else the preset) */
+  samples: z.record(id, SfxSample).default({}),
   /** voices playing at once; the oldest is cut */
   maxVoices: z.number().int().positive(),
   jitter: z.number().min(0).max(0.5),
@@ -501,6 +523,7 @@ export const Sfx = z.strictObject({
 });
 export type SfxTuning = z.infer<typeof Sfx>;
 export type SfxPresetDef = z.infer<typeof SfxPreset>;
+export type SfxSampleDef = z.infer<typeof SfxSample>;
 
 /** data/tuning/music.json: the music loop and the ambient bed (src/audio/Soundscape.ts). Notes play sfx presets on the `music` bus with pitch = Hz. */
 const Note = z.union([z.number().int(), z.array(z.number().int()).min(1), z.null()]);
@@ -543,6 +566,29 @@ export const Music = z.strictObject({
       }),
     )
     .refine((t) => t.every((x) => x.steps.length === t[0]!.steps.length), { message: 'every track needs the same number of steps' }),
+  /** Recorded loops, crossfaded by intensity. They replace the synth tracks once loaded (the synth is the fallback); the ambient bed stays. */
+  loops: z
+    .strictObject({
+      /** folder under the site root */
+      base: z.string().default('music/'),
+      /** loops all play together; each one's gain follows its curve */
+      tracks: z
+        .array(
+          z.strictObject({
+            name: id,
+            file: z.string().min(1),
+            volume: z.number().min(0).max(2).default(1),
+            /** [intensity, gain] points, linear between them and flat outside; the gain is square-rooted so a crossfade keeps its power */
+            curve: z.array(z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)])).min(1),
+          }),
+        )
+        .min(1),
+      /** seconds to ease a gain change */
+      ease: z.number().positive().default(0.8),
+      /** volume multiplier on the title card and death card */
+      idle: z.number().min(0).max(1).default(0.7),
+    })
+    .optional(),
   ambient: z.strictObject({
     /** a slow thump under everything */
     heartbeat: z.strictObject({ preset: id, bpm: z.number().positive(), volume: z.number().min(0).max(2) }),

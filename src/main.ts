@@ -63,7 +63,7 @@ const sfx = new SfxEngine({
   tuning: () => store.content.tuning.sfx,
   volume: () => store.content.config.volume,
   busVolume: (bus) => store.content.config[`${bus}Volume`],
-  createBackend: createWebAudioBackend,
+  createBackend: () => createWebAudioBackend(import.meta.env.BASE_URL),
   muted: (() => {
     try {
       return localStorage.getItem(MUTE_KEY) === '1';
@@ -224,6 +224,7 @@ function openOfferIfDue(): void {
     dna.consume();
     if (!choices.length) continue; // everything is maxed
     banner.hide(); // the offer owns the screen
+    sfx.event('cardAppear');
     offer.show(choices, (def) => {
       sfx.event('cardPick');
       if (!store.content.adaptations.has(def.id)) {
@@ -521,7 +522,7 @@ run.onDeath(() => {
     buildDeathCard(cfg, { time: run.time, wave: director.wave, kills: run.kills, dna: dna.collected }, owned, store.content.adaptations),
     cfg.restartText,
     cfg.inputDelay,
-    () => run.restart(),
+    () => (sfx.event('uiClick'), run.restart()),
   );
 });
 const clearGerms = () => {
@@ -622,6 +623,7 @@ startOverlay?.show(() => {
   meter.show(true);
   hpBar.show(true);
   sfx.unlock();
+  sfx.event('uiClick');
   playerInput.clearStartPress();
 });
 

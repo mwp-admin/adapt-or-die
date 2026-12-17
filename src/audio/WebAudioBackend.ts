@@ -1,5 +1,5 @@
 import type { LayerPlan, VoicePlan } from './plan';
-import type { SfxBackend } from './SfxEngine';
+import type { LoopHandle, SampleBuffer, SfxBackend } from './SfxEngine';
 
 const FLOOR = 0.0001; // exponential ramps cannot reach 0
 const TAIL = 0.03;
@@ -9,7 +9,8 @@ export class WebAudioBackend implements SfxBackend {
   private readonly master: GainNode;
   private readonly noise: AudioBuffer;
 
-  constructor(private readonly ctx: AudioContext) {
+  /** `base` is the site root that sample paths are relative to (Vite's BASE_URL) */
+  constructor(private readonly ctx: AudioContext, private readonly base = '/') {
     this.master = ctx.createGain();
     // Many voices at once (a spin on a crowd) must not clip.
     const limiter = ctx.createDynamicsCompressor();
@@ -45,6 +46,52 @@ export class WebAudioBackend implements SfxBackend {
         out.gain.setValueAtTime(out.gain.value, t);
         out.gain.linearRampToValueAtTime(0, t + 0.015);
         for (const s of sources) s.stop(t + 0.02);
+      },
+    };
+  }
+
+  async load(path: string): Promise<SampleBuffer | null> {
+    const res = await fetch(this.base + path);
+    if (!res.ok) return null;
+    const buf = await this.ctx.decodeAudioData(await res.arrayBuffer());
+    return { seconds: buf.duration, audio: buf } as SampleBuffer;
+  }
+
+  playSample(buf: SampleBuffer, o: { rate: number; gain: number; delay: number }): { stop(): void } {
+    const src = this.ctx.createBufferSource();
+    src.buffer = (buf as unknown as { audio: AudioBuffer }).audio;
+    src.playbackRate.value = o.rate;
+    const g = this.ctx.createGain();
+    g.gain.value = o.gain;
+    src.connect(g).connect(this.master);
+    src.start(this.ctx.currentTime + o.delay);
+    return {
+      stop: () => {
+        const t = this.ctx.currentTime;
+        g.gain.cancelScheduledValues(t);
+        g.gain.setValueAtTime(g.gain.value, t);
+        g.gain.linearRampToValueAtTime(0, t + 0.02);
+        src.stop(t + 0.03);
+      },
+    };
+  }
+
+  loop(buf: SampleBuffer, gain: number): LoopHandle {
+    const src = this.ctx.createBufferSource();
+    src.buffer = (buf as unknown as { audio: AudioBuffer }).audio;
+    src.loop = true;
+    const g = this.ctx.createGain();
+    g.gain.value = gain;
+    src.connect(g).connect(this.master);
+    src.start();
+    return {
+      setGain: (v, ease) => g.gain.setTargetAtTime(v, this.ctx.currentTime, Math.max(0.01, ease / 3)),
+      stop: () => {
+        const t = this.ctx.currentTime;
+        g.gain.cancelScheduledValues(t);
+        g.gain.setValueAtTime(g.gain.value, t);
+        g.gain.linearRampToValueAtTime(0, t + 0.1);
+        src.stop(t + 0.12);
       },
     };
   }
@@ -87,11 +134,11 @@ export class WebAudioBackend implements SfxBackend {
 }
 
 /** The browser's audio, or null where there is none (old browsers, headless without a device). */
-export function createWebAudioBackend(): SfxBackend | null {
+export function createWebAudioBackend(base = '/'): SfxBackend | null {
   const Ctor = globalThis.AudioContext ?? (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctor) return null;
   try {
-    return new WebAudioBackend(new Ctor());
+    return new WebAudioBackend(new Ctor(), base);
   } catch {
     return null;
   }

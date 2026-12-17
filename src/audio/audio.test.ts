@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT } from '../game/testkit';
 import { type Bus, type SfxBackend, SfxEngine } from './SfxEngine';
-import { intensityFor, noteHz, Soundscape } from './Soundscape';
+import { intensityFor, loopGain, noteHz, Soundscape } from './Soundscape';
 import type { VoicePlan } from './plan';
 
 const sfxCfg = CONTENT.tuning.sfx;
@@ -122,7 +122,7 @@ describe('buses', () => {
     }
     expect(sfxCfg.presets[music.ambient.heartbeat.preset]!.bus).toBe('ambient');
     expect(sfxCfg.presets[music.ambient.flow.preset]!.bus).toBe('ambient');
-    for (const [ev, e] of Object.entries(sfxCfg.events)) expect(sfxCfg.presets[e.sfx], ev).toBeDefined();
+    for (const [ev, e] of Object.entries(sfxCfg.events)) expect(sfxCfg.presets[e.sfx] ?? sfxCfg.samples[e.sfx], ev).toBeDefined();
   });
 });
 
@@ -234,5 +234,212 @@ describe('Soundscape', () => {
     expect(sc.intensity).toBe(1);
     sc.update(0.1, { wave: 8, combat: true, playing: false });
     expect(sc.intensity).toBeLessThan(1);
+  });
+});
+
+// --- recorded samples ---------------------------------------------------------------------------------------------
+
+class SampleRecorder extends Recorder {
+  loaded: string[] = [];
+  shots: { path: string; rate: number; gain: number; delay: number }[] = [];
+  loops: { path: string; gain: number[]; stopped: boolean }[] = [];
+  fail = new Set<string>();
+  async load(path: string) {
+    this.loaded.push(path);
+    return this.fail.has(path) ? null : ({ seconds: 0.5, path } as { seconds: number });
+  }
+  playSample(buf: { seconds: number }, o: { rate: number; gain: number; delay: number }) {
+    this.shots.push({ path: (buf as unknown as { path: string }).path, ...o });
+    return { stop: () => this.stopped++ };
+  }
+  loop(buf: { seconds: number }, gain: number) {
+    const l = { path: (buf as unknown as { path: string }).path, gain: [gain], stopped: false };
+    this.loops.push(l);
+    return { setGain: (g: number) => void l.gain.push(g), stop: () => void (l.stopped = true) };
+  }
+}
+
+async function makeSampled(random: () => number = () => 0.5) {
+  const rec = new SampleRecorder();
+  const sfx = new SfxEngine({ tuning: () => sfxCfg, volume: () => 1, createBackend: () => rec, random });
+  sfx.unlock();
+  await new Promise((r) => setTimeout(r, 0));
+  return { rec, sfx };
+}
+
+describe('recorded sounds', () => {
+  it('loads every file the tuning names, under sampleBase', async () => {
+    const { rec } = await makeSampled();
+    const want = new Set(Object.values(sfxCfg.samples).flatMap((s) => s.files.map((f) => sfxCfg.sampleBase + f)));
+    expect(new Set(rec.loaded)).toEqual(want);
+  });
+  it('plays the recording instead of the synth once loaded', async () => {
+    const { rec, sfx } = await makeSampled();
+    expect(sfx.play('kill')).toBe(true);
+    expect(rec.shots).toHaveLength(1);
+    expect(rec.plans).toHaveLength(0);
+    expect(sfx.played.kill).toBe(1);
+  });
+  it('falls back to the synth before the files arrive, and for files that failed', async () => {
+    const rec = new SampleRecorder();
+    rec.fail = new Set(Object.values(sfxCfg.samples).flatMap((s) => s.files.map((f) => sfxCfg.sampleBase + f)));
+    const sfx = new SfxEngine({ tuning: () => sfxCfg, volume: () => 1, createBackend: () => rec });
+    sfx.unlock();
+    expect(sfx.play('kill')).toBe(true); // nothing decoded yet
+    await new Promise((r) => setTimeout(r, 0));
+    rec.t += 1;
+    expect(sfx.play('kill')).toBe(true); // all failed
+    expect(rec.shots).toHaveLength(0);
+    expect(rec.plans).toHaveLength(2);
+  });
+  it('rotates through the variants, never the same one twice running', async () => {
+    const { rec, sfx } = await makeSampled(() => 0); // the lowest roll every time
+    const picks: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      rec.t += 1;
+      sfx.play('kill');
+      picks.push(rec.shots.at(-1)!.path);
+    }
+    for (let i = 1; i < picks.length; i++) expect(picks[i]).not.toBe(picks[i - 1]);
+    expect(new Set(picks).size).toBeGreaterThan(1);
+  });
+  it('varies pitch within the sample jitter and respects volume', async () => {
+    const def = sfxCfg.samples.hit!;
+    const lo = await makeSampled(() => 0);
+    const hi = await makeSampled(() => 1);
+    lo.sfx.play('hit');
+    hi.sfx.play('hit');
+    const a = lo.rec.shots[0]!.rate;
+    const b = hi.rec.shots[0]!.rate;
+    expect(a).toBeCloseTo(1 - def.pitchJitter, 3);
+    expect(b).toBeCloseTo(1 + def.pitchJitter, 3);
+    const quiet = await makeSampled();
+    quiet.sfx.play('hit', { volume: 0.5 });
+    expect(quiet.rec.shots[0]!.gain).toBeCloseTo(def.volume * 0.5, 3);
+  });
+  it('plays at the recorded pitch scale (heavy hits are lower)', async () => {
+    const { rec, sfx } = await makeSampled();
+    sfx.play('hit_heavy');
+    expect(rec.shots[0]!.rate).toBeCloseTo(sfxCfg.samples.hit_heavy!.pitch, 2);
+    expect(rec.shots[0]!.rate).toBeLessThan(1);
+  });
+  it('honours its cooldown and cuts the oldest copy past maxVoices', async () => {
+    const { rec, sfx } = await makeSampled();
+    expect(sfx.play('hit')).toBe(true);
+    expect(sfx.play('hit')).toBe(false); // inside the cooldown
+    const hb = sfxCfg.samples.heartbeat!;
+    expect(hb.maxVoices).toBe(1);
+    sfx.play('heartbeat');
+    rec.t += 0.1; // the first is still sounding (0.5 s)
+    sfx.play('heartbeat');
+    expect(rec.stopped).toBe(1);
+  });
+  it('is silent when muted and follows the bus volume', async () => {
+    const rec = new SampleRecorder();
+    const sfx = new SfxEngine({ tuning: () => sfxCfg, volume: () => 1, busVolume: () => 0.5, createBackend: () => rec });
+    sfx.unlock();
+    await new Promise((r) => setTimeout(r, 0));
+    sfx.play('dash');
+    expect(rec.shots[0]!.gain).toBeCloseTo(sfxCfg.samples.dash!.volume * 0.5, 1);
+    sfx.setMuted(true);
+    expect(sfx.play('dash')).toBe(false);
+  });
+  it('a recording climbs its preset chain like the synth (DNA pickups rise)', async () => {
+    const { rec, sfx } = await makeSampled();
+    sfx.play('pickup');
+    rec.t += 0.1;
+    sfx.play('pickup');
+    expect(rec.shots[1]!.rate).toBeGreaterThan(rec.shots[0]!.rate);
+  });
+  it('every game event resolves to a sound with a recording or a preset', () => {
+    for (const [ev, e] of Object.entries(sfxCfg.events)) expect(sfxCfg.presets[e.sfx] ?? sfxCfg.samples[e.sfx], ev).toBeTruthy();
+  });
+  it('every named file exists in public/', async () => {
+    const { existsSync } = await import('node:fs');
+    for (const s of Object.values(sfxCfg.samples)) for (const f of s.files) expect(existsSync(`public/${sfxCfg.sampleBase}${f}`), f).toBe(true);
+    for (const t of music.loops?.tracks ?? []) expect(existsSync(`public/${music.loops!.base}${t.file}`), t.file).toBe(true);
+  });
+});
+
+describe('recorded music loops', () => {
+  const loops = music.loops!;
+  /** the first update asks for the files; once they have decoded the next one starts the loops */
+  const warm = async (sc: Soundscape, s: { wave: number; combat: boolean; playing: boolean }) => {
+    sc.update(0.016, s);
+    await new Promise((r) => setTimeout(r, 0));
+  };
+  it('has a calm and a combat loop', () => {
+    expect(loops.tracks.map((t) => t.name)).toEqual(['calm', 'combat']);
+  });
+  it('crossfades by intensity with constant power in the middle', () => {
+    const [calm, combat] = loops.tracks.map((t) => t.curve);
+    expect(loopGain(calm!, 0)).toBeCloseTo(1);
+    expect(loopGain(combat!, 0)).toBeCloseTo(0);
+    expect(loopGain(calm!, 1)).toBeCloseTo(0);
+    expect(loopGain(combat!, 1)).toBeCloseTo(1);
+    for (const i of [0.2, 0.3, 0.4, 0.5]) {
+      const a = loopGain(calm!, i);
+      const b = loopGain(combat!, i);
+      expect(a * a + b * b).toBeCloseTo(1, 5); // equal power
+    }
+    expect(loopGain(calm!, 0.35)).toBeGreaterThan(loopGain(calm!, 0.45)); // calm only fades as it rises
+  });
+  it('starts both loops together once loaded and eases their gains with the intensity', async () => {
+    const { rec, sfx } = await makeSampled();
+    const sc = new Soundscape(sfx, () => music);
+    await warm(sc, { wave: 1, combat: true, playing: true });
+    expect(sc.loopsPlaying).toBe(false); // still loading
+    expect(Object.keys(sfx.played).some((n) => n.startsWith('m_'))).toBe(false); // and the synth waits for them
+    sc.update(0.016, { wave: 1, combat: true, playing: true });
+    expect(rec.loops.map((l) => l.path).sort()).toEqual(loops.tracks.map((t) => loops.base + t.file).sort());
+    expect(sc.loopsPlaying).toBe(true);
+    const combat = rec.loops.find((l) => l.path.includes('combat'))!;
+    const calm = rec.loops.find((l) => l.path.includes('title'))!;
+    expect(calm.gain.at(-1)!).toBeGreaterThan(0);
+    expect(combat.gain.at(-1)!).toBe(0);
+    for (let i = 0; i < 4000; i++) sc.update(0.05, { wave: 12, combat: true, playing: true }); // intensity climbs
+    expect(combat.gain.at(-1)!).toBeGreaterThan(0.2);
+    expect(calm.gain.at(-1)!).toBeCloseTo(0, 5);
+  });
+  it('plays no synth tracks while the loops are up, and the synth takes over if they fail', async () => {
+    const a = await makeSampled();
+    const sc = new Soundscape(a.sfx, () => music);
+    await warm(sc, { wave: 8, combat: true, playing: true });
+    for (const k of Object.keys(a.sfx.played)) delete a.sfx.played[k];
+    for (let i = 0; i < 40; i++) {
+      a.rec.t += 0.1;
+      sc.update(0.1, { wave: 8, combat: true, playing: true });
+    }
+    expect(Object.keys(a.sfx.played).filter((n) => n.startsWith('m_'))).toEqual([]);
+    const rec = new SampleRecorder();
+    rec.fail = new Set(loops.tracks.map((t) => loops.base + t.file));
+    const sfx = new SfxEngine({ tuning: () => sfxCfg, volume: () => 1, createBackend: () => rec });
+    sfx.unlock();
+    await new Promise((r) => setTimeout(r, 0));
+    const sc2 = new Soundscape(sfx, () => music);
+    await warm(sc2, { wave: 8, combat: true, playing: true });
+    for (let i = 0; i < 40; i++) {
+      rec.t += 0.1;
+      sc2.update(0.1, { wave: 8, combat: true, playing: true });
+    }
+    expect(sc2.loopsPlaying).toBe(false);
+    expect(Object.keys(sfx.played).some((n) => n.startsWith('m_'))).toBe(true);
+  });
+  it('stops the loops when muted and restarts them on unmute; idle is quieter', async () => {
+    const { rec, sfx } = await makeSampled();
+    const sc = new Soundscape(sfx, () => music);
+    await warm(sc, { wave: 0, combat: false, playing: true });
+    sc.update(0.016, { wave: 0, combat: false, playing: true });
+    const playingGain = rec.loops[0]!.gain.at(-1)!;
+    sc.update(0.016, { wave: 0, combat: false, playing: false });
+    expect(rec.loops[0]!.gain.at(-1)!).toBeCloseTo(playingGain * loops.idle, 5);
+    sfx.setMuted(true);
+    sc.update(0.016, { wave: 0, combat: false, playing: true });
+    expect(rec.loops.every((l) => l.stopped)).toBe(true);
+    expect(sc.loopsPlaying).toBe(false);
+    sfx.setMuted(false);
+    sc.update(0.016, { wave: 0, combat: false, playing: true });
+    expect(rec.loops).toHaveLength(4);
+    expect(sc.loopsPlaying).toBe(true);
   });
 });

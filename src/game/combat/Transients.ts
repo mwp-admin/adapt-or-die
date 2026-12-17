@@ -61,7 +61,11 @@ export class Transients {
   readonly hitboxes: Hitbox[] = [];
   readonly rings: Ring[] = [];
 
-  constructor(private readonly enemiesOf: (owner: Character) => Character[]) {}
+  constructor(
+    private readonly enemiesOf: (owner: Character) => Character[],
+    /** a sound by name (a projectile's `impactSfx` plays where it lands) */
+    private readonly sound: (name: string) => void = () => {},
+  ) {}
 
   /** Drop everything in flight (room restart). */
   clear(): void {
@@ -88,6 +92,7 @@ export class Transients {
         if (Math.hypot(trb.position.x - p.x, trb.position.z - p.z) > p.size + trb.radius) continue;
         p.hit.add(target);
         landHit(p.ctx, p.def, target, p.dir, p.damage, p.knockback);
+        if (typeof p.def.impactSfx === 'string') this.sound(p.def.impactSfx);
         if (p.chain > 0 && this.redirect(p, target)) {
           p.chain--;
         } else {

@@ -142,15 +142,16 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
     });
   }
 
-  // Sounds: every `sfx` named by an effect or an event must be a preset.
+  // Sounds: every `sfx` named by an effect or an event must be a preset or a recording.
   if (tuning.sfx) {
-    const presets = tuning.sfx.presets;
+    const { presets, samples } = tuning.sfx;
     const sfxRef = (file: string, path: string, name: string | undefined) => {
-      if (name !== undefined && !(name in presets)) err(file, path, `unknown sfx "${name}" (data/tuning/sfx.json presets)`);
+      if (name !== undefined && !(name in presets) && !(name in samples)) err(file, path, `unknown sfx "${name}" (data/tuning/sfx.json presets or samples)`);
     };
     for (const [ev, def] of Object.entries(tuning.sfx.events)) sfxRef('data/tuning/sfx.json', `events.${ev}.sfx`, def.sfx);
     const walk = (file: string, path: string, e: EffectDef) => {
       sfxRef(file, `${path}.sfx`, e.sfx);
+      sfxRef(file, `${path}.impactSfx`, e.impactSfx);
       e.onHit?.forEach((c, i) => walk(file, `${path}.onHit[${i}]`, c));
       e.onExpire?.forEach((c, i) => walk(file, `${path}.onExpire[${i}]`, c));
     };

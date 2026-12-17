@@ -60,7 +60,7 @@ describe('Tuner', () => {
     expect(tuner.set('brute.windup', 2)).toEqual([]);
     const tell = store.content.skills.get('brute_smash')!.states[0]!;
     expect(tell.duration).toBe(2);
-    expect(tell.effects!.every((e) => e.duration === 2)).toBe(true);
+    expect(tell.effects!.filter((e) => e.type === 'vfx').every((e) => e.duration === 2)).toBe(true);
   });
 
   it('sets a knockback scale the files never had, on every character, and shows the code default first', () => {

@@ -21,7 +21,10 @@ export class CombatWorld implements WorldQueries {
   readonly characters = new Set<Character>();
 
   /** Projectiles, hitboxes and rings in flight. Call `step` once per fixed tick. */
-  readonly transients = new Transients((owner) => this.enemiesOf(owner));
+  readonly transients = new Transients(
+    (owner) => this.enemiesOf(owner),
+    (name) => this.feel.sfx(name, {}),
+  );
 
   constructor(readonly feel: FeelSink) {}
 
