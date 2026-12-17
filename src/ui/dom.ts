@@ -190,13 +190,16 @@ function soundLine(parent: HTMLElement): (muted: boolean) => void {
 }
 
 /** Full-screen title card. `start` fires once, on click, any key or (via `pollPad`) gamepad A. */
-export function createStartOverlay(touch: boolean) {
+export function createStartOverlay(touch: boolean, turntable?: { canvas: HTMLCanvasElement }) {
   const root = el('div', `position:fixed;inset:0;z-index:50;background:radial-gradient(ellipse at 50% 45%,#3a0f1f99 0%,#14040bee 70%,#070208f5 100%);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:20px;cursor:pointer;font:14px var(--hud-body);color:var(--text);text-align:center`);
   const title = el('div', 'font:104px/1 var(--hud-display);letter-spacing:.1em;color:#fff;filter:drop-shadow(0 4px 0 #6a0f24) drop-shadow(0 0 26px #ff2a4a99);margin-top:-30px', root);
   title.className = 'hud-float';
   title.textContent = 'ADAPT OR DIE';
   el('div', 'font:600 20px var(--hud-body);letter-spacing:.05em;color:var(--accent);text-shadow:0 0 14px #0008', root).textContent = 'You are a white blood cell. Eat germs. Adapt.';
-  const grid = el('div', 'display:grid;grid-template-columns:auto auto;gap:8px 16px;align-items:center;text-align:left;margin-top:10px;padding:16px 24px;background:#1a0a1288;border:1px solid var(--edge);border-radius:12px', root);
+  // the turning player cell sits left of the controls panel, never behind it
+  const mid = el('div', 'display:flex;align-items:center;gap:24px;margin-top:10px', root);
+  if (turntable) mid.append(turntable.canvas);
+  const grid = el('div', 'display:grid;grid-template-columns:auto auto;gap:8px 16px;align-items:center;text-align:left;padding:16px 24px;background:#1a0a12f2;border:1px solid var(--edge);border-radius:12px', mid);
   for (const [keys, what] of START_KEYS) {
     const k = el('div', 'display:flex;gap:4px;justify-content:flex-end', grid);
     for (const key of keys) el('span', '', k).className = 'hud-key';
@@ -322,15 +325,7 @@ export function createOffer() {
         keyChip.textContent = String(i + 1);
         el('div', 'font:800 19px/1.15 var(--hud-body);letter-spacing:.01em;text-shadow:0 2px 4px #000a', card).textContent = def.name;
         el('div', 'color:#e6d3da;line-height:1.45;font-size:13.5px;flex:1', card).textContent = def.desc;
-        const pips = el('div', 'display:flex;align-items:center;gap:4px;margin-top:2px', card);
-        for (let p = 0; p < def.maxRank; p++) {
-          const next = p === rank;
-          const own = p < rank;
-          el('span', `width:11px;height:11px;border-radius:50%;border:2px solid ${own || next ? c : '#ffffff30'};background:${own ? c : next ? `${c}55` : 'transparent'};${next ? `box-shadow:0 0 8px ${c}` : ''}`, pips);
-        }
-        el('div', `margin-left:8px;font:700 11px var(--hud-body);letter-spacing:.1em;color:${rank ? 'var(--gold)' : 'var(--dim)'}`, pips).textContent = rank ? `RANK ${rank} -> ${rank + 1}/${def.maxRank}` : `NEW · MAX ${def.maxRank}`;
-        if (st.risky) el('div', `padding:5px 8px;border-radius:6px;background:${c}22;border:1px solid ${c}88;color:${c};font:800 11px var(--hud-body);letter-spacing:.14em;text-align:center`, card).textContent = 'RISKY · HAS A DRAWBACK';
-        if (fed) el('div', 'font-size:12px;color:var(--gold);text-shadow:0 0 8px #ffd34d44', card).textContent = fed;
+        // risky badge and fed-by sit above the pips, so the pips are the last row on every card
         card.addEventListener('click', () => current?.pick(i));
       });
       current = {

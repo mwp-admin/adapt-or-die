@@ -609,7 +609,8 @@ document.body.appendChild(hud);
 const params = new URLSearchParams(location.search);
 hud.style.display = params.has('debug') ? 'block' : 'none'; // the developer read-out; the ~ panel has the same and more
 let started = params.has('autostart') || params.has('debug');
-const startOverlay = started ? null : createStartOverlay(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
+const startOverlay = started ? null : createStartOverlay(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window, turntable);
+if (startOverlay) turntable.set([]); // the title card shows the plain cell, turning
 startOverlay?.show(() => {
   started = true;
   sfx.unlock();
@@ -751,7 +752,7 @@ function frame(now: number) {
   env.update(frameDt, lerped);
   if ((frameNo++ & 15) === 0) for (const a of actors) env.markShadows(a.view);
   env.render();
-  if (deathScreen.open) turntable.render(frameDt);
+  if (deathScreen.open || startOverlay?.open) turntable.render(frameDt);
 
   const g = window.__game!;
   g.player.x = player.rb.position.x;

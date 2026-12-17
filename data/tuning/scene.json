@@ -17,9 +17,9 @@
     "cells": 13,
     "tileSize": 16,
     "cellColor": "#6a2d3d",
-    "edgeColor": "#561f2d",
+    "edgeColor": "#622838",
     "variation": 0.14,
-    "seam": 0.1,
+    "seam": 0.07,
     "normalStrength": 0.6,
     "roughness": 0.72,
     "outsideDim": 0.4
