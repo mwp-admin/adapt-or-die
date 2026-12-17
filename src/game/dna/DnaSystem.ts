@@ -97,7 +97,7 @@ export class DnaSystem {
   offer(all: Iterable<AdaptationDef>, owned: readonly Owned[]): AdaptationDef[] {
     const t = this.tuning().offer;
     const rank = new Map(owned.map((o) => [o.id, o.rank]));
-    const pool = [...all].filter((a) => (rank.get(a.id) ?? 0) < a.maxRank);
+    const pool = [...all].filter((a) => a.offered && (rank.get(a.id) ?? 0) < a.maxRank);
     // Fisher-Yates, so every candidate is equally likely.
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(this.random() * (i + 1));

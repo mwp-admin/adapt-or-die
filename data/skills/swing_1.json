@@ -1,9 +1,11 @@
 { "id": "swing_1", "tags": ["primary", "melee"], "priority": 0, "cooldown": 0,
   "states": [
-    { "name": "windup", "duration": 0.08, "steer": 0.2, "face": "aim",
-      "tags": { "velocity": { "forward": 4 } } },
+    { "name": "windup", "duration": 0.08, "steer": 0, "face": "aim",
+      "tags": { "velocity": { "forward": 0, "hold": true } } },
     { "name": "strike", "duration": 0.10, "steer": 0, "face": "lock",
+      "tags": { "velocity": { "forward": 0, "hold": true } },
       "effects": [ { "type": "swing", "damage": 14, "radius": 2.0, "arc": 110, "knockback": 3, "vfx": "arc_right", "color": "#7fe7ff",
                      "onHit": [ { "type": "hitstop", "time": 0.05 } ] } ] },
-    { "name": "recover", "duration": 0.16, "steer": 0.3 },
-    { "name": "follow", "duration": 0.18, "steer": 0.5, "interruptible": true } ] }
+    { "name": "recover", "duration": 0.16, "steer": 0,
+      "tags": { "velocity": { "forward": 0, "hold": true } } },
+    { "name": "follow", "duration": 0.18, "steer": 1, "interruptible": true } ] }

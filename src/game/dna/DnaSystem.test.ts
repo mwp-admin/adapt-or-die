@@ -104,6 +104,12 @@ describe('DnaSystem offer', () => {
     expect(ids([{ id: 'lunge', rank: lunge.maxRank }])).not.toContain('lunge');
   });
 
+  it('never offers an adaptation with offered: false (lunge is switched off)', () => {
+    const d = new DnaSystem(() => ({ ...tuning, offer: { ...tuning.offer, choices: 99 } }), seeded(5));
+    expect(CONTENT.adaptations.get('lunge')!.offered).toBe(false);
+    for (let i = 0; i < 10; i++) expect(d.offer(all, []).map((a) => a.id)).not.toContain('lunge');
+  });
+
   it('always includes at least one unowned adaptation while any remain', () => {
     const safe = all.filter((a) => a.risk === 'safe' && a.maxRank > 1);
     const owned = safe.slice(0, -1).map((a) => ({ id: a.id, rank: 1 }));

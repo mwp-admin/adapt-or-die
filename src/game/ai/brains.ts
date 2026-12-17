@@ -64,7 +64,7 @@ registerBrain('chaser', (self, def, combat) => {
   };
 });
 
-/** Keeps its distance: backs off inside minRange, closes beyond maxRange, shoots from in between. */
+/** Walks into its band (backs off inside minRange, closes beyond maxRange), stops, and only shoots from there. */
 registerBrain('spitter', (self, def, combat) => {
   let gap = 0;
   return (ai, dt) => {
@@ -77,7 +77,7 @@ registerBrain('spitter', (self, def, combat) => {
     if (t.dist < min) ai.setMove(move.copy(t.dir).multiplyScalar(-1));
     else if (t.dist > max) ai.setMove(move.copy(t.dir));
     else ai.setMove(move.set(0, 0));
-    if (t.dist <= max + 2 && gap === 0) {
+    if (t.dist >= min && t.dist <= max && gap === 0) {
       ai.tap('primary');
       gap = param(def, 'attackCooldown', 2);
     }

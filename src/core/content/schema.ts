@@ -205,6 +205,8 @@ export const Adaptation = z.strictObject({
   kind: z.enum(['proc', 'mod', 'rewrite']),
   risk: z.enum(['safe', 'risky']).default('safe'),
   maxRank: z.number().int().min(1).default(1),
+  /** false = never in the DNA offer (still grantable from the debug panel and tests). */
+  offered: z.boolean().default(true),
   rules: z.array(Rule).min(1),
 });
 export type AdaptationDef = z.infer<typeof Adaptation>;
