@@ -12,3 +12,4 @@ export { TagSet, matchTags, type TagQuery } from './tags';
 export { ContentSkillSource, DEFAULT_COMBO_GRACE, DEFAULT_HOLD_TIME, SlotController, type InputSource, type SkillSource, type SlotControllerOptions } from './slots';
 export { Adaptations, type AdaptationsOptions, type WorldQueries } from './adapt/adaptations';
 export { resolveRank } from './adapt/rank';
+export { Reactions, type ReactionsOptions } from './reactions';

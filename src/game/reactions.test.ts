@@ -1,0 +1,45 @@
+import { Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { HealthComponent } from './combat/HealthComponent';
+import { stepCharacter } from './combat/HitstopComponent';
+import { PhysicsWorld } from './physics/World';
+import { CONTENT, DT, makeBody, makeCombat } from './testkit';
+
+/** Real spawn stack: a swing kills a chaser; it staggers on a hit, dies on the kill, then despawns. */
+describe('reactions on spawned characters', () => {
+  function arena() {
+    const world = new PhysicsWorld();
+    const fx = makeCombat();
+    const p = makeBody(world, new Vector3(0, 0, 0), undefined, fx);
+    const g = makeBody(world, new Vector3(0, 0, 1.5), CONTENT.characters.get('chaser')!, fx);
+    const run = (s: number) => {
+      for (let i = 0; i < Math.round(s / DT); i++) for (const b of [p, g]) stepCharacter(b.ch, DT);
+    };
+    run(0.1);
+    return { p, g, run };
+  }
+
+  it('a non-lethal hit staggers the germ', () => {
+    const { p, g, run } = arena();
+    const seen: string[] = [];
+    g.ch.events.on('actionStart', (e) => seen.push(e.id));
+    p.cast('swing_1');
+    run(0.1);
+    expect(seen).toContain('stagger');
+  });
+
+  it('a lethal hit plays die, then despawns once', () => {
+    const { p, g, run } = arena();
+    const seen: string[] = [];
+    let despawns = 0;
+    g.ch.events.on('actionStart', (e) => seen.push(e.id));
+    g.ch.events.on('despawn', () => despawns++);
+    g.ch.get(HealthComponent).hp = 1;
+    p.cast('swing_1');
+    run(0.1);
+    expect(seen).toEqual(['die']);
+    expect(despawns).toBe(0);
+    run(0.5);
+    expect(despawns).toBe(1);
+  });
+});

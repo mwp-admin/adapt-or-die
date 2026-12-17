@@ -1,5 +1,5 @@
 import type { Vector3 } from 'three';
-import { ActionController, Adaptations, Character, type CharacterDef, type ContentStore, type Registry, SlotController } from '../core';
+import { ActionController, Adaptations, Character, type CharacterDef, type ContentStore, type Registry, Reactions, SlotController } from '../core';
 import type { CombatWorld } from './combat/CombatWorld';
 import { HealthComponent } from './combat/HealthComponent';
 import { HitstopComponent } from './combat/HitstopComponent';
@@ -39,6 +39,7 @@ export function spawnCharacter(
   ch.add(new HealthComponent(def.team, def.stats.maxHp ?? 1));
   ch.add(new HitstopComponent());
   const ac = ch.add(new ActionController());
+  ch.add(new Reactions({ reactions: () => def.reactions, source: ad, registry, spawn: ad.spawn }));
   const mover = ch.add(new MoverComponent());
   const rb = new RigidbodyComponent(world, movementStats(def));
   rb.teleport(at);

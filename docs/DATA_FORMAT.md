@@ -180,7 +180,7 @@ ch.add(new SlotController({ input, source: ad, registry, spawn: ad.spawn }));
 ch.add(new ActionController());
 ad.grant('mitosis') // rank+1 (capped at maxRank), ad.revoke(id), ad.owned(), ad.rankOf(id), ad.stat('moveSpeed', 8)
 // ad.skill(id) / ad.slot(name) = base + rewrites/binds, rebuilt on grant/revoke/hot reload; running actions keep their def.
-// Reactions (damaged -> stagger, death -> die): the combat code calls ac.tryStart(new SkillAction(ad.skill(id), ...)).
+// Reactions: `Reactions` component (after ActionController) maps character.reactions to skills. damaged -> normal priority rules (no stagger on the killing blow); death -> forced, adds tag `dead` (slots stop casting), emits `despawn` when the skill ends.
 
 // effect types (ivy): registerEffect('projectile', { defaults: { count: 1, chain: 0 }, spawn(ctx, def) {...} })
 //   defaults = stat values when the data omits them, so mods can add to them. Mods only touch stats an effect has (or defaults).

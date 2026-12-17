@@ -214,6 +214,7 @@ export class SlotController extends Component {
 
   /** Cooldown, requires, priority. Returns the started action or null. */
   private begin(skillId: string, extraTags: string[], force: boolean): SkillAction | null {
+    if (this.ch.tags.has('dead')) return null;
     const def = this.opts.source.skill(skillId);
     if (this.cooldownLeft(def.id) > 0) return null;
     const action = new SkillAction(def, this.ch, { registry: this.opts.registry, spawn: this.opts.spawn, extraTags });

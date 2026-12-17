@@ -122,8 +122,8 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   const actor = { ...body, view, shadow };
   actors.push(actor);
   combat.add(body.ch);
-  // TEMP until rex's `die` reaction: a dead germ just disappears.
-  body.ch.events.on('death', () => {
+  // The `die` reaction (data) plays first; despawn fires when it has finished.
+  body.ch.events.on('despawn', () => {
     combat.remove(body.ch);
     view.visible = shadow.visible = false;
   });
