@@ -3,9 +3,10 @@
     { "name": "tell", "duration": 0.8, "steer": 0, "face": "aim",
       "tags": { "velocity": { "forward": 0, "hold": true } },
       "effects": [ { "type": "vfx", "vfx": "flash_red", "duration": 0.8 },
-                   { "type": "vfx", "vfx": "swell", "duration": 0.8 } ] },
+                   { "type": "vfx", "vfx": "swell", "duration": 0.8 },
+                   { "type": "vfx", "vfx": "telegraph", "duration": 0.8, "radius": 2.2, "arc": 100, "color": "#ff3030" } ] },
     { "name": "bite", "duration": 0.3, "exitOn": ["hitTarget"], "steer": 0, "face": "lock",
       "tags": { "velocity": { "forward": 4, "hold": true } },
-      "effects": [ { "type": "hitbox", "radius": 0.9, "duration": 0.3, "damage": 10, "knockback": 6 } ] },
+      "effects": [ { "type": "swing", "radius": 2.2, "arc": 100, "damage": 10, "knockback": 6, "color": "#ff3030" } ] },
     { "name": "recover", "duration": 0.8, "steer": 0,
       "tags": { "velocity": { "forward": 0, "hold": true } } } ] }

@@ -1,9 +1,12 @@
 import * as THREE from 'three';
-import type { Character } from '../../core';
+import { ActionController, type Character } from '../../core';
 
 export interface FxInfo {
   duration?: number;
   color?: string;
+  /** telegraph: the danger zone's size, matching the attack's real hit area */
+  radius?: number;
+  arc?: number;
 }
 
 /** A timed visual with its own cleanup. `t` runs 0..1 over `life`. */
@@ -28,7 +31,7 @@ const DISC = new THREE.CircleGeometry(0.4, 16);
 const STREAK = new THREE.PlaneGeometry(1, 1);
 
 /**
- * The named `vfx` effects (flash_white, flash_red, swell, pop, streak, dust_puff),
+ * The named `vfx` effects (flash_white, flash_red, swell, pop, streak, dust_puff, telegraph),
  * drawn on characters and the floor. Real-time, so it plays through hitstop.
  * Skills name the look and the duration; this only knows how each look is drawn.
  */
@@ -70,6 +73,8 @@ export class Fx {
         return this.streak(b, info.duration ?? 0.18, info.color);
       case 'dust_puff':
         return this.dust(b, info.duration ?? 0.35);
+      case 'telegraph':
+        return this.telegraph(b, ch, info);
     }
   }
 
@@ -227,6 +232,50 @@ export class Fx {
       () => {
         this.scene.remove(holder);
         mat.dispose();
+      },
+    );
+  }
+
+  /**
+   * Danger zone on the floor for a wind-up: a faint wedge (`radius`, `arc`) on the facing, filling from
+   * the body outward over `duration`. Follows the body's turn. Vanishes if the action is cut (stagger, death).
+   */
+  private telegraph(b: Bound, ch: Character, info: FxInfo): void {
+    const radius = info.radius ?? 2;
+    const rad = THREE.MathUtils.degToRad(Math.min(info.arc ?? 90, 360));
+    // Same wedge as the swing flash: centred on -Y so the flat rotation lands it on the facing (+Z).
+    const geo = new THREE.CircleGeometry(1, 32, -Math.PI / 2 - rad / 2, rad);
+    const color = new THREE.Color(info.color ?? '#ff3030');
+    const zoneMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+    const fillMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+    const zone = new THREE.Mesh(geo, zoneMat);
+    const fill = new THREE.Mesh(geo, fillMat);
+    for (const m of [zone, fill]) m.rotation.x = -Math.PI / 2;
+    zone.scale.setScalar(radius);
+    fill.position.y = 0.01; // over the zone, no z-fight
+    const holder = new THREE.Group();
+    holder.add(zone, fill);
+    this.scene.add(holder);
+    const ac = ch.find(ActionController);
+    const action = ac?.current ?? null;
+    const follow = () => {
+      holder.position.set(b.view.position.x, b.view.position.y + 0.06, b.view.position.z);
+      holder.rotation.y = b.view.rotation.y;
+    };
+    follow();
+    this.add(
+      info.duration ?? 0.6,
+      (t) => {
+        if (ac && ac.current !== action) holder.visible = false;
+        follow();
+        fill.scale.setScalar(Math.max(0.001, radius * t));
+        fillMat.opacity = 0.35 + 0.4 * t;
+      },
+      () => {
+        this.scene.remove(holder);
+        geo.dispose();
+        zoneMat.dispose();
+        fillMat.dispose();
       },
     );
   }
