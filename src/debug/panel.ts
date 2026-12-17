@@ -167,9 +167,9 @@ export class DebugPanel {
     if (id) this.spawn(id);
   }
 
-  /** God mode = a forced `invulnerable` tag on the player (Health ignores damage while it is set). */
+  /** God mode = a forced `god` tag on the player: Health ignores all damage, curse self-damage included. */
   toggleGod(): boolean {
-    const on = this.forcer.toggle('invulnerable');
+    const on = this.forcer.toggle('god');
     this.renderTags();
     this.renderSandbox();
     return on;
@@ -191,8 +191,8 @@ export class DebugPanel {
       this.renderSandbox();
       this.renderTags();
     };
-    const god = button(`god mode ${this.forcer.isForced('invulnerable') ? 'ON' : 'off'}`, act(() => this.toggleGod()));
-    if (this.forcer.isForced('invulnerable')) god.classList.add('dbg-on');
+    const god = button(`god mode ${this.forcer.isForced('god') ? 'ON' : 'off'}`, act(() => this.toggleGod()));
+    if (this.forcer.isForced('god')) god.classList.add('dbg-on');
     god.disabled = !this.player;
     const count = el('input', { type: 'number', min: '1', max: '20', value: String(this.spawnCount), title: 'how many per click' }) as HTMLInputElement;
     count.addEventListener('input', () => {

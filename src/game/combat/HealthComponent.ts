@@ -48,8 +48,11 @@ export class HealthComponent extends Component {
 
   /** Returns the damage actually dealt (0 when already dead). */
   damage(amount: number, info: DamageInfo): number {
-    // `self` damage is a cost you pay (curse drawbacks), not a hit: i-frames (hurt, dash) don't absorb it.
-    if (!this.alive || amount <= 0 || (this.ch.tags.has('invulnerable') && !info.tags.includes('self'))) return 0;
+    if (!this.alive || amount <= 0) return 0;
+    // `god` (debug god mode) blocks everything. `invulnerable` (i-frames, slam armor) blocks hits, but `self` damage is a
+    // cost you pay (curse drawbacks), not a hit, so it gets through.
+    if (this.ch.tags.has('god')) return 0;
+    if (this.ch.tags.has('invulnerable') && !info.tags.includes('self')) return 0;
     const dealt = Math.min(amount, this.hp);
     this.hp -= dealt;
     this.ch.events.emit('damaged', { amount: dealt, hp: this.hp, ...info });

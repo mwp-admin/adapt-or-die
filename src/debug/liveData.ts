@@ -83,7 +83,7 @@ export function dataName(key: string): string {
 
 /** Every tag the content mentions, plus the status tags the runtime sets. For the toggle list. */
 export function knownTags(content: Content): string[] {
-  const tags = new Set(['grounded', 'airborne', 'invulnerable', 'passThrough']);
+  const tags = new Set(['grounded', 'airborne', 'invulnerable', 'god', 'passThrough']);
   for (const ch of content.characters.values()) ch.tags.forEach((t) => tags.add(t));
   for (const s of content.skills.values()) {
     s.tags.forEach((t) => tags.add(t));
