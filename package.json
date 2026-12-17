@@ -1,0 +1,36 @@
+{
+  "name": "adapt-or-die",
+  "version": "0.0.0",
+  "description": "Adapt or Die: 3D web roguelite, you are a white blood cell. Three.js + TypeScript + Vite. Game jam 17-18 Dec 2026.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mwp-admin/adapt-or-die.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/mwp-admin/adapt-or-die/issues"
+  },
+  "homepage": "https://github.com/mwp-admin/adapt-or-die#readme",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  },
+  "private": true
+}
