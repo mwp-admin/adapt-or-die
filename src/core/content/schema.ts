@@ -963,5 +963,19 @@ export const Afterimage = z.strictObject({
 });
 export type AfterimageTuning = z.infer<typeof Afterimage>;
 
-export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, afterimage: Afterimage } as const;
+/** data/tuning/telegraph.json: the floor wedge that warns of a germ's strike (src/game/render/Fx.ts, vfx 'telegraph'). The attack's own colour tints it. */
+export const Telegraph = z.strictObject({
+  id: z.literal('telegraph'),
+  /** the whole danger zone, faint, so the area is readable from the first frame */
+  zone: z.strictObject({ opacity: z.number().min(0).max(1) }),
+  /** the fill growing out from the body: dim at the centre (`core`) to bright at the leading edge, `from`..`to` over the wind-up */
+  fill: z.strictObject({ core: z.number().min(0).max(1), from: z.number().min(0).max(1), to: z.number().min(0).max(2) }),
+  /** the glowing outline: `width` is a share of the radius, brightness pulses `min`..`max` and the pulse speeds up from `hzStart` to `hzEnd` (Hz) toward the strike */
+  edge: z.strictObject({ width: z.number().positive().max(0.5), min: z.number().min(0), max: z.number().min(0), hzStart: z.number().positive(), hzEnd: z.number().positive() }),
+  /** the flash the moment the wind-up ends and the strike lands */
+  land: z.strictObject({ time: z.number().positive(), color, opacity: z.number().min(0).max(1) }),
+});
+export type TelegraphTuning = z.infer<typeof Telegraph>;
+
+export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, afterimage: Afterimage , telegraph: Telegraph } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };

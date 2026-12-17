@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Character } from '../../core';
 import { TUNING } from '../../core/content/schema';
+import telegraphJson from '../../../data/tuning/telegraph.json';
 import killpopJson from '../../../data/tuning/killpop.json';
 import { Fx } from './Fx';
 
 const killpop = TUNING.killpop.parse(killpopJson);
+const telegraph = TUNING.telegraph.parse(telegraphJson);
 
 function body() {
   const view = new THREE.Group();
@@ -55,7 +57,7 @@ describe('Fx gibs', () => {
 describe('Fx kill pop', () => {
   it('a kill flashes a ring and a disc that grow with the body, lights the shared light, and cleans up', () => {
     const scene = new THREE.Scene();
-    const fx = new Fx(scene, () => killpop, true);
+    const fx = new Fx(scene, { killPop: () => killpop, light: true });
     const light = scene.children.find((c) => c instanceof THREE.PointLight) as THREE.PointLight;
     expect(light.intensity).toBe(0);
     const small = body();
@@ -87,10 +89,76 @@ describe('Fx kill pop', () => {
     none.bind(ch, view);
     none.play('kill_pop', ch, {});
     expect(scene.children).toHaveLength(1);
-    const noLight = new Fx(new THREE.Scene(), () => killpop);
+    const noLight = new Fx(new THREE.Scene(), { killPop: () => killpop });
     noLight.bind(ch, view);
     noLight.play('kill_pop', ch, {});
     expect(() => noLight.update(1)).not.toThrow();
+  });
+});
+
+describe('Fx telegraph', () => {
+  /** a character whose action can be swapped, so a cut wind-up can be simulated */
+  const winding = () => {
+    const ac = { current: {} as object | null };
+    const ch = { find: () => ac } as unknown as Character;
+    return { ac, ch };
+  };
+  const setup = () => {
+    const scene = new THREE.Scene();
+    const fx = new Fx(scene, { telegraph: () => telegraph });
+    const { view } = body();
+    const { ac, ch } = winding();
+    scene.add(view);
+    fx.bind(ch, view);
+    return { scene, fx, ac, ch, before: scene.children.length };
+  };
+
+  it('fills toward the strike, pulses its edge, flashes when it lands, then cleans up', () => {
+    const { scene, fx, ch, before } = setup();
+    fx.play('telegraph', ch, { duration: 0.5, radius: 3, arc: 120 });
+    expect(fx.isTelegraphing(ch)).toBe(true);
+    const holder = scene.children[before] as THREE.Group;
+    const [zone, fill, edge, land] = holder.children as THREE.Mesh[];
+    fx.update(0.25);
+    const half = fill!.scale.x;
+    expect(half).toBeCloseTo(1.5, 1);
+    const opacities = new Set<number>();
+    for (let i = 0; i < 20; i++) {
+      fx.update(0.01);
+      opacities.add((edge!.material as THREE.MeshBasicMaterial).opacity);
+    }
+    expect(opacities.size).toBeGreaterThan(5); // the edge pulses
+    expect(fill!.scale.x).toBeGreaterThan(half);
+    fx.update(0.1); // wind-up over: the zone gives way to the white flash
+    expect(fx.isTelegraphing(ch)).toBe(false);
+    expect(land!.visible).toBe(true);
+    expect((land!.material as THREE.MeshBasicMaterial).opacity).toBeGreaterThan(0);
+    fx.update(1);
+    expect(scene.children.length).toBe(before);
+  });
+
+  it('a cut wind-up shows no landing flash and disappears at once', () => {
+    const { scene, fx, ac, ch, before } = setup();
+    fx.play('telegraph', ch, { duration: 0.5, radius: 3, arc: 120 });
+    ac.current = {}; // stagger: another action took over
+    fx.update(0.1);
+    expect(fx.isTelegraphing(ch)).toBe(false);
+    expect((scene.children[before] as THREE.Group).visible).toBe(false);
+    fx.update(0.5);
+    expect(scene.children.length).toBe(before);
+  });
+
+  it('a full circle (bloater) has no side strips and the look is optional', () => {
+    const { scene, fx, ch, before } = setup();
+    fx.play('telegraph', ch, { duration: 0.2, radius: 2, arc: 360 });
+    expect(scene.children[before]).toBeDefined();
+    const bare = new Fx(new THREE.Scene());
+    const w = winding();
+    bare.bind(w.ch, body().view);
+    bare.play('telegraph', w.ch, { duration: 0.2 });
+    expect(bare.isTelegraphing(w.ch)).toBe(true); // still tracked for the off-screen alert, just not drawn
+    bare.update(1);
+    expect(bare.isTelegraphing(w.ch)).toBe(false);
   });
 });
 
@@ -137,7 +205,7 @@ describe('Fx afterimage (dash ghosts)', () => {
   const look = { id: 'afterimage' as const, spacing: 1, max: 3, life: 0.3, opacity: 0.5, color: '#3fd2ff', scale: 1, shrink: 0.25 };
   it('drops a ghost every `spacing` metres (capped at `max`), never touches the body, and cleans up', () => {
     const scene = new THREE.Scene();
-    const fx = new Fx(scene, undefined, false, () => look);
+    const fx = new Fx(scene, { afterimage: () => look });
     const { view, ch } = body();
     scene.add(view);
     fx.bind(ch, view);
