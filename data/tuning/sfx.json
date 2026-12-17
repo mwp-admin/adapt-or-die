@@ -28,6 +28,7 @@
     "glob_splat": {"files": ["gsplat.mp3"], "volume": 0.9, "pitchJitter": 0.08, "cooldown": 0.06},
     "puddle_sizzle": {"files": ["sizzle.mp3"], "volume": 0.35, "pitchJitter": 0, "maxVoices": 2, "cooldown": 2.4},
     "sword_swing": {"files": ["sword_1.mp3", "sword_2.mp3", "sword_3.mp3"], "volume": 0.75, "pitchJitter": 0.07, "cooldown": 0.06},
+    "sword_finisher": {"files": ["sword_fin.mp3"], "volume": 0.8, "pitchJitter": 0.04, "cooldown": 0.2},
     "armor_clank": {"files": ["armor_clank.mp3"], "volume": 0.85, "pitchJitter": 0.08, "cooldown": 0.08},
     "ui_click": {"files": ["ui_click.mp3"], "volume": 0.6, "pitchJitter": 0.03, "cooldown": 0.03}
   },
