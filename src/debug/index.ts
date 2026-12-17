@@ -2,12 +2,15 @@
 // `~` toggles it; `?debug` in the URL opens it at start. In dev, saving a file in
 // data/ is validated first and applied live (see dataHotReload in vite.config.ts).
 import { DebugPanel, type DebugPanelOptions } from './panel';
+import { TunePanel } from './tunePanel';
 
 export { DebugPanel, type AdaptHooks, type DebugPanelOptions, type SandboxHooks } from './panel';
 export { EventFeed } from './eventFeed';
 export { inspect, type Snapshot } from './inspect';
 export { LiveData, dataName, knownTags } from './liveData';
 export { TagForcer } from './tagForcer';
+export { TUNABLES, Tuner, type TuneItem } from './tune';
+export { TunePanel } from './tunePanel';
 
 /** Sent by the dataHotReload Vite plugin. */
 export interface DataChanged {
@@ -19,6 +22,7 @@ export interface DataChanged {
 declare global {
   interface Window {
     __debug?: DebugPanel;
+    __tune?: TunePanel;
   }
 }
 
@@ -45,6 +49,16 @@ export function installDebugPanel(opts: InstallOptions): DebugPanel {
     if (n && panel.visible && !e.repeat && !e.ctrlKey && !e.metaKey) panel.spawnNth(Number(n) - 1);
   });
   if (new URLSearchParams(location.search).has('debug')) panel.toggle(true);
+
+  // Tuning sliders for Kreso: F1 or `?tune`. Same data path as the JSON editor, so edits are validated and live.
+  const tune = new TunePanel(panel.data, opts.store);
+  window.__tune = tune;
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'F1' || e.repeat) return;
+    e.preventDefault();
+    tune.toggle();
+  });
+  if (new URLSearchParams(location.search).has('tune')) tune.toggle(true);
 
   if (import.meta.hot) {
     import.meta.hot.on('data:changed', (msg: DataChanged) => {

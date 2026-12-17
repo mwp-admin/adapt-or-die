@@ -32,6 +32,11 @@ export class LiveData {
     return { ...this.base, ...Object.fromEntries(this.edits) };
   }
 
+  /** The bundled (or last disk-saved) value of a file: what an in-panel edit is measured against. */
+  original(key: string): unknown {
+    return this.base[key];
+  }
+
   text(key: string): string {
     return JSON.stringify(this.edits.has(key) ? this.edits.get(key) : this.base[key], null, 2);
   }
