@@ -38,7 +38,7 @@ Tag query (used by `match`, `target`): array = all must be present; `"!x"` = mus
   "input": "player",                    // or { "ai": "chaser", "attackRange": 2.2, "attackCooldown": 1.4 } (other keys = brain params)
   "model": { "shape": "blob", "color": "#f4f4ff", "radius": 0.6 },
   "stats": { "maxHp": 100, "moveSpeed": 8, "accel": 60, "decel": 50, "airControl": 0.6, "turnRate": 20,
-             "gravity": 30, "fallGravityMul": 1.6, "coyoteTime": 0.08, "size": 1 },  // only maxHp + moveSpeed required
+             "gravity": 30, "fallGravityMul": 1.6, "coyoteTime": 0.08, "size": 1 },  // only maxHp + moveSpeed required; "poise": 8 = hits with knockback <= 8 neither stagger nor push (big germs)
   "slots": {
     "jump":    { "tap": ["jump"] },
     "dash":    { "tap": ["dash"] },

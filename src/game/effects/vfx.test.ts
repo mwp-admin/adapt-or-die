@@ -28,6 +28,7 @@ describe('vfx effect', () => {
     expect(fx.fx).toContain('flash_white');
     expect(fx.fx).not.toContain('pop');
     g.ch.get(HealthComponent).hp = 1;
+    g.rb.teleport(new Vector3(0, 0, 1.5)); // the first hit knocked it back out of reach
     p.cast('swing_2');
     run(0.3);
     expect(fx.fx).toContain('pop');

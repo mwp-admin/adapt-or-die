@@ -6,6 +6,8 @@ export interface DamageInfo {
   /** unit XZ direction the hit travelled, for reactions and knockback */
   dir: { x: number; z: number };
   tags: readonly string[];
+  /** false: the hit did not beat the target's poise, so no stagger (Reactions skips `damaged`) */
+  stagger?: boolean;
 }
 
 declare module '../../core/character' {
@@ -18,6 +20,8 @@ declare module '../../core/character' {
 /** HP + team. Reactions (hurt/stagger/die) are rex's layer; this only reports through events. */
 export class HealthComponent extends Component {
   hp: number;
+  /** Hits with knockback at or below this neither stagger nor push (big germs). 0 = every hit staggers. */
+  poise = 0;
 
   constructor(
     readonly team: string,

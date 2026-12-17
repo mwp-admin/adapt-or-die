@@ -16,8 +16,8 @@ describe('loadContent: real data/', () => {
   it('loads every file in data/ with zero errors', () => {
     const { content, errors } = loadContent(real());
     expect(errors.map(formatError)).toEqual([]);
-    expect(content!.skills.size).toBe(13);
-    expect(content!.characters.size).toBe(3);
+    expect(content!.skills.size).toBe(14);
+    expect(content!.characters.size).toBe(4);
     expect(content!.adaptations.size).toBe(8);
     expect(content!.config.inputBuffer).toBe(0.12);
     expect(content!.tuning.waves.list.length).toBeGreaterThan(0);

@@ -8,13 +8,17 @@ import { RigidbodyComponent } from '../RigidbodyComponent';
 /** The numbers a sector strike reads from its def; the effect type picks the defaults. */
 export type StrikeDefaults = { damage: number; radius: number; arc: number; knockback: number; vfx: string };
 
-/** One hit on one target: damage, knockback, `hitTarget` (exitOn), `hit`/`kill` for adaptations, then `onHit` children. */
+/** One hit on one target: damage, knockback (beaten by the target's poise), `hitTarget` (exitOn), `hit`/`kill` for adaptations, then `onHit` children. */
 export function landHit(ctx: EffectContext, def: EffectDef, target: Character, dir: { x: number; z: number }, damage: number, knockback: number): void {
   const owner = ctx.ch;
   const trb = target.get(RigidbodyComponent);
-  target.get(HealthComponent).damage(damage, { source: owner, dir, tags: ctx.tags });
-  trb.velocity.x += dir.x * knockback;
-  trb.velocity.z += dir.z * knockback;
+  const health = target.get(HealthComponent);
+  // Poise: a hit must out-knock it to stagger or push at all.
+  const stagger = health.poise <= 0 || knockback > health.poise;
+  const push = stagger ? knockback : 0;
+  health.damage(damage, { source: owner, dir, tags: ctx.tags, stagger });
+  trb.velocity.x += dir.x * push;
+  trb.velocity.z += dir.z * push;
   owner.events.emit('hitTarget', { target });
   const at = { x: trb.position.x, y: trb.position.y, z: trb.position.z };
   const along = { x: dir.x, y: 0, z: dir.z };

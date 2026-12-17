@@ -7,11 +7,11 @@ import { CONTENT, DT, makeBody, makeCombat } from './testkit';
 
 /** Real spawn stack: a swing kills a chaser; it staggers on a hit, dies on the kill, then despawns. */
 describe('reactions on spawned characters', () => {
-  function arena() {
+  function arena(germ = 'chaser', dist = 1.5) {
     const world = new PhysicsWorld();
     const fx = makeCombat();
     const p = makeBody(world, new Vector3(0, 0, 0), undefined, fx);
-    const g = makeBody(world, new Vector3(0, 0, 1.5), CONTENT.characters.get('chaser')!, fx);
+    const g = makeBody(world, new Vector3(0, 0, dist), CONTENT.characters.get(germ)!, fx);
     const run = (s: number) => {
       for (let i = 0; i < Math.round(s / DT); i++) for (const b of [p, g]) stepCharacter(b.ch, DT);
     };
@@ -41,5 +41,33 @@ describe('reactions on spawned characters', () => {
     expect(despawns).toBe(0);
     run(0.5);
     expect(despawns).toBe(1);
+  });
+
+  it('a hit cuts the germ\'s bite wind-up and pushes it back', () => {
+    const { p, g, run } = arena();
+    g.cast('bite_lunge');
+    run(0.2);
+    const z0 = g.rb.position.z;
+    p.cast('swing_1');
+    run(0.4);
+    expect(g.ac.current?.id ?? '').not.toBe('bite_lunge');
+    expect(g.rb.position.z - z0).toBeGreaterThan(0.8);
+  });
+
+  it('poise: the brute shrugs off light hits (no stagger, no push) but a finisher breaks it', () => {
+    const { p, g, run } = arena('brute', 2.2);
+    const seen: string[] = [];
+    g.ch.events.on('actionStart', (e) => seen.push(e.id));
+    const hp = g.ch.get(HealthComponent).hp;
+    const z0 = g.rb.position.z;
+    p.cast('swing_1');
+    run(0.6);
+    expect(g.ch.get(HealthComponent).hp).toBeLessThan(hp);
+    expect(seen).not.toContain('stagger');
+    expect(Math.abs(g.rb.position.z - z0)).toBeLessThan(0.05);
+    p.cast('swing_3');
+    run(0.6);
+    expect(seen).toContain('stagger');
+    expect(g.rb.position.z - z0).toBeGreaterThan(0.3);
   });
 });

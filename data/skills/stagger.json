@@ -1,4 +1,4 @@
 { "id": "stagger", "tags": ["stagger"], "priority": 5, "cooldown": 0,
   "states": [
-    { "name": "stagger", "duration": 0.25, "steer": 0, "face": "lock",
+    { "name": "stagger", "duration": 0.35, "steer": 0, "face": "lock",
       "effects": [ { "type": "vfx", "vfx": "flash_white" } ] } ] }

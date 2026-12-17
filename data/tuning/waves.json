@@ -14,12 +14,14 @@
       "spitter": 1
     },
     {
-      "chaser": 5,
-      "spitter": 2
+      "chaser": 4,
+      "spitter": 2,
+      "brute": 1
     },
     {
-      "chaser": 6,
-      "spitter": 3
+      "chaser": 5,
+      "spitter": 3,
+      "brute": 1
     }
   ],
   "afterLast": {

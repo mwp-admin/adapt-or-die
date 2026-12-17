@@ -70,6 +70,8 @@ export class Reactions extends Component {
     // The killing blow emits `damaged` (hp 0) just before `death`: no stagger for a hit that kills.
     if (!FINAL.has(event) && (payload as { hp?: number } | undefined)?.hp === 0) return;
     if (event === 'damaged' && (payload as { tags?: readonly string[] } | undefined)?.tags?.some((t) => NO_STAGGER.includes(t))) return;
+    // The hit did not beat the target's poise (big germs shrug off light hits).
+    if (event === 'damaged' && (payload as { stagger?: boolean } | undefined)?.stagger === false) return;
     const final = FINAL.has(event);
     const action = new SkillAction(this.opts.source.skill(id), this.ch, { registry: this.opts.registry, spawn: this.opts.spawn });
     if (final) {
