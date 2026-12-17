@@ -27,6 +27,7 @@
     "outsideDim": 0.4,
     "texture": { "url": "textures/floor2.webp", "repeat": 6, "tint": "#9a7a84" }
   },
+  "occlusion": { "opacity": 0.3, "radius": 0.7, "sharpness": 12, "heights": [0.1, 0.9, 1.7] },
   "wall": {
     "color": "#b04058",
     "emissive": "#5a0f22",

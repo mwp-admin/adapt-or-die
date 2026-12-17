@@ -4,7 +4,7 @@ import { type AdaptationDef, type Character, type CharacterDef, ContentStore, fo
 import { dataFiles } from './core/content/dataFiles';
 import { installDebugPanel } from './debug';
 import { CameraShake } from './game/camera/CameraShake';
-import { fadeWall, wallOpacity } from './game/render/WallFade';
+import { fadeWall, occlusionOpacity, wallOpacity } from './game/render/WallFade';
 import { IsoCamera } from './game/camera/IsoCamera';
 import { CombatWorld } from './game/combat/CombatWorld';
 import { HealthComponent } from './game/combat/HealthComponent';
@@ -170,7 +170,7 @@ const wallMeshes: { mesh: THREE.Mesh; box: (typeof room.boxes)[number] }[] = [];
 room.boxes.forEach((b, i) => {
   const m = env.buildBox({ pos: b.pos, size: b.size, kind: b.kind }, i);
   scene.add(m);
-  if (b.kind === 'wall') wallMeshes.push({ mesh: m, box: b });
+  wallMeshes.push({ mesh: m, box: b });
 });
 
 // --- DNA + adaptation picks ---------------------------------------------
@@ -766,9 +766,12 @@ function frame(now: number) {
   shake.update(frameDt, iso.shakeOffset); // real time: shake plays through hitstop
   iso.update(frameDt, lerped, playerInput.axis('aim'));
   const fade = cameraJson.wallFade;
-  if (fade) {
-    const toCam = iso.towardCamera;
-    for (const w of wallMeshes) fadeWall(w.mesh, wallOpacity(w.box, lerped, toCam, fade), frameDt, fade.sharpness);
+  const occ = content.tuning.scene.occlusion;
+  const toCam = iso.towardCamera;
+  for (const w of wallMeshes) {
+    const wall = fade && w.box.kind === 'wall' ? wallOpacity(w.box, lerped, toCam, fade) : 1;
+    const target = Math.min(wall, occlusionOpacity(w.box, iso.camera.position, lerped, occ));
+    fadeWall(w.mesh, target, frameDt, occ.sharpness);
   }
   for (let i = flashes.length - 1; i >= 0; i--) {
     const f = flashes[i]!;

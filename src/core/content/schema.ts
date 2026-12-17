@@ -1059,6 +1059,16 @@ export const Scene = z.strictObject({
       })
       .optional(),
   }),
+  /** boxes (pillars, steps, walls) between the camera and the player fade so the knight is never hidden */
+  occlusion: z.strictObject({
+    opacity: z.number().min(0).max(1),
+    /** metres: how thick the camera-to-player sight line is */
+    radius: z.number().min(0),
+    /** 1/s fade speed */
+    sharpness: z.number().positive(),
+    /** heights on the player (metres above the feet) the sight line aims at: feet, chest, head */
+    heights: z.array(z.number()).min(1),
+  }),
   /** the wall ring: lumpy flesh instead of a grey box */
   wall: z.strictObject({
     color,
