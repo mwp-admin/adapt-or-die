@@ -77,6 +77,15 @@ export class OverrideStack {
     };
   }
 
+  /** Puts every overridden field back to its base and forgets all handles (stale handles become no-ops). */
+  reset(): void {
+    for (const [target, byField] of this.fields) {
+      for (const [key, f] of byField) (target as Record<string, unknown>)[key] = f.base;
+      byField.clear();
+    }
+    this.fields.clear();
+  }
+
   /** Number of active overridden fields (0 when nothing is stuck). */
   get size(): number {
     let n = 0;

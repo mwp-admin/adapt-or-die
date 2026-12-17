@@ -80,7 +80,11 @@ export class SkillAction implements Action {
       this.actionScope.add(this.ch.events.on(ev, () => this.signal(ev)));
     }
     this.ch.events.emit('cast', { skill: this.id, tags: this.tags });
-    if (this.tags.includes('finisher')) this.ch.events.emit('finisher', { skill: this.id, tags: this.tags });
+    if (this.tags.includes('finisher') && !this.ended) {
+      this.ch.events.emit('finisher', { skill: this.id, tags: this.tags });
+    }
+    // A cast/finisher listener may have cut this action in before it entered a state; end() already ran.
+    if (this.ended) return;
     this.enterState(0);
   }
 
@@ -115,6 +119,8 @@ export class SkillAction implements Action {
   }
 
   private enterState(index: number): void {
+    // A stateStart listener or tag start() may end the action: never open a state after end().
+    if (this.ended) return;
     if (this.cancelled) index = this.def.states.length;
     this.stateIndex = index;
     this.stateTime = 0;

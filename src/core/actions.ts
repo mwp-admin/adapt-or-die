@@ -59,7 +59,11 @@ export class ActionController extends Component {
 
   override update(dt: number): void {
     const cur = this._current;
-    if (!cur) return;
+    if (!cur) {
+      // Safety net: only actions push overrides, so with none running anything left over is a leak.
+      if (this.ch.overrides.size > 0) this.ch.overrides.reset();
+      return;
+    }
     try {
       cur.update(dt);
     } catch (e) {

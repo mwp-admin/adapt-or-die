@@ -4,6 +4,25 @@ import { cameraOffset, cameraRelative } from './camera/IsoCamera';
 import { FixedLoop } from './FixedLoop';
 import { DT, makeBody } from './testkit';
 
+/** Keeps an action running so the controller's leaked-override safety net stays out of a hand-pushed override. */
+function holdAction(t: ReturnType<typeof makeBody>): () => void {
+  let done = false;
+  t.ac.tryStart({
+    id: 'hold',
+    priority: 1,
+    interruptible: false,
+    get done() {
+      return done;
+    },
+    start() {},
+    update() {},
+    end() {},
+  });
+  return () => {
+    done = true;
+  };
+}
+
 describe('MoverComponent', () => {
   it('reaches moveSpeed from the character stats, then stops', () => {
     const t = makeBody();
@@ -30,12 +49,14 @@ describe('MoverComponent', () => {
   it('leaves velocity alone at steer 0, and the override pops back', () => {
     const t = makeBody();
     t.run(0.1);
+    const hold = holdAction(t);
     const release = t.ch.overrides.push(t.mover, { steer: 0 });
     t.rb.velocity.set(5, 0, 0);
     t.input.setMove(t.v2(-1, 0));
     t.run(DT);
     expect(t.rb.velocity.x).toBe(5);
     release();
+    hold();
     expect(t.mover.steer).toBe(1);
   });
 
@@ -44,11 +65,13 @@ describe('MoverComponent', () => {
     t.input.setAim(t.v2(1, 0));
     t.run(0.2);
     expect(t.mover.facingAngle).toBeCloseTo(Math.PI / 2, 5);
+    const hold = holdAction(t);
     const release = t.ch.overrides.push(t.mover, { face: 'lock' });
     t.input.setAim(t.v2(-1, 0));
     t.run(0.2);
     expect(t.mover.facingAngle).toBeCloseTo(Math.PI / 2, 5);
     release();
+    hold();
   });
 });
 
