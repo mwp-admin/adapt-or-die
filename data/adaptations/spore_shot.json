@@ -1,5 +1,5 @@
 { "id": "spore_shot", "name": "Spore Shot", "desc": "Primary attacks may fire a spore where you aim.",
-  "kind": "proc", "risk": "safe", "maxRank": 3,
+  "kind": "proc", "tags": ["primary", "projectile"], "risk": "safe", "maxRank": 3,
   "look": { "part": "bumps", "color": "#ffd23f", "count": [4, 7, 10], "size": 0.9 },
   "rules": [
     { "proc": { "on": "cast", "match": ["primary"], "chance": [0.3, 0.45, 0.6], "at": "self", "dir": "aim",

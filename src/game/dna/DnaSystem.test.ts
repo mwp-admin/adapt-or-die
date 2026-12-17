@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT } from '../testkit';
 import { Character } from '../../core';
+import { rollAdaptation } from '../../core/adapt/generate';
 import { DnaSystem, type DnaTuning, dropOnDeath } from './DnaSystem';
 
-const tuning: DnaTuning = { ...CONTENT.tuning.dna, magnetRadius: 5, magnetSpeed: 10, pickupRadius: 0.5, firstPick: 4, growth: 2, offer: { choices: 3, maxRisky: 1, pause: true } };
+const tuning: DnaTuning = { ...CONTENT.tuning.dna, magnetRadius: 5, magnetSpeed: 10, pickupRadius: 0.5, firstPick: 4, growth: 2, offer: { choices: 3, maxRisky: 1, pause: true, fedLabel: 'fed by' }, weightBoost: 4 };
 const at = { x: 0, y: 0, z: 0 };
 const all = [...CONTENT.adaptations.values()];
 
@@ -140,7 +141,7 @@ describe('dropOnDeath', () => {
     const ch = new Character('chaser');
     dropOnDeath(d, ch, germ, () => ({ x: 3, y: 0, z: 4 }));
     ch.events.emit('death', { source: null });
-    expect(d.drops).toEqual([{ x: 3, y: 0.4, z: 4, value: germ.dna }]);
+    expect(d.drops).toEqual([{ x: 3, y: 0.4, z: 4, value: germ.dna, tags: germ.dnaTags, source: 'chaser' }]);
     const me = new Character('player');
     dropOnDeath(d, me, CONTENT.characters.get('player')!, () => at);
     me.events.emit('death', { source: null });
@@ -153,5 +154,101 @@ describe('dropOnDeath', () => {
     dropOnDeath(d, ch, germ, () => at)();
     ch.events.emit('death', { source: null });
     expect(d.drops).toHaveLength(0);
+  });
+});
+
+describe('you become what you eat', () => {
+  const eat = (d: DnaSystem, n: number, value: number, tags: string[], source: string) => {
+    for (let i = 0; i < n; i++) d.drop(at, value, tags, source);
+    d.step(0.016, at);
+  };
+  const byId = (id: string) => CONTENT.adaptations.get(id)!;
+
+  it('eating a drop adds its value to every tag; reset clears the tally', () => {
+    const d = new DnaSystem(() => tuning);
+    eat(d, 2, 3, ['shockwave', 'dash'], 'shelled');
+    eat(d, 1, 2, ['projectile'], 'spitter');
+    expect([d.tally.get('shockwave'), d.tally.get('dash'), d.tally.get('projectile')]).toEqual([6, 6, 2]);
+    expect(d.share('dash')).toBeCloseTo(6 / 14);
+    d.reset();
+    expect(d.tally.size).toBe(0);
+    expect(d.weightOf(['dash'])).toBe(1);
+  });
+
+  it('drops that were never eaten (or have no tags) do not count', () => {
+    const d = new DnaSystem(() => tuning);
+    d.drop(at, 3, ['dash'], 'shelled');
+    d.drop(at, 3);
+    d.step(0.016, { x: 50, y: 0, z: 0 });
+    expect(d.tally.size).toBe(0);
+  });
+
+  it('weight is 1 + share x weightBoost, summed over matching tags and capped at one full share', () => {
+    const d = new DnaSystem(() => tuning);
+    expect(d.weightOf(['dash'])).toBe(1);
+    eat(d, 1, 1, ['dash'], 'shelled');
+    eat(d, 1, 1, ['projectile'], 'spitter');
+    expect(d.weightOf(['dash'])).toBeCloseTo(1 + 0.5 * 4);
+    expect(d.weightOf(['dash', 'projectile'])).toBeCloseTo(5);
+    expect(d.weightOf(['dash', 'projectile', 'dash'])).toBeCloseTo(5);
+    expect(d.weightOf(['slam'])).toBe(1);
+    expect(new DnaSystem(() => ({ ...tuning, weightBoost: 0 })).weightOf(['dash'])).toBe(1);
+  });
+
+  it('the offer favours what you ate, and not at all before you ate anything', () => {
+    const count = (d: DnaSystem, id: string) => {
+      let n = 0;
+      const rand = seeded(7);
+      for (let i = 0; i < 400; i++) {
+        const dd = new DnaSystem(() => ({ ...tuning, offer: { ...tuning.offer, choices: 1 } }), rand);
+        for (const [t, v] of d.tally) dd.tally.set(t, v);
+        if (dd.offer(all, []).some((a) => a.id === id)) n++;
+      }
+      return n;
+    };
+    const none = new DnaSystem(() => tuning);
+    const fed = new DnaSystem(() => tuning);
+    eat(fed, 3, 3, ['shockwave', 'dash'], 'shelled');
+    const base = count(none, 'shockwave_rings');
+    const boosted = count(fed, 'shockwave_rings');
+    expect(boosted).toBeGreaterThan(base * 2);
+    expect(count(fed, 'synapse')).toBeLessThan(count(none, 'synapse'));
+  });
+
+  it('still offers a full hand: weights bias the order, they do not filter', () => {
+    const d = new DnaSystem(() => tuning, seeded(3));
+    eat(d, 5, 3, ['dash'], 'shelled');
+    expect(d.offer(all, [])).toHaveLength(3);
+  });
+
+  it('fedText names the germs that fed the best matching tag, most first', () => {
+    const d = new DnaSystem(() => tuning);
+    expect(d.fedText(byId('shockwave_rings').tags)).toBeNull();
+    eat(d, 3, 3, ['shockwave', 'dash'], 'shelled');
+    eat(d, 1, 2, ['dash'], 'brute');
+    expect(d.fedText(byId('shockwave_rings').tags)).toBe('fed by: shelled ×3, brute ×1');
+    expect(d.fedText(byId('synapse').tags)).toBeNull();
+  });
+
+  it('rolled adaptations carry tags and lean toward the eaten ones', () => {
+    const gen = CONTENT.tuning.gen;
+    const rand = seeded(11);
+    const rolls = (bias?: (t: readonly string[]) => number) =>
+      Array.from({ length: 300 }, (_, i) => rollAdaptation(gen, `r${i}`, rand, { allowRisky: false, ...(bias ? { bias } : {}) }).def);
+    const plain = rolls();
+    expect(plain.every((a) => a.tags.length > 0)).toBe(true);
+    const d = new DnaSystem(() => tuning);
+    eat(d, 3, 3, ['dash'], 'shelled');
+    const biased = rolls((t) => d.weightOf(t));
+    const dashy = (l: typeof plain) => l.filter((a) => a.tags.includes('dash')).length;
+    expect(dashy(biased)).toBeGreaterThan(dashy(plain) * 1.5);
+  });
+
+  it('dropOnDeath passes the germ id and dnaTags on to the drop', () => {
+    const d = new DnaSystem(() => tuning);
+    const ch = new Character('shelled');
+    dropOnDeath(d, ch, CONTENT.characters.get('shelled')!, () => at);
+    ch.events.emit('death', { source: null });
+    expect(d.drops[0]).toMatchObject({ source: 'shelled', tags: ['shockwave', 'dash'] });
   });
 });

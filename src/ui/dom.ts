@@ -214,6 +214,8 @@ export interface OfferChoice {
   def: AdaptationDef;
   /** rank the player has now (0 = new) */
   rank: number;
+  /** "fed by: shelled ×3" when the DNA eaten favoured this option */
+  fed?: string | null;
 }
 
 export function createOffer() {
@@ -240,12 +242,13 @@ export function createOffer() {
     },
     show(choices: OfferChoice[], onPick: (def: AdaptationDef) => void): void {
       row.replaceChildren();
-      choices.forEach(({ def, rank }, i) => {
+      choices.forEach(({ def, rank, fed }, i) => {
         const risky = def.risk === 'risky';
         const card = el('div', `width:210px;padding:14px;background:#1b1e24;border:2px solid ${risky ? '#ff5a5a' : '#6fd'};border-radius:10px;cursor:pointer`, row);
         el('div', 'font:bold 15px ui-monospace,monospace;margin-bottom:6px', card).textContent = `${i + 1}. ${def.name}`;
         el('div', `margin-bottom:8px;color:${risky ? '#ff8a8a' : '#9fe'}`, card).textContent = `${def.kind}${risky ? ' · RISKY' : ''} · ${rank ? `rank ${rank} -> ${rank + 1}/${def.maxRank}` : `new (max ${def.maxRank})`}`;
         el('div', 'opacity:.85', card).textContent = def.desc;
+        if (fed) el('div', 'margin-top:8px;font-size:12px;color:#ffd34d', card).textContent = fed;
         card.addEventListener('click', () => current?.pick(i));
       });
       current = {

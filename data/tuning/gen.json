@@ -29,9 +29,9 @@
   "payloads": [
     { "id": "spores", "look": { "part": "bumps", "color": "#ffd23f", "count": 4, "size": 0.9 }, "word": ["Spores", "Sporecaster", "Pollen"], "text": "fire {count} spore{s} at the nearest germ ({damage} dmg)", "dir": "nearestEnemy",
       "spawn": { "type": "projectile", "tags": ["spore"], "damage": 7, "count": 1, "spread": 14, "speed": 20, "size": 0.28, "range": 12, "color": "#ffd23f" } },
-    { "id": "ring", "look": { "part": "halo", "color": "#4fc3ff", "size": 1 }, "word": ["Ripple", "Tremor", "Wave"], "text": "a ring wave from {where} ({damage} dmg)",
+    { "id": "ring", "tags": ["shockwave"], "look": { "part": "halo", "color": "#4fc3ff", "size": 1 }, "word": ["Ripple", "Tremor", "Wave"], "text": "a ring wave from {where} ({damage} dmg)",
       "spawn": { "type": "ring", "damage": 8, "radius": 6, "speed": 12, "color": "#4fc3ff" } },
-    { "id": "burst", "look": { "part": "spikes", "color": "#ff7a3f", "count": 5, "size": 1.1 }, "word": ["Burst", "Rupture", "Pop"], "text": "a blast around {where} ({damage} dmg, knocks back)",
+    { "id": "burst", "tags": ["slam"], "look": { "part": "spikes", "color": "#ff7a3f", "count": 5, "size": 1.1 }, "word": ["Burst", "Rupture", "Pop"], "text": "a blast around {where} ({damage} dmg, knocks back)",
       "spawn": { "type": "shockwave", "damage": 12, "radius": 3, "knockback": 6, "color": "#ff7a3f" } },
     { "id": "toxin", "look": { "part": "tail", "color": "#9cff3f", "count": 1 }, "word": ["Toxin", "Venom", "Blight"], "text": "lob a toxic glob at the nearest germ that infects it ({damage} dmg + poison)", "dir": "nearestEnemy",
       "spawn": { "type": "projectile", "tags": ["toxin"], "damage": 4, "speed": 14, "size": 0.4, "range": 11, "color": "#9cff3f",

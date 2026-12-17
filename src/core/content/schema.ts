@@ -152,6 +152,8 @@ export const Character = z.strictObject({
   slots: z.partialRecord(z.enum(SLOTS), Slot).default({}),
   reactions: z.strictObject({ damaged: id.optional(), death: id.optional() }).default({}),
   dna: z.number().min(0).default(0),
+  /** what eating this germ teaches the cell ("you become what you eat"): the offer favours adaptations with these tags */
+  dnaTags: z.array(typeName).default([]),
   adaptations: z.array(id).default([]),
   /** Damage multiplier per attacking tag (<1 resists, >1 is a weakness): `{ "swing": 0.2, "proc": 1.5 }`. The strongest match wins. */
   resist: z.record(typeName, z.number().min(0)).default({}),
@@ -228,6 +230,8 @@ export const Adaptation = z.strictObject({
   name: z.string().min(1),
   desc: z.string(),
   kind: z.enum(['proc', 'mod', 'rewrite']),
+  /** what it is about ("dash", "projectile", "shockwave"): matched against the DNA eaten so far to weight the offer */
+  tags: z.array(typeName).default([]),
   risk: z.enum(['safe', 'risky']).default('safe'),
   maxRank: z.number().int().min(1).default(1),
   /** false = never in the DNA offer (still grantable from the debug panel and tests). */
@@ -270,7 +274,15 @@ export const Dna = z.strictObject({
   pickupRadius: z.number().min(0),
   firstPick: z.number().positive(),
   growth: z.number().min(1),
-  offer: z.strictObject({ choices: z.number().int().positive(), maxRisky: z.number().int().min(0), pause: z.boolean() }),
+  offer: z.strictObject({
+    choices: z.number().int().positive(),
+    maxRisky: z.number().int().min(0),
+    pause: z.boolean(),
+    /** card line on an option the DNA eaten favours: "<fedLabel>: shelled x3" */
+    fedLabel: z.string().default('fed by'),
+  }),
+  /** an adaptation's offer weight is x(1 + share of eaten DNA tags it matches x weightBoost); 0 = off */
+  weightBoost: z.number().min(0).default(0),
 });
 
 export const Waves = z.strictObject({
@@ -341,6 +353,8 @@ export const Gen = z.strictObject({
   payloads: z.array(z.strictObject({
     id, word: words, text: z.string(), weight: z.number().positive().default(1),
     dir: z.enum(['aim', 'facing', 'event', 'nearestEnemy']).optional(),
+    /** extra adaptation tags this payload gives a roll (its spawn type and spawn tags always count) */
+    tags: z.array(typeName).default([]),
     /** stats scaled by power x roll x rank */
     scale: z.array(z.enum(EFFECT_STATS)).default(['damage']),
     look: Look,

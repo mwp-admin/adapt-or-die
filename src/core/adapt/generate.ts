@@ -17,15 +17,24 @@ export interface RollOptions {
   allowRisky?: boolean;
   /** sigs already on the table */
   avoid?: ReadonlySet<string>;
+  /** offer weight of a part with these tags (DnaSystem.weightOf): "you become what you eat" */
+  bias?: (tags: readonly string[]) => number;
 }
 
 const INTEGER_STATS = new Set(['count', 'chain', 'pierce', 'bounce']);
 
-function pick<T extends { weight: number }>(list: readonly T[], rand: Rand): T {
-  let r = rand() * list.reduce((s, x) => s + x.weight, 0);
-  for (const x of list) if ((r -= x.weight) < 0) return x;
+function pick<T extends { weight: number }>(list: readonly T[], rand: Rand, tagsOf?: (x: T) => readonly string[], bias?: RollOptions['bias']): T {
+  const w = (x: T) => x.weight * (bias && tagsOf ? bias(tagsOf(x)) : 1);
+  let r = rand() * list.reduce((s, x) => s + w(x), 0);
+  for (const x of list) if ((r -= w(x)) < 0) return x;
   return list[list.length - 1]!;
 }
+
+const uniq = (tags: readonly (string | undefined)[]) => [...new Set(tags.filter((t): t is string => !!t && !t.startsWith('!')))];
+type Trigger = GenDef['triggers'][number];
+type Payload = GenDef['payloads'][number];
+const triggerTags = (t: Trigger) => uniq([t.proc.on, ...(t.proc.match ?? [])]);
+const payloadTags = (p: Payload) => uniq([p.spawn.type, ...(p.spawn.tags ?? []), ...p.tags]);
 
 const word = (list: readonly string[], rand: Rand) => list[Math.floor(rand() * list.length)]!;
 const tidy = (v: number) => (Math.abs(v) >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
@@ -50,11 +59,13 @@ function rollOnce(gen: GenDef, id: string, rand: Rand, opts: RollOptions): Rolle
   let sig: string;
   const rules: RuleDef[] = [];
   const look: LookDef[] = [];
+  let tags: string[];
   /** A stronger roll grows a bigger part (scalar sizes only; per-rank arrays are the author's call). */
   const sized = (l: LookDef): LookDef => (typeof l.size === 'number' || l.size === undefined ? { ...l, size: tidy((l.size ?? 1) * Math.min(1.5, Math.max(0.85, strength))) } : l);
   if (isProc) {
-    const trigger = pick(gen.triggers, rand);
-    const payload = pick(gen.payloads, rand);
+    const trigger = pick(gen.triggers, rand, triggerTags, opts.bias);
+    const payload = pick(gen.payloads, rand, payloadTags, opts.bias);
+    tags = uniq([...triggerTags(trigger), ...payloadTags(payload)]);
     const power = strength * trigger.power;
     const spawn: Record<string, unknown> = { ...payload.spawn };
     const first: Record<string, number> = {};
@@ -74,7 +85,8 @@ function rollOnce(gen: GenDef, id: string, rand: Rand, opts: RollOptions): Rolle
     desc = `${when}: ${fill(payload.text, { ...first, where: trigger.where, s: first.count === 1 ? '' : 's' })}.`;
     sig = `${trigger.id}+${payload.id}`;
   } else {
-    const boost = pick(gen.boosts, rand);
+    const boost = pick(gen.boosts, rand, (b) => b.match, opts.bias);
+    tags = uniq(boost.match);
     const per = ranks.map((r) => {
       if (boost.op === 'mul') return Math.round((1 + (boost.value - 1) * strength * r) * 100) / 100;
       return INTEGER_STATS.has(boost.stat) ? Math.max(1, Math.round(boost.value * strength * r)) : tidy(boost.value * strength * r);
@@ -95,6 +107,6 @@ function rollOnce(gen: GenDef, id: string, rand: Rand, opts: RollOptions): Rolle
     desc += ` RISKY: ${d.text}.`;
   }
 
-  const def = Adaptation.parse({ id, name, desc, kind: isProc ? 'proc' : 'mod', risk: risky ? 'risky' : 'safe', maxRank: gen.maxRank, look, rules });
+  const def = Adaptation.parse({ id, name, desc, kind: isProc ? 'proc' : 'mod', tags, risk: risky ? 'risky' : 'safe', maxRank: gen.maxRank, look, rules });
   return { def, sig };
 }

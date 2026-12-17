@@ -5,7 +5,9 @@
   "pickupRadius": 0.8,
   "firstPick": 3,
   "growth": 1.35,
+  "weightBoost": 4,
   "offer": {
+    "fedLabel": "fed by",
     "choices": 3,
     "maxRisky": 1,
     "pause": true

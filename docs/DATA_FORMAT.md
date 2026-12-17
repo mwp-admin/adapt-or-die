@@ -47,6 +47,7 @@ Tag query (used by `match`, `target`): array = all must be present; `"!x"` = mus
   },
   "reactions": { "damaged": "stagger", "death": "die" },   // event -> skill
   "dna": 0,                                                   // germs: DNA dropped on death
+  "dnaTags": [],                                              // what eating it teaches: offer weight x(1 + share x tuning/dna.json weightBoost) for adaptations with a matching `tags`
   "adaptations": [],                                          // start-owned (elite germs later)
   "resist": { "swing": 0.2, "proc": 1.5 } }                   // damage multiplier by attacking tag
 ```

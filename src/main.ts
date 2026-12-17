@@ -185,7 +185,7 @@ function buildOffer(): AdaptationDef[] {
   while (out.length < t.offer.choices) {
     let def: AdaptationDef | undefined;
     if (!fixed.length || Math.random() < gen.share) {
-      const r = rollAdaptation(gen, `rolled_${++rolls}`, Math.random, { avoid: sigs, allowRisky: risky < t.offer.maxRisky });
+      const r = rollAdaptation(gen, `rolled_${++rolls}`, Math.random, { avoid: sigs, allowRisky: risky < t.offer.maxRisky, bias: (tags) => dna.weightOf(tags) });
       sigs.add(r.sig);
       def = r.def;
     } else {
@@ -201,7 +201,7 @@ function buildOffer(): AdaptationDef[] {
 // Picks wait their turn: while the overlay is open the sim is paused (tuning/dna.json `offer.pause`).
 function openOfferIfDue(): void {
   while (!offer.open && dna.pending > 0) {
-    const choices = buildOffer().map((def) => ({ def, rank: player.ad.rankOf(def.id) }));
+    const choices = buildOffer().map((def) => ({ def, rank: player.ad.rankOf(def.id), fed: dna.fedText(def.tags) }));
     dna.consume();
     if (!choices.length) continue; // everything is maxed
     banner.hide(); // the offer owns the screen
