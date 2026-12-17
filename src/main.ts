@@ -23,7 +23,7 @@ import { buildWorld } from './game/room';
 import { type Body, spawnCharacter } from './game/spawn';
 import { registerCharge } from './game/tags/charge';
 import { registerMovementTags } from './game/tags/movement';
-import { createDeathScreen, createHpBar, createMeter, createOffer, createSystemsHud } from './ui/dom';
+import { createBanner, createDeathScreen, createHpBar, createMeter, createOffer, createSystemsHud } from './ui/dom';
 import { SystemsFeed } from './ui/systemsFeed';
 
 const loaded = ContentStore.load(dataFiles);
@@ -113,6 +113,7 @@ const dna = new DnaSystem(() => store.content.tuning.dna);
 const meter = createMeter();
 const hpBar = createHpBar();
 const deathScreen = createDeathScreen();
+const banner = createBanner();
 const offer = createOffer();
 const systemsHud = createSystemsHud();
 const adaptationName = (id: string) => store.content.adaptations.get(id)?.name ?? id;
@@ -310,6 +311,7 @@ const resetWorld = () => {
   player.rb.velocity.set(0, 0, 0);
   iso.snapTo(player.rb.position);
   deathScreen.hide();
+  banner.hide();
 };
 const run = new Run(player.ch, resetWorld);
 
@@ -339,8 +341,14 @@ const director = new WaveDirector(() => store.content.tuning.waves, {
   },
   alive: germCount,
   active: () => !run.dead && !deathScreen.open,
-  waveStart: (wave, total) => player.ch.events.emit('waveStart', { wave, total }),
-  cleared: (wave) => player.ch.events.emit('cleared', { wave }),
+  waveStart: (wave, total) => {
+    banner.show(`WAVE ${wave}`);
+    player.ch.events.emit('waveStart', { wave, total });
+  },
+  cleared: (wave) => {
+    banner.show('CLEARED', '#6fd');
+    player.ch.events.emit('cleared', { wave });
+  },
 });
 
 // Spawn tells: a ring that shrinks onto the spot.

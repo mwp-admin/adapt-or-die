@@ -38,6 +38,26 @@ export function createHpBar() {
   };
 }
 
+/** Big centre text that fades out: WAVE N on waveStart, CLEARED on cleared. */
+export function createBanner(holdMs = 1000) {
+  const root = el('div', 'position:fixed;left:0;right:0;top:28%;text-align:center;font:bold 64px ui-monospace,monospace;letter-spacing:6px;color:#fff;text-shadow:0 0 12px #000,0 0 28px #e24;pointer-events:none;opacity:0;transition:opacity .35s');
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const hide = (): void => {
+    clearTimeout(timer);
+    root.style.opacity = '0';
+  };
+  return {
+    show(text: string, color = '#fff'): void {
+      clearTimeout(timer);
+      root.textContent = text;
+      root.style.color = color;
+      root.style.opacity = '1';
+      timer = setTimeout(hide, holdMs);
+    },
+    hide,
+  };
+}
+
 export interface DeathSummary {
   time: number;
   kills: number;
