@@ -1,0 +1,5 @@
+{ "id": "shockwave_rings", "name": "Shockwave Rings", "desc": "Landing sends a damaging ring along the floor.",
+  "kind": "proc", "risk": "safe", "maxRank": 3,
+  "rules": [
+    { "proc": { "on": "land", "cooldown": 0.5, "at": "self",
+        "spawn": { "type": "ring", "count": [1, 2, 3], "radius": 7, "speed": 12, "damage": [8, 8, 12], "color": "#4fc3ff" } } } ] }

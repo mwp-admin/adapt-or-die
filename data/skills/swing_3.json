@@ -1,0 +1,8 @@
+{ "id": "swing_3", "tags": ["primary", "melee"], "priority": 0, "cooldown": 0,
+  "states": [
+    { "name": "windup", "duration": 0.12, "steer": 0.1, "face": "aim",
+      "tags": { "velocity": { "forward": 7 } } },
+    { "name": "strike", "duration": 0.12, "steer": 0, "face": "lock",
+      "effects": [ { "type": "swing", "damage": 22, "radius": 2.4, "arc": 160, "knockback": 9, "vfx": "arc_big",
+                     "onHit": [ { "type": "hitstop", "time": 0.08 }, { "type": "shake", "amount": 0.25 } ] } ] },
+    { "name": "recover", "duration": 0.25, "steer": 0.3, "interruptible": true } ] }

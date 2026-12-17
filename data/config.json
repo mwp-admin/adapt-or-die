@@ -1,0 +1,9 @@
+{ "procScale": 0.5,
+  "arena": { "radius": 18 },
+  "waves": { "firstDelay": 2, "nextAfter": 20, "nextWhenClearedAfter": 2,
+             "spawnMinDist": 7, "spawnTell": 0.8,
+             "list": [ { "chaser": 3 }, { "chaser": 4, "spitter": 1 }, { "chaser": 5, "spitter": 2 }, { "chaser": 6, "spitter": 3 } ],
+             "afterLast": { "repeatLast": true, "hpMulPerWave": 1.15, "addOneEvery": 2 } },
+  "dna": { "magnetRadius": 5, "magnetSpeed": 18, "pickupRadius": 0.8,
+           "firstPick": 6, "growth": 1.4,
+           "offer": { "choices": 3, "maxRisky": 1, "pause": true } } }

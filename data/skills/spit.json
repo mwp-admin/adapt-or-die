@@ -1,0 +1,6 @@
+{ "id": "spit", "tags": ["germ_attack", "ranged"], "priority": 0, "cooldown": 2.0,
+  "states": [
+    { "name": "tell", "duration": 0.5, "steer": 0, "face": "aim",
+      "effects": [ { "type": "vfx", "vfx": "swell", "duration": 0.5 } ] },
+    { "name": "shoot", "duration": 0.3, "steer": 0, "face": "lock",
+      "effects": [ { "type": "projectile", "damage": 8, "speed": 11, "size": 0.35, "range": 16, "color": "#e04bff" } ] } ] }

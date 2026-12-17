@@ -1,0 +1,8 @@
+{ "id": "bite_lunge", "tags": ["germ_attack", "melee"], "priority": 0, "cooldown": 1.4,
+  "states": [
+    { "name": "tell", "duration": 0.45, "steer": 0, "face": "aim",
+      "effects": [ { "type": "vfx", "vfx": "flash_red", "duration": 0.45 } ] },
+    { "name": "bite", "duration": 0.2, "exitOn": ["hitTarget"], "steer": 0, "face": "lock",
+      "tags": { "velocity": { "forward": 14, "hold": true } },
+      "effects": [ { "type": "hitbox", "radius": 0.8, "duration": 0.2, "damage": 10, "knockback": 6 } ] },
+    { "name": "recover", "duration": 0.5, "steer": 0 } ] }

@@ -1,0 +1,16 @@
+{ "id": "player",
+  "tags": ["player"],
+  "team": "player",
+  "input": "player",
+  "model": { "shape": "blob", "color": "#f4f4ff", "radius": 0.5 },
+  "stats": { "maxHp": 100, "moveSpeed": 8, "accel": 60, "decel": 50, "airControl": 0.6,
+             "gravity": 30, "fallGravity": 1.6, "coyoteTime": 0.08, "size": 1 },
+  "slots": {
+    "jump":    { "tap": ["jump"] },
+    "dash":    { "tap": ["dash"] },
+    "primary": { "tap": ["swing_1", "swing_2", "swing_3"], "hold": "spin",
+                 "airTap": "air_slam", "holdTime": 0.2, "comboGrace": 0.15 }
+  },
+  "reactions": { "damaged": "hurt", "death": "die" },
+  "dna": 0,
+  "adaptations": [] }

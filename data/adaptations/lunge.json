@@ -1,0 +1,5 @@
+{ "id": "lunge", "name": "Pseudopod Lunge", "desc": "Primary attacks lunge at the nearest germ in front.",
+  "kind": "rewrite", "risk": "safe", "maxRank": 3,
+  "rules": [
+    { "rewrite": { "match": ["primary", "melee"], "states": "first",
+        "addTags": { "lunge": { "speed": 18, "seekRange": [6, 8, 10], "seekAngle": 50 } } } } ] }

@@ -1,0 +1,5 @@
+{ "id": "jump", "tags": ["jump"], "priority": 0, "cooldown": 0,
+  "states": [
+    { "name": "launch", "duration": 0.05,
+      "tags": { "velocity": { "up": 12 } },
+      "effects": [ { "type": "vfx", "vfx": "dust_puff" } ] } ] }

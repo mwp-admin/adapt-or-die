@@ -1,0 +1,5 @@
+{ "id": "die", "tags": ["death"], "priority": 10, "cooldown": 0,
+  "states": [
+    { "name": "die", "duration": 0.3, "steer": 0, "face": "lock",
+      "tags": { "invulnerable": true },
+      "effects": [ { "type": "vfx", "vfx": "pop" } ] } ] }

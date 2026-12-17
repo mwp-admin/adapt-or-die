@@ -1,0 +1,10 @@
+{ "id": "spitter",
+  "tags": ["germ", "virus"],
+  "team": "germ",
+  "input": { "ai": "spitter", "minRange": 8, "maxRange": 12, "attackCooldown": 2.0 },
+  "model": { "shape": "spiky", "color": "#b65cff", "radius": 0.6 },
+  "stats": { "maxHp": 20, "moveSpeed": 3.5, "accel": 20, "gravity": 30, "size": 1 },
+  "slots": { "primary": { "tap": ["spit"] } },
+  "reactions": { "damaged": "stagger", "death": "die" },
+  "dna": 2,
+  "adaptations": [] }
