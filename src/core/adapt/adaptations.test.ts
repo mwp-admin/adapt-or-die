@@ -130,6 +130,22 @@ describe('Spore Shot (proc)', () => {
     expect(spawned.length).toBeGreaterThanOrEqual(before);
   });
 
+  it('reports every roll (hit and miss) as procRoll with the final chance', () => {
+    const rolls = [0.1, 0.9];
+    let i = 0;
+    const { make } = setup({ adaptations: ['spore_shot'], random: () => rolls[i++]! });
+    const p = make('player');
+    const seen: unknown[] = [];
+    p.ch.events.on('procRoll', (e) => seen.push(e));
+    p.run('swing_1');
+    p.ac.forceEnd();
+    p.run('swing_1');
+    expect(seen).toEqual([
+      { adaptation: 'spore_shot', on: 'cast', chance: 0.3, ok: true, depth: 0 },
+      { adaptation: 'spore_shot', on: 'cast', chance: 0.3, ok: false, depth: 0 },
+    ]);
+  });
+
   it('is data only: revoking removes it', () => {
     const { make, spawned } = setup({ adaptations: ['spore_shot'] });
     const p = make('player');

@@ -11,6 +11,8 @@ export interface CharacterEvents {
   actionEnd: { id: string; reason: string };
   cast: { skill: string; tags: readonly string[] };
   adaptationChanged: { id: string; rank: number };
+  /** a proc rule passed its filters and rolled its chance */
+  procRoll: { adaptation: string; on: string; chance: number; ok: boolean; depth: number };
   finisher: { skill: string; tags: readonly string[] };
   stateStart: { action: string; state: string; index: number };
 }

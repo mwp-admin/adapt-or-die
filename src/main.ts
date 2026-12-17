@@ -10,6 +10,7 @@ import { HealthComponent } from './game/combat/HealthComponent';
 import { stepCharacter } from './game/combat/HitstopComponent';
 import { attachBrain } from './game/ai/brains';
 import { registerCombatEffects } from './game/effects';
+import { DnaSystem, dropOnDeath } from './game/dna/DnaSystem';
 import { FixedLoop } from './game/FixedLoop';
 import { AIInput } from './game/input/AIInput';
 import type { InputComponent } from './game/input/Input';
@@ -18,6 +19,8 @@ import { Fx } from './game/render/Fx';
 import { buildWorld } from './game/room';
 import { type Body, spawnCharacter } from './game/spawn';
 import { registerMovementTags } from './game/tags/movement';
+import { createMeter, createOffer, createSystemsHud } from './ui/dom';
+import { SystemsFeed } from './ui/systemsFeed';
 
 registerMovementTags(registry);
 
@@ -95,6 +98,27 @@ for (const b of room.boxes) {
   scene.add(m);
 }
 
+// --- DNA + adaptation picks ---------------------------------------------
+const dna = new DnaSystem(() => store.content.tuning.dna);
+const meter = createMeter();
+const offer = createOffer();
+const systemsHud = createSystemsHud();
+const adaptationName = (id: string) => store.content.adaptations.get(id)?.name ?? id;
+const feed = new SystemsFeed(adaptationName);
+
+// Picks wait their turn: while the overlay is open the sim is paused (tuning/dna.json `offer.pause`).
+function openOfferIfDue(): void {
+  while (!offer.open && dna.pending > 0) {
+    const choices = dna.offer(store.content.adaptations.values(), player.ad.owned()).map((def) => ({ def, rank: player.ad.rankOf(def.id) }));
+    dna.consume();
+    if (!choices.length) continue; // everything is maxed
+    offer.show(choices, (def) => {
+      player.ad.grant(def.id);
+      openOfferIfDue();
+    });
+  }
+}
+
 // --- Characters ---------------------------------------------------------
 interface Actor extends Body {
   view: THREE.Group;
@@ -137,6 +161,8 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   actors.push(actor);
   combat.add(body.ch);
   // The `die` reaction (data) plays first; despawn fires when it has finished.
+  // Germs drop their `dna` where they die; the magnet pulls it to the player.
+  dropOnDeath(dna, body.ch, def, () => body.rb.position);
   body.ch.events.on('despawn', () => {
     combat.remove(body.ch);
     fx.unbind(body.ch);
@@ -201,6 +227,29 @@ function syncTransients(): void {
   }
 }
 
+// DNA drops: little gold gems that bob until the magnet takes them.
+const dropViews = new Map<object, THREE.Mesh>();
+const dropGeo = new THREE.OctahedronGeometry(0.22);
+const dropMat = new THREE.MeshBasicMaterial({ color: 0x6fffd8 });
+function syncDrops(t: number): void {
+  const live = new Set<object>(dna.drops);
+  for (const d of dna.drops) {
+    let m = dropViews.get(d);
+    if (!m) {
+      m = new THREE.Mesh(dropGeo, dropMat);
+      scene.add(m);
+      dropViews.set(d, m);
+    }
+    m.position.set(d.x, d.y + Math.sin(t * 4 + d.x) * 0.08, d.z);
+    m.rotation.y = t * 2;
+  }
+  for (const [key, m] of dropViews) {
+    if (live.has(key)) continue;
+    scene.remove(m);
+    dropViews.delete(key);
+  }
+}
+
 const ndc = new THREE.Vector2();
 let cursorSeen = false;
 renderer.domElement.addEventListener('mousemove', (e) => {
@@ -221,6 +270,7 @@ const spawnDummies = () => {
 spawnDummies();
 iso.snapTo(player.rb.position);
 debug.setPlayer(player.ch);
+feed.attach(player.ch);
 
 // Debug sandbox: same spawn() as the room, so germ brains wired there apply to these too.
 const clearGerms = () => {
@@ -253,10 +303,10 @@ debug.setSandbox({
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
   interface Window {
-    __game?: { player: { x: number; z: number }; actors: Actor[] };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem };
   }
 }
-window.__game = { player: { x: player.rb.position.x, z: player.rb.position.z }, actors };
+window.__game = { player: { x: player.rb.position.x, z: player.rb.position.z }, actors, dna };
 
 const buildEl = document.getElementById('build');
 if (buildEl) buildEl.textContent = buildLabel(BUILD);
@@ -265,6 +315,10 @@ if (buildEl) buildEl.textContent = buildLabel(BUILD);
 const loop = new FixedLoop(configJson.fixedHz, (dt) => {
   for (const a of actors) stepCharacter(a.ch, dt);
   combat.step(dt);
+  const at = player.rb.position;
+  const got = dna.step(dt, { x: at.x, y: at.y + 0.5, z: at.z });
+  if (got > 0) player.ch.events.emit('eat', { tags: ['dna'], amount: got, pos: { x: at.x, y: at.y, z: at.z } });
+  openOfferIfDue();
 });
 
 const hud = document.createElement('div');
@@ -278,7 +332,8 @@ let last = performance.now();
 function frame(now: number) {
   const frameDt = Math.min(0.25, (now - last) / 1000);
   last = now;
-  const alpha = loop.advance(frameDt);
+  const pausePicks = store.content.tuning.dna.offer.pause && offer.open;
+  const alpha = pausePicks ? 1 : loop.advance(frameDt);
 
   for (const a of actors) {
     lerped.lerpVectors(a.rb.prevPosition, a.rb.position, alpha);
@@ -307,6 +362,7 @@ function frame(now: number) {
     }
   }
   syncTransients();
+  syncDrops(now / 1000);
   renderer.render(scene, iso.camera);
 
   const g = window.__game!;
@@ -319,6 +375,16 @@ function frame(now: number) {
     `WASD move · Space jump · Shift dash · mouse aim (gamepad works too)\n` +
     `speed ${Math.hypot(v.x, v.z).toFixed(1)}  vy ${v.y.toFixed(1)}  ${action ? `${action.id}:${action.state?.name ?? ''}` : ''}\n` +
     `tags ${player.ch.tags.list().join(' ')}`;
+  meter.set(dna.dna, dna.threshold, dna.pending, dna.level);
+  systemsHud.render({
+    action: action ? `${action.id}:${action.state?.name ?? ''}` : '',
+    tags: player.ch.tags.list(),
+    owned: player.ad.owned().map(({ id, rank }) => {
+      const def = store.content.adaptations.get(id);
+      return { name: def?.name ?? id, rank, maxRank: def?.maxRank ?? rank, kind: def?.kind ?? '' };
+    }),
+    feed: feed.lines,
+  });
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

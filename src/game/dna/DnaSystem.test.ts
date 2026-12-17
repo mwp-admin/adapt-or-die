@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import { CONTENT } from '../testkit';
+import { Character } from '../../core';
+import { DnaSystem, type DnaTuning, dropOnDeath } from './DnaSystem';
+
+const tuning: DnaTuning = { ...CONTENT.tuning.dna, magnetRadius: 5, magnetSpeed: 10, pickupRadius: 0.5, firstPick: 4, growth: 2, offer: { choices: 3, maxRisky: 1, pause: true } };
+const at = { x: 0, y: 0, z: 0 };
+const all = [...CONTENT.adaptations.values()];
+
+function seeded(seed = 1) {
+  let s = seed;
+  return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+}
+
+describe('DnaSystem meter', () => {
+  it('threshold grows by `growth` per pick; overflow carries over', () => {
+    const d = new DnaSystem(() => tuning);
+    expect(d.threshold).toBe(4);
+    d.add(5);
+    expect([d.level, d.pending, d.dna, d.threshold]).toEqual([1, 1, 1, 8]);
+    d.add(7);
+    expect([d.level, d.pending, d.dna]).toEqual([2, 2, 0]);
+  });
+
+  it('one big pickup can earn several picks', () => {
+    const d = new DnaSystem(() => tuning);
+    d.add(4 + 8 + 3);
+    expect([d.pending, d.level, d.dna]).toEqual([2, 2, 3]);
+  });
+
+  it('consume spends one pending pick', () => {
+    const d = new DnaSystem(() => tuning);
+    expect(d.consume()).toBe(false);
+    d.add(4);
+    expect(d.consume()).toBe(true);
+    expect(d.consume()).toBe(false);
+  });
+
+  it('reads tuning live (hot reload)', () => {
+    let t = tuning;
+    const d = new DnaSystem(() => t);
+    t = { ...tuning, firstPick: 10 };
+    expect(d.threshold).toBe(10);
+  });
+});
+
+describe('DnaSystem drops', () => {
+  it('a drop outside the magnet radius stays put', () => {
+    const d = new DnaSystem(() => tuning);
+    d.drop({ x: 9, y: 0, z: 0 }, 1);
+    d.step(1, at);
+    expect(d.drops[0]!.x).toBe(9);
+  });
+
+  it('a drop inside the magnet radius flies to the player and is collected', () => {
+    const d = new DnaSystem(() => tuning);
+    d.drop({ x: 4, y: 0, z: 0 }, 2);
+    expect(d.step(0.1, at)).toBe(0);
+    expect(d.drops[0]!.x).toBeCloseTo(3, 5);
+    let got = 0;
+    for (let i = 0; i < 30 && !got; i++) got = d.step(0.1, at);
+    expect(got).toBe(2);
+    expect(d.drops).toHaveLength(0);
+    expect(d.dna).toBe(2);
+  });
+
+  it('never overshoots the player', () => {
+    const d = new DnaSystem(() => ({ ...tuning, pickupRadius: 0 }));
+    d.drop({ x: 1, y: 0, z: 0 }, 1);
+    expect(d.step(1, at)).toBe(0);
+    expect(d.drops[0]!.x).toBeCloseTo(0, 5);
+    expect(d.step(1, at)).toBe(1);
+  });
+
+  it('zero-value drops are ignored', () => {
+    const d = new DnaSystem(() => tuning);
+    d.drop(at, 0);
+    expect(d.drops).toHaveLength(0);
+  });
+});
+
+describe('DnaSystem offer', () => {
+  it('offers `choices` distinct adaptations with at most maxRisky risky', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const d = new DnaSystem(() => tuning, seeded(seed));
+      const pick = d.offer(all, []);
+      expect(pick).toHaveLength(3);
+      expect(new Set(pick.map((a) => a.id)).size).toBe(3);
+      expect(pick.filter((a) => a.risk === 'risky').length).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('maxRisky 0 never offers risky ones', () => {
+    const d = new DnaSystem(() => ({ ...tuning, offer: { ...tuning.offer, maxRisky: 0 } }), seeded(3));
+    for (let i = 0; i < 20; i++) expect(d.offer(all, []).every((a) => a.risk === 'safe')).toBe(true);
+  });
+
+  it('skips maxed adaptations, but offers owned ones that can still rank up', () => {
+    const d = new DnaSystem(() => ({ ...tuning, offer: { ...tuning.offer, choices: 99 } }), seeded(5));
+    const spore = CONTENT.adaptations.get('spore_shot')!;
+    const lunge = CONTENT.adaptations.get('lunge')!;
+    const ids = (owned: { id: string; rank: number }[]) => d.offer(all, owned).map((a) => a.id);
+    expect(ids([{ id: 'spore_shot', rank: spore.maxRank - 1 }])).toContain('spore_shot');
+    expect(ids([{ id: 'lunge', rank: lunge.maxRank }])).not.toContain('lunge');
+  });
+
+  it('can offer fewer than `choices` when little is left', () => {
+    const d = new DnaSystem(() => tuning, seeded(2));
+    const owned = all.slice(1).map((a) => ({ id: a.id, rank: a.maxRank }));
+    expect(d.offer(all, owned)).toHaveLength(1);
+  });
+
+  it('is varied across seeds', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed < 30; seed++) seen.add(new DnaSystem(() => tuning, seeded(seed)).offer(all, []).map((a) => a.id).sort().join());
+    expect(seen.size).toBeGreaterThan(3);
+  });
+});
+
+describe('dropOnDeath', () => {
+  const germ = CONTENT.characters.get('chaser')!;
+  it('a germ drops its dna value where it died; a player does not', () => {
+    const d = new DnaSystem(() => tuning);
+    const ch = new Character('chaser');
+    dropOnDeath(d, ch, germ, () => ({ x: 3, y: 0, z: 4 }));
+    ch.events.emit('death', { source: null });
+    expect(d.drops).toEqual([{ x: 3, y: 0.4, z: 4, value: germ.dna }]);
+    const me = new Character('player');
+    dropOnDeath(d, me, CONTENT.characters.get('player')!, () => at);
+    me.events.emit('death', { source: null });
+    expect(d.drops).toHaveLength(1);
+  });
+
+  it('the unsubscribe stops it', () => {
+    const d = new DnaSystem(() => tuning);
+    const ch = new Character('chaser');
+    dropOnDeath(d, ch, germ, () => at)();
+    ch.events.emit('death', { source: null });
+    expect(d.drops).toHaveLength(0);
+  });
+});

@@ -176,7 +176,10 @@ export class Adaptations extends Component {
       if (r.every && state.seen % r.every !== 0) continue;
       const base = r.chance === undefined ? 1 : num(r.chance, vars);
       const chance = Math.min(1, modValue(this.mods, procTags, 'chance', base) * cfg.procScale ** depth);
-      if ((this.opts.random ?? Math.random)() >= chance) continue;
+      const ok = (this.opts.random ?? Math.random)() < chance;
+      // Every roll is reported (hit or miss) so the Systems HUD can show "Spore Shot 30% x".
+      this.ch.events.emit('procRoll', { adaptation: p.adaptation, on: type, chance, ok, depth });
+      if (!ok) continue;
       if (this.fire(p, ev, depth, procTags)) state.readyAt = this.time + cooldown;
     }
   }
