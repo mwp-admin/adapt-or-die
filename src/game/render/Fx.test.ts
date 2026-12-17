@@ -32,3 +32,18 @@ describe('Fx revive', () => {
     expect(view.scale.x).toBe(1);
   });
 });
+
+describe('Fx gibs', () => {
+  it('a kill throws chunks and goo, leaves stains, and cleans everything up', () => {
+    const scene = new THREE.Scene();
+    const fx = new Fx(scene);
+    const { view, ch } = body();
+    scene.add(view);
+    fx.bind(ch, view);
+    const before = scene.children.length;
+    fx.play('gibs', ch, {});
+    expect(scene.children.length).toBeGreaterThan(before + 10);
+    for (let i = 0; i < 60; i++) fx.update(0.1); // 6 s: past chunks, drops and stain life
+    expect(scene.children.length).toBe(before);
+  });
+});

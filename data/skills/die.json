@@ -2,4 +2,4 @@
   "states": [
     { "name": "die", "duration": 0.3, "steer": 0, "face": "lock",
       "tags": { "invulnerable": true },
-      "effects": [ { "type": "vfx", "vfx": "pop" } ] } ] }
+      "effects": [ { "type": "vfx", "vfx": "pop" }, { "type": "vfx", "vfx": "gibs" } ] } ] }

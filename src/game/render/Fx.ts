@@ -28,6 +28,8 @@ interface Bound {
   squash: THREE.Object3D | null;
   /** half the body's height at bind, where hit sparks start */
   mid: number;
+  /** the way the last hit travelled, so a kill splatters away from the killer */
+  lastDir: { x: number; z: number } | null;
 }
 
 /** What the hit look needs from a `damaged` event. */
@@ -45,6 +47,13 @@ const DISC = new THREE.CircleGeometry(0.4, 16);
 const STREAK = new THREE.PlaneGeometry(1, 1);
 const SPARK = new THREE.BoxGeometry(0.07, 0.07, 0.5);
 const STAR = new THREE.SphereGeometry(0.5, 12, 8);
+const CHUNK = new THREE.IcosahedronGeometry(1, 0);
+const DROP = new THREE.SphereGeometry(1, 8, 6);
+const STAIN = new THREE.CircleGeometry(1, 20);
+/** How long goo stains stay on the floor before fading (s). */
+const STAIN_LIFE = 4;
+/** Oldest stains go first past this many, so a big wave can't flood the floor. */
+const MAX_STAINS = 160;
 /** Hits at or above this read as big: gold number, bigger burst. */
 const BIG_HIT = 25;
 
@@ -56,6 +65,7 @@ const BIG_HIT = 25;
 export class Fx {
   private bound = new Map<Character, Bound>();
   private timed: Timed[] = [];
+  private stains: { m: THREE.Mesh; mat: THREE.Material; gone: boolean }[] = [];
 
   constructor(private scene: THREE.Scene) {}
 
@@ -71,7 +81,7 @@ export class Fx {
     const squash = (view.userData.squash as THREE.Object3D | undefined) ?? null;
     squash?.scale.setScalar(1);
     const mid = new THREE.Box3().setFromObject(view).getSize(new THREE.Vector3()).y / 2 || 0.5;
-    this.bound.set(ch, { view, mats, color: body ? body.color.clone() : new THREE.Color('#ffffff'), charge: 0, squash, mid });
+    this.bound.set(ch, { view, mats, color: body ? body.color.clone() : new THREE.Color('#ffffff'), charge: 0, squash, mid, lastDir: null });
   }
 
   unbind(ch: Character): void {
@@ -96,6 +106,8 @@ export class Fx {
         return this.dust(b, info.duration ?? 0.35);
       case 'telegraph':
         return this.telegraph(b, ch, info);
+      case 'gibs':
+        return this.gibs(b, info.color);
     }
   }
 
@@ -107,6 +119,7 @@ export class Fx {
     const b = this.bound.get(ch);
     if (!b) return;
     const big = info.amount >= BIG_HIT;
+    if (info.dir.x || info.dir.z) b.lastDir = { x: info.dir.x, z: info.dir.z };
     this.number(b, info);
     if (info.quiet) return;
     this.flash(b, '#ffffff', 0.18, false);
@@ -438,6 +451,162 @@ export class Fx {
         geo.dispose();
         zoneMat.dispose();
         fillMat.dispose();
+      },
+    );
+  }
+
+  /**
+   * The kill: chunks of the body (its own materials' colours) burst out along the killing blow,
+   * bounce and roll, then shrink away; goo droplets in the body colour arc out and leave stains
+   * where they land, around a big splat under the body. Stains fade after a few seconds.
+   */
+  private gibs(b: Bound, color?: string): void {
+    const goo = color ? new THREE.Color(color) : b.color.clone();
+    const r = Math.max(0.4, b.mid);
+    const p = b.view.position;
+    const floor = p.y;
+    const dir = b.lastDir ?? { x: 0, z: 0 };
+    const base = Math.atan2(dir.x, dir.z);
+    const aimed = !!b.lastDir;
+    // Where to throw: mostly along the hit (±70°) when there was one, all round otherwise.
+    const throwAngle = () => (aimed && Math.random() < 0.75 ? base + (Math.random() - 0.5) * 2.4 : Math.random() * Math.PI * 2);
+
+    // Big splat under the body: a cluster of overlapping discs.
+    const dark = goo.clone().multiplyScalar(0.62); // darker than the living germ, so a splat never reads as one
+    this.stain(p.x, p.z, floor, r * 1.5, dark, 0);
+    for (let i = 0; i < 5; i++) {
+      const a = throwAngle();
+      const d = r * (0.6 + Math.random() * 1.4);
+      this.stain(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d, floor, r * (0.35 + Math.random() * 0.5), dark, 0.03 + Math.random() * 0.05);
+    }
+
+    // Chunks of the body: low-poly bits, the body colour plus any other part colours (the nucleus).
+    const colors = [b.color, ...b.mats.slice(1).map((m) => m.color)];
+    const nChunks = 6 + Math.floor(r * 3);
+    for (let i = 0; i < nChunks; i++) {
+      const mat = new THREE.MeshStandardMaterial({ color: i === 0 && colors.length > 1 ? colors[1]! : colors[0]!, roughness: 0.35, flatShading: true });
+      const m = new THREE.Mesh(CHUNK, mat);
+      const size = r * (0.18 + Math.random() * 0.22);
+      m.scale.set(size * (0.8 + Math.random() * 0.5), size * (0.6 + Math.random() * 0.4), size * (0.8 + Math.random() * 0.5));
+      const s0 = m.scale.clone();
+      m.position.set(p.x, floor + r, p.z);
+      m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      this.scene.add(m);
+      const a = throwAngle();
+      const speed = 4 + Math.random() * 6;
+      let vx = Math.sin(a) * speed;
+      let vz = Math.cos(a) * speed;
+      let vy = 4 + Math.random() * 5;
+      const spin = new THREE.Vector3((Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20);
+      const life = 1.6 + Math.random() * 0.8;
+      let trail = 0;
+      this.add(
+        life,
+        (t, dt) => {
+          vy -= 24 * dt;
+          m.position.x += vx * dt;
+          m.position.z += vz * dt;
+          m.position.y += vy * dt;
+          const rest = floor + size * 0.6;
+          if (m.position.y < rest) {
+            m.position.y = rest;
+            if (vy < -2) {
+              // bounce, and leave a smear where it hit
+              vy = -vy * 0.35;
+              if (trail++ < 2) this.stain(m.position.x, m.position.z, floor, size * 1.2, dark, 0);
+            } else vy = 0;
+            vx *= 0.6;
+            vz *= 0.6;
+            spin.multiplyScalar(0.6);
+          }
+          m.rotation.x += spin.x * dt;
+          m.rotation.y += spin.y * dt;
+          m.rotation.z += spin.z * dt;
+          const k = t < 0.75 ? 1 : Math.max(0.001, 1 - (t - 0.75) / 0.25);
+          m.scale.copy(s0).multiplyScalar(k);
+        },
+        () => {
+          this.scene.remove(m);
+          mat.dispose();
+        },
+      );
+    }
+
+    // Goo droplets: arc out, stain the floor where they land.
+    const nDrops = 16;
+    for (let i = 0; i < nDrops; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: goo });
+      const m = new THREE.Mesh(DROP, mat);
+      const size = r * (0.08 + Math.random() * 0.1);
+      m.scale.setScalar(size);
+      m.position.set(p.x, floor + r, p.z);
+      this.scene.add(m);
+      const a = throwAngle();
+      const speed = 3 + Math.random() * 8;
+      const vx = Math.sin(a) * speed;
+      const vz = Math.cos(a) * speed;
+      let vy = 2 + Math.random() * 6;
+      let landed = false;
+      this.add(
+        1.2,
+        (_t, dt) => {
+          if (landed) return;
+          vy -= 26 * dt;
+          m.position.x += vx * dt;
+          m.position.z += vz * dt;
+          m.position.y += vy * dt;
+          // stretch along the fall, like a drop
+          m.scale.set(size, size * (1 + Math.min(1.5, Math.hypot(vx, vy, vz) * 0.08)), size);
+          if (m.position.y <= floor) {
+            landed = true;
+            m.visible = false;
+            this.stain(m.position.x, m.position.z, floor, size * (2 + Math.random() * 2), dark, 0);
+          }
+        },
+        () => {
+          this.scene.remove(m);
+          mat.dispose();
+        },
+      );
+    }
+  }
+
+  /** A flat goo stain on the floor that splats in over `delay`, stays, then fades. */
+  private stain(x: number, z: number, floor: number, radius: number, color: THREE.Color, delay: number): void {
+    while (this.stains.length >= MAX_STAINS) {
+      const old = this.stains.shift()!;
+      old.gone = true;
+      this.scene.remove(old.m);
+      old.mat.dispose();
+    }
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const m = new THREE.Mesh(STAIN, mat);
+    m.rotation.x = -Math.PI / 2;
+    m.rotation.z = Math.random() * Math.PI * 2;
+    const squish = 0.7 + Math.random() * 0.5;
+    m.position.set(x, floor + 0.02 + this.stains.length * 0.0002, z);
+    m.scale.setScalar(0.001);
+    m.renderOrder = 1;
+    this.scene.add(m);
+    const entry = { m, mat, gone: false };
+    this.stains.push(entry);
+    const life = delay + STAIN_LIFE;
+    this.add(
+      life,
+      (t) => {
+        if (entry.gone) return;
+        const age = t * life;
+        const grow = Math.min(1, Math.max(0, (age - delay) / 0.08));
+        const pop = grow < 1 ? grow * 1.15 : 1;
+        m.scale.set(radius * pop, radius * pop * squish, 1);
+        mat.opacity = age < life - 1 ? 0.9 : 0.9 * (life - age);
+      },
+      () => {
+        if (entry.gone) return;
+        entry.gone = true;
+        this.stains.splice(this.stains.indexOf(entry), 1);
+        this.scene.remove(m);
+        mat.dispose();
       },
     );
   }
