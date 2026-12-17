@@ -6,5 +6,5 @@
       "tags": { "velocity": { "down": 32, "hold": true } } },
     { "name": "impact", "duration": 0.2, "steer": 0,
       "effects": [
-        { "type": "shockwave", "radius": 3, "damage": 15, "knockback": 10, "vfx": "shockwave" },
+        { "type": "shockwave", "tags": ["aoe"], "radius": 3, "damage": 15, "knockback": 10, "vfx": "shockwave" },
         { "type": "shake", "amount": 0.45 }, { "type": "hitstop", "time": 0.07 } ] } ] }

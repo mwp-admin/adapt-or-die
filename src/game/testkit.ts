@@ -28,7 +28,7 @@ export function makeRegistry(combat = makeCombat().combat): { registry: Registry
   const spawned: string[] = [];
   registerMovementTags(registry);
   registerCombatEffects(registry, combat);
-  for (const type of ['vfx', 'projectile', 'shockwave', 'ring']) {
+  for (const type of ['vfx', 'projectile', 'ring']) {
     registry.registerEffect(type, { spawn: () => spawned.push(type) });
   }
   return { registry, spawned };

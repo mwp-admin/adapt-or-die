@@ -18,7 +18,7 @@ import { registerMovementTags } from './game/tags/movement';
 
 registerMovementTags(registry);
 // TEMP until ivy's effect types land: these spawn nothing yet (swing, hitstop, shake are real).
-for (const type of ['vfx', 'projectile', 'shockwave', 'ring']) {
+for (const type of ['vfx', 'projectile', 'ring']) {
   registry.registerEffect(type, { spawn: () => {} });
 }
 
