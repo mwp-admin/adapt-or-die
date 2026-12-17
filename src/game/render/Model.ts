@@ -133,13 +133,18 @@ export function bodyMaterial(def: ModelDef, color: string): THREE.MeshStandardMa
   const rim = m.rim;
   if (rim) {
     const c = new THREE.Color(rim.color);
+    // a uniform, so a hit flash can turn the rim down (`userData.rimScale.value`, 1 = as authored)
+    const rimScale = { value: 1 };
+    mat.userData.rimScale = rimScale;
     mat.onBeforeCompile = (shader) => {
+      shader.uniforms.rimScale = rimScale;
+      shader.fragmentShader = 'uniform float rimScale;\n' + shader.fragmentShader;
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
         { float fr = pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), ${rim.power.toFixed(2)});
-          totalEmissiveRadiance += vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)}) * fr * ${rim.strength.toFixed(2)};
-          diffuseColor.a = min(1.0, diffuseColor.a + fr * 0.3); }`,
+          totalEmissiveRadiance += vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)}) * fr * ${rim.strength.toFixed(2)} * rimScale;
+          diffuseColor.a = min(1.0, diffuseColor.a + fr * 0.3 * rimScale); }`,
       );
     };
     mat.customProgramCacheKey = () => `rim ${rim.color} ${rim.power} ${rim.strength}`;

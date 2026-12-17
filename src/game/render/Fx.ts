@@ -104,7 +104,7 @@ const MAX_STAINS = 160;
 /** Hits at or above this read as big: gold number, bigger burst. */
 const BIG_HIT = 25;
 /** the player's hit flash when no data is given (data/tuning/readability.json `hitFlash` is the real one) */
-const HIT_FLASH = { color: '#ff6a3a', peak: 0.8, duration: 0.15 };
+const HIT_FLASH = { color: '#ff4a10', peak: 0.8, duration: 0.15, rimMul: 0.25 };
 
 /**
  * The named `vfx` effects (flash_white, flash_red, swell, pop, streak, dust_puff, telegraph),
@@ -210,7 +210,7 @@ export class Fx {
     if (info.quiet) return;
     // white on a pale membrane is invisible, so the player flashes warm and the translucent body goes opaque for the flash
     const hf = this.hitFlash?.() ?? HIT_FLASH;
-    if (info.onPlayer) this.flash(b, hf.color, hf.duration, false, hf.peak);
+    if (info.onPlayer) this.flash(b, hf.color, hf.duration, false, hf.peak, hf.rimMul);
     else this.flash(b, '#ffffff', 0.18, false);
     this.squashBody(b, big ? 0.32 : 0.22, 0.16);
     if (!info.onPlayer) this.impact(b, info.dir, big);
@@ -340,10 +340,12 @@ export class Fx {
   }
 
   /** Emissive tint on the body: fades out after a hit (`ramp` false), builds up for a telegraph (`ramp` true). */
-  private flash(b: Bound, color: string, duration: number, ramp: boolean, peak = 1): void {
+  private flash(b: Bound, color: string, duration: number, ramp: boolean, peak = 1, rimMul = 1): void {
     const c = new THREE.Color(color);
     const base = b.opacity;
     b.flashing++;
+    const rims = rimMul < 1 ? b.mats.map((m) => m.userData.rimScale as { value: number } | undefined).filter((r): r is { value: number } => !!r) : [];
+    for (const r of rims) r.value = rimMul;
     this.add(
       duration,
       (t) => {
@@ -356,6 +358,7 @@ export class Fx {
       },
       () => {
         b.flashing--;
+        for (const r of rims) r.value = b.flashing > 0 ? r.value : 1;
         b.mats.forEach((m, i) => {
           m.emissiveIntensity = 0;
           m.opacity = base[i]!;

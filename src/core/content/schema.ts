@@ -575,6 +575,8 @@ export const Readability = z.strictObject({
     /** emissive intensity at the first frame; it fades to 0 */
     peak: z.number().positive(),
     duration: z.number().positive(),
+    /** the membrane's cyan rim is scaled to this while the flash plays (1 = untouched), so the warm colour isn't washed out */
+    rimMul: z.number().min(0).max(1).default(1),
   }),
 });
 export type ReadabilityTuning = z.infer<typeof Readability>;

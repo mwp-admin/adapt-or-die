@@ -190,6 +190,18 @@ describe('Fx hit flash on a translucent membrane', () => {
     expect(mat.emissiveIntensity).toBe(0);
     expect(mat.opacity).toBeCloseTo(0.8);
   });
+  it('turns the cyan rim down while the player flashes, then restores it', () => {
+    const fx = new Fx(new THREE.Scene());
+    const { view, mat, ch } = membrane();
+    const rimScale = { value: 1 };
+    mat.userData.rimScale = rimScale;
+    fx.bind(ch, view);
+    fx.hit(ch, { ...hit, onPlayer: true });
+    fx.update(0.01);
+    expect(rimScale.value).toBe(0.25); // hitFlash.rimMul
+    fx.update(0.5);
+    expect(rimScale.value).toBe(1);
+  });
   it('overlapping hits do not leave the membrane more opaque', () => {
     const fx = new Fx(new THREE.Scene());
     const { view, mat, ch } = membrane();
@@ -211,7 +223,7 @@ describe('Fx dim (the i-frame blink)', () => {
     const view = new THREE.Group();
     view.add(new THREE.Mesh(new THREE.SphereGeometry(1), mat));
     const ch = {} as Character;
-    const fx = new Fx(new THREE.Scene(), { hitFlash: () => ({ color: '#ff6a3a', peak: 0.8, duration: 0.15 }) });
+    const fx = new Fx(new THREE.Scene(), { hitFlash: () => ({ color: '#ff6a3a', peak: 0.8, duration: 0.15, rimMul: 1 }) });
     fx.bind(ch, view);
     return { fx, mat, ch, view };
   };
