@@ -1,5 +1,5 @@
 import { Vector2 } from 'three';
-import { Component } from './core';
+import { Component } from '../core';
 import { InputComponent } from './input/Input';
 import { RigidbodyComponent } from './RigidbodyComponent';
 

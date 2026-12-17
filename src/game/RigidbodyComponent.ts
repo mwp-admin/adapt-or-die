@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { Component } from './core';
+import { Component } from '../core';
 import type { AABB, PhysicsWorld } from './physics/World';
 import type { MovementStats } from './stats';
 

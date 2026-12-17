@@ -1,5 +1,5 @@
 import { Vector2 } from 'three';
-import { Component } from '../core';
+import { Component } from '../../core';
 
 export const BUTTONS = ['jump', 'dash', 'primary', 'secondary', 'special'] as const;
 export type Button = (typeof BUTTONS)[number];

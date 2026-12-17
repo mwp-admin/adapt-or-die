@@ -1,52 +1,60 @@
 import { Vector2 } from 'three';
-import type { Character } from '../core';
+import { z } from 'zod';
+import type { Character, TagBehaviour, TagContext } from '../../core';
 import { InputComponent } from '../input/Input';
 import { MoverComponent } from '../MoverComponent';
 import { RigidbodyComponent } from '../RigidbodyComponent';
 
 /** DATA_FORMAT §5 `velocity` tag data. Only the listed axes are set. */
-export interface VelocityData {
-  forward?: number;
-  up?: number;
-  down?: number;
-  dir?: 'move' | 'aim' | 'facing' | 'target';
+export const VelocityData = z.strictObject({
+  forward: z.number().optional(),
+  up: z.number().optional(),
+  down: z.number().optional(),
+  dir: z.enum(['move', 'aim', 'facing', 'target']).optional(),
   /** Re-apply every tick instead of one impulse at start. */
-  hold?: boolean;
-}
+  hold: z.boolean().optional(),
+});
+export type VelocityData = z.infer<typeof VelocityData>;
+
+/** Unit XZ direction per state run, chosen at start and kept for the whole state. */
+const dirs = new WeakMap<TagContext<VelocityData>, Vector2>();
 
 /**
- * The `velocity` behaviour tag. One instance per state run: the direction is
- * picked at start (`move` falls back to facing) and kept for the whole state.
- * Writes velocity only, so there is nothing to restore in end().
+ * The `velocity` behaviour tag (`move` falls back to facing). It writes velocity
+ * only, which is physics state rather than a component setting, so there is
+ * nothing to restore in end().
  */
-export function velocityTag(data: VelocityData) {
-  const dir = new Vector2();
+export const velocityTag: TagBehaviour<VelocityData> = {
+  schema: VelocityData,
+  start(ctx) {
+    const dir = new Vector2();
+    dirs.set(ctx, dir);
+    pickDirection(ctx.ch, ctx.data.dir ?? 'move', dir);
+    apply(ctx.ch, ctx.data, dir);
+  },
+  update(ctx) {
+    const dir = dirs.get(ctx);
+    if (ctx.data.hold && dir) apply(ctx.ch, ctx.data, dir);
+  },
+  end(ctx) {
+    dirs.delete(ctx);
+  },
+};
 
-  const apply = (ch: Character): void => {
-    const v = ch.get(RigidbodyComponent).velocity;
-    if (data.forward !== undefined) {
-      v.x = dir.x * data.forward;
-      v.z = dir.y * data.forward;
-    }
-    if (data.up !== undefined) v.y = data.up;
-    if (data.down !== undefined) v.y = -data.down;
-  };
-
-  return {
-    /** Unit XZ direction chosen at start. */
-    dir,
-    start(ch: Character): void {
-      pickDirection(ch, data.dir ?? 'move', dir);
-      apply(ch);
-    },
-    update(ch: Character, _dt: number): void {
-      if (data.hold) apply(ch);
-    },
-    end(_ch: Character): void {},
-  };
+/** The direction a running velocity tag picked (for tests and the debug panel). */
+export function velocityDir(ctx: TagContext<VelocityData>): Vector2 | undefined {
+  return dirs.get(ctx);
 }
 
-export type VelocityTag = ReturnType<typeof velocityTag>;
+function apply(ch: Character, data: VelocityData, dir: Vector2): void {
+  const v = ch.get(RigidbodyComponent).velocity;
+  if (data.forward !== undefined) {
+    v.x = dir.x * data.forward;
+    v.z = dir.y * data.forward;
+  }
+  if (data.up !== undefined) v.y = data.up;
+  if (data.down !== undefined) v.y = -data.down;
+}
 
 function pickDirection(ch: Character, mode: NonNullable<VelocityData['dir']>, out: Vector2): void {
   const input = ch.find(InputComponent);

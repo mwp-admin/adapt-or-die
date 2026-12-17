@@ -1,19 +1,29 @@
 import * as THREE from 'three';
-import chaserJson from '../data/characters/chaser.json';
-import playerJson from '../data/characters/player.json';
-import configJson from '../data/config.json';
-import roomJson from '../data/rooms/blockout.json';
-import cameraJson from '../data/tuning/camera.json';
 import { BUILD, buildLabel } from './build';
+import { type CharacterDef, ContentStore, formatError, registry, type SkillAction } from './core';
+import { dataFiles } from './core/content/dataFiles';
 import { IsoCamera } from './game/camera/IsoCamera';
 import { FixedLoop } from './game/FixedLoop';
 import { AIInput } from './game/input/AIInput';
 import type { InputComponent } from './game/input/Input';
 import { PlayerInput } from './game/input/PlayerInput';
-import { buildWorld, type RoomData } from './game/room';
-import { type Body, type CharacterDef, spawnCharacter } from './game/spawn';
+import { buildWorld } from './game/room';
+import { type Body, spawnCharacter } from './game/spawn';
+import { registerMovementTags } from './game/tags/movement';
 
-const room = roomJson as RoomData;
+registerMovementTags(registry);
+// TEMP until ivy's effect types land: effects spawn nothing yet.
+for (const type of ['vfx', 'swing', 'projectile', 'shockwave', 'ring', 'shake', 'hitstop']) {
+  registry.registerEffect(type, { spawn: () => {} });
+}
+
+const { store, errors } = ContentStore.load(dataFiles);
+if (!store) throw new Error(`data/ failed to load:\n${errors.map(formatError).join('\n')}`);
+const content = store.content;
+const room = content.rooms.get('blockout')!;
+const cameraJson = content.tuning.camera;
+const configJson = content.config;
+
 const world = buildWorld(room);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -58,7 +68,7 @@ const actors: Actor[] = [];
 const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false });
 
 function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Actor {
-  const body = spawnCharacter(def, input, world, at);
+  const body = spawnCharacter(def, content, registry, input, world, at);
   const r = body.rb.radius;
   const view = new THREE.Group();
   const cell = new THREE.Mesh(
@@ -96,9 +106,9 @@ const playerInput = new PlayerInput({
   cameraYaw: () => iso.yaw,
   cursorGround: () => (cursorSeen ? iso.groundPoint(ndc, player.rb.position.y) : null),
 });
-const player = spawn(playerJson, playerInput, new THREE.Vector3(...room.spawn));
+const player = spawn(content.characters.get('player')!, playerInput, new THREE.Vector3(...room.spawn));
 // Dummies: chasers with no brain yet (stand still, get pushed around later).
-for (const d of room.dummies) spawn(chaserJson, new AIInput(), new THREE.Vector3(...d));
+for (const d of room.dummies) spawn(content.characters.get('chaser')!, new AIInput(), new THREE.Vector3(...d));
 iso.snapTo(player.rb.position);
 
 // Exposed for the Playwright smoke test and the debug panel.
@@ -148,10 +158,10 @@ function frame(now: number) {
   g.player.z = player.rb.position.z;
 
   const v = player.rb.velocity;
-  const action = player.moves?.current;
+  const action = player.ac.current as SkillAction | null;
   hud.textContent =
     `WASD move · Space jump · Shift dash · mouse aim (gamepad works too)\n` +
-    `speed ${Math.hypot(v.x, v.z).toFixed(1)}  vy ${v.y.toFixed(1)}  ${action ? `${action.id}:${action.state}` : ''}\n` +
+    `speed ${Math.hypot(v.x, v.z).toFixed(1)}  vy ${v.y.toFixed(1)}  ${action ? `${action.id}:${action.state?.name ?? ''}` : ''}\n` +
     `tags ${player.ch.tags.list().join(' ')}`;
   requestAnimationFrame(frame);
 }

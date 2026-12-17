@@ -1,12 +1,11 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import configJson from '../../data/config.json';
-import dashJson from '../../data/skills/dash.json';
 import { box, PhysicsWorld } from './physics/World';
-import { DT, makeBody, type TestBody } from './testkit';
+import { CONTENT, DT, makeBody, type TestBody } from './testkit';
 
-const dashState = dashJson.states[0]!;
-const DASH_SPEED = dashState.tags!.velocity.forward;
+const dash = CONTENT.skills.get('dash')!;
+const dashState = dash.states[0]!;
+const DASH_SPEED = (dashState.tags!.velocity as { forward: number }).forward;
 
 function ledge() {
   // Platform top at y = 2, right edge at x = 2; start standing on it.
@@ -68,7 +67,8 @@ describe('jump (data/skills/jump.json)', () => {
     t.input.release('jump');
     t.run(2 * DT);
     expect(t.rb.gravityScale).toBe(1);
-    expect(t.moves!.current).toBeNull();
+    expect(t.ac.current).toBeNull();
+    expect(t.ch.overrides.size).toBe(0);
   });
 
   it('allows a jump within coyote time after walking off a ledge', () => {
@@ -79,7 +79,7 @@ describe('jump (data/skills/jump.json)', () => {
 
   it('refuses a jump after coyote time has passed', () => {
     const t = ledge();
-    jumpAfterLeaving(t, t.rb.stats.coyoteTime + configJson.inputBuffer + 0.05);
+    jumpAfterLeaving(t, t.rb.stats.coyoteTime + CONTENT.config.inputBuffer + 0.05);
     expect(t.count('jump')).toBe(0);
   });
 
@@ -114,7 +114,7 @@ describe('dash (data/skills/dash.json)', () => {
     expect(t.mover.steer).toBe(1);
     expect(t.rb.gravityScale).toBe(1);
     expect(t.mover.face).toBe('aim');
-    expect(t.rb.position.z).toBeGreaterThan(DASH_SPEED * dashState.duration * 0.9);
+    expect(t.rb.position.z).toBeGreaterThan(DASH_SPEED * (dashState.duration as number) * 0.9);
   });
 
   it('falls back to facing when not moving', () => {
@@ -133,7 +133,7 @@ describe('dash (data/skills/dash.json)', () => {
     t.input.tap('dash');
     t.run(DT);
     const y = t.rb.position.y;
-    t.run(dashState.duration - 2 * DT);
+    t.run((dashState.duration as number) - 2 * DT);
     expect(t.rb.position.y).toBeCloseTo(y, 5);
   });
 
@@ -155,13 +155,13 @@ describe('dash (data/skills/dash.json)', () => {
     t.run(0.1);
     t.input.tap('dash');
     t.run(DT);
-    expect(t.moves!.current?.id).toBe('dash');
+    expect(t.ac.current?.id).toBe('dash');
     t.input.release('jump');
     t.run(0.3);
     t.input.tap('dash');
     t.run(DT);
     expect(t.count('dash')).toBe(1); // 0.6 s cooldown not over
-    t.run(dashJson.cooldown);
+    t.run((dash.cooldown as number));
     t.input.tap('dash');
     t.run(DT);
     expect(t.count('dash')).toBe(2);
