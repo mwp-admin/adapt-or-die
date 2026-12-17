@@ -35,7 +35,7 @@ describe('loadContent: real data/', () => {
   });
 
   it('checks effect types against the registry when given', () => {
-    const all = ['swing', 'hitbox', 'projectile', 'shockwave', 'ring', 'area', 'status', 'damageSelf', 'shake', 'hitstop', 'vfx'];
+    const all = ['swing', 'hitbox', 'projectile', 'shockwave', 'ring', 'area', 'status', 'damageSelf', 'shake', 'hitstop', 'vfx', 'sfx'];
     expect(messages(real(), { effectTypes: all })).toEqual([]);
     const errs = messages(real(), { effectTypes: all.filter((t) => t !== 'hitstop') });
     expect(errs.some((e) => e.startsWith('data/skills/swing_1.json › states[1].effects[0].onHit[0].type: unknown effect type "hitstop"'))).toBe(true);

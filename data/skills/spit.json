@@ -6,4 +6,5 @@
                    { "type": "vfx", "vfx": "flash_red", "duration": 0.9 } ] },
     { "name": "shoot", "duration": 0.4, "steer": 0, "face": "lock",
       "tags": { "velocity": { "forward": 0, "hold": true } },
-      "effects": [ { "type": "projectile", "damage": 8, "speed": 6, "size": 0.45, "range": 14, "color": "#e04bff" } ] } ] }
+      "effects": [ { "type": "projectile", "damage": 8, "speed": 6, "size": 0.45, "range": 14, "color": "#e04bff" },
+                   { "type": "sfx", "sfx": "spit" } ] } ] }

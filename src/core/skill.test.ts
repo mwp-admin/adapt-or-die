@@ -68,7 +68,8 @@ describe('SkillAction', () => {
     expect(a.interruptible).toBe(false);
     tick(0.1);
     expect(a.state!.name).toBe('strike');
-    expect(spawned).toEqual([{ type: 'swing', tags: ['swing', 'primary', 'melee'], at: 0.083, damage: 14 }]);
+    expect(spawned.filter((s) => s.type === 'swing')).toEqual([{ type: 'swing', tags: ['swing', 'primary', 'melee'], at: 0.083, damage: 14 }]);
+    expect(spawned.filter((s) => s.type === 'sfx')).toHaveLength(1); // the whoosh
     tick(0.1);
     expect(a.state!.name).toBe('recover');
     expect(a.interruptible).toBe(false);
@@ -161,10 +162,12 @@ describe('SkillAction', () => {
   it('effects with `at` spawn that far into the state (spin at 0.15 s)', () => {
     const { run, tick, spawned } = setup();
     run('spin');
-    tick(0.1);
+    tick(0.05);
     expect(spawned).toEqual([]);
+    tick(0.06); // the whoosh leads the hit by a hair
+    expect(spawned.map((s) => s.type)).toEqual(['sfx']);
     tick(0.06);
-    expect(spawned.map((s) => s.type)).toEqual(['swing']);
+    expect(spawned.map((s) => s.type)).toEqual(['sfx', 'swing']);
   });
 
   it('duration is always a cap: fall without landing still ends', () => {

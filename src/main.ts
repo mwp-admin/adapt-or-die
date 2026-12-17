@@ -12,6 +12,8 @@ import { stepCharacter } from './game/combat/HitstopComponent';
 import { attachBrain } from './game/ai/brains';
 import { rollAdaptation } from './core/adapt/generate';
 import { registerCombatEffects } from './game/effects';
+import { SfxEngine } from './audio/SfxEngine';
+import { createWebAudioBackend } from './audio/WebAudioBackend';
 import { DnaSystem, dropOnDeath } from './game/dna/DnaSystem';
 import { FixedLoop } from './game/FixedLoop';
 import { Run } from './game/run';
@@ -38,6 +40,29 @@ const configJson = content.config;
 
 const world = buildWorld(room);
 
+// Sound: procedural WebAudio presets (data/tuning/sfx.json). The context starts on the first click / key.
+const MUTE_KEY = 'adapt-or-die.muted';
+const sfx = new SfxEngine({
+  tuning: () => store.content.tuning.sfx,
+  volume: () => store.content.config.volume,
+  createBackend: createWebAudioBackend,
+  muted: (() => {
+    try {
+      return localStorage.getItem(MUTE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  })(),
+  onMuteChange: (muted) => {
+    try {
+      localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+    } catch {
+      /* private mode: the mute just doesn't persist */
+    }
+  },
+});
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => sfx.unlock(), { capture: true });
+
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
@@ -61,6 +86,7 @@ const FLASH_OPACITY = 0.85;
 const combat = new CombatWorld({
   shake: (amount) => shake.add(amount),
   fx: (name, ch, info) => fx.play(name, ch, info),
+  sfx: (name, info) => void sfx.play(name, info),
   vfx: (_name, at, { radius, arc, yaw, color }) => {
     const rad = THREE.MathUtils.degToRad(Math.min(arc, 360));
     // CircleGeometry lies in XY from +X. Rotating -90° about X sends -Y to +Z, so centre the wedge on -Y
@@ -166,6 +192,7 @@ function openOfferIfDue(): void {
     if (!choices.length) continue; // everything is maxed
     banner.hide(); // the offer owns the screen
     offer.show(choices, (def) => {
+      sfx.event('cardPick');
       if (!store.content.adaptations.has(def.id)) {
         rolled.set(def.id, def);
         store.content.adaptations.set(def.id, def);
@@ -239,11 +266,16 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   // The `die` reaction (data) plays first; despawn fires when it has finished.
   // Germs drop their `dna` where they die; the magnet pulls it to the player.
   dropOnDeath(dna, body.ch, def, () => body.rb.position);
-  if (def.team !== 'player') body.ch.events.on('death', () => run.countKill());
+  body.ch.events.on('death', () => {
+    if (def.team === 'player') return void sfx.event('playerDeath');
+    run.countKill();
+    sfx.event('kill');
+  });
   // Every hit reads, whatever dealt it: flash, squash, sparks, number (skills add hitstop/shake on top).
   body.ch.events.on('damaged', (e) =>
     fx.hit(body.ch, { amount: e.amount, dir: e.dir, onPlayer: def.team === 'player', quiet: e.tags.some((t) => t === 'dot' || t === 'self') }),
   );
+  if (def.team === 'player') body.ch.events.on('damaged', (e) => e.tags.includes('dot') || sfx.event('hurt'));
   body.ch.events.on('despawn', () => {
     actor.gone = true;
     combat.remove(body.ch);
@@ -397,10 +429,12 @@ const director = new WaveDirector(() => store.content.tuning.waves, {
   active: () => !run.dead && !deathScreen.open,
   waveStart: (wave, total) => {
     if (!offer.open) banner.show(`WAVE ${wave}`);
+    sfx.event('waveStart');
     player.ch.events.emit('waveStart', { wave, total });
   },
   cleared: (wave) => {
     if (!offer.open) banner.show('CLEARED', '#6fd');
+    sfx.event('waveClear');
     player.ch.events.emit('cleared', { wave });
   },
 });
@@ -454,7 +488,7 @@ debug.setSandbox({
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
   interface Window {
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number } };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number }; sfx: SfxEngine };
   }
 }
 window.__game = {
@@ -463,6 +497,7 @@ window.__game = {
   dna,
   run,
   killPlayer: () => void player.ch.get(HealthComponent).damage(1e6, { source: null, dir: { x: 0, z: 0 }, tags: [] }),
+  sfx,
   playerView: () => ({ visible: player.view.visible, scale: player.view.scale.x }),
 };
 
@@ -474,8 +509,13 @@ const loop = new FixedLoop(configJson.fixedHz, (dt) => {
   for (const a of actors) stepCharacter(a.ch, dt);
   combat.step(dt);
   const at = player.rb.position;
+  const pendingBefore = dna.pending;
   const got = dna.step(dt, { x: at.x, y: at.y + 0.5, z: at.z });
-  if (got > 0) player.ch.events.emit('eat', { tags: ['dna'], amount: got, pos: { x: at.x, y: at.y, z: at.z } });
+  if (got > 0) {
+    sfx.event('pickup');
+    player.ch.events.emit('eat', { tags: ['dna'], amount: got, pos: { x: at.x, y: at.y, z: at.z } });
+  }
+  if (dna.pending > pendingBefore) sfx.event('meterFull');
   openOfferIfDue();
   run.step(dt);
   director.update(dt);
@@ -493,12 +533,23 @@ let started = params.has('autostart') || params.has('debug');
 const startOverlay = started ? null : createStartOverlay(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
 startOverlay?.show(() => {
   started = true;
+  sfx.unlock();
   playerInput.clearStartPress();
 });
 
 // Pause: Esc / P / gamepad Start, and on its own when the tab loses focus. Not during the title card or a pick.
 const pause = createPauseOverlay((open) => {
   if (!open) playerInput.clearStartPress(); // the click / key that resumed is not an attack
+});
+startOverlay?.setMuted(sfx.muted);
+pause.setMuted(sfx.muted);
+// M mutes (works on the cards and in a pause too).
+addEventListener('keydown', (e) => {
+  if (e.repeat || e.code !== 'KeyM' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
+  const muted = sfx.toggleMute();
+  startOverlay?.setMuted(muted);
+  pause.setMuted(muted);
 });
 const canPause = (): boolean => started && !offer.open && !run.dead && !deathScreen.open;
 addEventListener('keydown', (e) => {

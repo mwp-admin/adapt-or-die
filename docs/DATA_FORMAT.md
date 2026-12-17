@@ -9,8 +9,8 @@ Goal: Gale writes the player, germs, skills and the 8 adaptations as JSON; engin
 data/characters/*.json    player + germs (same shape)
 data/skills/*.json        every action: swings, jump, dash, slam, stagger, death, germ attacks
 data/adaptations/*.json   rules: proc / mod / rewrite / bind
-data/tuning/*.json        arena, waves, dna (each has its own schema)
-data/config.json          global knobs: inputBuffer 0.12, procScale 0.5, maxProcDepth 2, fixedHz 60
+data/tuning/*.json        arena, waves, dna, camera, gen, sfx (each has its own schema)
+data/config.json          global knobs: inputBuffer 0.12, procScale 0.5, maxProcDepth 2, fixedHz 60, volume 0.6 (master volume of the sound effects, 0..1)
 ```
 One object per file. `id` must equal the file name. Unknown fields are errors (catches typos).
 **`extends`**: `{ "id": "swing_2", "extends": "swing_1", ... }` deep-merges onto the parent: objects merge by key, arrays merge by index (so `states[1].effects[0].damage` can be changed alone). No chains deeper than 3.
@@ -111,7 +111,11 @@ An effect's final tags = its `type` + its `tags` + the skill's tags (or, if spaw
 
 **`hitstop`** freezes the attacker and victim only (per character), never global time.
 
-Starter types: `swing`, `hitbox`, `projectile`, `shockwave`, `ring`, `area`, `status` (adds a timed tag to the target, optional `dps`), `damageSelf`, `shake`, `hitstop`, `vfx`.
+Starter types: `swing`, `hitbox`, `projectile`, `shockwave`, `ring`, `area`, `status` (adds a timed tag to the target, optional `dps`), `damageSelf`, `shake`, `hitstop`, `vfx`, `sfx`.
+
+**`sfx`** plays a sound preset: `{ "type": "sfx", "sfx": "hit", "pitch": 1.2, "volume": 0.8 }` (`pitch` and `volume` take numbers or expressions, e.g. `"1.15 - 0.45*charge"`). As an `onHit` child it sounds only when the strike lands; use `pitch` per hit to climb a combo.
+
+**Sounds** live in `data/tuning/sfx.json`: no audio files, every sound is synthesized. A preset is a list of `layers` (`wave` sine/square/sawtooth/triangle/noise, `freq` Hz or `[from, to]` sweep, optional `filter`, `attack`/`decay` seconds, `gain`, `delay`), plus `gain`, `pitch`, `jitter` (random pitch, +-fraction), `cooldown` (min seconds between plays) and `chain` (`{step, window, max}`: repeats within `window` s climb `step` semitones each, used by DNA pickups). `maxVoices` caps simultaneous sounds (the oldest is cut). `events` maps game events (`kill hurt playerDeath pickup meterFull cardPick waveStart waveClear`) to presets, so remapping a sound is a JSON edit. A new sound = a new preset + an `sfx` effect (or an event entry). Unknown preset names fail at load. M mutes (remembered); the AudioContext starts on the first click or key.
 
 ## 7. Adaptations = rules
 ```jsonc

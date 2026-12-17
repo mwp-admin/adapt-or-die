@@ -8,6 +8,6 @@
     { "name": "smash", "duration": 0.25, "steer": 0, "face": "lock",
       "tags": { "velocity": { "forward": 0, "hold": true } },
       "effects": [ { "type": "swing", "radius": 3.4, "arc": 140, "damage": 22, "knockback": 12, "color": "#ff3030" },
-                   { "type": "shake", "amount": 0.35 } ] },
+                   { "type": "shake", "amount": 0.35 }, { "type": "sfx", "sfx": "slam", "pitch": 0.8, "volume": 0.7 } ] },
     { "name": "recover", "duration": 1.0, "steer": 0,
       "tags": { "velocity": { "forward": 0, "hold": true } } } ] }

@@ -20,8 +20,14 @@ export function makeCombat() {
   const shakes: number[] = [];
   const vfx: string[] = [];
   const fx: string[] = [];
-  const combat = new CombatWorld({ shake: (a) => shakes.push(a), vfx: (name) => vfx.push(name), fx: (name) => fx.push(name) });
-  return { combat, shakes, vfx, fx };
+  const sfx: { name: string; pitch?: number }[] = [];
+  const combat = new CombatWorld({
+    shake: (a) => shakes.push(a),
+    vfx: (name) => vfx.push(name),
+    fx: (name) => fx.push(name),
+    sfx: (name, info) => sfx.push({ name, pitch: info.pitch }),
+  });
+  return { combat, shakes, vfx, fx, sfx };
 }
 
 /** A registry with ivy's tags and effects. */

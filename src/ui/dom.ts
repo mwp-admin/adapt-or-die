@@ -103,7 +103,17 @@ export function createDeathScreen() {
 }
 
 export const START_CONTROLS =
-  'WASD move · Space dash · mouse aim\nLMB attack (hold to keep swinging)\nTab systems · Esc / P pause · R restart · gamepad OK';
+  'WASD move · Space dash · mouse aim\nLMB attack (hold to keep swinging)\nTab systems · Esc / P pause · R restart · M sound · gamepad OK';
+
+/** The mute line both cards show; `set` keeps it in step with the M key. */
+export const soundText = (muted: boolean): string => (muted ? 'M: sound OFF (muted)' : 'M: sound ON');
+function soundLine(parent: HTMLElement): (muted: boolean) => void {
+  const line = el('div', 'font-size:14px;font-weight:bold', parent);
+  return (muted) => {
+    line.textContent = soundText(muted);
+    line.style.color = muted ? '#f96' : '#9c9';
+  };
+}
 
 /** Full-screen title card. `start` fires once, on click, any key or (via `pollPad`) gamepad A. */
 export function createStartOverlay(touch: boolean) {
@@ -111,6 +121,7 @@ export function createStartOverlay(touch: boolean) {
   el('div', 'font:bold 64px ui-monospace,monospace;letter-spacing:6px;color:#fff;text-shadow:0 0 12px #000,0 0 28px #e24', root).textContent = 'ADAPT OR DIE';
   el('div', 'font-size:18px;color:#6fd', root).textContent = 'You are a white blood cell. Eat germs. Adapt.';
   el('div', 'white-space:pre;line-height:1.8;font-size:14px', root).textContent = START_CONTROLS;
+  const setMuted = soundLine(root);
   if (touch) el('div', 'font-size:14px;color:#f96', root).textContent = 'Needs keyboard + mouse or a gamepad';
   el('div', 'margin-top:10px;padding:10px 22px;border:2px solid #6fd;border-radius:8px;color:#6fd;font-weight:bold', root).textContent = 'Click, press any key or gamepad A to start';
   let onStart: (() => void) | null = null;
@@ -122,8 +133,9 @@ export function createStartOverlay(touch: boolean) {
     f();
   };
   root.addEventListener('pointerdown', go);
-  addEventListener('keydown', go);
+  addEventListener('keydown', (e) => e.code !== 'KeyM' && go()); // M only toggles sound
   return {
+    setMuted,
     get open(): boolean {
       return onStart !== null;
     },
@@ -144,6 +156,7 @@ export function createPauseOverlay(onChange: (open: boolean) => void) {
   const root = el('div', `position:fixed;inset:0;z-index:40;background:#000b;display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px;cursor:pointer;${FONT}color:#eee;text-align:center`);
   el('div', 'font:bold 48px ui-monospace,monospace;letter-spacing:6px;color:#fff', root).textContent = 'PAUSED';
   el('div', 'white-space:pre;line-height:1.8;font-size:14px', root).textContent = START_CONTROLS;
+  const setMuted = soundLine(root);
   el('div', 'margin-top:10px;padding:10px 22px;border:2px solid #6fd;border-radius:8px;color:#6fd;font-weight:bold', root).textContent = 'Click, Esc, P or gamepad Start to resume';
   let open = false;
   let padWas = false;
@@ -155,6 +168,7 @@ export function createPauseOverlay(onChange: (open: boolean) => void) {
   };
   root.addEventListener('pointerdown', () => set(false));
   return {
+    setMuted,
     get open(): boolean {
       return open;
     },

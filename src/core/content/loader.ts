@@ -142,6 +142,31 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
     });
   }
 
+  // Sounds: every `sfx` named by an effect or an event must be a preset.
+  if (tuning.sfx) {
+    const presets = tuning.sfx.presets;
+    const sfxRef = (file: string, path: string, name: string | undefined) => {
+      if (name !== undefined && !(name in presets)) err(file, path, `unknown sfx "${name}" (data/tuning/sfx.json presets)`);
+    };
+    for (const [ev, def] of Object.entries(tuning.sfx.events)) sfxRef('data/tuning/sfx.json', `events.${ev}.sfx`, def.sfx);
+    const walk = (file: string, path: string, e: EffectDef) => {
+      sfxRef(file, `${path}.sfx`, e.sfx);
+      e.onHit?.forEach((c, i) => walk(file, `${path}.onHit[${i}]`, c));
+      e.onExpire?.forEach((c, i) => walk(file, `${path}.onExpire[${i}]`, c));
+    };
+    for (const [name, s] of skills) {
+      const file = raw.skills.get(name)!.file;
+      s.states.forEach((st, i) => st.effects?.forEach((e, j) => walk(file, `states[${i}].effects[${j}]`, e)));
+    }
+    for (const [name, ad] of adaptations) {
+      const file = raw.adaptations.get(name)!.file;
+      ad.rules.forEach((r, i) => {
+        if ('proc' in r) walk(file, `rules[${i}].proc.spawn`, r.proc.spawn);
+        if ('rewrite' in r) r.rewrite.addEffects?.forEach((e, j) => walk(file, `rules[${i}].rewrite.addEffects[${j}]`, e));
+      });
+    }
+  }
+
   // 4. Effect types against the registry.
   if (opts.effectTypes) {
     const known = new Set(opts.effectTypes);

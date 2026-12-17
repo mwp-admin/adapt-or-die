@@ -32,3 +32,14 @@ export function registerVfx(reg: Registry, combat: CombatWorld): void {
       }),
   });
 }
+
+/** `sfx`: plays a preset from tuning/sfx.json (`{"type":"sfx","sfx":"hit","pitch":1.2}`). As an `onHit` child it sounds only when the strike lands. */
+export function registerSfx(reg: Registry, combat: CombatWorld): void {
+  reg.registerEffect('sfx', {
+    spawn: (ctx, def) =>
+      combat.feel.sfx(def.sfx as string, {
+        pitch: def.pitch === undefined ? undefined : num(def.pitch as number, ctx.vars),
+        volume: def.volume === undefined ? undefined : num(def.volume as number, ctx.vars),
+      }),
+  });
+}

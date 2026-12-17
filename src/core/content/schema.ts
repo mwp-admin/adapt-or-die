@@ -48,6 +48,8 @@ export interface EffectDef {
   tags?: string[];
   at?: number | string | number[];
   vfx?: string;
+  /** a preset in tuning/sfx.json (type `sfx`) */
+  sfx?: string;
   color?: string;
   status?: string;
   onHit?: EffectDef[];
@@ -63,6 +65,9 @@ function effectSchema(n: NumSchema): z.ZodType<EffectDef> {
       tags: tagList.optional(),
       at: n.optional(),
       vfx: z.string().optional(),
+      sfx: id.optional(),
+      pitch: n.optional(),
+      volume: n.optional(),
       color: z.string().optional(),
       status: id.optional(),
       onHit: z.array(schema).optional(),
@@ -217,6 +222,8 @@ export const Config = z.strictObject({
   inputBuffer: z.number().min(0).default(0.12),
   procScale: z.number().min(0).max(1).default(0.5),
   maxProcDepth: z.number().int().min(0).default(2),
+  /** master volume of the sound effects, 0..1 (M mutes) */
+  volume: z.number().min(0).max(1).default(0.6),
 });
 export type ConfigDef = z.infer<typeof Config>;
 
@@ -326,5 +333,46 @@ export const Gen = z.strictObject({
 });
 export type GenDef = z.infer<typeof Gen>;
 
-export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen } as const;
+/** data/tuning/sfx.json: procedural sound presets (src/audio) and which game events play which. */
+const hz = z.number().positive();
+/** a number, or [from, to] swept exponentially over the layer */
+const sweep = z.union([hz, z.tuple([hz, hz])]);
+const SfxLayer = z
+  .strictObject({
+    wave: z.enum(['sine', 'square', 'sawtooth', 'triangle', 'noise']),
+    /** Hz; ignored by `noise` */
+    freq: sweep.optional(),
+    filter: z.strictObject({ type: z.enum(['lowpass', 'highpass', 'bandpass']), freq: sweep, q: z.number().positive().default(1) }).optional(),
+    attack: z.number().min(0).default(0.004),
+    decay: z.number().positive(),
+    gain: z.number().min(0).max(2).default(1),
+    /** seconds after the sound starts */
+    delay: z.number().min(0).default(0),
+  })
+  .refine((l) => l.wave === 'noise' || l.freq !== undefined, { message: 'oscillator layers need a freq', path: ['freq'] });
+const SfxPreset = z.strictObject({
+  layers: z.array(SfxLayer).min(1),
+  gain: z.number().min(0).max(2).default(1),
+  /** base pitch multiplier */
+  pitch: z.number().positive().default(1),
+  /** random pitch, +-fraction (default: tuning `jitter`) */
+  jitter: z.number().min(0).max(0.5).optional(),
+  /** seconds before this sound may play again (a spin hitting five germs is one thwack) */
+  cooldown: z.number().min(0).default(0),
+  /** repeats within `window` seconds climb `step` semitones each, up to `max` steps */
+  chain: z.strictObject({ step: z.number(), window: z.number().positive(), max: z.number().int().positive() }).optional(),
+});
+export const Sfx = z.strictObject({
+  id: z.literal('sfx'),
+  /** voices playing at once; the oldest is cut */
+  maxVoices: z.number().int().positive(),
+  jitter: z.number().min(0).max(0.5),
+  presets: z.record(id, SfxPreset),
+  /** game event -> sound. Events: kill, hurt, playerDeath, pickup, meterFull, cardPick, waveStart, waveClear */
+  events: z.record(typeName, z.strictObject({ sfx: id, pitch: z.number().positive().optional(), volume: z.number().min(0).max(2).optional() })),
+});
+export type SfxTuning = z.infer<typeof Sfx>;
+export type SfxPresetDef = z.infer<typeof SfxPreset>;
+
+export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };

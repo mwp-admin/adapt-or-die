@@ -1,0 +1,38 @@
+import { expect, test } from '@playwright/test';
+
+test('sound starts on the title click; wave start and a swing play; M mutes', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+
+  await page.goto('./');
+  await expect(page.getByText('M: sound ON').first()).toBeVisible();
+  expect(await page.evaluate(() => window.__game!.sfx.unlocked)).toBe(false);
+
+  // M toggles on the title card without starting the run.
+  await page.keyboard.press('KeyM');
+  await expect(page.getByText('M: sound OFF (muted)').first()).toBeVisible();
+  await expect(page.getByText('ADAPT OR DIE')).toBeVisible();
+  await page.keyboard.press('KeyM');
+  await expect(page.getByText('M: sound ON').first()).toBeVisible();
+
+  await page.mouse.click(200, 200);
+  await expect(page.getByText('ADAPT OR DIE')).toBeHidden();
+  expect(await page.evaluate(() => window.__game!.sfx.unlocked)).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__game!.sfx.played.wave_start ?? 0)).toBeGreaterThan(0);
+
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => window.__game!.sfx.played.swing ?? 0)).toBeGreaterThan(0);
+
+  // Muted: nothing new plays, and the pause card shows it.
+  await page.keyboard.press('KeyM');
+  const before = await page.evaluate(() => JSON.stringify(window.__game!.sfx.played));
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => JSON.stringify(window.__game!.sfx.played))).toBe(before);
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('M: sound OFF (muted)').last()).toBeVisible(); // the pause card
+  expect(errors).toEqual([]);
+});
