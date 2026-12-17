@@ -1,4 +1,4 @@
-{ "id": "lob_acid", "tags": ["germ_attack", "ranged", "lob"], "priority": 0, "cooldown": 3.6,
+{ "id": "lob_acid", "tags": ["germ_attack", "ranged", "lob"], "priority": 0, "cooldown": 5.0,
   "states": [
     { "name": "tell", "duration": 0.8, "steer": 0, "face": "aim",
       "tags": { "velocity": { "forward": 0, "hold": true } },
