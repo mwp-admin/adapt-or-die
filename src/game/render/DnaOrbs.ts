@@ -45,7 +45,7 @@ export class DnaOrbs {
       const tint = new THREE.Color(color);
       m = {
         core: new THREE.MeshBasicMaterial({ color: tint.clone().lerp(new THREE.Color('#ffffff'), brighten) }),
-        halo: new THREE.SpriteMaterial({ map: this.haloTex, color: tint, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+        halo: new THREE.SpriteMaterial({ map: this.haloTex, color: tint, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }),
       };
       this.mats.set(key, m);
     }
