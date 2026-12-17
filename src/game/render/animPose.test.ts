@@ -171,6 +171,21 @@ describe('Animator', () => {
     expect(body.parent).toBe(a.root);
     expect(a.root.parent).toBe(view);
   });
+  it('procedural false keeps the root upright and unscaled, even sprinting into a swing', () => {
+    const view = new THREE.Group();
+    const a = new Animator(view, new THREE.Group(), () => cfg, { procedural: false }, 0.5, 4, 0.2);
+    for (let i = 0; i < 90; i++) {
+      a.update(1 / 60, { ...src, vx: 8, vz: 3, state: { name: i > 40 ? 'strike' : 'windup', progress: 0.5 } });
+      expect(a.root.rotation.toArray().slice(0, 3)).toEqual([0, 0, 0]);
+      expect(a.root.scale.toArray()).toEqual([1, 1, 1]);
+      expect(a.root.position.toArray()).toEqual([0, 0, 0]);
+    }
+  });
+  it('the player knight is upright (no procedural pose) and has a rim', () => {
+    const def = CONTENT.characters.get('player')!;
+    expect(resolveAnim(cfg, def.model?.anim).procedural).toBe(false);
+    expect(def.model?.glb?.rim).toBeDefined();
+  });
   it('wiggles named nodes by their rule, offset by index, and leaves others alone', () => {
     const { a, tail, tails, nucleus } = make();
     let tailSwing = 0;

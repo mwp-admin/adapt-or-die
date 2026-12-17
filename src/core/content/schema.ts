@@ -194,6 +194,8 @@ const ModelGlb = z.strictObject({
   /** < 1 makes every material translucent (the white cell's membrane) */
   opacity: z.number().min(0.1).max(1).optional(),
   roughness: z.number().min(0).max(1).optional(),
+  /** a fresnel glow at the silhouette so the body pops off the floor (same as `body.material.rim`) */
+  rim: z.strictObject({ color: z.string(), power: z.number().positive(), strength: z.number().min(0) }).optional(),
   /** tuning/clips.json clip name -> the clip's name in this file, where the file names it differently (`{ "run": "Armature|Run_A" }`) */
   clipNames: z.record(z.string(), z.string()).optional(),
 });
@@ -795,6 +797,8 @@ export const Anim = z.strictObject({
   id: z.literal('anim'),
   /** every deviation from the rest pose is scaled by this (a heavy germ moves less) */
   amount: z.number().min(0).default(1),
+  /** false: the body's root is never leaned, squashed or shifted (a GLB whose skeletal clips carry the motion); node wiggles still run */
+  procedural: z.boolean().default(true),
   idle: z.strictObject({
     /** height breathing, fraction of height */
     breath: z.strictObject({ amount: z.number().min(0), hz: z.number().positive() }),

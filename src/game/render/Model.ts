@@ -110,6 +110,25 @@ function bodyGeometry(body: BodyDef, r: number, rng: () => number): THREE.Buffer
   return roughen(geo, body.noise?.amount ?? 0, body.noise?.freq ?? 2, r, rng);
 }
 
+/** A fresnel rim that glows at the silhouette (`fade`: it also thickens the alpha, for the translucent membrane). */
+function addRim(mat: THREE.MeshStandardMaterial, rim: { color: string; power: number; strength: number }, fade = false): void {
+  const c = new THREE.Color(rim.color);
+  // a uniform, so a hit flash can turn the rim down (`userData.rimScale.value`, 1 = as authored)
+  const rimScale = { value: 1 };
+  mat.userData.rimScale = rimScale;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.rimScale = rimScale;
+    shader.fragmentShader = 'uniform float rimScale;\n' + shader.fragmentShader;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      { float fr = pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), ${rim.power.toFixed(2)});
+        totalEmissiveRadiance += vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)}) * fr * ${rim.strength.toFixed(2)} * rimScale;${fade ? '\n        diffuseColor.a = min(1.0, diffuseColor.a + fr * 0.3 * rimScale);' : ''} }`,
+    );
+  };
+  mat.customProgramCacheKey = () => `rim ${rim.color} ${rim.power} ${rim.strength} ${fade}`;
+}
+
 /** The body material: plain, or the translucent membrane (physical sheen + clearcoat + a fresnel rim that glows at the edge). */
 export function bodyMaterial(def: ModelDef, color: string): THREE.MeshStandardMaterial {
   const m = def.body?.material;
@@ -131,25 +150,7 @@ export function bodyMaterial(def: ModelDef, color: string): THREE.MeshStandardMa
     emissive: color,
     emissiveIntensity: 0,
   });
-  const rim = m.rim;
-  if (rim) {
-    const c = new THREE.Color(rim.color);
-    // a uniform, so a hit flash can turn the rim down (`userData.rimScale.value`, 1 = as authored)
-    const rimScale = { value: 1 };
-    mat.userData.rimScale = rimScale;
-    mat.onBeforeCompile = (shader) => {
-      shader.uniforms.rimScale = rimScale;
-      shader.fragmentShader = 'uniform float rimScale;\n' + shader.fragmentShader;
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-        { float fr = pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), ${rim.power.toFixed(2)});
-          totalEmissiveRadiance += vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)}) * fr * ${rim.strength.toFixed(2)} * rimScale;
-          diffuseColor.a = min(1.0, diffuseColor.a + fr * 0.3 * rimScale); }`,
-      );
-    };
-    mat.customProgramCacheKey = () => `rim ${rim.color} ${rim.power} ${rim.strength}`;
-  }
+  if (m.rim) addRim(mat, m.rim, true);
   return mat;
 }
 
@@ -403,6 +404,7 @@ function instantiate(glb: GlbDef, src: GlbSource, r: number): THREE.Group {
       m.opacity = glb.opacity;
       m.depthWrite = false;
     }
+    if (glb.rim) addRim(m, glb.rim);
     o.material = m;
   });
   fit.add(inner);

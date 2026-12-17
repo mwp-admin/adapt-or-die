@@ -103,9 +103,15 @@ export class Animator {
     const lx = (src.vx * c - src.vz * s) / ref;
     const lz = (src.vx * s + src.vz * c) / ref;
     const p = this.solver.step(dt, cfg, { lx, lz, vy: src.vy, grounded: src.grounded, state: src.state, radius: this.radius });
-    this.root.scale.set(p.sx, p.sy, p.sz);
-    this.root.rotation.set(p.rx, p.ry, p.rz);
-    this.root.position.set(0, p.y, p.z);
+    if (cfg.procedural) {
+      this.root.scale.set(p.sx, p.sy, p.sz);
+      this.root.rotation.set(p.rx, p.ry, p.rz);
+      this.root.position.set(0, p.y, p.z);
+    } else {
+      this.root.scale.set(1, 1, 1);
+      this.root.rotation.set(0, 0, 0);
+      this.root.position.set(0, 0, 0);
+    }
     this.wiggle(cfg, Math.min(1, Math.hypot(lx, lz)));
   }
 
