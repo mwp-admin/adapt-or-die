@@ -1,0 +1,9 @@
+{
+  "id": "camera",
+  "pitchDeg": 55,
+  "yawDeg": 45,
+  "distance": 22,
+  "fov": 40,
+  "followSharpness": 10,
+  "aimLead": 1.5
+}
