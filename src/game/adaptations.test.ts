@@ -11,13 +11,15 @@ describe('player wired to the adaptation runtime', () => {
     b.ad.grant('spore_shot');
     b.ad.grant('spore_shot'); // rank 3: 60% chance, so retry a few presses
     b.run(0.1);
-    for (let i = 0; i < 20 && !b.spawned.includes('projectile'); i++) {
+    let fired = false;
+    const watch = () => (fired ||= b.fx.combat.transients.projectiles.length > 0);
+    for (let i = 0; i < 20 && !fired; i++) {
       b.input.press('primary');
-      b.run(0.05);
+      b.run(0.05, watch);
       b.input.release('primary');
-      b.run(0.6);
+      b.run(0.6, watch);
     }
-    expect(b.spawned).toContain('projectile');
+    expect(fired).toBe(true);
   });
 
   it('reports ownership through ad.owned() and emits adaptationChanged', () => {

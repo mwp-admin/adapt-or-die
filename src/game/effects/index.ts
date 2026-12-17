@@ -1,7 +1,7 @@
 import type { Registry } from '../../core';
 import type { CombatWorld } from '../combat/CombatWorld';
 import { registerHitstop, registerShake } from './feel';
-import { registerPlaceholderEffects } from './stubs';
+import { registerHitbox, registerProjectile, registerRing } from './projectile';
 import { registerDamageSelf, registerStatus } from './status';
 import { registerShockwave, registerSwing } from './swing';
 
@@ -13,5 +13,7 @@ export function registerCombatEffects(reg: Registry, combat: CombatWorld): void 
   registerShake(reg, combat);
   registerStatus(reg);
   registerDamageSelf(reg);
-  registerPlaceholderEffects(reg);
+  registerProjectile(reg, combat);
+  registerHitbox(reg, combat);
+  registerRing(reg, combat);
 }

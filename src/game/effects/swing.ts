@@ -1,4 +1,4 @@
-import { type EffectContext, type EffectDef, num, type Registry } from '../../core';
+import { type Character, type EffectContext, type EffectDef, num, type Registry } from '../../core';
 import { HealthComponent } from '../combat/HealthComponent';
 import { inSector } from '../combat/geometry';
 import type { CombatWorld } from '../combat/CombatWorld';
@@ -7,6 +7,21 @@ import { RigidbodyComponent } from '../RigidbodyComponent';
 
 /** The numbers a sector strike reads from its def; the effect type picks the defaults. */
 export type StrikeDefaults = { damage: number; radius: number; arc: number; knockback: number; vfx: string };
+
+/** One hit on one target: damage, knockback, `hitTarget` (exitOn), `hit`/`kill` for adaptations, then `onHit` children. */
+export function landHit(ctx: EffectContext, def: EffectDef, target: Character, dir: { x: number; z: number }, damage: number, knockback: number): void {
+  const owner = ctx.ch;
+  const trb = target.get(RigidbodyComponent);
+  target.get(HealthComponent).damage(damage, { source: owner, dir, tags: ctx.tags });
+  trb.velocity.x += dir.x * knockback;
+  trb.velocity.z += dir.z * knockback;
+  owner.events.emit('hitTarget', { target });
+  const at = { x: trb.position.x, y: trb.position.y, z: trb.position.z };
+  const along = { x: dir.x, y: 0, z: dir.z };
+  ctx.emit('hit', { target, pos: at, dir: along });
+  if (!target.get(HealthComponent).alive) ctx.emit('kill', { target, pos: at, dir: along });
+  if (def.onHit) ctx.spawn(def.onHit, { target, pos: at, dir: along });
+}
 
 /** Hit every enemy once in the sector in front of the owner: damage, knockback, `hitTarget`, then `onHit`. */
 export function strike(combat: CombatWorld, ctx: EffectContext, def: EffectDef, defaults: StrikeDefaults): void {
@@ -27,16 +42,7 @@ export function strike(combat: CombatWorld, ctx: EffectContext, def: EffectDef, 
     const len = Math.hypot(dx, dz);
     // Dead-centre hits fall back to the swing direction.
     const dir = len > 1e-6 ? { x: dx / len, z: dz / len } : { x: facing.x, z: facing.y };
-
-    target.get(HealthComponent).damage(damage, { source: owner, dir, tags: ctx.tags });
-    trb.velocity.x += dir.x * knockback;
-    trb.velocity.z += dir.z * knockback;
-    owner.events.emit('hitTarget', { target });
-    const at = { x: trb.position.x, y: trb.position.y, z: trb.position.z };
-    const along = { x: dir.x, y: 0, z: dir.z };
-    ctx.emit('hit', { target, pos: at, dir: along });
-    if (!target.get(HealthComponent).alive) ctx.emit('kill', { target, pos: at, dir: along });
-    if (def.onHit) ctx.spawn(def.onHit, { target, pos: at, dir: along });
+    landHit(ctx, def, target, dir, damage, knockback);
   }
 }
 

@@ -3,6 +3,7 @@ import { InputComponent } from '../input/Input';
 import { MoverComponent } from '../MoverComponent';
 import { RigidbodyComponent } from '../RigidbodyComponent';
 import { HealthComponent } from './HealthComponent';
+import { Transients } from './Transients';
 
 /** Look-and-feel sinks. The renderer plugs in; tests record. */
 export interface FeelSink {
@@ -14,7 +15,14 @@ export interface FeelSink {
 export class CombatWorld implements WorldQueries {
   readonly characters = new Set<Character>();
 
+  /** Projectiles, hitboxes and rings in flight. Call `step` once per fixed tick. */
+  readonly transients = new Transients((owner) => this.enemiesOf(owner));
+
   constructor(readonly feel: FeelSink) {}
+
+  step(dt: number): void {
+    this.transients.step(dt);
+  }
 
   add(ch: Character): void {
     this.characters.add(ch);

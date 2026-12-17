@@ -17,8 +17,8 @@ import { type Body, spawnCharacter } from './game/spawn';
 import { registerMovementTags } from './game/tags/movement';
 
 registerMovementTags(registry);
-// TEMP until ivy's effect types land: these spawn nothing yet (swing, hitstop, shake, status, damageSelf are real; hitbox is a placeholder in game/effects/stubs.ts).
-for (const type of ['vfx', 'projectile', 'ring']) {
+// TEMP: `vfx` (telegraph visuals) spawns nothing yet; every other effect type is real.
+for (const type of ['vfx']) {
   registry.registerEffect(type, { spawn: () => {} });
 }
 
@@ -134,6 +134,48 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   return actor;
 }
 
+// Projectiles and rings are drawn straight from the sim lists: one mesh each, created on first sight, dropped when the sim drops them.
+const transientViews = new Map<object, THREE.Mesh>();
+function syncTransients(): void {
+  const live = new Set<object>();
+  const mesh = (key: object, make: () => THREE.Mesh) => {
+    live.add(key);
+    let m = transientViews.get(key);
+    if (!m) transientViews.set(key, (m = make()));
+    return m;
+  };
+  for (const p of combat.transients.projectiles) {
+    const m = mesh(p, () => {
+      const made = new THREE.Mesh(new THREE.SphereGeometry(p.size, 12, 8), new THREE.MeshBasicMaterial({ color: p.color ?? '#ffffff' }));
+      scene.add(made);
+      return made;
+    });
+    m.position.set(p.x, p.y, p.z);
+  }
+  for (const r of combat.transients.rings) {
+    if (r.delay > 0) continue;
+    const m = mesh(r, () => {
+      const made = new THREE.Mesh(
+        new THREE.RingGeometry(0.92, 1, 48),
+        new THREE.MeshBasicMaterial({ color: r.color ?? '#ffffff', transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }),
+      );
+      made.rotation.x = -Math.PI / 2;
+      scene.add(made);
+      return made;
+    });
+    m.position.set(r.x, r.y + 0.08, r.z);
+    m.scale.setScalar(Math.max(0.01, r.front));
+    (m.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - r.front / r.radius);
+  }
+  for (const [key, m] of transientViews) {
+    if (live.has(key)) continue;
+    scene.remove(m);
+    m.geometry.dispose();
+    (m.material as THREE.Material).dispose();
+    transientViews.delete(key);
+  }
+}
+
 const ndc = new THREE.Vector2();
 let cursorSeen = false;
 renderer.domElement.addEventListener('mousemove', (e) => {
@@ -166,6 +208,7 @@ if (buildEl) buildEl.textContent = buildLabel(BUILD);
 // --- Loop ---------------------------------------------------------------
 const loop = new FixedLoop(configJson.fixedHz, (dt) => {
   for (const a of actors) stepCharacter(a.ch, dt);
+  combat.step(dt);
 });
 
 const hud = document.createElement('div');
@@ -206,6 +249,7 @@ function frame(now: number) {
       flashes.splice(i, 1);
     }
   }
+  syncTransients();
   renderer.render(scene, iso.camera);
 
   const g = window.__game!;
