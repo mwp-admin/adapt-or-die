@@ -62,8 +62,9 @@ const combat = new CombatWorld({
   fx: (name, ch, info) => fx.play(name, ch, info),
   vfx: (_name, at, { radius, arc, yaw, color }) => {
     const rad = THREE.MathUtils.degToRad(Math.min(arc, 360));
-    // CircleGeometry lies in XY from +X; lay it flat and centre the wedge on the facing (+Z at yaw 0).
-    const geo = new THREE.CircleGeometry(radius, 32, Math.PI / 2 - rad / 2, rad);
+    // CircleGeometry lies in XY from +X. Rotating -90° about X sends -Y to +Z, so centre the wedge on -Y
+    // to land it on the facing (+Z at yaw 0), the same sector inSector() hits.
+    const geo = new THREE.CircleGeometry(radius, 32, -Math.PI / 2 - rad / 2, rad);
     const mat = new THREE.MeshBasicMaterial({ color: color ?? '#ffffff', transparent: true, opacity: FLASH_OPACITY, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.rotation.set(-Math.PI / 2, 0, 0);
