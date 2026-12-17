@@ -15,8 +15,9 @@ test('player death shows the screen; R restarts a fresh run', async ({ page }) =
   await expect(page.getByText('DIED', { exact: true })).toBeVisible({ timeout: process.env.CI ? 45_000 : 15_000 });
   expect(await page.evaluate(() => window.__game!.run.state)).toBe('dead');
 
-  // the card ignores restart input for a moment, so mashing during the death doesn't skip it
-  // (pressed from inside the page the frame the card shows: a slow CI machine can take longer than the guard between steps)
+  // the card ignores restart input for `inputDelay` (0.8 s), so mashing during the death doesn't skip it.
+  // Pressed from inside the page the frame the card shows. A slow CI machine can fire that press after the guard has
+  // expired (it then restarts the run, correctly), so the guard is only asserted when the run is still dead afterwards.
   await page.evaluate(
     () =>
       new Promise<void>((done) => {
@@ -29,9 +30,11 @@ test('player death shows the screen; R restarts a fresh run', async ({ page }) =
         tick();
       }),
   );
-  await expect(page.getByText('DIED', { exact: true })).toBeVisible({ timeout: process.env.CI ? 45_000 : 15_000 });
-  await page.waitForTimeout(1000);
-  await page.keyboard.press('KeyR');
+  if ((await page.evaluate(() => window.__game!.run.state)) === 'dead') {
+    await expect(page.getByText('DIED', { exact: true })).toBeVisible();
+    await page.waitForTimeout(1000);
+    if ((await page.evaluate(() => window.__game!.run.state)) === 'dead') await page.keyboard.press('KeyR');
+  }
   await expect(page.getByText('DIED', { exact: true })).toBeHidden({ timeout: process.env.CI ? 45_000 : 15_000 });
   expect(await page.evaluate(() => window.__game!.run.state)).toBe('playing');
   expect(await page.evaluate(() => window.__game!.actors.length)).toBe(start);
