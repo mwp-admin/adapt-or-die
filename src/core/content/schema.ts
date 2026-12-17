@@ -720,6 +720,8 @@ export const DeathCard = z.strictObject({
     /** camera distance in cell radii, and its height above the cell centre in radii */
     distance: z.number().positive(),
     height: z.number(),
+    /** the height the camera looks at, in cell radii (a tall model with a sword needs it above the cell centre) */
+    focus: z.number(),
     background: color,
   }),
 });
@@ -1111,8 +1113,8 @@ export type AfterimageTuning = z.infer<typeof Afterimage>;
 /** data/tuning/telegraph.json: the floor wedge that warns of a germ's strike (src/game/render/Fx.ts, vfx 'telegraph'). The attack's own colour tints it. */
 export const Telegraph = z.strictObject({
   id: z.literal('telegraph'),
-  /** the whole danger zone, faint, so the area is readable from the first frame */
-  zone: z.strictObject({ opacity: z.number().min(0).max(1) }),
+  /** the whole danger zone, readable from the first frame: a dark underlay (the colour x `shade`, normal blending) so it shows on a floor of the same hue */
+  zone: z.strictObject({ opacity: z.number().min(0).max(1), shade: z.number().min(0).max(1) }),
   /** the fill growing out from the body: dim at the centre (`core`) to bright at the leading edge, `from`..`to` over the wind-up */
   fill: z.strictObject({ core: z.number().min(0).max(1), from: z.number().min(0).max(1), to: z.number().min(0).max(2) }),
   /** the glowing outline: `width` is a share of the radius, brightness pulses `min`..`max` and the pulse speeds up from `hzStart` to `hzEnd` (Hz) toward the strike */

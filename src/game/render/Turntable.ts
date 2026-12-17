@@ -50,7 +50,7 @@ export class Turntable {
     this.look.set(looks);
     this.angle = 0;
     this.camera.position.set(0, this.radius * (1 + c.height), this.radius * c.distance);
-    this.camera.lookAt(0, this.radius, 0);
+    this.camera.lookAt(0, this.radius * c.focus, 0);
   }
 
   /** Advances the spin and draws one frame. */

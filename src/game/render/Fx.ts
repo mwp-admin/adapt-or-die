@@ -625,6 +625,9 @@ export class Fx {
     wedge.setAttribute('color', new THREE.BufferAttribute(shade, 3));
     const edgeGeo = outlineGeometry(rad, look.edge.width, start);
     const zoneMat = basic(look.zone.opacity);
+    // a dark underlay: additive red barely shows on the red floor, so the zone darkens it instead
+    zoneMat.color.multiplyScalar(look.zone.shade);
+    zoneMat.blending = THREE.NormalBlending;
     const fillMat = basic(look.fill.from, true);
     const edgeMat = basic(look.edge.max);
     const landMat = new THREE.MeshBasicMaterial({ color: look.land.color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
