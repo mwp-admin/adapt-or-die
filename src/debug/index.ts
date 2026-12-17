@@ -3,7 +3,7 @@
 // data/ is validated first and applied live (see dataHotReload in vite.config.ts).
 import { DebugPanel, type DebugPanelOptions } from './panel';
 
-export { DebugPanel, type AdaptHooks, type DebugPanelOptions } from './panel';
+export { DebugPanel, type AdaptHooks, type DebugPanelOptions, type SandboxHooks } from './panel';
 export { EventFeed } from './eventFeed';
 export { inspect, type Snapshot } from './inspect';
 export { LiveData, dataName, knownTags } from './liveData';
@@ -38,6 +38,11 @@ export function installDebugPanel(opts: InstallOptions): DebugPanel {
     if (e.code !== 'Backquote' || e.repeat) return;
     e.preventDefault();
     panel.toggle();
+  });
+  // While the panel is open, 1–9 spawn the nth germ at the cursor (the panel itself swallows keys typed in it).
+  window.addEventListener('keydown', (e) => {
+    const n = /^Digit([1-9])$/.exec(e.code)?.[1];
+    if (n && panel.visible && !e.repeat && !e.ctrlKey && !e.metaKey) panel.spawnNth(Number(n) - 1);
   });
   if (new URLSearchParams(location.search).has('debug')) panel.toggle(true);
 

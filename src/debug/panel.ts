@@ -15,11 +15,24 @@ export interface AdaptHooks {
   revoke(ch: Character, id: string): void;
 }
 
+/** What the sandbox buttons ask of the game. The game owns spawning, so the panel stays free of Three.js. */
+export interface SandboxHooks {
+  /** Spawns a character at the mouse cursor on the floor. */
+  spawn(id: string): void;
+  /** Removes every character except the player. */
+  clear(): void;
+  /** Fresh fight: germs cleared, room dummies back, player healed and moved to the spawn. */
+  restart(): void;
+  /** Characters currently in the fight, the player included. */
+  count(): number;
+}
+
 export interface DebugPanelOptions {
   store: ContentStore;
   /** the same files the store was loaded from (Vite glob of data/) */
   files: Record<string, unknown>;
   adapt?: AdaptHooks;
+  sandbox?: SandboxHooks;
 }
 
 const REFRESH_MS = 100;
@@ -31,6 +44,7 @@ export class DebugPanel {
   readonly forcer = new TagForcer();
   private player: Character | null = null;
   private adapt: AdaptHooks | undefined;
+  private sandbox: SandboxHooks | undefined;
   private store: ContentStore;
   private timer = 0;
   private offAdapt: (() => void) | null = null;
@@ -40,6 +54,8 @@ export class DebugPanel {
   private liveEl: HTMLElement;
   private tagsEl: HTMLElement;
   private adaptEl: HTMLElement;
+  private sandboxEl: HTMLElement;
+  private spawnCount = 1;
   private feedEl: HTMLElement;
   private fileSel: HTMLSelectElement;
   private editor: HTMLTextAreaElement;
@@ -48,6 +64,7 @@ export class DebugPanel {
   constructor(opts: DebugPanelOptions) {
     this.store = opts.store;
     this.adapt = opts.adapt;
+    this.sandbox = opts.sandbox;
     this.data = new LiveData(opts.files, opts.store);
 
     injectStyle();
@@ -63,6 +80,7 @@ export class DebugPanel {
     this.liveEl = el('div', { class: 'dbg-live' });
     this.tagsEl = el('div', { class: 'dbg-chips' });
     this.adaptEl = el('div', { class: 'dbg-adapt' });
+    this.sandboxEl = el('div', { class: 'dbg-sandbox' });
     this.feedEl = el('div', { class: 'dbg-feed' });
 
     const pause = button('pause', () => {
@@ -86,6 +104,7 @@ export class DebugPanel {
       head,
       section('Live', true, this.liveEl),
       section('Tags (click to force)', true, this.tagsEl),
+      section('Sandbox', true, this.sandboxEl),
       section('Adaptations', true, this.adaptEl),
       section('Events', false, el('div', { class: 'dbg-row' }, pause, clear), this.feedEl),
       section(
@@ -106,11 +125,13 @@ export class DebugPanel {
     this.store.onChange(() => {
       this.renderTags();
       this.renderAdapt();
+      this.renderSandbox();
     });
     this.renderFiles();
     this.loadEditor();
     this.renderTags();
     this.renderAdapt();
+    this.renderSandbox();
   }
 
   get visible(): boolean {
@@ -125,6 +146,66 @@ export class DebugPanel {
     this.forcer.attach(ch);
     this.renderTags();
     this.renderAdapt();
+    this.renderSandbox();
+  }
+
+  setSandbox(sandbox: SandboxHooks | undefined): void {
+    this.sandbox = sandbox;
+    this.renderSandbox();
+  }
+
+  /** Characters the sandbox can spawn: everything but the player and its team. */
+  spawnables(): string[] {
+    const { characters } = this.store.content;
+    const team = this.player ? characters.get(this.player.defId)?.team : undefined;
+    return [...characters.values()].filter((c) => c.id !== this.player?.defId && c.team !== team).map((c) => c.id);
+  }
+
+  /** Spawns the nth spawnable (0-based) at the cursor, as many as the count box says. */
+  spawnNth(n: number): void {
+    const id = this.spawnables()[n];
+    if (id) this.spawn(id);
+  }
+
+  /** God mode = a forced `invulnerable` tag on the player (Health ignores damage while it is set). */
+  toggleGod(): boolean {
+    const on = this.forcer.toggle('invulnerable');
+    this.renderTags();
+    this.renderSandbox();
+    return on;
+  }
+
+  private spawn(id: string): void {
+    for (let i = 0; i < this.spawnCount; i++) this.sandbox?.spawn(id);
+    this.renderSandbox();
+  }
+
+  private renderSandbox(): void {
+    const box = this.sandbox;
+    if (!box) {
+      this.sandboxEl.replaceChildren(el('div', { class: 'dbg-dim' }, 'no sandbox hooks (panel.setSandbox)'));
+      return;
+    }
+    const act = (fn: () => void) => () => {
+      fn();
+      this.renderSandbox();
+      this.renderTags();
+    };
+    const god = button(`god mode ${this.forcer.isForced('invulnerable') ? 'ON' : 'off'}`, act(() => this.toggleGod()));
+    if (this.forcer.isForced('invulnerable')) god.classList.add('dbg-on');
+    god.disabled = !this.player;
+    const count = el('input', { type: 'number', min: '1', max: '20', value: String(this.spawnCount), title: 'how many per click' }) as HTMLInputElement;
+    count.addEventListener('input', () => {
+      this.spawnCount = Math.max(1, Math.min(20, Math.floor(Number(count.value)) || 1));
+    });
+    const spawns = this.spawnables().map((id, i) =>
+      button(`${i < 9 ? `[${i + 1}] ` : ''}${id}`, () => this.spawn(id)),
+    );
+    this.sandboxEl.replaceChildren(
+      el('div', { class: 'dbg-row' }, god, button('restart', act(() => box.restart())), button('clear germs', act(() => box.clear()))),
+      el('div', { class: 'dbg-row' }, el('span', {}, 'spawn at cursor ×'), count, ...spawns),
+      el('div', { class: 'dbg-dim' }, `${box.count()} in fight · hover the arena and press 1–9 to spawn`),
+    );
   }
 
   setAdapt(adapt: AdaptHooks | undefined): void {
@@ -160,7 +241,15 @@ export class DebugPanel {
 
   private tick(): void {
     this.renderLive();
+    if (this.sandbox) this.renderCount();
     if (!this.feedPaused) this.renderFeed();
+  }
+
+  private renderCount(): void {
+    const note = this.sandboxEl.lastElementChild;
+    if (note?.classList.contains('dbg-dim') && this.sandbox) {
+      note.textContent = `${this.sandbox.count()} in fight · hover the arena and press 1–9 to spawn`;
+    }
   }
 
   private renderLive(): void {
@@ -195,6 +284,7 @@ export class DebugPanel {
         const b = button(t, () => {
           this.forcer.toggle(t);
           this.renderTags();
+          this.renderSandbox();
         });
         if (this.forcer.isForced(t)) b.classList.add('dbg-on');
         if (!this.player) b.disabled = true;
@@ -307,6 +397,7 @@ function injectStyle(): void {
 #debug-panel .dbg-status { white-space: pre-wrap; margin-top: 3px; }
 #debug-panel .dbg-err { color: #f77; }
 #debug-panel .dbg-ok { color: #8f8; }
+#debug-panel input[type=number] { width: 3.5em; background: #1b1b24; color: #ddd; border: 1px solid #444; font: inherit; }
 #debug-panel .dbg-dim { color: #888; }`;
   document.head.appendChild(s);
 }

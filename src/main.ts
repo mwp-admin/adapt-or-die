@@ -6,6 +6,7 @@ import { installDebugPanel } from './debug';
 import { CameraShake } from './game/camera/CameraShake';
 import { IsoCamera } from './game/camera/IsoCamera';
 import { CombatWorld } from './game/combat/CombatWorld';
+import { HealthComponent } from './game/combat/HealthComponent';
 import { stepCharacter } from './game/combat/HitstopComponent';
 import { registerCombatEffects } from './game/effects';
 import { FixedLoop } from './game/FixedLoop';
@@ -134,6 +135,19 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   return actor;
 }
 
+/** Takes a character out of the fight for good (sandbox clear/restart). Not for use mid-step: the tick loop iterates `actors`. */
+function removeActor(a: Actor): void {
+  actors.splice(actors.indexOf(a), 1);
+  combat.remove(a.ch);
+  scene.remove(a.view, a.shadow);
+  a.view.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    o.geometry.dispose();
+    (o.material as THREE.Material).dispose();
+  });
+  a.shadow.geometry.dispose();
+}
+
 // Projectiles and rings are drawn straight from the sim lists: one mesh each, created on first sight, dropped when the sim drops them.
 const transientViews = new Map<object, THREE.Mesh>();
 function syncTransients(): void {
@@ -190,9 +204,40 @@ const playerInput = new PlayerInput({
 });
 const player = spawn(content.characters.get('player')!, playerInput, new THREE.Vector3(...room.spawn));
 // Dummies: chasers with no brain yet (stand still, get pushed around later).
-for (const d of room.dummies) spawn(content.characters.get('chaser')!, new AIInput(), new THREE.Vector3(...d));
+const spawnDummies = () => {
+  for (const d of room.dummies) spawn(content.characters.get('chaser')!, new AIInput(), new THREE.Vector3(...d));
+};
+spawnDummies();
 iso.snapTo(player.rb.position);
 debug.setPlayer(player.ch);
+
+// Debug sandbox: same spawn() as the room, so germ brains wired there apply to these too.
+const clearGerms = () => {
+  for (const a of actors.filter((x) => x !== player)) removeActor(a);
+};
+debug.setSandbox({
+  spawn(id) {
+    const def = content.characters.get(id);
+    if (!def) return;
+    // The cursor's floor point, kept inside the room; in front of the player if the mouse never entered the canvas.
+    const hit = cursorSeen ? iso.groundPoint(ndc, room.floor.y) : null;
+    const at = hit ?? new THREE.Vector3(player.rb.position.x, 0, player.rb.position.z + 3);
+    const [hw, hd] = [fw / 2 - 1, fd / 2 - 1];
+    spawn(def, new AIInput(), new THREE.Vector3(THREE.MathUtils.clamp(at.x, -hw, hw), room.floor.y + 0.5, THREE.MathUtils.clamp(at.z, -hd, hd)));
+  },
+  clear: clearGerms,
+  restart() {
+    // A dead player has played `die` and been despawned; reviving that is the game's job (M2). Reload is the honest fallback.
+    if (player.ch.tags.has('dead')) return location.reload();
+    clearGerms();
+    spawnDummies();
+    player.ch.get(HealthComponent).hp = player.ch.get(HealthComponent).maxHp;
+    player.rb.teleport(new THREE.Vector3(...room.spawn));
+    player.rb.velocity.set(0, 0, 0);
+    iso.snapTo(player.rb.position);
+  },
+  count: () => actors.length,
+});
 
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
