@@ -26,7 +26,7 @@ export function makeCombat() {
 /** A registry with ivy's tags and effects. */
 export function makeRegistry(combat = makeCombat().combat): { registry: Registry } {
   const registry = new Registry();
-  registerMovementTags(registry);
+  registerMovementTags(registry, combat);
   registerCombatEffects(registry, combat);
   return { registry };
 }

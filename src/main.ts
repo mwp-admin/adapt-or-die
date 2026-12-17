@@ -25,8 +25,6 @@ import { registerMovementTags } from './game/tags/movement';
 import { createDeathScreen, createHpBar, createMeter, createOffer, createSystemsHud } from './ui/dom';
 import { SystemsFeed } from './ui/systemsFeed';
 
-registerMovementTags(registry);
-
 const loaded = ContentStore.load(dataFiles);
 if (!loaded.store) throw new Error(`data/ failed to load:\n${loaded.errors.map(formatError).join('\n')}`);
 const store = loaded.store;
@@ -76,6 +74,7 @@ const combat = new CombatWorld({
     flashes.push({ holder, age: 0 });
   },
 });
+registerMovementTags(registry, combat);
 registerCombatEffects(registry, combat);
 
 // Every effect type is registered now: data that names an unknown one fails here, at boot, not mid-fight.

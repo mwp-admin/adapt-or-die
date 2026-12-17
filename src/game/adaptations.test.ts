@@ -22,6 +22,21 @@ describe('player wired to the adaptation runtime', () => {
     expect(fired).toBe(true);
   });
 
+  it('lunge: a primary swing closes distance to a germ in front, and not without the adaptation', () => {
+    const travelled = (grant: boolean) => {
+      const fx = makeCombat();
+      const p = makeBody(undefined, new Vector3(), undefined, fx);
+      makeBody(undefined, new Vector3(0, 0, 5), CONTENT.characters.get('chaser')!, fx);
+      if (grant) p.ad.grant('lunge');
+      p.input.setAim(p.v2(0, 1));
+      p.run(0.1);
+      p.input.press('primary');
+      p.run(0.3);
+      return p.rb.position.z;
+    };
+    expect(travelled(true)).toBeGreaterThan(travelled(false) + 1);
+  });
+
   it('reports ownership through ad.owned() and emits adaptationChanged', () => {
     const b = makeBody();
     const changes: unknown[] = [];
