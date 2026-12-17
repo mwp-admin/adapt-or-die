@@ -141,6 +141,20 @@ describe('SkillAction', () => {
     expect(ac.current).toBeNull();
   });
 
+  it('charged_slam: a fall that starts on the ground exits at once instead of waiting for `landed`', () => {
+    const { ch, run, tick, ac } = setup();
+    const a = run('charged_slam');
+    tick(0.3);
+    ch.tags.add('grounded');
+    a.signal('release');
+    tick(DT);
+    expect(a.state!.name).toBe('fall');
+    tick(DT);
+    expect(a.state!.name).toBe('impact');
+    tick(0.5);
+    expect(ac.current).toBeNull();
+  });
+
   it('effects with `at` spawn that far into the state (spin at 0.15 s)', () => {
     const { run, tick, spawned } = setup();
     run('spin');

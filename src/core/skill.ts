@@ -150,6 +150,8 @@ export class SkillAction implements Action {
     this.pendingEffects = [...(state.effects ?? [])];
     this.ch.events.emit('stateStart', { action: this.id, state: state.name, index });
     if (this.released && state.exitOn?.includes('release')) this.exitNow = true;
+    // Already on the ground: no `landed` event will come, so exit now instead of waiting out the duration.
+    if (state.exitOn?.includes('landed') && this.ch.tags.has('grounded')) this.exitNow = true;
     this.spawnDue();
   }
 
