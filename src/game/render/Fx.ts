@@ -40,6 +40,8 @@ export interface HitInfo {
   onPlayer: boolean;
   /** damage over time / self damage: just the number, small */
   quiet: boolean;
+  /** the resist multiplier the hit met: below 1 shows a grey "resist", above 1 reads as a big hit (default 1) */
+  mul?: number;
 }
 
 const BURST = new THREE.SphereGeometry(0.12, 8, 6);
@@ -118,7 +120,7 @@ export class Fx {
   hit(ch: Character, info: HitInfo): void {
     const b = this.bound.get(ch);
     if (!b) return;
-    const big = info.amount >= BIG_HIT;
+    const big = info.amount >= BIG_HIT || (info.mul ?? 1) > 1;
     if (info.dir.x || info.dir.z) b.lastDir = { x: info.dir.x, z: info.dir.z };
     this.number(b, info);
     if (info.quiet) return;
@@ -327,25 +329,26 @@ export class Fx {
 
   /** The damage as a number that pops up over the body, rises and fades. */
   private number(b: Bound, info: HitInfo): void {
-    const big = info.amount >= BIG_HIT;
-    const text = String(Math.round(info.amount));
+    const resisted = (info.mul ?? 1) < 1;
+    const big = !resisted && (info.amount >= BIG_HIT || (info.mul ?? 1) > 1);
+    const text = resisted ? 'resist' : String(Math.round(info.amount));
     const canvas = document.createElement('canvas');
     canvas.width = 128;
     canvas.height = 64;
     const g = canvas.getContext('2d')!;
-    g.font = '900 52px system-ui, sans-serif';
+    g.font = resisted ? '900 40px system-ui, sans-serif' : '900 52px system-ui, sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineWidth = 8;
     g.strokeStyle = '#1a1020';
     g.strokeText(text, 64, 34);
-    g.fillStyle = info.onPlayer ? '#ff4a4a' : big ? '#ffd34d' : '#ffffff';
+    g.fillStyle = resisted ? '#9aa0a6' : info.onPlayer ? '#ff4a4a' : big ? '#ffd34d' : '#ffffff';
     g.fillText(text, 64, 34);
     const tex = new THREE.CanvasTexture(canvas);
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
     const sprite = new THREE.Sprite(mat);
     sprite.renderOrder = 10;
-    const scale = (info.quiet ? 0.6 : big ? 1.25 : 0.95) * 1.4;
+    const scale = (info.quiet ? 0.6 : big ? 1.25 : resisted ? 0.8 : 0.95) * 1.4;
     const x = b.view.position.x + (Math.random() - 0.5) * 0.6;
     const z = b.view.position.z + (Math.random() - 0.5) * 0.3;
     const y0 = b.view.position.y + 2;

@@ -10,7 +10,8 @@
     "meterFull":  { "sfx": "meter_full" },
     "cardPick":   { "sfx": "card_pick" },
     "waveStart":  { "sfx": "wave_start" },
-    "waveClear":  { "sfx": "wave_clear" }
+    "waveClear":  { "sfx": "wave_clear" },
+    "resist":     { "sfx": "clink" }
   },
   "presets": {
     "swing": { "cooldown": 0.05, "layers": [
@@ -69,6 +70,10 @@
     "spit": { "cooldown": 0.05, "layers": [
       { "wave": "noise", "filter": { "type": "bandpass", "freq": [1200, 600], "q": 2 }, "decay": 0.1, "gain": 0.5 },
       { "wave": "sine", "freq": [500, 250], "decay": 0.1, "gain": 0.3 } ] },
+    "clink": { "cooldown": 0.07, "layers": [
+      { "wave": "sine", "freq": 2100, "decay": 0.12, "gain": 0.5 },
+      { "wave": "square", "freq": 3150, "decay": 0.04, "gain": 0.12 },
+      { "wave": "noise", "filter": { "type": "highpass", "freq": 5000 }, "decay": 0.03, "gain": 0.3 } ] },
     "bite": { "cooldown": 0.05, "layers": [
       { "wave": "square", "freq": [220, 110], "decay": 0.08, "gain": 0.35 },
       { "wave": "noise", "filter": { "type": "bandpass", "freq": 900, "q": 1.5 }, "decay": 0.06, "gain": 0.5 } ] }

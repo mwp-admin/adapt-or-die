@@ -38,6 +38,7 @@ export function spawnCharacter(
   ch.add(new SlotController({ input, source: ad, registry, spawn: ad.spawn, inputBuffer: store.content.config.inputBuffer }));
   const health = ch.add(new HealthComponent(def.team, def.stats.maxHp ?? 1));
   health.poise = def.stats.poise ?? 0;
+  health.resist = def.resist;
   ch.add(new HitstopComponent());
   const ac = ch.add(new ActionController());
   ch.add(new Reactions({ reactions: () => def.reactions, source: ad, registry, spawn: ad.spawn }));
@@ -52,6 +53,7 @@ export function spawnCharacter(
     Object.assign(def, next);
     Object.assign(rb.stats, movementStats(next));
     health.poise = next.stats.poise ?? 0;
+    health.resist = next.resist;
   });
   return { ch, input, ad, ac, mover, rb };
 }

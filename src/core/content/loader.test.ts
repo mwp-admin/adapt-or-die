@@ -17,7 +17,7 @@ describe('loadContent: real data/', () => {
     const { content, errors } = loadContent(real());
     expect(errors.map(formatError)).toEqual([]);
     expect(content!.skills.size).toBe(14);
-    expect(content!.characters.size).toBe(4);
+    expect(content!.characters.size).toBe(5);
     expect(content!.adaptations.size).toBe(8);
     expect(content!.config.inputBuffer).toBe(0.12);
     expect(content!.tuning.waves.list.length).toBeGreaterThan(0);

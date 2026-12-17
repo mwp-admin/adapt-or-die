@@ -153,6 +153,8 @@ export const Character = z.strictObject({
   reactions: z.strictObject({ damaged: id.optional(), death: id.optional() }).default({}),
   dna: z.number().min(0).default(0),
   adaptations: z.array(id).default([]),
+  /** Damage multiplier per attacking tag (<1 resists, >1 is a weakness): `{ "swing": 0.2, "proc": 1.5 }`. The strongest match wins. */
+  resist: z.record(typeName, z.number().min(0)).default({}),
 });
 export type CharacterDef = z.infer<typeof Character> & { stats: Record<string, number> };
 
@@ -394,7 +396,7 @@ export const Sfx = z.strictObject({
   maxVoices: z.number().int().positive(),
   jitter: z.number().min(0).max(0.5),
   presets: z.record(id, SfxPreset),
-  /** game event -> sound. Events: kill, hurt, playerDeath, pickup, meterFull, cardPick, waveStart, waveClear */
+  /** game event -> sound. Events: kill, hurt, playerDeath, pickup, meterFull, cardPick, waveStart, waveClear, resist */
   events: z.record(typeName, z.strictObject({ sfx: id, pitch: z.number().positive().optional(), volume: z.number().min(0).max(2).optional() })),
 });
 export type SfxTuning = z.infer<typeof Sfx>;

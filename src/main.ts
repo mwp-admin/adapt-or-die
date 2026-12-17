@@ -21,6 +21,7 @@ import { WaveDirector } from './game/waves';
 import { AIInput } from './game/input/AIInput';
 import type { InputComponent } from './game/input/Input';
 import { PlayerInput } from './game/input/PlayerInput';
+import { buildShell } from './game/render/Shell';
 import { CellLook, resolveLooks } from './game/render/CellLook';
 import { Fx } from './game/render/Fx';
 import { buildWorld } from './game/room';
@@ -237,6 +238,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
     nose.position.set(0, r, r + r * 0.25);
     body3d.add(nose);
   } else {
+    if (def.model?.shape === 'shelled') body3d.add(buildShell(r));
     // Nucleus shows which way the body faces.
     const nucleus = new THREE.Mesh(new THREE.SphereGeometry(r * 0.35, 12, 8), new THREE.MeshStandardMaterial({ color: 0x7a5cff }));
     nucleus.position.set(0, r, r * 0.75);
@@ -273,9 +275,10 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
     sfx.event('kill');
   });
   // Every hit reads, whatever dealt it: flash, squash, sparks, number (skills add hitstop/shake on top).
-  body.ch.events.on('damaged', (e) =>
-    fx.hit(body.ch, { amount: e.amount, dir: e.dir, onPlayer: def.team === 'player', quiet: e.tags.some((t) => t === 'dot' || t === 'self') }),
-  );
+  body.ch.events.on('damaged', (e) => {
+    fx.hit(body.ch, { amount: e.amount, dir: e.dir, onPlayer: def.team === 'player', quiet: e.tags.some((t) => t === 'dot' || t === 'self'), mul: e.mul });
+    if ((e.mul ?? 1) < 1) sfx.event('resist');
+  });
   if (def.team === 'player') body.ch.events.on('damaged', (e) => e.tags.includes('dot') || sfx.event('hurt'));
   body.ch.events.on('despawn', () => {
     actor.gone = true;

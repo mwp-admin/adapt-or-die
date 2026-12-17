@@ -10,9 +10,22 @@ export interface DamageInfo {
   stagger?: boolean;
 }
 
+/**
+ * The damage multiplier for a hit's tags: the largest `resist` entry among the tags (a weakness beats a resistance when
+ * a hit carries both), 1 when none match.
+ */
+export function resistMul(resist: Readonly<Record<string, number>>, tags: readonly string[]): number {
+  let mul: number | null = null;
+  for (const t of tags) {
+    const m = resist[t];
+    if (m !== undefined && (mul === null || m > mul)) mul = m;
+  }
+  return mul ?? 1;
+}
+
 declare module '../../core/character' {
   interface CharacterEvents {
-    damaged: { amount: number; hp: number } & DamageInfo;
+    damaged: { amount: number; hp: number; /** the resist multiplier this hit met (absent = 1) */ mul?: number } & DamageInfo;
     death: { source: Character | null };
   }
 }
@@ -22,6 +35,8 @@ export class HealthComponent extends Component {
   hp: number;
   /** Hits with knockback at or below this neither stagger nor push (big germs). 0 = every hit staggers. */
   poise = 0;
+  /** Damage multiplier per attacking tag (character `resist`); self damage ignores it. */
+  resist: Readonly<Record<string, number>> = {};
 
   constructor(
     readonly team: string,
@@ -53,9 +68,11 @@ export class HealthComponent extends Component {
     // cost you pay (curse drawbacks), not a hit, so it gets through.
     if (this.ch.tags.has('god')) return 0;
     if (this.ch.tags.has('invulnerable') && !info.tags.includes('self')) return 0;
-    const dealt = Math.min(amount, this.hp);
+    const mul = info.tags.includes('self') ? 1 : resistMul(this.resist, info.tags);
+    if (mul <= 0) return 0;
+    const dealt = Math.min(amount * mul, this.hp);
     this.hp -= dealt;
-    this.ch.events.emit('damaged', { amount: dealt, hp: this.hp, ...info });
+    this.ch.events.emit('damaged', { amount: dealt, hp: this.hp, mul, ...info });
     if (!this.alive) this.ch.events.emit('death', { source: info.source });
     return dealt;
   }
