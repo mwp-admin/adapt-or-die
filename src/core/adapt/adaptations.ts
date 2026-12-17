@@ -96,6 +96,12 @@ export class Adaptations extends Component {
     this.ch.events.emit('adaptationChanged', { id, rank: 0 });
   }
 
+  /** Drops every adaptation (new run). Same events as revoking one by one. */
+  clear(): void {
+    for (const { id } of this.owned()) this.revoke(id);
+    this.procState.clear();
+  }
+
   rankOf(id: string): number {
     return this.ranks.get(id) ?? 0;
   }

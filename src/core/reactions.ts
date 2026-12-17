@@ -45,6 +45,14 @@ export class Reactions extends Component {
     return this.dead;
   }
 
+  /** Back from the dead (run restart): the death lock and `dead` tag go, the next death reacts again. */
+  revive(): void {
+    if (!this.dead) return;
+    this.dead = false;
+    this.dying = null;
+    this.ch.tags.remove('dead');
+  }
+
   override onAdded(): void {
     for (const event of REACTION_EVENTS) {
       this.offs.push(this.ch.events.on(event, (e) => this.react(event, e)));

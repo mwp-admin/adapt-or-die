@@ -25,6 +25,61 @@ export function createMeter() {
   };
 }
 
+export function createHpBar() {
+  const root = el('div', `position:fixed;left:50%;top:14px;transform:translateX(-50%);width:320px;${FONT}color:#fdd;pointer-events:none;text-align:center`);
+  const track = el('div', 'height:16px;background:#0008;border:1px solid #f66;border-radius:6px;overflow:hidden;position:relative', root);
+  const bar = el('div', 'height:100%;width:100%;background:#e24;transition:width .08s', track);
+  const label = el('div', 'position:absolute;inset:0;line-height:16px;font-weight:bold;text-shadow:0 0 3px #000', track);
+  return {
+    set(hp: number, max: number): void {
+      bar.style.width = `${Math.max(0, Math.min(100, (hp / max) * 100))}%`;
+      label.textContent = `${Math.ceil(Math.max(0, hp))} / ${max}`;
+    },
+  };
+}
+
+export interface DeathSummary {
+  time: number;
+  kills: number;
+  dna: number;
+  adaptations: number;
+}
+
+export function createDeathScreen() {
+  const root = el('div', `position:fixed;inset:0;background:#300c;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;${FONT}color:#eee`);
+  el('div', 'font:bold 34px ui-monospace,monospace;color:#f66', root).textContent = 'INFECTED';
+  const stats = el('div', 'text-align:center;white-space:pre;line-height:1.7', root);
+  const button = el('div', 'padding:10px 22px;border:2px solid #6fd;border-radius:8px;color:#6fd;cursor:pointer;font-weight:bold', root);
+  button.textContent = 'Try again (R)';
+  let onRestart: (() => void) | null = null;
+  const go = () => {
+    if (!onRestart) return;
+    const f = onRestart;
+    onRestart = null;
+    root.style.display = 'none';
+    f();
+  };
+  button.addEventListener('click', go);
+  addEventListener('keydown', (e) => {
+    if (onRestart && (e.code === 'KeyR' || e.code === 'Enter')) go();
+  });
+  return {
+    get open(): boolean {
+      return onRestart !== null;
+    },
+    show(s: DeathSummary, restart: () => void): void {
+      const m = Math.floor(s.time / 60);
+      stats.textContent = `survived ${m}:${String(Math.floor(s.time % 60)).padStart(2, '0')}\n${s.kills} germs killed\n${s.dna} DNA eaten · ${s.adaptations} adaptation${s.adaptations === 1 ? '' : 's'}`;
+      onRestart = restart;
+      root.style.display = 'flex';
+    },
+    hide(): void {
+      onRestart = null;
+      root.style.display = 'none';
+    },
+  };
+}
+
 export interface OfferChoice {
   def: AdaptationDef;
   /** rank the player has now (0 = new) */

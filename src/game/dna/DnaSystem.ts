@@ -36,6 +36,12 @@ export class DnaSystem {
     return Math.max(1, Math.round(t.firstPick * t.growth ** this.level));
   }
 
+  /** New run: no drops, no progress. */
+  reset(): void {
+    this.drops.length = 0;
+    this.dna = this.level = this.pending = this.collected = 0;
+  }
+
   get fill(): number {
     return Math.min(1, this.dna / this.threshold);
   }

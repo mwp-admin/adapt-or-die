@@ -13,6 +13,7 @@ import { attachBrain } from './game/ai/brains';
 import { registerCombatEffects } from './game/effects';
 import { DnaSystem, dropOnDeath } from './game/dna/DnaSystem';
 import { FixedLoop } from './game/FixedLoop';
+import { Run } from './game/run';
 import { AIInput } from './game/input/AIInput';
 import type { InputComponent } from './game/input/Input';
 import { PlayerInput } from './game/input/PlayerInput';
@@ -20,7 +21,7 @@ import { Fx } from './game/render/Fx';
 import { buildWorld } from './game/room';
 import { type Body, spawnCharacter } from './game/spawn';
 import { registerMovementTags } from './game/tags/movement';
-import { createMeter, createOffer, createSystemsHud } from './ui/dom';
+import { createDeathScreen, createHpBar, createMeter, createOffer, createSystemsHud } from './ui/dom';
 import { SystemsFeed } from './ui/systemsFeed';
 
 registerMovementTags(registry);
@@ -104,6 +105,8 @@ for (const b of room.boxes) {
 // --- DNA + adaptation picks ---------------------------------------------
 const dna = new DnaSystem(() => store.content.tuning.dna);
 const meter = createMeter();
+const hpBar = createHpBar();
+const deathScreen = createDeathScreen();
 const offer = createOffer();
 const systemsHud = createSystemsHud();
 const adaptationName = (id: string) => store.content.adaptations.get(id)?.name ?? id;
@@ -126,6 +129,8 @@ function openOfferIfDue(): void {
 interface Actor extends Body {
   view: THREE.Group;
   shadow: THREE.Mesh;
+  /** undoes `despawn` (a dead player comes back on restart) */
+  revive(): void;
 }
 const actors: Actor[] = [];
 const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false });
@@ -160,12 +165,22 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   shadow.rotation.x = -Math.PI / 2;
   scene.add(shadow);
 
-  const actor = { ...body, view, shadow };
+  const actor: Actor = {
+    ...body,
+    view,
+    shadow,
+    revive() {
+      combat.add(body.ch);
+      fx.bind(body.ch, view);
+      view.visible = shadow.visible = true;
+    },
+  };
   actors.push(actor);
   combat.add(body.ch);
   // The `die` reaction (data) plays first; despawn fires when it has finished.
   // Germs drop their `dna` where they die; the magnet pulls it to the player.
   dropOnDeath(dna, body.ch, def, () => body.rb.position);
+  if (def.team !== 'player') body.ch.events.on('death', () => run.countKill());
   body.ch.events.on('despawn', () => {
     combat.remove(body.ch);
     fx.unbind(body.ch);
@@ -277,6 +292,21 @@ debug.setPlayer(player.ch);
 feed.attach(player.ch);
 
 // Debug sandbox: same spawn() as the room, so germ brains wired there apply to these too.
+/** The world half of a restart (the player's own reset is `resetPlayer`, called by `Run`). */
+const resetWorld = () => {
+  clearGerms();
+  combat.transients.clear();
+  dna.reset();
+  feed.lines.length = 0;
+  spawnDummies();
+  player.revive();
+  player.rb.teleport(new THREE.Vector3(...room.spawn));
+  player.rb.velocity.set(0, 0, 0);
+  iso.snapTo(player.rb.position);
+  deathScreen.hide();
+};
+const run = new Run(player.ch, resetWorld);
+run.onDeath(() => deathScreen.show({ time: run.time, kills: run.kills, dna: dna.collected, adaptations: player.ad.owned().length }, () => run.restart()));
 const clearGerms = () => {
   for (const a of actors.filter((x) => x !== player)) removeActor(a);
 };
@@ -291,26 +321,23 @@ debug.setSandbox({
     spawn(def, new AIInput(), new THREE.Vector3(THREE.MathUtils.clamp(at.x, -hw, hw), room.floor.y + 0.5, THREE.MathUtils.clamp(at.z, -hd, hd)));
   },
   clear: clearGerms,
-  restart() {
-    // A dead player has played `die` and been despawned; reviving that is the game's job (M2). Reload is the honest fallback.
-    if (player.ch.tags.has('dead')) return location.reload();
-    clearGerms();
-    spawnDummies();
-    player.ch.get(HealthComponent).hp = player.ch.get(HealthComponent).maxHp;
-    player.rb.teleport(new THREE.Vector3(...room.spawn));
-    player.rb.velocity.set(0, 0, 0);
-    iso.snapTo(player.rb.position);
-  },
+  restart: () => run.restart(),
   count: () => actors.length,
 });
 
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
   interface Window {
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void };
   }
 }
-window.__game = { player: { x: player.rb.position.x, z: player.rb.position.z }, actors, dna };
+window.__game = {
+  player: { x: player.rb.position.x, z: player.rb.position.z },
+  actors,
+  dna,
+  run,
+  killPlayer: () => void player.ch.get(HealthComponent).damage(1e6, { source: null, dir: { x: 0, z: 0 }, tags: [] }),
+};
 
 const buildEl = document.getElementById('build');
 if (buildEl) buildEl.textContent = buildLabel(BUILD);
@@ -323,6 +350,7 @@ const loop = new FixedLoop(configJson.fixedHz, (dt) => {
   const got = dna.step(dt, { x: at.x, y: at.y + 0.5, z: at.z });
   if (got > 0) player.ch.events.emit('eat', { tags: ['dna'], amount: got, pos: { x: at.x, y: at.y, z: at.z } });
   openOfferIfDue();
+  run.step(dt);
 });
 
 const hud = document.createElement('div');
@@ -384,6 +412,8 @@ function frame(now: number) {
     `WASD move · Space jump · Shift dash · mouse aim (gamepad works too)\n` +
     `speed ${Math.hypot(v.x, v.z).toFixed(1)}  vy ${v.y.toFixed(1)}  ${action ? `${action.id}:${action.state?.name ?? ''}` : ''}\n` +
     `tags ${player.ch.tags.list().join(' ')}`;
+  const hp = player.ch.get(HealthComponent);
+  hpBar.set(hp.hp, hp.maxHp);
   meter.set(dna.dna, dna.threshold, dna.pending, dna.level);
   systemsHud.render({
     action: action ? `${action.id}:${action.state?.name ?? ''}` : '',

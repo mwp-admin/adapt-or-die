@@ -46,6 +46,11 @@ export class StatusComponent extends Component {
   }
 
   override onRemoved(): void {
+    this.clear();
+  }
+
+  /** Ends every status now (run restart). */
+  clear(): void {
     for (const name of [...this.active.keys()]) this.end(name);
   }
 

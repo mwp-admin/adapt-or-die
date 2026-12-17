@@ -31,6 +31,11 @@ export class HealthComponent extends Component {
     return this.hp > 0;
   }
 
+  /** Full health again (run restart). Does not touch the death reaction: see `Reactions.revive`. */
+  revive(): void {
+    this.hp = this.maxHp;
+  }
+
   /** Returns the damage actually dealt (0 when already dead). */
   damage(amount: number, info: DamageInfo): number {
     if (!this.alive || amount <= 0 || this.ch.tags.has('invulnerable')) return 0;
