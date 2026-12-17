@@ -7,7 +7,7 @@ test('player death shows the screen; R restarts a fresh run', async ({ page }) =
   });
   page.on('pageerror', (err) => errors.push(err.message));
 
-  await page.goto('./');
+  await page.goto('./?autostart');
   await page.waitForFunction(() => window.__game !== undefined);
   const start = await page.evaluate(() => window.__game!.actors.length);
 

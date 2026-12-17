@@ -4,7 +4,7 @@ test('DNA fills the meter, the pick screen pauses and grants, Tab shows it', asy
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto('./');
+  await page.goto('./?autostart');
   await page.locator('canvas').click();
 
   // A drop next to the player is magnetised, picked up and fills the meter.

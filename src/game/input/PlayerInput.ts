@@ -38,6 +38,13 @@ export class PlayerInput extends InputComponent {
     super();
   }
 
+  /** The start overlay ate the click or key that dismissed it: drop that press, and let the next click attack. */
+  clearStartPress(): void {
+    this.taps.clear();
+    this.mouse.clear();
+    this.swallowClick = false;
+  }
+
   override onAdded(): void {
     const on = <K extends keyof WindowEventMap>(t: EventTarget, type: K, fn: (e: WindowEventMap[K]) => void) => {
       t.addEventListener(type, fn as EventListener);

@@ -102,6 +102,43 @@ export function createDeathScreen() {
   };
 }
 
+export const START_CONTROLS =
+  'WASD move · Space jump · Shift dash · mouse aim\nLMB tap combo / hold spin / in air slam\nTab systems · R restart · gamepad OK';
+
+/** Full-screen title card. `start` fires once, on click, any key or (via `pollPad`) gamepad A. */
+export function createStartOverlay(touch: boolean) {
+  const root = el('div', `position:fixed;inset:0;z-index:50;background:#000c;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:18px;cursor:pointer;${FONT}color:#eee;text-align:center`);
+  el('div', 'font:bold 64px ui-monospace,monospace;letter-spacing:6px;color:#fff;text-shadow:0 0 12px #000,0 0 28px #e24', root).textContent = 'ADAPT OR DIE';
+  el('div', 'font-size:18px;color:#6fd', root).textContent = 'You are a white blood cell. Eat germs. Adapt.';
+  el('div', 'white-space:pre;line-height:1.8;font-size:14px', root).textContent = START_CONTROLS;
+  if (touch) el('div', 'font-size:14px;color:#f96', root).textContent = 'Needs keyboard + mouse or a gamepad';
+  el('div', 'margin-top:10px;padding:10px 22px;border:2px solid #6fd;border-radius:8px;color:#6fd;font-weight:bold', root).textContent = 'Click, press any key or gamepad A to start';
+  let onStart: (() => void) | null = null;
+  const go = (): void => {
+    if (!onStart) return;
+    const f = onStart;
+    onStart = null;
+    root.remove();
+    f();
+  };
+  root.addEventListener('pointerdown', go);
+  addEventListener('keydown', go);
+  return {
+    get open(): boolean {
+      return onStart !== null;
+    },
+    show(start: () => void): void {
+      onStart = start;
+    },
+    /** Call every frame while open: gamepad A starts the run. */
+    pollPad(): void {
+      if (!onStart || typeof navigator === 'undefined' || !navigator.getGamepads) return;
+      for (const p of navigator.getGamepads()) if (p?.connected && p.buttons[0]?.pressed) return go();
+    },
+    skip: go,
+  };
+}
+
 export interface OfferChoice {
   def: AdaptationDef;
   /** rank the player has now (0 = new) */

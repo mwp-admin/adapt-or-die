@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('~ opens the debug panel; a data edit applies, a bad one shows its error', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
-  await page.goto('./');
+  await page.goto('./?autostart');
 
   const panel = page.locator('#debug-panel');
   await expect(panel).toBeHidden();

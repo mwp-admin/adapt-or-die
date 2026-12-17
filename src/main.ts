@@ -23,7 +23,7 @@ import { buildWorld } from './game/room';
 import { type Body, spawnCharacter } from './game/spawn';
 import { registerCharge } from './game/tags/charge';
 import { registerMovementTags } from './game/tags/movement';
-import { createBanner, createDeathScreen, createHpBar, createMeter, createOffer, createSystemsHud } from './ui/dom';
+import { createBanner, createDeathScreen, createHpBar, createMeter, createOffer, createStartOverlay, createSystemsHud } from './ui/dom';
 import { SystemsFeed } from './ui/systemsFeed';
 
 const loaded = ContentStore.load(dataFiles);
@@ -435,6 +435,15 @@ hud.style.cssText =
   'position:fixed;left:8px;top:8px;font:12px/1.4 ui-monospace,monospace;color:#ddd;pointer-events:none;white-space:pre';
 document.body.appendChild(hud);
 
+// Title card: the sim waits for the first click / key / gamepad A. ?autostart (or ?debug) skips it for e2e and the debug panel.
+const params = new URLSearchParams(location.search);
+let started = params.has('autostart') || params.has('debug');
+const startOverlay = started ? null : createStartOverlay(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
+startOverlay?.show(() => {
+  started = true;
+  playerInput.clearStartPress();
+});
+
 const lerped = new THREE.Vector3();
 let last = performance.now();
 
@@ -442,7 +451,8 @@ function frame(now: number) {
   const frameDt = Math.min(0.25, (now - last) / 1000);
   last = now;
   const pausePicks = store.content.tuning.dna.offer.pause && offer.open;
-  const alpha = pausePicks ? 1 : loop.advance(frameDt);
+  startOverlay?.pollPad();
+  const alpha = pausePicks || !started ? 1 : loop.advance(frameDt);
 
   for (const a of actors) {
     lerped.lerpVectors(a.rb.prevPosition, a.rb.position, alpha);

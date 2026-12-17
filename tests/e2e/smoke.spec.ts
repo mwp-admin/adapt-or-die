@@ -7,7 +7,7 @@ test('game boots, renders, has no console errors, and the player moves', async (
   });
   page.on('pageerror', (err) => errors.push(err.message));
 
-  await page.goto('./');
+  await page.goto('./?autostart');
 
   const canvas = page.locator('canvas');
   await expect(canvas).toBeVisible();
