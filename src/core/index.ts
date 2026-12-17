@@ -8,3 +8,4 @@ export { num, type NumValue, type Vars } from './expr';
 export { Registry, registerEffect, registerTag, registry, type EffectContext, type EffectType, type TagBehaviour, type TagContext } from './registry';
 export { SkillAction, effectTags, type SpawnEffect } from './skill';
 export { TagSet, matchTags, type TagQuery } from './tags';
+export { ContentSkillSource, DEFAULT_COMBO_GRACE, DEFAULT_HOLD_TIME, SlotController, type InputSource, type SkillSource, type SlotControllerOptions } from './slots';

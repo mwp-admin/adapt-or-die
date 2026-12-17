@@ -9,6 +9,8 @@ export interface CharacterEvents {
   hitTarget: { target: Character };
   actionStart: { id: string };
   actionEnd: { id: string; reason: string };
+  cast: { skill: string; tags: readonly string[] };
+  finisher: { skill: string; tags: readonly string[] };
   stateStart: { action: string; state: string; index: number };
 }
 

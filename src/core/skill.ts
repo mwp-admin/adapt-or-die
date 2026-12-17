@@ -17,6 +17,8 @@ export interface SkillActionOptions {
   registry: Registry;
   /** Defaults to calling the registered effect type. The adaptation runtime wraps this (mods, events). */
   spawn?: SpawnEffect;
+  /** Tags added on top of the skill's own (the slot layer adds `finisher` to a combo's last step). */
+  extraTags?: readonly string[];
 }
 
 interface ActiveTag {
@@ -28,6 +30,8 @@ export class SkillAction implements Action {
   readonly id: string;
   readonly priority: number;
   readonly vars: Vars = {};
+  /** skill tags + extra tags: what the action is, for status tags, events and effects */
+  readonly tags: readonly string[];
   /** state index; equals states.length when done */
   stateIndex = -1;
   stateTime = 0;
@@ -49,6 +53,7 @@ export class SkillAction implements Action {
   ) {
     this.id = def.id;
     this.priority = def.priority;
+    this.tags = [...new Set([...def.tags, ...(opts.extraTags ?? [])])];
   }
 
   get state(): StateDef | undefined {
@@ -70,11 +75,12 @@ export class SkillAction implements Action {
 
   start(): void {
     this.actionScope = this.ch.scope();
-    for (const t of this.def.tags) this.actionScope.add(this.ch.tags.add(t));
+    for (const t of this.tags) this.actionScope.add(this.ch.tags.add(t));
     for (const ev of EVENT_EXITS) {
       this.actionScope.add(this.ch.events.on(ev, () => this.signal(ev)));
     }
-    this.ch.events.emit('cast', { skill: this.id, tags: this.def.tags });
+    this.ch.events.emit('cast', { skill: this.id, tags: this.tags });
+    if (this.tags.includes('finisher')) this.ch.events.emit('finisher', { skill: this.id, tags: this.tags });
     this.enterState(0);
   }
 
@@ -153,7 +159,7 @@ export class SkillAction implements Action {
     if (due.length === 0) return;
     this.pendingEffects = this.pendingEffects.filter((e) => !due.includes(e));
     for (const def of due) {
-      const ctx: EffectContext = { ch: this.ch, action: this, vars: this.vars, tags: effectTags(def, this.def.tags) };
+      const ctx: EffectContext = { ch: this.ch, action: this, vars: this.vars, tags: effectTags(def, this.tags) };
       (this.opts.spawn ?? defaultSpawn(this.opts.registry))(def, ctx);
     }
   }
