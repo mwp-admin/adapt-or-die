@@ -548,7 +548,7 @@ debug.setSandbox({
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
   interface Window {
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; env: Environment };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; env: Environment };
   }
 }
 window.__game = {
@@ -563,7 +563,14 @@ window.__game = {
   grantPlayer: (id) => void player.ad.grant(id),
   sfx,
   env,
-  playerView: () => ({ visible: player.view.visible, scale: player.view.scale.x }),
+  playerView: () => {
+    let opacity = 1; // the dimmest material: the i-frame blink dims the cell instead of hiding it
+    player.view.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      for (const x of Array.isArray(m) ? m : m ? [m] : []) opacity = Math.min(opacity, x.opacity);
+    });
+    return { visible: player.view.visible, scale: player.view.scale.x, opacity };
+  },
 };
 
 const buildEl = document.getElementById('build');
