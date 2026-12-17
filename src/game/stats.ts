@@ -17,6 +17,10 @@ export interface MovementStats {
   /** `grounded` stays on this long after walking off a ledge. */
   coyoteTime: number;
   maxFallSpeed: number;
+  /** A knockback shove lasts this long (s): quick, inside the hit flash. */
+  knockTime: number;
+  /** Metres shoved per point of a hit's `knockback` (heavy bodies lower). */
+  knockScale: number;
   radius: number;
   height: number;
 }
@@ -31,6 +35,8 @@ export const DEFAULT_STATS: MovementStats = {
   fallGravityMul: 1.6,
   coyoteTime: 0.08,
   maxFallSpeed: 40,
+  knockTime: 0.1,
+  knockScale: 0.12,
   radius: 0.5,
   height: 1,
 };
@@ -58,6 +64,8 @@ export function movementStats(def: CharacterDefLike): MovementStats {
     fallGravityMul: num('fallGravityMul'),
     coyoteTime: num('coyoteTime'),
     maxFallSpeed: num('maxFallSpeed'),
+    knockTime: num('knockTime'),
+    knockScale: num('knockScale'),
     radius,
     height: radius * 2,
   };

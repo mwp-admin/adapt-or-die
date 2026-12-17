@@ -1,4 +1,4 @@
 { "id": "hurt", "tags": ["hurt"], "priority": 2, "cooldown": 0,
   "states": [
     { "name": "hurt", "duration": 0.15, "steer": 0.5, "tags": { "invulnerable": true },
-      "effects": [ { "type": "vfx", "vfx": "flash_white" }, { "type": "shake", "amount": 0.2 } ] } ] }
+      "effects": [ { "type": "shake", "amount": 0.2 } ] } ] }

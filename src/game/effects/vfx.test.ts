@@ -14,7 +14,7 @@ describe('vfx effect', () => {
     expect(fx.fx).toContain('streak');
   });
 
-  it('a hit germ flashes white; its death pops', () => {
+  it('a hit germ reports `damaged` (the renderer draws flash, sparks, number); its death pops', () => {
     const world = new PhysicsWorld();
     const fx = makeCombat();
     const p = makeBody(world, new Vector3(), undefined, fx);
@@ -23,9 +23,11 @@ describe('vfx effect', () => {
       for (let i = 0; i < Math.round(s / DT); i++) for (const b of [p, g]) stepCharacter(b.ch, DT);
     };
     run(0.1);
+    const hits: number[] = [];
+    g.ch.events.on('damaged', (e) => hits.push(e.amount));
     p.cast('swing_1');
     run(0.5);
-    expect(fx.fx).toContain('flash_white');
+    expect(hits).toEqual([14]);
     expect(fx.fx).not.toContain('pop');
     g.ch.get(HealthComponent).hp = 1;
     g.rb.teleport(new Vector3(0, 0, 1.5)); // the first hit knocked it back out of reach

@@ -43,15 +43,19 @@ describe('reactions on spawned characters', () => {
     expect(despawns).toBe(1);
   });
 
-  it('a hit cuts the germ\'s bite wind-up and pushes it back', () => {
+  it('a hit cuts the germ\'s bite wind-up and shoves it back short and quick (knockback 5 x 0.12 m), then it stops dead', () => {
     const { p, g, run } = arena();
     g.cast('bite_lunge');
     run(0.2);
     const z0 = g.rb.position.z;
     p.cast('swing_1');
-    run(0.4);
+    run(0.3); // windup 0.08 + hitstop 0.06 + shove 0.1
     expect(g.ac.current?.id ?? '').not.toBe('bite_lunge');
-    expect(g.rb.position.z - z0).toBeGreaterThan(0.8);
+    const pushed = g.rb.position.z - z0;
+    expect(pushed).toBeGreaterThan(0.5);
+    expect(pushed).toBeLessThan(0.7);
+    run(0.3);
+    expect(g.rb.position.z - z0).toBeCloseTo(pushed, 2);
   });
 
   it('poise: the brute shrugs off light hits (no stagger, no push) but a finisher breaks it', () => {

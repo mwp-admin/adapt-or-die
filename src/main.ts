@@ -155,18 +155,22 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
     new THREE.MeshStandardMaterial({ color: def.model?.color ?? '#cccccc', roughness: 0.4 }),
   );
   cell.position.y = r;
-  view.add(cell);
+  // The hit squash scales this inner group (pivot at the feet), leaving `view` to swell/pop.
+  const body3d = new THREE.Group();
+  view.add(body3d);
+  view.userData.squash = body3d;
+  body3d.add(cell);
   if (def.model?.shape === 'blob') {
     // The player's blob gets a nose cone on the facing side: that is how aim reads.
     const nose = new THREE.Mesh(new THREE.ConeGeometry(r * 0.28, r * 0.7, 12), new THREE.MeshStandardMaterial({ color: 0xff8a3d }));
     nose.rotation.x = Math.PI / 2; // the cone's tip points +Z, the facing at yaw 0
     nose.position.set(0, r, r + r * 0.25);
-    view.add(nose);
+    body3d.add(nose);
   } else {
     // Nucleus shows which way the body faces.
     const nucleus = new THREE.Mesh(new THREE.SphereGeometry(r * 0.35, 12, 8), new THREE.MeshStandardMaterial({ color: 0x7a5cff }));
     nucleus.position.set(0, r, r * 0.75);
-    view.add(nucleus);
+    body3d.add(nucleus);
   }
   scene.add(view);
   fx.bind(body.ch, view);
@@ -194,6 +198,10 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   // Germs drop their `dna` where they die; the magnet pulls it to the player.
   dropOnDeath(dna, body.ch, def, () => body.rb.position);
   if (def.team !== 'player') body.ch.events.on('death', () => run.countKill());
+  // Every hit reads, whatever dealt it: flash, squash, sparks, number (skills add hitstop/shake on top).
+  body.ch.events.on('damaged', (e) =>
+    fx.hit(body.ch, { amount: e.amount, dir: e.dir, onPlayer: def.team === 'player', quiet: e.tags.some((t) => t === 'dot' || t === 'self') }),
+  );
   body.ch.events.on('despawn', () => {
     actor.gone = true;
     combat.remove(body.ch);

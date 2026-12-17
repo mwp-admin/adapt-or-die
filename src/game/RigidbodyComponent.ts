@@ -29,6 +29,8 @@ export class RigidbodyComponent extends Component {
   /** Horizontal speed going into the last wall hit. */
   wallSpeed = 0;
 
+  /** The running knockback shove (see `shove`). */
+  private knock = { x: 0, z: 0, speed: 0, t: 0, time: 0 };
   private apexY = 0;
   private touchingWall = false;
   private groundedTag: (() => void) | null = null;
@@ -68,10 +70,31 @@ export class RigidbodyComponent extends Component {
     this.airTime = Infinity;
   }
 
+  /**
+   * Knockback: covers `dist` metres along `dir` in `stats.knockTime`, fast first and easing out,
+   * then stops dead. Owns horizontal velocity while it runs; a new hit restarts it.
+   */
+  shove(dir: { x: number; z: number }, dist: number): void {
+    const time = Math.max(0.01, this.stats.knockTime);
+    const len = Math.hypot(dir.x, dir.z);
+    if (dist <= 0 || len < 1e-6) return;
+    // Speed falls linearly to 0 over `time`, so start at 2·dist/time to cover `dist`.
+    this.knock = { x: dir.x / len, z: dir.z / len, speed: (2 * dist) / time, t: 0, time };
+  }
+
   override update(dt: number): void {
     const { gravity, fallGravityMul, maxFallSpeed } = this.stats;
     this.prevPosition.copy(this.position);
     const v = this.velocity;
+
+    const k = this.knock;
+    if (k.t < k.time) {
+      k.t += dt;
+      const s = k.speed * Math.max(0, 1 - (k.t - dt / 2) / k.time);
+      v.x = k.x * s;
+      v.z = k.z * s;
+      if (k.t >= k.time) v.x = v.z = 0;
+    }
 
     const g = gravity * this.gravityScale * (v.y < 0 ? fallGravityMul : 1);
     v.y = Math.max(v.y - g * dt, -maxFallSpeed);

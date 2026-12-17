@@ -17,8 +17,7 @@ export function landHit(ctx: EffectContext, def: EffectDef, target: Character, d
   const stagger = health.poise <= 0 || knockback > health.poise;
   const push = stagger ? knockback : 0;
   health.damage(damage, { source: owner, dir, tags: ctx.tags, stagger });
-  trb.velocity.x += dir.x * push;
-  trb.velocity.z += dir.z * push;
+  trb.shove(dir, push * trb.stats.knockScale);
   owner.events.emit('hitTarget', { target });
   const at = { x: trb.position.x, y: trb.position.y, z: trb.position.z };
   const along = { x: dir.x, y: 0, z: dir.z };

@@ -24,11 +24,29 @@ interface Bound {
   color: THREE.Color;
   /** charge build-up currently drawn (0..1), so it only resets once */
   charge: number;
+  /** inner group the hit squash scales (feet pivot), so it never fights swell/pop on `view` */
+  squash: THREE.Object3D | null;
+  /** half the body's height at bind, where hit sparks start */
+  mid: number;
+}
+
+/** What the hit look needs from a `damaged` event. */
+export interface HitInfo {
+  amount: number;
+  dir: { x: number; z: number };
+  /** the player got hit: red number, no sparks */
+  onPlayer: boolean;
+  /** damage over time / self damage: just the number, small */
+  quiet: boolean;
 }
 
 const BURST = new THREE.SphereGeometry(0.12, 8, 6);
 const DISC = new THREE.CircleGeometry(0.4, 16);
 const STREAK = new THREE.PlaneGeometry(1, 1);
+const SPARK = new THREE.BoxGeometry(0.07, 0.07, 0.5);
+const STAR = new THREE.SphereGeometry(0.5, 12, 8);
+/** Hits at or above this read as big: gold number, bigger burst. */
+const BIG_HIT = 25;
 
 /**
  * The named `vfx` effects (flash_white, flash_red, swell, pop, streak, dust_puff, telegraph),
@@ -50,7 +68,10 @@ export class Fx {
     view.scale.setScalar(1);
     for (const m of mats) m.emissiveIntensity = 0;
     const body = mats[0];
-    this.bound.set(ch, { view, mats, color: body ? body.color.clone() : new THREE.Color('#ffffff'), charge: 0 });
+    const squash = (view.userData.squash as THREE.Object3D | undefined) ?? null;
+    squash?.scale.setScalar(1);
+    const mid = new THREE.Box3().setFromObject(view).getSize(new THREE.Vector3()).y / 2 || 0.5;
+    this.bound.set(ch, { view, mats, color: body ? body.color.clone() : new THREE.Color('#ffffff'), charge: 0, squash, mid });
   }
 
   unbind(ch: Character): void {
@@ -76,6 +97,21 @@ export class Fx {
       case 'telegraph':
         return this.telegraph(b, ch, info);
     }
+  }
+
+  /**
+   * Every damage taken, whatever dealt it: white flash, a squash on the body, a spark burst
+   * flying the way the hit travelled, and a floating number. Real time, so it plays through hitstop.
+   */
+  hit(ch: Character, info: HitInfo): void {
+    const b = this.bound.get(ch);
+    if (!b) return;
+    const big = info.amount >= BIG_HIT;
+    this.number(b, info);
+    if (info.quiet) return;
+    this.flash(b, '#ffffff', 0.18, false);
+    this.squashBody(b, big ? 0.32 : 0.22, 0.16);
+    if (!info.onPlayer) this.impact(b, info.dir, big);
   }
 
   /**
@@ -206,6 +242,117 @@ export class Fx {
         },
       );
     }
+  }
+
+  /** Flattens and widens the body, then springs back with a little overshoot. */
+  private squashBody(b: Bound, amount: number, duration: number): void {
+    const q = b.squash;
+    if (!q) return;
+    this.add(
+      duration,
+      (t) => {
+        const k = amount * Math.cos(t * Math.PI * 1.5) * (1 - t);
+        q.scale.set(1 + k, 1 - k, 1 + k);
+      },
+      () => q.scale.setScalar(1),
+    );
+  }
+
+  /** A white star that pops and fades on the body, plus sparks thrown along the hit. */
+  private impact(b: Bound, dir: { x: number; z: number }, big: boolean): void {
+    const r = b.mid;
+    const cx = b.view.position.x;
+    const cy = b.view.position.y + r;
+    const cz = b.view.position.z;
+    const starMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending });
+    const star = new THREE.Mesh(STAR, starMat);
+    star.position.set(cx, cy, cz);
+    this.scene.add(star);
+    const size = (big ? 1.5 : 1.0) * Math.max(0.6, r * 1.6);
+    this.add(
+      0.12,
+      (t) => {
+        star.scale.setScalar(size * (0.5 + t));
+        starMat.opacity = 1 - t;
+      },
+      () => {
+        this.scene.remove(star);
+        starMat.dispose();
+      },
+    );
+    const base = Math.atan2(dir.x, dir.z);
+    const n = big ? 10 : 6;
+    for (let i = 0; i < n; i++) {
+      const a = base + (Math.random() - 0.5) * 1.6;
+      const speed = 7 + Math.random() * 6;
+      const vx = Math.sin(a) * speed;
+      const vz = Math.cos(a) * speed;
+      let vy = 1 + Math.random() * 3;
+      const mat = new THREE.MeshBasicMaterial({ color: i % 2 ? '#ffffff' : '#fff2a0', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+      const m = new THREE.Mesh(SPARK, mat);
+      m.position.set(cx, cy, cz);
+      this.scene.add(m);
+      const life = 0.18 + Math.random() * 0.1;
+      this.add(
+        life,
+        (t, dt) => {
+          vy -= 20 * dt;
+          m.position.x += vx * dt * (1 - t);
+          m.position.z += vz * dt * (1 - t);
+          m.position.y += vy * dt;
+          m.lookAt(m.position.x + vx, m.position.y + vy * 0.2, m.position.z + vz);
+          m.scale.setScalar(1 - t);
+          mat.opacity = 1 - t * t;
+        },
+        () => {
+          this.scene.remove(m);
+          mat.dispose();
+        },
+      );
+    }
+  }
+
+  /** The damage as a number that pops up over the body, rises and fades. */
+  private number(b: Bound, info: HitInfo): void {
+    const big = info.amount >= BIG_HIT;
+    const text = String(Math.round(info.amount));
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 64;
+    const g = canvas.getContext('2d')!;
+    g.font = '900 52px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineWidth = 8;
+    g.strokeStyle = '#1a1020';
+    g.strokeText(text, 64, 34);
+    g.fillStyle = info.onPlayer ? '#ff4a4a' : big ? '#ffd34d' : '#ffffff';
+    g.fillText(text, 64, 34);
+    const tex = new THREE.CanvasTexture(canvas);
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+    const sprite = new THREE.Sprite(mat);
+    sprite.renderOrder = 10;
+    const scale = (info.quiet ? 0.6 : big ? 1.25 : 0.95) * 1.4;
+    const x = b.view.position.x + (Math.random() - 0.5) * 0.6;
+    const z = b.view.position.z + (Math.random() - 0.5) * 0.3;
+    const y0 = b.view.position.y + 2;
+    sprite.position.set(x, y0, z);
+    this.scene.add(sprite);
+    this.add(
+      0.7,
+      (t) => {
+        // pops big, settles, then drifts up and fades
+        const pop = t < 0.15 ? 1.4 - (t / 0.15) * 0.4 : 1;
+        sprite.scale.set(scale * pop, scale * pop * 0.5, 1);
+        sprite.position.y = y0 + 1.1 * (1 - (1 - t) * (1 - t));
+        mat.opacity = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
+      },
+      () => {
+        this.scene.remove(sprite);
+        tex.dispose();
+        mat.dispose();
+      },
+    );
   }
 
   /** A thin additive smear left on the floor along the facing, fading fast. */
