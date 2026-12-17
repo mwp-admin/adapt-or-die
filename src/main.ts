@@ -294,12 +294,13 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   const body3d = new THREE.Group();
   view.userData.squash = body3d;
   // Idle, lean, squash and stretch, attack tells and node wiggles (data/tuning/anim.json + model.anim).
-  const anim = new Animator(view, body3d, () => store.content.tuning.anim, def.model?.anim, r, def.stats.moveSpeed, Math.random());
+  const anim = new Animator(view, body3d, () => store.content.tuning.anim, def.model?.anim, r, def.stats.moveSpeed, Math.random(), def.id);
   // Body + parts from the character's `model` data (game/render/Model.ts); each germ gets its own noise seed.
   const cell = buildBody(def.model ?? FALLBACK_MODEL, r, modelSeed++, body3d);
   const cellMat = primaryMaterial(cell);
   view.userData.color = def.model?.glb ? def.model.color : undefined; // GLB materials are textured: splats and gibs take the data colour
   anim.bindNodes();
+  anim.bindJelly(cell);
   const ud = cell.userData as { clips?: THREE.AnimationClip[]; clipRoot?: THREE.Object3D; clipNames?: Record<string, string> };
   const clips = ud.clips && ud.clipRoot && new ClipPlayer(ud.clipRoot, ud.clips, () => store.content.tuning.clips, ud.clipNames);
   scene.add(view);
@@ -576,7 +577,7 @@ debug.setSandbox({
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
   interface Window {
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; director: { update(dt: number): void } };
   }
 }
 window.__game = {
@@ -593,6 +594,8 @@ window.__game = {
   sfx,
   env,
   particles,
+  iso,
+  director,
   playerView: () => {
     let opacity = 1; // the dimmest material: the i-frame blink dims the cell instead of hiding it
     player.view.traverse((o) => {

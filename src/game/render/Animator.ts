@@ -3,7 +3,8 @@
 // just gets a body and a `model.anim` override if it needs one.
 import * as THREE from 'three';
 import type { AnimTuning } from '../../core/content/schema';
-import { PoseSolver, resolveAnim, type AnimFrame } from './animPose';
+import { PoseSolver, resolveAnim, resolveJelly, type AnimFrame } from './animPose';
+import { JellyState } from './Jelly';
 
 /** The skill state of a body, as the animation needs it. */
 export interface AnimSource {
@@ -41,6 +42,8 @@ export class Animator {
   private wiggles: Wiggle[] = [];
   private time = 0;
   private lastCfg: AnimTuning | null = null;
+  private jelly: JellyState | null = null;
+  private readonly seed: number;
 
   /**
    * `body` (the hit-squash group) is moved under `root`, and `root` goes under `view`.
@@ -54,7 +57,10 @@ export class Animator {
     private readonly radius: number,
     private readonly moveSpeed: number,
     seed = Math.random(),
+    /** the character's id: its entry in `anim.jelly.germs` gives it a soft body */
+    private readonly id = '',
   ) {
+    this.seed = seed;
     this.solver = new PoseSolver(seed);
     this.time = seed * 7;
     this.root.name = 'anim';
@@ -73,6 +79,18 @@ export class Animator {
 
   get poseName(): string | null {
     return this.solver.poseName;
+  }
+
+  /** The soft-body deform, if this character has one in `anim.jelly.germs` (tests, debug) */
+  get softBody(): JellyState | null {
+    return this.jelly;
+  }
+
+  /** Gives `cell` (the built body, inside `body`) the vertex deform if `anim.jelly.germs` lists this character. Call once, after the build. */
+  bindJelly(cell: THREE.Object3D): void {
+    if (!resolveJelly(this.cfg, this.id)) return;
+    this.jelly = new JellyState(this.seed);
+    this.jelly.bind(cell, this.body, this.radius);
   }
 
   /** Call after the body gains nodes (a new part); also run lazily on the first update. */
@@ -113,6 +131,8 @@ export class Animator {
       this.root.position.set(0, 0, 0);
     }
     this.wiggle(cfg, Math.min(1, Math.hypot(lx, lz)));
+    const jelly = this.jelly && resolveJelly(cfg, this.id);
+    if (jelly) this.jelly!.step(dt, jelly, { lx, lz }, p);
   }
 
   private wiggle(cfg: AnimTuning, speed: number): void {

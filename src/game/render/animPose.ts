@@ -1,6 +1,6 @@
 // The maths of body animation, free of Three.js: springs chasing poses, a frame of what the body is doing in, a pose out.
 // Animator.ts draws the pose; tests read it. Every number comes from data/tuning/anim.json (+ a character's model.anim).
-import { Anim, type AnimPoseDef, type AnimTuning } from '../../core/content/schema';
+import { Anim, JellyDef, type AnimPoseDef, type AnimTuning, type JellyTuning } from '../../core/content/schema';
 
 type SpringDef = { freq: number; damp: number };
 
@@ -44,6 +44,15 @@ export function resolveAnim(base: AnimTuning, override?: Record<string, unknown>
   return out;
 }
 
+/** The soft-body numbers of character `id`: `jelly.default` with `jelly.germs[id]` laid over. Null if the character has none. */
+export function resolveJelly(cfg: AnimTuning, id: string): JellyTuning | null {
+  const over = cfg.jelly.germs[id];
+  if (!over) return null;
+  const r = JellyDef.safeParse(mergeDeep(cfg.jelly.default, over));
+  if (!r.success) throw new Error(`anim.jelly.germs.${id}: ${r.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
+  return r.data;
+}
+
 /** What the body is doing this frame. */
 export interface AnimFrame {
   /** velocity in the body's own frame (x right, z forward), in units of its move speed */
@@ -69,6 +78,11 @@ export interface Pose {
   /** metres */
   y: number;
   z: number;
+  /** for the soft-body deform: how far into a wind-up (0..1, only for `build` poses), the hit jiggle (body frame) and the rocking amount */
+  tell: number;
+  hitX: number;
+  hitZ: number;
+  shake: number;
 }
 
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -88,6 +102,7 @@ export class PoseSolver {
   private readonly jig = [new Spring(), new Spring()];
   private readonly tilt = new Spring();
   private tremble = 0;
+  private tell = 0;
   private groundBlend = 1;
   /** which of `cfg.poses` is playing, for tests and the debug panel */
   poseName: string | null = null;
@@ -131,6 +146,7 @@ export class PoseSolver {
     this.shift.step(dt, (def?.shift ?? 0) * k, spring);
     this.grow.step(dt, (def?.scale ?? 0) * k, spring);
     this.tremble += ((def?.tremble ?? 0) * k - this.tremble) * Math.min(1, dt * 20);
+    this.tell += ((def?.build ? k : 0) - this.tell) * Math.min(1, dt * 25);
 
     // Leaning into the velocity (forward tilt about x, sideways about z).
     this.lean[0]!.step(dt, f.lz * move.lean.angle, move.lean.spring);
@@ -170,6 +186,10 @@ export class PoseSolver {
       rz: (this.lean[1]!.x + this.tilt.x * cfg.hurt.tilt - j0 * cfg.hurt.tilt + wob) * a,
       y: hop * a,
       z: this.shift.x * f.radius * a,
+      tell: this.tell,
+      hitX: j0,
+      hitZ: j1,
+      shake: this.tremble,
     };
   }
 }

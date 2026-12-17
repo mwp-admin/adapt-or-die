@@ -794,6 +794,46 @@ const Spring = z.strictObject({
   damp: z.number().min(0),
 });
 
+/**
+ * The vertex deform of a soft body (src/game/render/Jelly.ts): every number is in radii of the body unless it says otherwise.
+ * `default` is the full set; a character's entry in `germs` overrides single numbers of it.
+ */
+export const JellyDef = z.strictObject({
+  /** the whole belly swells and relaxes (fraction of the radius), strongest at mid-height */
+  breath: z.strictObject({ amount: z.number().min(0), hz: z.number().positive() }),
+  /** the top of the body lags and sways about the feet: `amount` radii at the top, `hz`, `wave` = phase delay per height (radians) */
+  wobble: z.strictObject({ amount: z.number().min(0), hz: z.number().positive(), wave: z.number().min(0) }),
+  move: z.strictObject({
+    /** the top trails the velocity by this many radii at full speed */
+    drag: z.number().min(0),
+    /** it stretches along the motion by this fraction at full speed (the sides give a half of it) */
+    stretch: z.number().min(0),
+    /** how quickly the trail follows the velocity */
+    spring: Spring,
+  }),
+  /** an attack wind-up (`build` pose): swells over the state's progress, then shivers; the same clock as the floor wedge */
+  tell: z.strictObject({
+    swell: z.number().min(0),
+    shiver: z.strictObject({ amount: z.number().min(0), hz: z.number().positive(), freq: z.number().positive() }),
+    /** the shiver builds from this share of the wind-up */
+    from: z.number().min(0).max(1),
+  }),
+  /** a hit: `shear` shoves the body along the blow, `squish` flattens it along the blow and bulges the sides (both x the hurt spring) */
+  hit: z.strictObject({ shear: z.number().min(0), squish: z.number().min(0) }),
+  /** thin parts (far from the axis) wave about: `from`..`to` is the share of the body's reach where it fades in */
+  sway: z.strictObject({
+    amount: z.number().min(0),
+    hz: z.number().positive(),
+    from: z.number().min(0).max(1),
+    to: z.number().positive().max(1.5),
+    /** waves around the body */
+    around: z.number().min(0),
+    /** moving speeds it up */
+    moveBoost: z.number().min(0),
+  }),
+});
+export type JellyTuning = z.infer<typeof JellyDef>;
+
 /** One body pose, drawn on top of everything else. Springs chase it, so entering and leaving it overshoots. */
 export const AnimPose = z.strictObject({
   /** along the facing: > 0 long and thin (a strike), < 0 short and wide (a squash back). Volume is kept. */
@@ -865,6 +905,8 @@ export const Anim = z.strictObject({
   poses: z.record(z.string(), AnimPose),
   /** wiggle for the named nodes of a body: `tail`, `cilia_0`, `cilia_1`, `tentacle_0`, `nucleus` */
   nodes: z.record(z.string(), AnimNode),
+  /** the soft-body vertex deform, for the characters named in `germs` (character id -> overrides of `default`, number by number) */
+  jelly: z.strictObject({ default: JellyDef, germs: z.record(z.string(), z.record(z.string(), z.unknown())) }),
 });
 export type AnimTuning = z.infer<typeof Anim>;
 
