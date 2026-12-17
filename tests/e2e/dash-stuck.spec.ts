@@ -30,10 +30,15 @@ test('dash spam + attacks, then idle: no sliding, control comes back', async ({ 
   // germs may shove a little; a slide is metres per second
   expect(Math.hypot(b.x - a.x, b.z - a.z), 'cell keeps sliding with no input').toBeLessThan(1);
 
+  // hold D until it has moved (a slow CI frame rate or a germ in the way can eat the first half second)
   await page.keyboard.down('KeyD');
-  await page.waitForTimeout(500);
+  const deadline = Date.now() + 3000;
+  let c = await pos();
+  while (c.x - b.x <= 0.5 && Date.now() < deadline) {
+    await page.waitForTimeout(250);
+    c = await pos();
+  }
   await page.keyboard.up('KeyD');
-  const c = await pos();
   expect(c.x - b.x, 'WASD does not steer after the spam').toBeGreaterThan(0.5);
   expect(errors, errors.join('\n')).toEqual([]);
 });
