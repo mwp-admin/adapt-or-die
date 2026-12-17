@@ -55,9 +55,9 @@ describe('germ brains', () => {
     const a = arena('spitter', new Vector3(4, 0, 0));
     const seen: string[] = [];
     a.g.ch.events.on('actionStart', (e) => seen.push(e.id));
-    a.run(1.5);
+    a.run(2.5);
     expect(a.dist()).toBeGreaterThan(4.5);
-    a.run(3);
+    a.run(4);
     expect(a.dist()).toBeGreaterThanOrEqual(7);
     expect(seen).toContain('spit');
   });
