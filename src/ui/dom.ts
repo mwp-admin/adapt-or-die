@@ -25,6 +25,10 @@ export function createMeter() {
   const ticks = el('div', 'position:absolute;inset:0', track);
   let tickCount = -1;
   return {
+    /** hidden while the title card is up */
+    show(v: boolean): void {
+      root.style.display = v ? '' : 'none';
+    },
     /** the bar swells and glows for a moment: DNA just landed */
     flash(l: { color: string; meterTime: number; meterScale: number }): void {
       track.animate(
@@ -63,6 +67,10 @@ export function createHpBar() {
   const label = el('div', 'position:absolute;inset:0;line-height:20px;text-align:center;font-weight:800;letter-spacing:.06em;text-shadow:0 1px 3px #000,0 0 3px #000', track);
   let last = -1;
   return {
+    /** hidden while the title card is up */
+    show(v: boolean): void {
+      root.style.display = v ? '' : 'none';
+    },
     set(hp: number, max: number): void {
       const pct = Math.max(0, Math.min(100, (hp / max) * 100));
       bar.style.width = `${pct}%`;

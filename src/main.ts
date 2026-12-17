@@ -100,7 +100,7 @@ const env = new Environment({
 });
 
 // Swing arcs: a curved smear (data/tuning/smear.json); any other area vfx is a flat wedge that fades out.
-const fx = new Fx(scene, () => store.content.tuning.killpop, !wantsLowFx(location.search, renderer));
+const fx = new Fx(scene, () => store.content.tuning.killpop, !wantsLowFx(location.search, renderer), () => store.content.tuning.afterimage);
 const trails = new Trails(scene, () => store.content.tuning.trails);
 const smear = new Smear(scene, () => store.content.tuning.smear);
 const hints = new Hints(() => store.content.tuning.hints);
@@ -597,8 +597,14 @@ hud.style.display = params.has('debug') ? 'block' : 'none'; // the developer rea
 let started = params.has('autostart') || params.has('debug');
 const startOverlay = started ? null : createStartOverlay(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window, turntable);
 if (startOverlay) turntable.set([]); // the title card shows the plain cell, turning
+if (startOverlay) {
+  meter.show(false); // no HP bar / DNA meter behind the title card
+  hpBar.show(false);
+}
 startOverlay?.show(() => {
   started = true;
+  meter.show(true);
+  hpBar.show(true);
   sfx.unlock();
   playerInput.clearStartPress();
 });

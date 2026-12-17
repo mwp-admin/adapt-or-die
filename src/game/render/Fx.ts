@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ActionController, type Character } from '../../core';
-import type { AdaptTuning, KillPopTuning } from '../../core/content/schema';
+import type { AdaptTuning, AfterimageTuning, KillPopTuning } from '../../core/content/schema';
 
 export interface FxInfo {
   duration?: number;
@@ -51,6 +51,7 @@ const BURST = new THREE.SphereGeometry(0.12, 8, 6);
 const DISC = new THREE.CircleGeometry(0.4, 16);
 const RING = new THREE.RingGeometry(0.9, 1, 48);
 const STREAK = new THREE.PlaneGeometry(1, 1);
+const GHOST = new THREE.SphereGeometry(1, 20, 14);
 const SPARK = new THREE.BoxGeometry(0.07, 0.07, 0.5);
 const STAR = new THREE.SphereGeometry(0.5, 12, 8);
 const CHUNK = new THREE.IcosahedronGeometry(1, 0);
@@ -78,11 +79,12 @@ export class Fx {
   /** the shared kill light: one PointLight for the life of the scene, so the shader's light count never changes mid-fight */
   private glow: { light: THREE.PointLight; age: number; time: number; peak: number } | null = null;
 
-  /** `killPop` is the kill_pop look (without it the vfx does nothing); `light` false skips its point light (?lowfx) */
+  /** `killPop` is the kill_pop look (without it the vfx does nothing); `light` false skips its point light (?lowfx); `afterimage` is the dash ghost look */
   constructor(
     private scene: THREE.Scene,
     private killPop?: () => KillPopTuning,
     light = false,
+    private afterimage?: () => AfterimageTuning,
   ) {
     if (killPop && light) {
       const l = new THREE.PointLight('#ffffff', 0, killPop().light.distance, 2);
@@ -130,6 +132,8 @@ export class Fx {
         return this.pop(b, info.duration ?? 0.25, info.color);
       case 'streak':
         return this.streak(b, info.duration ?? 0.18, info.color);
+      case 'afterimage':
+        return this.ghosts(b, info.duration ?? 0.18, info.color);
       case 'dust_puff':
         return this.dust(b, info.duration ?? 0.35);
       case 'telegraph':
@@ -481,6 +485,60 @@ export class Fx {
         this.scene.remove(sprite);
         tex.dispose();
         mat.dispose();
+      },
+    );
+  }
+
+  /**
+   * Fading ghost copies of the body left along a move of `duration` seconds (a dash): one every
+   * `spacing` metres actually travelled, at most `max`. Spaced by distance (interpolated along the path),
+   * so a long frame doesn't pile them up. Look in data/tuning/afterimage.json.
+   */
+  private ghosts(b: Bound, duration: number, color?: string): void {
+    const t = this.afterimage?.();
+    if (!t) return;
+    const tint = new THREE.Color(color ?? t.color);
+    const last = b.view.position.clone();
+    const at = new THREE.Vector3();
+    let dropped = 0;
+    let carry = 0; // metres since the last ghost
+    this.add(
+      duration,
+      () => {
+        const dx = b.view.position.x - last.x;
+        const dz = b.view.position.z - last.z;
+        const len = Math.hypot(dx, dz);
+        let d = t.spacing - carry; // distance along this step to the next ghost
+        while (dropped < t.max && d <= len) {
+          const f = len > 0 ? d / len : 0;
+          at.set(last.x + dx * f, b.view.position.y, last.z + dz * f);
+          this.dropGhost(b, at, tint, t);
+          dropped++;
+          d += t.spacing;
+        }
+        carry = len - (d - t.spacing);
+        last.copy(b.view.position);
+      },
+      () => {},
+    );
+  }
+
+  private dropGhost(b: Bound, at: THREE.Vector3, tint: THREE.Color, t: AfterimageTuning): void {
+    const m = new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: t.opacity, depthWrite: false, blending: THREE.AdditiveBlending });
+    const ghost = new THREE.Mesh(GHOST, m);
+    ghost.position.set(at.x, at.y + b.mid, at.z);
+    const s0 = b.mid * t.scale;
+    ghost.scale.setScalar(s0);
+    this.scene.add(ghost);
+    this.add(
+      t.life,
+      (k) => {
+        m.opacity = t.opacity * (1 - k);
+        ghost.scale.setScalar(s0 * (1 - t.shrink * k));
+      },
+      () => {
+        this.scene.remove(ghost);
+        m.dispose();
       },
     );
   }

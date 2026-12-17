@@ -132,3 +132,33 @@ describe('Fx hit flash on a translucent membrane', () => {
     expect(mat.opacity).toBeCloseTo(0.8);
   });
 });
+
+describe('Fx afterimage (dash ghosts)', () => {
+  const look = { id: 'afterimage' as const, spacing: 1, max: 3, life: 0.3, opacity: 0.5, color: '#3fd2ff', scale: 1, shrink: 0.25 };
+  it('drops a ghost every `spacing` metres (capped at `max`), never touches the body, and cleans up', () => {
+    const scene = new THREE.Scene();
+    const fx = new Fx(scene, undefined, false, () => look);
+    const { view, ch } = body();
+    scene.add(view);
+    fx.bind(ch, view);
+    fx.play('afterimage', ch, { duration: 0.18 });
+    for (let i = 0; i < 9; i++) {
+      view.position.x += 0.6;
+      fx.update(0.02);
+    }
+    expect(scene.children.length).toBe(1 + 3);
+    const mat = ((view.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial);
+    expect(mat.opacity).toBe(1); // the body's own material is untouched
+    fx.update(0.5);
+    expect(scene.children.length).toBe(1);
+  });
+  it('is a no-op without a tuning', () => {
+    const scene = new THREE.Scene();
+    const fx = new Fx(scene);
+    const { view, ch } = body();
+    fx.bind(ch, view);
+    fx.play('afterimage', ch, { duration: 0.18 });
+    fx.update(0.3);
+    expect(scene.children.length).toBe(0);
+  });
+});

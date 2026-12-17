@@ -946,5 +946,22 @@ export const KillPop = z.strictObject({
 });
 export type KillPopTuning = z.infer<typeof KillPop>;
 
-export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop } as const;
+/** data/tuning/afterimage.json: the fading ghost copies of the cell a dash leaves (vfx "afterimage", src/game/render/Fx.ts). */
+export const Afterimage = z.strictObject({
+  id: z.literal('afterimage'),
+  /** metres of travel between ghosts, and the most one dash leaves */
+  spacing: z.number().positive(),
+  max: z.number().int().min(1).max(12),
+  /** seconds each ghost takes to fade out */
+  life: z.number().positive(),
+  /** 0..1 brightness of a fresh ghost */
+  opacity: z.number().min(0).max(1),
+  color,
+  /** a ghost is a glowing ball of the body's size times this; it shrinks by `shrink` (0..1) as it fades */
+  scale: z.number().positive(),
+  shrink: z.number().min(0).max(1),
+});
+export type AfterimageTuning = z.infer<typeof Afterimage>;
+
+export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, afterimage: Afterimage } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };
