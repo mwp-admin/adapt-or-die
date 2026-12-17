@@ -1,5 +1,6 @@
 import { Component, type Character, num, type Registry } from '../../core';
 import { HealthComponent } from '../combat/HealthComponent';
+import { RigidbodyComponent } from '../RigidbodyComponent';
 
 /** Damage over time lands in ticks, not every frame: one `damaged` event per tick. */
 export const STATUS_TICK = 0.5;
@@ -39,10 +40,19 @@ export class StatusComponent extends Component {
       s.tickIn -= dt;
       while (s.tickIn <= EPS && s.dps > 0) {
         s.tickIn += STATUS_TICK;
+        const was = health?.alive;
         health?.damage(s.dps * STATUS_TICK, { source: s.source, dir: { x: 0, z: 0 }, tags: ['status', 'dot', name] });
+        if (was && health && !health.alive) this.reportKill(s.source, name);
       }
       if (s.remaining <= EPS || (health && !health.alive)) this.end(name);
     }
+  }
+
+  /** A damage-over-time kill counts as the source's kill, so `kill` procs (Infection spreading) see it. */
+  private reportKill(source: Character | null, name: string): void {
+    const rb = this.ch.find(RigidbodyComponent);
+    const pos = rb ? { x: rb.position.x, y: rb.position.y, z: rb.position.z } : undefined;
+    source?.events.emit('kill', { target: this.ch, pos, dir: { x: 0, y: 0, z: 0 }, tags: ['status', 'dot', name] });
   }
 
   override onRemoved(): void {
