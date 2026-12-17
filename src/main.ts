@@ -24,6 +24,8 @@ import { PlayerInput } from './game/input/PlayerInput';
 import { buildShell } from './game/render/Shell';
 import { CellLook, resolveLooks } from './game/render/CellLook';
 import { Fx } from './game/render/Fx';
+import { Turntable } from './game/render/Turntable';
+import { buildDeathCard } from './game/deathCard';
 import { alertPulse, blinkHidden, edgeMark, LowHpWarning } from './game/readability';
 import { Hints } from './game/hints';
 import { buildWorld } from './game/room';
@@ -150,7 +152,9 @@ const readability = () => store.content.tuning.readability;
 const vignette = createVignette();
 const edgeArrows = createEdgeArrows();
 const lowHp = new LowHpWarning(() => readability().lowHp);
-const deathScreen = createDeathScreen();
+const playerDef = store.content.characters.get('player')!;
+const turntable = new Turntable(playerDef.model?.radius ?? 0.6, playerDef.model?.color ?? '#cccccc', () => store.content.tuning.deathcard.turntable);
+const deathScreen = createDeathScreen(turntable);
 const banner = createBanner();
 const offer = createOffer();
 const systemsHud = createSystemsHud();
@@ -488,7 +492,17 @@ function syncTells(): void {
     tellViews.delete(key);
   }
 }
-run.onDeath(() => deathScreen.show({ time: run.time, kills: run.kills, dna: dna.collected, adaptations: player.ad.owned().length, wave: director.wave }, () => run.restart()));
+run.onDeath(() => {
+  const cfg = store.content.tuning.deathcard;
+  const owned = player.ad.owned();
+  turntable.set(resolveLooks(owned, store.content.adaptations));
+  deathScreen.show(
+    buildDeathCard(cfg, { time: run.time, wave: director.wave, kills: run.kills, dna: dna.collected }, owned, store.content.adaptations),
+    cfg.restartText,
+    cfg.inputDelay,
+    () => run.restart(),
+  );
+});
 const clearGerms = () => {
   for (const a of actors.filter((x) => x !== player)) removeActor(a);
 };
@@ -513,7 +527,7 @@ debug.setSandbox({
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
   interface Window {
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void };
   }
 }
 window.__game = {
@@ -525,6 +539,7 @@ window.__game = {
   hurtPlayer: (amount, self = false) => void player.ch.get(HealthComponent).damage(amount, { source: null, dir: { x: 1, z: 0 }, tags: self ? ['self'] : [] }),
   hp: () => player.ch.get(HealthComponent).hp,
   holdPlayerTag: (tag) => player.ch.tags.add(tag),
+  grantPlayer: (id) => void player.ad.grant(id),
   sfx,
   playerView: () => ({ visible: player.view.visible, scale: player.view.scale.x }),
 };
@@ -636,6 +651,7 @@ function frame(now: number) {
   last = now;
   const pausePicks = store.content.tuning.dna.offer.pause && offer.open;
   startOverlay?.pollPad();
+  deathScreen.pollPad();
   if (pause.open || canPause()) pause.pollPad();
   const alpha = pausePicks || !started || pause.open ? 1 : loop.advance(frameDt);
 
@@ -678,6 +694,7 @@ function frame(now: number) {
   syncTells();
   syncDrops(now / 1000);
   renderer.render(scene, iso.camera);
+  if (deathScreen.open) turntable.render(frameDt);
 
   const g = window.__game!;
   g.player.x = player.rb.position.x;

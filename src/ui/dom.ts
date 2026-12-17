@@ -1,6 +1,7 @@
 // DOM bits for M3: DNA meter, "pick 1 of 3" overlay, Systems HUD (Tab). Thin on purpose:
 // the logic is in DnaSystem / SystemsFeed, which have tests.
 import type { AdaptationDef } from '../core';
+import type { DeathCardModel } from '../game/deathCard';
 import type { FeedLine } from './systemsFeed';
 
 const FONT = 'font:12px/1.4 ui-monospace,monospace;';
@@ -58,47 +59,71 @@ export function createBanner(holdMs = 1000) {
   };
 }
 
-export interface DeathSummary {
-  time: number;
-  kills: number;
-  dna: number;
-  adaptations: number;
-  /** waves started */
-  wave?: number;
-}
-
-export function createDeathScreen() {
-  const root = el('div', `position:fixed;inset:0;background:#300c;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;${FONT}color:#eee`);
-  el('div', 'font:bold 34px ui-monospace,monospace;color:#f66', root).textContent = 'INFECTED';
-  const stats = el('div', 'text-align:center;white-space:pre;line-height:1.7', root);
-  const button = el('div', 'padding:10px 22px;border:2px solid #6fd;border-radius:8px;color:#6fd;cursor:pointer;font-weight:bold', root);
-  button.textContent = 'Try again (R)';
+/** The death card: headline, run stats and the adaptations next to a turntable of the final cell. Text and layout come from the model (data/tuning/deathcard.json). */
+export function createDeathScreen(turntable?: { canvas: HTMLCanvasElement }) {
+  const root = el('div', `position:fixed;inset:0;z-index:30;background:#200c;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px;cursor:pointer;${FONT}color:#eee;text-align:center`);
+  const title = el('div', 'font:bold 56px ui-monospace,monospace;letter-spacing:8px;text-shadow:0 0 14px #000', root);
+  const subtitle = el('div', 'font-size:16px;color:#bbb;margin-top:-8px', root);
+  const body = el('div', 'display:flex;align-items:center;justify-content:center;gap:36px;flex-wrap:wrap', root);
+  const side = el('div', 'display:flex;flex-direction:column;gap:14px;text-align:left;min-width:220px', body);
+  const stats = el('div', 'white-space:pre;line-height:1.8;font-size:16px', side);
+  const heading = el('div', 'font-weight:bold;font-size:14px;color:#6fd;letter-spacing:2px;text-transform:uppercase', side);
+  const list = el('div', 'display:flex;flex-direction:column;gap:3px;font-size:15px', side);
+  const button = el('div', 'margin-top:6px;padding:10px 22px;border:2px solid #6fd;border-radius:8px;color:#6fd;font-weight:bold', root);
   let onRestart: (() => void) | null = null;
-  const go = () => {
-    if (!onRestart) return;
-    const f = onRestart;
+  let readyAt = 0;
+  let padWas = true;
+  // the turntable canvas is only in the page while the card is open
+  const close = (): void => {
     onRestart = null;
     root.style.display = 'none';
+    turntable?.canvas.remove();
+  };
+  const go = (): void => {
+    if (!onRestart || performance.now() < readyAt) return;
+    const f = onRestart;
+    close();
     f();
   };
-  button.addEventListener('click', go);
+  root.addEventListener('click', go);
   addEventListener('keydown', (e) => {
-    if (onRestart && (e.code === 'KeyR' || e.code === 'Enter')) go();
+    if (!onRestart || !['KeyR', 'Enter', 'Space'].includes(e.code)) return;
+    e.preventDefault();
+    go();
   });
   return {
     get open(): boolean {
       return onRestart !== null;
     },
-    show(s: DeathSummary, restart: () => void): void {
-      const m = Math.floor(s.time / 60);
-      stats.textContent = `survived ${m}:${String(Math.floor(s.time % 60)).padStart(2, '0')}${s.wave ? ` · wave ${s.wave}` : ''}\n${s.kills} germs killed\n${s.dna} DNA eaten · ${s.adaptations} adaptation${s.adaptations === 1 ? '' : 's'}`;
+    show(m: DeathCardModel, restartText: string, inputDelay: number, restart: () => void): void {
+      title.textContent = m.title;
+      title.style.color = m.titleColor;
+      subtitle.textContent = m.subtitle;
+      stats.textContent = m.stats.join('\n');
+      heading.textContent = m.heading;
+      list.replaceChildren();
+      if (!m.rows.length) el('div', 'color:#999', list).textContent = m.empty;
+      for (const r of m.rows) {
+        const row = el('div', `color:${r.color};${r.risky ? 'font-weight:bold;text-shadow:0 0 8px #f024' : ''}`, list);
+        row.textContent = r.text;
+      }
+      button.textContent = restartText;
       onRestart = restart;
+      readyAt = performance.now() + inputDelay * 1000;
+      padWas = true; // a button held down when the card opens doesn't count
+      if (turntable) body.prepend(turntable.canvas);
       root.style.display = 'flex';
     },
-    hide(): void {
-      onRestart = null;
-      root.style.display = 'none';
+    /** Call every frame while open: gamepad A restarts, on a fresh press. */
+    pollPad(): void {
+      if (!onRestart || typeof navigator === 'undefined' || !navigator.getGamepads) return;
+      let down = false;
+      for (const p of navigator.getGamepads()) if (p?.connected && p.buttons[0]?.pressed) down = true;
+      const press = down && !padWas;
+      padWas = down;
+      if (press) go();
     },
+    hide: close,
   };
 }
 

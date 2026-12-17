@@ -449,5 +449,42 @@ export const Hints = z.strictObject({
 export type HintsTuning = z.infer<typeof Hints>;
 export type HintDefn = z.infer<typeof HintDef>;
 
-export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints } as const;
+/** data/tuning/deathcard.json: the run summary shown when the cell dies (src/game/deathCard.ts, src/ui/dom.ts). */
+export const DeathCard = z.strictObject({
+  id: z.literal('deathcard'),
+  /** the headline is the entry with the highest `minAdaptations` the run reached (needs one with 0) */
+  titles: z
+    .array(z.strictObject({ minAdaptations: z.number().int().min(0), text: z.string().min(1), color, subtitle: z.string() }))
+    .min(1)
+    .refine((t) => t.some((x) => x.minAdaptations === 0), 'needs a title with minAdaptations 0'),
+  /** lines under the headline; {time} {wave} {kills} {dna} {adaptations} are filled in */
+  stats: z.array(z.string().min(1)),
+  adaptationsHeading: z.string(),
+  /** shown in the list when the run owned nothing */
+  noAdaptations: z.string(),
+  /** one row per adaptation: {name} {rank} {max} {pips} */
+  row: z.string().min(1),
+  pipOn: z.string().min(1),
+  pipOff: z.string().min(1),
+  safeColor: color,
+  riskyColor: color,
+  /** shown for a risky adaptation's row, after the text */
+  riskyTag: z.string(),
+  restartText: z.string().min(1),
+  /** seconds the card ignores restart input, so mashing during the death doesn't skip it */
+  inputDelay: z.number().min(0),
+  turntable: z.strictObject({
+    /** px, square */
+    size: z.number().int().min(60),
+    /** radians per second */
+    spin: z.number(),
+    /** camera distance in cell radii, and its height above the cell centre in radii */
+    distance: z.number().positive(),
+    height: z.number(),
+    background: color,
+  }),
+});
+export type DeathCardTuning = z.infer<typeof DeathCard>;
+
+export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };

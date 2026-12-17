@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { CONTENT } from './testkit';
+import { buildDeathCard, fill, formatTime } from './deathCard';
+
+const cfg = CONTENT.tuning.deathcard;
+const run = { time: 125.4, wave: 4, kills: 17, dna: 9 };
+const ids = [...CONTENT.adaptations.values()];
+
+describe('deathCard', () => {
+  it('formats time and fills {vars}, leaving unknown names visible', () => {
+    expect(formatTime(125.4)).toBe('2:05');
+    expect(fill('a {x} b {y}', { x: 1 })).toBe('a 1 b {y}');
+  });
+
+  it('with no adaptations: the plain title, the stats, and the empty line', () => {
+    const m = buildDeathCard(cfg, run, [], CONTENT.adaptations);
+    expect(m.title).toBe('DIED');
+    expect(m.rows).toEqual([]);
+    expect(m.empty).toBe(cfg.noAdaptations);
+    expect(m.stats.join('|')).toContain('2:05');
+    expect(m.stats.join('|')).toContain('Wave 4');
+    expect(m.stats.join('|')).toContain('17 germs');
+    expect(m.stats.join('|')).toContain('9 DNA');
+    expect(m.stats.join('|')).not.toMatch(/\{/);
+  });
+
+  it('with adaptations: the ADAPTED title and one row each, rank as pips, risky ones in the risky colour', () => {
+    const safe = ids.find((a) => a.risk === 'safe' && a.maxRank >= 2)!;
+    const risky = ids.find((a) => a.risk === 'risky') ?? { ...safe, id: 'x_risky', name: 'Reckless', risk: 'risky' as const };
+    const defs = new Map(CONTENT.adaptations).set(risky.id, risky);
+    const m = buildDeathCard(cfg, run, [{ id: safe.id, rank: 2 }, { id: risky.id, rank: 1 }], defs);
+    expect(m.title).toBe('ADAPTED');
+    expect(m.rows).toHaveLength(2);
+    expect(m.rows[0]!.text).toContain(safe.name);
+    expect(m.rows[0]!.text).toContain(cfg.pipOn.repeat(2) + cfg.pipOff.repeat(Math.max(0, safe.maxRank - 2)));
+    expect(m.rows[0]!.color).toBe(cfg.safeColor);
+    expect(m.rows[1]!.risky).toBe(true);
+    expect(m.rows[1]!.color).toBe(cfg.riskyColor);
+    expect(m.rows[1]!.text).toContain(cfg.riskyTag);
+  });
+
+  it('survives an adaptation id the content no longer has (shows the id)', () => {
+    const m = buildDeathCard(cfg, run, [{ id: 'gone', rank: 1 }], CONTENT.adaptations);
+    expect(m.rows[0]!.text).toContain('gone');
+  });
+
+  it('picks the title with the highest threshold reached, whatever the order in the data', () => {
+    const c = { ...cfg, titles: [{ ...cfg.titles[1]!, minAdaptations: 3, text: 'THREE' }, cfg.titles[0]!, { ...cfg.titles[1]!, minAdaptations: 1, text: 'ONE' }] };
+    const own = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `a${i}`, rank: 1 }));
+    expect(buildDeathCard(c, run, own(0), CONTENT.adaptations).title).toBe('DIED');
+    expect(buildDeathCard(c, run, own(2), CONTENT.adaptations).title).toBe('ONE');
+    expect(buildDeathCard(c, run, own(5), CONTENT.adaptations).title).toBe('THREE');
+  });
+});

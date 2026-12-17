@@ -1,0 +1,63 @@
+// What the death card says. Pure (no three, no DOM): all text, colours and thresholds come from data/tuning/deathcard.json.
+import type { AdaptationDef } from '../core';
+import type { DeathCardTuning } from '../core/content/schema';
+
+export interface RunSummary {
+  /** seconds survived */
+  time: number;
+  /** waves started */
+  wave: number;
+  kills: number;
+  dna: number;
+}
+
+export interface DeathCardRow {
+  text: string;
+  color: string;
+  risky: boolean;
+}
+
+export interface DeathCardModel {
+  title: string;
+  titleColor: string;
+  subtitle: string;
+  stats: string[];
+  heading: string;
+  rows: DeathCardRow[];
+  /** shown instead of rows when the run owned nothing */
+  empty: string;
+}
+
+export const formatTime = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/** Fills {name} in `tpl` from `vars`; an unknown name is left as written so a typo in the data is visible. */
+export function fill(tpl: string, vars: Record<string, string | number>): string {
+  return tpl.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+}
+
+export function buildDeathCard(
+  cfg: DeathCardTuning,
+  run: RunSummary,
+  owned: readonly { id: string; rank: number }[],
+  defs: { get(id: string): AdaptationDef | undefined },
+): DeathCardModel {
+  const title = cfg.titles.filter((t) => t.minAdaptations <= owned.length).reduce((a, b) => (b.minAdaptations >= a.minAdaptations ? b : a));
+  const vars = { time: formatTime(run.time), wave: run.wave, kills: run.kills, dna: run.dna, adaptations: owned.length };
+  const rows = owned.map(({ id, rank }): DeathCardRow => {
+    const def = defs.get(id);
+    const max = def?.maxRank ?? rank;
+    const risky = def?.risk === 'risky';
+    const pips = cfg.pipOn.repeat(Math.min(rank, max)) + cfg.pipOff.repeat(Math.max(0, max - rank));
+    const text = fill(cfg.row, { name: def?.name ?? id, rank, max, pips });
+    return { text: risky && cfg.riskyTag ? `${text}  ${cfg.riskyTag}` : text, color: risky ? cfg.riskyColor : cfg.safeColor, risky };
+  });
+  return {
+    title: title.text,
+    titleColor: title.color,
+    subtitle: title.subtitle,
+    stats: cfg.stats.map((s) => fill(s, vars)),
+    heading: cfg.adaptationsHeading,
+    rows,
+    empty: cfg.noAdaptations,
+  };
+}
