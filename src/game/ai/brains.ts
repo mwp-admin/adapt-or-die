@@ -47,11 +47,16 @@ function senseTarget(self: Character, combat: CombatWorld) {
   return { dist, dir: dist > 1e-6 ? aim.set(dx / dist, dz / dist) : aim.set(0, 1) };
 }
 
-/** Runs at the target and bites when in range. The skill's own cooldown paces the attacks. */
+/**
+ * Runs at the target and bites when in range. The skill's own cooldown paces the attacks.
+ * With `hurlRange` it also throws its `secondary` at a target that is out of bite range but inside `hurlRange`, every `hurlCooldown` s.
+ */
 registerBrain('chaser', (self, def, combat) => {
   let gap = 0;
+  let hurlGap = 0;
   return (ai, dt) => {
     gap = Math.max(0, gap - dt);
+    hurlGap = Math.max(0, hurlGap - dt);
     const t = senseTarget(self, combat);
     if (!t) return ai.setMove(move.set(0, 0));
     ai.setAim(t.dir);
@@ -60,6 +65,9 @@ registerBrain('chaser', (self, def, combat) => {
     if (t.dist <= range && gap === 0) {
       ai.tap('primary');
       gap = param(def, 'attackCooldown', 1);
+    } else if (t.dist > range * 1.3 && t.dist <= param(def, 'hurlRange', 0) && hurlGap === 0) {
+      ai.tap('secondary');
+      hurlGap = param(def, 'hurlCooldown', 6);
     }
   };
 });
@@ -67,10 +75,11 @@ registerBrain('chaser', (self, def, combat) => {
 /**
  * Picks a spot minRange..maxRange from the target (off to one side of its current bearing, inside `leash` of
  * the arena centre), walks there, stops and shoots, wherever the target is by then. Then picks the next spot.
- * Gives up walking after `walkTime` so a blocked path never stalls the shots.
+ * Gives up walking after `walkTime` so a blocked path never stalls the shots. With `burstEvery` N, every Nth shot is its `secondary`.
  */
 registerBrain('spitter', (self, def, combat) => {
   let gap = 0;
+  let shots = 0;
   let walk = 0;
   let hasSpot = false;
   const spot = new Vector2();
@@ -100,7 +109,10 @@ registerBrain('spitter', (self, def, combat) => {
     ai.setAim(t.dir);
     const v = self.get(RigidbodyComponent).velocity;
     if (gap === 0 && Math.hypot(v.x, v.z) < 0.3) {
-      ai.tap('primary');
+      // every `burstEvery`th shot is the secondary (the fan), the rest the primary
+      const every = param(def, 'burstEvery', 0);
+      shots++;
+      ai.tap(every > 0 && shots % every === 0 ? 'secondary' : 'primary');
       gap = param(def, 'attackCooldown', 2.8);
       hasSpot = false;
     }

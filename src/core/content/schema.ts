@@ -71,6 +71,13 @@ function effectSchema(n: NumSchema): z.ZodType<EffectDef> {
       vfx: z.string().optional(),
       sfx: id.optional(),
       impactSfx: id.optional(),
+      /** projectiles: the flight path (default straight); `sine` swings it sideways by `wobble` m at `wobbleHz` */
+      path: z.enum(['straight', 'sine']).optional(),
+      wobble: z.number().min(0).optional(),
+      wobbleHz: z.number().positive().optional(),
+      /** projectiles: tail length and width, x the values in tuning/trails.json */
+      trailLife: z.number().min(0).optional(),
+      trailWidth: z.number().min(0).optional(),
       pitch: n.optional(),
       volume: n.optional(),
       color: z.string().optional(),

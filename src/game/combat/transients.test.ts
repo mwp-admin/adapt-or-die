@@ -55,6 +55,49 @@ describe('projectile', () => {
     expect(dirs).toEqual([-20, 0, 20]);
   });
 
+  it('path sine swings it sideways by `wobble` and back, ending on the straight line', () => {
+    const { p, fx, run, fire } = arena([]);
+    fire(p, { type: 'projectile', speed: 8, range: 40, path: 'sine', wobble: 1, wobbleHz: 1 });
+    const q = fx.combat.transients.projectiles[0]!;
+    let max = 0;
+    for (let i = 0; i < 60; i++) {
+      run(DT);
+      max = Math.max(max, Math.abs(q.x));
+    }
+    expect(max).toBeGreaterThan(0.95);
+    expect(max).toBeLessThan(1.05);
+    run(0.5); // one second in total: a whole cycle
+    expect(Math.abs(q.x)).toBeLessThan(0.05);
+  });
+
+  it('a straight shot has no sideways drift', () => {
+    const { p, fx, run, fire } = arena([]);
+    fire(p, { type: 'projectile', speed: 8, range: 40 });
+    run(1);
+    expect(fx.combat.transients.projectiles[0]!.x).toBeCloseTo(0, 6);
+  });
+
+  it('homing bends the shot toward a germ, at most `homing` deg/s, and a straight one misses it', () => {
+    const miss = arena([[6, 6]]);
+    miss.fire(miss.p, { type: 'projectile', damage: 5, speed: 6, range: 20, size: 0.5 });
+    miss.run(4);
+    expect(hp(miss.targets[0]!)).toBe(30);
+    const { p, targets, fx, run, fire } = arena([[6, 6]]);
+    fire(p, { type: 'projectile', damage: 5, speed: 6, range: 20, size: 0.5, homing: 90 });
+    run(0.5);
+    const turned = Math.atan2(fx.combat.transients.projectiles[0]!.dir.x, fx.combat.transients.projectiles[0]!.dir.z);
+    expect(turned).toBeGreaterThan(0.5);
+    expect(turned).toBeLessThanOrEqual(Math.PI / 4 + 1e-6); // 90 deg/s x 0.5 s
+    run(4);
+    expect(hp(targets[0]!)).toBe(25);
+  });
+
+  it('the shot carries its own trail look', () => {
+    const { p, fx, fire } = arena([]);
+    fire(p, { type: 'projectile', trailLife: 2, trailWidth: 1.5 });
+    expect(fx.combat.transients.projectiles[0]).toMatchObject({ trailLife: 2, trailWidth: 1.5 });
+  });
+
   it('chain jumps to the nearest germ it has not hit, and never hits the same one twice', () => {
     const { p, targets, run, fire } = arena([[0, 4], [3, 4], [-3, 6]]);
     fire(p, { type: 'projectile', damage: 5, speed: 20, range: 20, chain: 2 });

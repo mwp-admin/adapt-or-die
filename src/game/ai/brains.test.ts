@@ -7,7 +7,7 @@ import { RigidbodyComponent } from '../RigidbodyComponent';
 import { CONTENT, DT, makeBody, makeCombat } from '../testkit';
 import { attachBrain } from './brains';
 
-function arena(germ: 'chaser' | 'spitter', germAt: Vector3) {
+function arena(germ: 'chaser' | 'spitter' | 'brute', germAt: Vector3) {
   const world = new PhysicsWorld();
   const fx = makeCombat();
   const player = makeBody(world, new Vector3(0, 0, 0), undefined, fx);
@@ -42,6 +42,27 @@ describe('germ brains', () => {
     a.run(4);
     expect(bites).toBeGreaterThanOrEqual(2);
     expect(bites).toBeLessThanOrEqual(3);
+  });
+
+  it('a brute hurls its homing glob from range, not up close, and bites when near', () => {
+    const far = arena('brute', new Vector3(9, 0, 0));
+    const seen: string[] = [];
+    far.g.ch.events.on('actionStart', (e) => seen.push(e.id));
+    far.run(1.5);
+    expect(seen).toContain('brute_hurl');
+    const near = arena('brute', new Vector3(2, 0, 0));
+    const seenNear: string[] = [];
+    near.g.ch.events.on('actionStart', (e) => seenNear.push(e.id));
+    near.run(1.5);
+    expect(seenNear).not.toContain('brute_hurl');
+  });
+
+  it('every third spitter shot is the 3-shot fan, the others the swinging single', () => {
+    const a = arena('spitter', new Vector3(8, 0, 0));
+    const seen: string[] = [];
+    a.g.ch.events.on('actionStart', (e) => ['spit', 'spit_burst'].includes(e.id) && seen.push(e.id));
+    a.run(14);
+    expect(seen.slice(0, 3)).toEqual(['spit', 'spit', 'spit_burst']);
   });
 
   it('a dead chaser stops chasing', () => {

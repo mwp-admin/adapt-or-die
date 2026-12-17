@@ -112,7 +112,7 @@ export class Trails {
   }
 
   /** `things` are everything of that kind alive this frame. A new one starts a tail, a gone one lets its tail fade out. */
-  track(kind: 'projectile' | 'dna', things: Iterable<{ x: number; y: number; z: number; size?: number; color?: string }>, dt: number, camera: THREE.Camera): void {
+  track(kind: 'projectile' | 'dna', things: Iterable<{ x: number; y: number; z: number; size?: number; color?: string; trailLife?: number; trailWidth?: number }>, dt: number, camera: THREE.Camera): void {
     const t = this.tuning();
     const tails = this.tails[kind];
     camera.getWorldDirection(this.view);
@@ -123,8 +123,8 @@ export class Trails {
       if (!tail) {
         const look = kind === 'projectile' ? t.projectile : t.dna;
         const color = kind === 'projectile' ? (th.color ?? t.projectile.fallbackColor) : (th.color ?? t.dna.color);
-        const width = kind === 'projectile' ? look.width * (th.size ?? 0.2) * 2 : look.width;
-        tail = new Tail(color, look.life, width, look.opacity);
+        const width = (kind === 'projectile' ? look.width * (th.size ?? 0.2) * 2 : look.width) * (th.trailWidth ?? 1);
+        tail = new Tail(color, look.life * (th.trailLife ?? 1), width, look.opacity);
         this.scene.add(tail.mesh);
         tails.set(th, tail);
       }
