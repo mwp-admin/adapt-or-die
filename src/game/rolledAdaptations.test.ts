@@ -164,3 +164,47 @@ describe('every boost changes the game', () => {
     });
   }
 });
+
+describe('every drawback bites', () => {
+  /** Player HP lost (and germ HP lost) while driving, with the risky roll owned. */
+  function run(drawbackId: string, trigger: string, drive: (a: ReturnType<typeof arena>) => void) {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const drawback = GEN.drawbacks.find((d) => d.id === drawbackId)!;
+    const g = { ...only({ triggers: [GEN.triggers.find((t) => t.id === trigger)!], payloads: [GEN.payloads.find((p) => p.id === 'burst')!], boosts: GEN.boosts }, 1), drawbacks: [drawback], riskyChance: 1 };
+    const { def } = rollAdaptation(g, `rolled_d${n++}`, () => 0.5);
+    expect(def.risk).toBe('risky');
+    const id = install(def);
+    const a = arena(BOOSTS);
+    const hp = () => a.p.ch.get(HealthComponent).hp;
+    const germs = () => a.targets.reduce((s, t) => s + t.ch.get(HealthComponent).hp, 0);
+    const [hp0, germs0] = [hp(), germs()];
+    a.p.ad.grant(id);
+    drive(a);
+    a.run(1);
+    return { lostHp: hp0 - hp(), dealt: germs0 - germs() };
+  }
+
+  it('trigger_cost: each proc costs 1 HP, and does not loop', () => {
+    const r = run('trigger_cost', 'dash', (a) => a.tap('dash'));
+    expect(r.lostHp).toBe(1);
+  });
+  it('hurt_more: getting hit costs 3 extra HP, once', () => {
+    // a small hit: the test player must survive it to pay the drawback
+    const hit = (a: ReturnType<typeof arena>) => a.p.ch.get(HealthComponent).damage(1, { source: null, dir: { x: 0, z: 1 }, tags: ['bite'] });
+    const base = (() => { const a = arena(BOOSTS); const h0 = a.p.ch.get(HealthComponent).hp; hit(a); a.run(1); return h0 - a.p.ch.get(HealthComponent).hp; })();
+    expect(run('hurt_more', 'dash', hit).lostHp).toBe(base + 3);
+  });
+  it('dash_cost: each dash costs 2 HP', () => {
+    expect(run('dash_cost', 'finisher', (a) => a.tap('dash')).lostHp).toBe(2);
+  });
+  it('weak_swings: swings deal less damage', () => {
+    const swing = (a: ReturnType<typeof arena>) => { a.tap('primary'); a.tap('primary'); };
+    const withDrawback = run('weak_swings', 'dash', swing).dealt;
+    const a = arena(BOOSTS);
+    const before = a.targets.reduce((s, t) => s + t.ch.get(HealthComponent).hp, 0);
+    swing(a);
+    a.run(1);
+    const plain = before - a.targets.reduce((s, t) => s + t.ch.get(HealthComponent).hp, 0);
+    expect(withDrawback).toBeLessThan(plain);
+  });
+});

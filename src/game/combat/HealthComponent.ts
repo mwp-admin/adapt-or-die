@@ -48,7 +48,8 @@ export class HealthComponent extends Component {
 
   /** Returns the damage actually dealt (0 when already dead). */
   damage(amount: number, info: DamageInfo): number {
-    if (!this.alive || amount <= 0 || this.ch.tags.has('invulnerable')) return 0;
+    // `self` damage is a cost you pay (curse drawbacks), not a hit: i-frames (hurt, dash) don't absorb it.
+    if (!this.alive || amount <= 0 || (this.ch.tags.has('invulnerable') && !info.tags.includes('self'))) return 0;
     const dealt = Math.min(amount, this.hp);
     this.hp -= dealt;
     this.ch.events.emit('damaged', { amount: dealt, hp: this.hp, ...info });
