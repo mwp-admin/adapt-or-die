@@ -119,6 +119,8 @@ Starter types: `swing`, `hitbox`, `projectile`, `shockwave`, `ring`, `area`, `st
 
 **Sounds** live in `data/tuning/sfx.json`: no audio files, every sound is synthesized. A preset is a list of `layers` (`wave` sine/square/sawtooth/triangle/noise, `freq` Hz or `[from, to]` sweep, optional `filter`, `attack`/`decay` seconds, `gain`, `delay`), plus `gain`, `pitch`, `jitter` (random pitch, +-fraction), `cooldown` (min seconds between plays) and `chain` (`{step, window, max}`: repeats within `window` s climb `step` semitones each, used by DNA pickups). `maxVoices` caps simultaneous sounds (the oldest is cut). `events` maps game events (`kill hurt playerDeath pickup meterFull cardPick waveStart waveClear`) to presets, so remapping a sound is a JSON edit. A new sound = a new preset + an `sfx` effect (or an event entry). Unknown preset names fail at load. M mutes (remembered); the AudioContext starts on the first click or key.
 
+**Hints** live in `data/tuning/hints.json`: `list` maps an id to `{on, text, life, color}`. `on: "resisted"` fires on the first player hit in a run that meets a `resist` multiplier below 1; the tip floats over that germ for `life` seconds and does not show again until the run restarts. A new tip is a JSON entry.
+
 ## 7. Adaptations = rules
 ```jsonc
 { "id": "spore_shot", "name": "Spore Shot", "desc": "Primary attacks may fire a spore.",

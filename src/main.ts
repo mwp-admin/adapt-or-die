@@ -25,6 +25,7 @@ import { buildShell } from './game/render/Shell';
 import { CellLook, resolveLooks } from './game/render/CellLook';
 import { Fx } from './game/render/Fx';
 import { alertPulse, blinkHidden, edgeMark, LowHpWarning } from './game/readability';
+import { Hints } from './game/hints';
 import { buildWorld } from './game/room';
 import { type Body, spawnCharacter } from './game/spawn';
 import { registerCharge } from './game/tags/charge';
@@ -83,6 +84,7 @@ const shake = new CameraShake();
 
 // Swing arcs: a flat wedge that fades out. Placeholder look until real art.
 const fx = new Fx(scene);
+const hints = new Hints(() => store.content.tuning.hints);
 const flashes: { holder: THREE.Group; age: number }[] = [];
 const FLASH_TIME = 0.18;
 const FLASH_OPACITY = 0.85;
@@ -287,6 +289,8 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   body.ch.events.on('damaged', (e) => {
     fx.hit(body.ch, { amount: e.amount, dir: e.dir, onPlayer: def.team === 'player', quiet: e.tags.some((t) => t === 'dot' || t === 'self'), mul: e.mul });
     if ((e.mul ?? 1) < 1) sfx.event('resist');
+    const hint = hints.onDamaged({ onPlayer: def.team === 'player', byPlayer: e.source === player.ch, mul: e.mul });
+    if (hint) fx.hint(body.ch, hint.text, hint.color, hint.life);
   });
   if (def.team === 'player') body.ch.events.on('damaged', (e) => e.tags.includes('dot') || sfx.event('hurt'));
   body.ch.events.on('despawn', () => {
@@ -412,6 +416,7 @@ const resetWorld = () => {
   forgetRolled();
   feed.lines.length = 0;
   director.reset();
+  hints.reset();
   player.revive();
   player.rb.teleport(new THREE.Vector3(...room.spawn));
   player.rb.velocity.set(0, 0, 0);

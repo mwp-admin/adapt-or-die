@@ -1,0 +1,4 @@
+{ "id": "hints",
+  "list": {
+    "shell": { "on": "resisted", "text": "SHELL: use DASH or adaptations", "life": 2, "color": "#ffd34d" }
+  } }

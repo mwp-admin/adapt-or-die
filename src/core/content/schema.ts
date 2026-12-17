@@ -433,5 +433,21 @@ export const Readability = z.strictObject({
 });
 export type ReadabilityTuning = z.infer<typeof Readability>;
 
-export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability } as const;
+/** data/tuning/hints.json: one-time tips floated over a germ the first time something happens in a run. */
+const HintDef = z.strictObject({
+  /** `resisted`: the player's hit met a `resist` multiplier below 1 on a germ */
+  on: z.enum(['resisted']),
+  text: z.string().min(1),
+  /** seconds on screen */
+  life: z.number().positive(),
+  color: z.string().regex(/^#[0-9a-fA-F]{3,8}$/),
+});
+export const Hints = z.strictObject({
+  id: z.literal('hints'),
+  list: z.record(id, HintDef),
+});
+export type HintsTuning = z.infer<typeof Hints>;
+export type HintDefn = z.infer<typeof HintDef>;
+
+export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };

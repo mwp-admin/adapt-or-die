@@ -335,6 +335,49 @@ export class Fx {
     }
   }
 
+  /** A tip floated over a germ that follows it for `life` seconds (data/tuning/hints.json), popping in and fading out. */
+  hint(ch: Character, text: string, color: string, life: number): void {
+    const b = this.bound.get(ch);
+    if (!b) return;
+    const font = '900 52px system-ui, sans-serif';
+    const canvas = document.createElement('canvas');
+    const g = canvas.getContext('2d')!;
+    g.font = font;
+    // sized to the text so a long tip is never clipped
+    const cw = Math.ceil(g.measureText(text).width) + 40;
+    canvas.width = cw;
+    canvas.height = 96;
+    g.font = font;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineWidth = 10;
+    g.lineJoin = 'round';
+    g.strokeStyle = '#1a1020';
+    g.strokeText(text, cw / 2, 50);
+    g.fillStyle = color;
+    g.fillText(text, cw / 2, 50);
+    const tex = new THREE.CanvasTexture(canvas);
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+    const sprite = new THREE.Sprite(mat);
+    sprite.renderOrder = 11;
+    this.scene.add(sprite);
+    const w = cw / 100;
+    this.add(
+      life,
+      (t) => {
+        const pop = t < 0.1 ? 0.6 + (t / 0.1) * 0.5 : t < 0.2 ? 1.1 - ((t - 0.1) / 0.1) * 0.1 : 1;
+        sprite.scale.set(w * pop, w * pop * (96 / cw), 1);
+        sprite.position.set(b.view.position.x, b.view.position.y + 3.2 + 0.15 * Math.sin(t * life * 4), b.view.position.z);
+        mat.opacity = t < 0.8 ? 1 : 1 - (t - 0.8) / 0.2;
+      },
+      () => {
+        this.scene.remove(sprite);
+        tex.dispose();
+        mat.dispose();
+      },
+    );
+  }
+
   /** The damage as a number that pops up over the body, rises and fades. */
   private number(b: Bound, info: HitInfo): void {
     const resisted = (info.mul ?? 1) < 1;
