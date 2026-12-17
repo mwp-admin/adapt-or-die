@@ -94,9 +94,19 @@ describe('loadContent: errors name file, path and reason', () => {
     expect(messages({ ...r, 'tuning/waves.json': waves })).toEqual(['data/tuning/waves.json › list[0].chasr: unknown character "chasr"']);
   });
 
+  it('rooms/ and tuning/camera are validated', () => {
+    const room = { id: 'r', floor: { y: 0, size: [8, 8] }, spawn: [0, 0, 0], boxes: [{ pos: [0, 1, 0], size: [1, 2, 0], kind: 'wall' }] };
+    expect(messages(withFile('rooms/r.json', room))).toEqual(['data/rooms/r.json › boxes[0].size[2]: Too small: expected number to be >0']);
+    const { content } = loadContent(withFile('rooms/r.json', { ...room, boxes: [] }));
+    expect(content!.rooms.get('r')!.dummies).toEqual([]);
+    expect(content!.tuning.camera.fov).toBeGreaterThan(0);
+    const cam = { ...(real()['tuning/camera.json'] as object), pitchDeg: 120 };
+    expect(messages(withFile('tuning/camera.json', cam))).toHaveLength(1);
+  });
+
   it('files outside the known folders are errors', () => {
     expect(messages(withFile('weapons/x.json', { id: 'x' }))).toEqual([
-      'data/weapons/x.json: unexpected file: use characters/, skills/, adaptations/, tuning/ or config.json',
+      'data/weapons/x.json: unexpected file: use characters/, skills/, adaptations/, rooms/, tuning/ or config.json',
     ]);
   });
 });

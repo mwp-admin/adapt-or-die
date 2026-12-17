@@ -2,8 +2,8 @@
 // Bad data never half-loads: loadContent returns content only when there are no errors.
 import type { z } from 'zod';
 import {
-  Adaptation, Character, Config, Skill, TUNING,
-  type AdaptationDef, type CharacterDef, type ConfigDef, type EffectDef, type SkillDef, type Tuning,
+  Adaptation, Character, Config, Room, Skill, TUNING,
+  type AdaptationDef, type CharacterDef, type ConfigDef, type EffectDef, type RoomDef, type SkillDef, type Tuning,
 } from './schema';
 
 export interface ContentError {
@@ -18,6 +18,7 @@ export interface Content {
   characters: Map<string, CharacterDef>;
   skills: Map<string, SkillDef>;
   adaptations: Map<string, AdaptationDef>;
+  rooms: Map<string, RoomDef>;
 }
 
 export interface LoadOptions {
@@ -25,7 +26,7 @@ export interface LoadOptions {
   effectTypes?: Iterable<string>;
 }
 
-type Folder = 'characters' | 'skills' | 'adaptations' | 'tuning' | 'config';
+type Folder = 'characters' | 'skills' | 'adaptations' | 'rooms' | 'tuning' | 'config';
 const MAX_EXTENDS_DEPTH = 3;
 
 export function formatError(e: ContentError): string {
@@ -39,15 +40,15 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
 
   // 1. Sort files into folders, check ids match file names.
   const raw: Record<Folder, Map<string, { file: string; data: unknown }>> = {
-    characters: new Map(), skills: new Map(), adaptations: new Map(), tuning: new Map(), config: new Map(),
+    characters: new Map(), skills: new Map(), adaptations: new Map(), rooms: new Map(), tuning: new Map(), config: new Map(),
   };
   for (const [fullPath, data] of Object.entries(files)) {
     const rel = fullPath.replace(/^.*?data\//, '');
     const file = `data/${rel}`;
-    const m = /^(?:(characters|skills|adaptations|tuning)\/)?([^/]+)\.json$/.exec(rel);
+    const m = /^(?:(characters|skills|adaptations|rooms|tuning)\/)?([^/]+)\.json$/.exec(rel);
     const folder = (m?.[1] ?? (m?.[2] === 'config' ? 'config' : undefined)) as Folder | undefined;
     if (!m || !folder) {
-      err(file, '', 'unexpected file: use characters/, skills/, adaptations/, tuning/ or config.json');
+      err(file, '', 'unexpected file: use characters/, skills/, adaptations/, rooms/, tuning/ or config.json');
       continue;
     }
     const name = m[2]!;
@@ -84,6 +85,11 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
   for (const [name, { file, data }] of raw.adaptations) {
     const def = parse(Adaptation, file, data);
     if (def) adaptations.set(name, def);
+  }
+  const rooms = new Map<string, RoomDef>();
+  for (const [name, { file, data }] of raw.rooms) {
+    const def = parse(Room, file, data);
+    if (def) rooms.set(name, def);
   }
 
   const configRaw = raw.config.get('config');
@@ -158,7 +164,7 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
   }
 
   if (errors.length > 0 || !config) return { content: null, errors };
-  return { content: { config, tuning: tuning as Tuning, characters, skills, adaptations }, errors };
+  return { content: { config, tuning: tuning as Tuning, characters, skills, adaptations, rooms }, errors };
 }
 
 /** Deep merge for `extends`: objects by key, arrays by index (`{}` keeps the parent's element). */

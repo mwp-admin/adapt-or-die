@@ -216,6 +216,18 @@ export const Config = z.strictObject({
 });
 export type ConfigDef = z.infer<typeof Config>;
 
+const V3 = z.tuple([z.number(), z.number(), z.number()]);
+
+/** data/rooms/*.json: grey-box geometry plus spawn points. */
+export const Room = z.strictObject({
+  id,
+  floor: z.strictObject({ y: z.number(), size: z.tuple([z.number().positive(), z.number().positive()]) }),
+  spawn: V3,
+  boxes: z.array(z.strictObject({ pos: V3, size: z.tuple([z.number().positive(), z.number().positive(), z.number().positive()]), kind: id })),
+  dummies: z.array(V3).default([]),
+});
+export type RoomDef = z.infer<typeof Room>;
+
 export const Arena = z.strictObject({ id: z.literal('arena'), radius: z.number().positive() });
 
 export const Dna = z.strictObject({
@@ -244,5 +256,17 @@ export const Waves = z.strictObject({
   }),
 });
 
-export const TUNING = { arena: Arena, dna: Dna, waves: Waves } as const;
+export const Camera = z.strictObject({
+  id: z.literal('camera'),
+  pitchDeg: z.number().min(0).max(90),
+  yawDeg: z.number(),
+  distance: z.number().positive(),
+  fov: z.number().positive().max(179),
+  /** 1/s, exponential follow. */
+  followSharpness: z.number().min(0),
+  /** World units the view leans toward aim. */
+  aimLead: z.number().min(0),
+});
+
+export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };
