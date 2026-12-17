@@ -1,0 +1,183 @@
+# Data format v0.3
+
+Owner: rex (Systems Lead). v0.1 03:45, v0.2 04:00 (ivy's adds), **v0.3 approved by Gale** (tap on press, hold interrupts the press's action; `data/` aligned in ef475fa). The validator in `src/core/content` is the source of truth; this file explains it.
+
+Goal: Gale writes the player, germs, skills and the 8 adaptations as JSON; engineers only add building blocks (tag behaviours, effect types, AI brains). Every file is validated on load with `file › field: why`.
+
+## 1. Files
+```
+data/characters/*.json    player + germs (same shape)
+data/skills/*.json        every action: swings, jump, dash, slam, stagger, death, germ attacks
+data/adaptations/*.json   rules: proc / mod / rewrite / bind
+data/tuning/*.json        arena, waves, dna (each has its own schema)
+data/config.json          global knobs: inputBuffer 0.12, procScale 0.5, maxProcDepth 2, fixedHz 60
+```
+One object per file. `id` must equal the file name. Unknown fields are errors (catches typos).
+**`extends`**: `{ "id": "swing_2", "extends": "swing_1", ... }` deep-merges onto the parent: objects merge by key, arrays merge by index (so `states[1].effects[0].damage` can be changed alone). No chains deeper than 3.
+
+## 2. Values
+Any number field accepts:
+- a number: `10`
+- an expression string: `"9 + 7*charge"` (vars: `charge` 0..1, `rank` 1..n, `fallHeight` m; ops `+ - * / ( )`, `min max clamp`). Parsed and checked on load, no `eval`.
+- a per-rank array (adaptations only): `[0.3, 0.4, 0.5]` = rank 1, 2, 3.
+
+## 3. Tags: one word, three uses
+A **tag** is a lowercase word. It is used to:
+1. **Describe** a skill/effect/character (`primary`, `melee`, `projectile`, `spore`, `germ`). Procs and mods find things by these.
+2. **Drive behaviour** while a state runs, when the tag is a registered behaviour (`velocity`, `lunge`, `charge`, `invulnerable`...). These carry data.
+3. **Mark status** on a character (`infected`, `burning`) for a time.
+
+Tag query (used by `match`, `target`): array = all must be present; `"!x"` = must not. `["projectile", "!drawback"]`.
+
+## 4. Character
+```jsonc
+// data/characters/player.json
+{ "id": "player",
+  "tags": ["player"],
+  "team": "player",                     // who can hurt whom
+  "input": "player",                    // or { "ai": "chaser", "attackRange": 2.2, "attackCooldown": 1.4 } (other keys = brain params)
+  "model": { "shape": "blob", "color": "#f4f4ff", "radius": 0.6 },
+  "stats": { "maxHp": 100, "moveSpeed": 8, "accel": 60, "decel": 50, "airControl": 0.6, "turnRate": 20,
+             "gravity": 30, "fallGravityMul": 1.6, "coyoteTime": 0.08, "size": 1 },  // only maxHp + moveSpeed required
+  "slots": {
+    "jump":    { "tap": ["jump"] },
+    "dash":    { "tap": ["dash"] },
+    "primary": { "tap": ["swing_1", "swing_2", "swing_3"], "hold": "spin",
+                 "airTap": "air_slam", "holdTime": 0.2, "comboGrace": 0.15 }
+  },
+  "reactions": { "damaged": "stagger", "death": "die" },   // event -> skill
+  "dna": 0,                                                   // germs: DNA dropped on death
+  "adaptations": [] }                                         // start-owned (elite germs later)
+```
+**Slots:** `tap` = combo list. Pressing again while the current step's state is `interruptible` (or within `comboGrace` after it ends) plays the next step; otherwise the combo resets. The last step gets the `finisher` tag automatically. **Tap always fires on press.** If the button is still held at `holdTime`, the slot's `hold` skill starts and **interrupts the action that press started**, whatever its state or priority (no `interruptible` needed). So hold = swing_1 + spin; in the air, `air_slam` hangs for 0.2 s, then `charged_slam` takes over. `airTap` / `airHold` replace tap/hold while airborne (chosen at press time). Jump is tap-only.
+**Release** (`exitOn: release`) always means the button that started the action, with or without `hold` (variable jump height).
+**Input buffer:** if `tryStart` fails, the press is kept for `config.inputBuffer` (0.12 s) and retried every tick.
+
+Stats are the character's **properties**: mods change them by name (§7).
+
+## 5. Skill = states, each with tags and effects
+```jsonc
+// data/skills/swing_1.json
+{ "id": "swing_1",
+  "tags": ["primary", "melee"],        // what it is
+  "priority": 0,                       // dash 1, stagger 5, death 10
+  "cooldown": 0,
+  "requires": ["grounded"],            // optional tag query vs the character's status tags
+  "states": [
+    { "name": "windup",  "duration": 0.06, "steer": 0.2, "face": "aim" },
+    { "name": "strike",  "duration": 0.10, "steer": 0,
+      "effects": [ { "type": "swing", "damage": 10, "radius": 2, "arc": 120, "knockback": 6 } ] },
+    { "name": "recover", "duration": 0.20, "steer": 0.3, "interruptible": true } ] }
+```
+**State fields**
+- `duration` (required, always a cap: nothing can run forever)
+- `exitOn`: `["release", "landed", "hitWall", "hitTarget"]`, ends the state early
+- `steer` 0..1 (how much move input still drives you; default 1), `gravity` multiplier (default 1), `face`: `aim | move | target | lock`
+- `interruptible`: same-priority actions may cut in (combo window)
+- `tags`: behaviour tags active in this state, with data: `{ "velocity": { "up": 9 }, "invulnerable": true }`
+- `effects`: spawned when the state starts (or `"at": 0.05` seconds in)
+
+**Built-in status tags** (ivy's Rigidbody keeps them on the TagSet): `grounded` (held for `coyoteTime` after leaving a ledge), `airborne`.
+**`velocity` tag:** `{ forward?, up?, down?, dir?: "move"|"aim"|"facing"|"target", hold?: bool }`. No `hold` = one impulse at state start; `hold` = set every tick. `dir: "move"` falls back to facing.
+`velocity` sets only the axes listed: `{ "up": 0, "forward": 0, "hold": true }` = hang in place.
+**`passThrough` tag:** `true` = no collision with characters (dash goes through germs).
+Germ wind-ups use a `vfx` effect (`flash_red`, `swell`).
+
+Everything a state changes (steer, gravity, velocity mode, invulnerable) is **restored automatically in End** (finish, interrupt or death). Tag behaviours get `start/update/end` and must undo in `end`; the runtime enforces it with an override stack, not discipline.
+
+**Air slam + charge example**
+```jsonc
+// data/skills/charged_slam.json
+{ "id": "charged_slam", "tags": ["slam"], "priority": 0,
+  "states": [
+    { "name": "charge", "duration": 3, "exitOn": ["release"], "steer": 0.2, "gravity": 0.1,
+      "tags": { "charge": { "fill": 0.6, "min": 0.2 } } },          // writes `charge`; release < min cancels
+    { "name": "fall", "duration": 2, "exitOn": ["landed"], "steer": 0.4,
+      "tags": { "velocity": { "down": 30, "hold": true } } },
+    { "name": "impact", "duration": 0.15, "steer": 0,
+      "effects": [
+        { "type": "shockwave", "radius": "2 + 2*charge", "damage": "20 + 30*charge", "knockback": 8 },
+        { "type": "shake", "amount": 0.4 }, { "type": "hitstop", "time": 0.08 } ] } ] }
+```
+
+## 6. Effects (what gets spawned)
+`type` = a code building block. Every effect has **stats** that mods understand:
+`damage count spread size speed range duration chain pierce bounce knockback homing radius arc`
+plus `tags` (extra tags), `at` (seconds into the state, default 0), look fields `vfx` (name), `color`, `time`/`amount` (hitstop/shake), `status`/`dps` (status), and children `onHit` / `onExpire` (lists of effects; `onHit` is how a swing gets hitstop/shake only when it connects).
+
+An effect's final tags = its `type` + its `tags` + the skill's tags (or, if spawned by a proc: `proc` + the adaptation id). Example: Spore Shot's spore has `projectile spore proc spore_shot`.
+
+**`hitstop`** freezes the attacker and victim only (per character), never global time.
+
+Starter types: `swing`, `hitbox`, `projectile`, `shockwave`, `ring`, `area`, `status` (adds a timed tag to the target, optional `dps`), `damageSelf`, `shake`, `hitstop`, `vfx`.
+
+## 7. Adaptations = rules
+```jsonc
+{ "id": "spore_shot", "name": "Spore Shot", "desc": "Primary attacks may fire a spore.",
+  "kind": "proc", "risk": "safe", "maxRank": 3,
+  "rules": [ ... ] }
+```
+Four rule kinds:
+
+**proc**: when event X happens and filters pass, maybe spawn Y.
+`{ "proc": { "on": "cast", "match": ["primary"], "target": ["infected"], "chance": 0.3, "cooldown": 0, "every": 3,
+             "spawn": { effect }, "at": "self|target|event", "dir": "aim|facing|event|nearestEnemy" } }`
+`match` = source tags of the event, `target` = tags on the hit/killed character, `min` = event numbers (`"min": { "fallHeight": 1 }`).
+
+**Scope:** every rule only sees things **owned by the character that has the adaptation** (its skills, its effects, its procs, its events). A germ's `projectile` is never touched by your Mitosis.
+
+**mod**: change named stats on everything whose tags match. Applies to effects (when spawned), procs (`chance`, `cooldown`, matched by `proc` + their spawn tags), and characters (`match: ["player"]`, any stat).
+`{ "mod": { "match": ["projectile"], "add": { "count": 1, "spread": 15 }, "mul": { "damage": 1.2 } } }`
+Order: base, + all adds, × all muls. `chance` clamps to 1.
+
+**rewrite**: change skills that match.
+`{ "rewrite": { "match": ["primary", "melee"], "states": "first|last|all|<name>",
+                "addTags": { "lunge": { "speed": 18 } }, "addEffects": [ ... ], "addSkillTags": ["lunging"] } }`
+
+**bind**: put a skill on a slot. `{ "bind": { "slot": "primary", "airHold": "charged_slam" } }`
+
+**Events** (each carries source tags, target, position, direction, depth): `cast hit kill finisher chargeFull jump land dash damaged eat proc stateStart`.
+
+**Stacking:** picking again = rank + 1 (per-rank arrays / `rank` var). Proc spawns carry `depth`; procs don't fire at depth ≥ 2; chances × 0.5 per depth (`procScale`, tunable in `data/config.json`). Owned skills are rebuilt as a pure function `base defs + adaptations`, so removing one (debug toggle) is always clean.
+
+## 8. The 8 adaptations
+The real files are in `data/adaptations/` (Gale). None of them needs adaptation-specific code: Lunge = rewrite, Charged Slam = bind + mod, Spore Shot / Shockwave Rings / Infection = procs, Mitosis / Synapse = mods, Cytokine Storm = mod + proc with a `drawback` tag.
+
+## 9. Building blocks this needs (the only code)
+- **Tag behaviours:** `velocity`, `lunge`, `charge`, `invulnerable`, `channel`. (ivy: velocity/lunge/charge feel; rex: registry + restore)
+- **Effects:** `swing`, `projectile` (count/spread/chain/pierce), `shockwave`, `ring`, `status`, `damageSelf`, `shake`, `hitstop`. (ivy: look + feel; rex: stats + mods + events)
+- **AI brains:** `chaser`, `spitter` (ivy). AI presses slots like a player.
+
+## 10. Code API (TypeScript, for ivy + kai)
+```ts
+// content
+loadContent(files: Record<string, unknown>): { content: Content; errors: ContentError[] }
+interface ContentError { file: string; path: string; message: string }  // "states[1].duration: must be > 0"
+content.reload(files)        // validates; on error keeps the old content and returns errors
+content.onChange(cb)         // characters rebuild skills at the next action boundary
+
+// runtime
+class Character { tags: TagSet; events: Emitter; add(c: Component); get<T>(cls: Ctor<T>): T; update(dt) }
+abstract class Component { onAdded(ch); update(dt); onRemoved() }   // updated in add order
+ch.override(target, { field: value }): handle   // popped automatically in action End
+// ivy's components (plain fields, read every tick, set only via override):
+//   MoverComponent { steer: number; face: 'aim'|'move'|'lock' }
+//   RigidbodyComponent { position; velocity; gravityScale: number; collide: boolean; grounded }
+//   emits ch.events 'landed' | 'hitWall'  (used by state exitOn)
+// InputComponent { axis('move'|'aim'): Vec2; down/held/up(button) }  button: jump|dash|primary|secondary|special
+// Fixed 60 Hz tick: input → ActionController → Mover → Rigidbody integrate → collide/events
+ActionController: tryStart(action): boolean; current; forceEnd(reason)
+interface Action { priority; interruptible; start(); update(dt); end(reason: "finished"|"interrupted"|"death") }
+registerTag(name, { schema, start, update, end })
+registerEffect(type, { schema, stats, spawn(ctx, stats) })
+bus.on(type | "*", cb); bus.emit(event)
+
+// debug panel (kai)
+character.debug(): { action, state, stateTime, tags, adaptations: {id, rank}[] }
+adapt.grant(ch, id) / adapt.revoke(ch, id) / adapt.list()
+```
+
+## Decisions (Gale, 17 Dec)
+1. Tap fires on press; hold interrupts the press's own action. Charged Slam = primary held in the air.
+2. Tag data and effects live on the **state**, not the skill (one skill can have two `velocity` phases).
+3. Adaptations only touch what their owner owns (Mitosis never splits spitter blobs).

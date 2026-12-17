@@ -16,4 +16,4 @@ npm test           # Vitest
 npm run build      # production build to dist/
 ```
 
-Stack: Three.js + TypeScript (strict) + Vite. Content lives as JSON in `data/` (see `DATA_FORMAT.md` in the team folder).
+Stack: Three.js + TypeScript (strict) + Vite. Content lives as JSON in `data/` (spec: `docs/DATA_FORMAT.md`).
