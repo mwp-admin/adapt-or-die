@@ -16,9 +16,9 @@ describe('town solids', () => {
   const solids = townSolids();
   const inside = (x: number, z: number, r = 0) => solids.some((b) => x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r);
 
-  it('has a box per building and four edge walls; the Tree trunk is a cylinder', () => {
-    expect(solids).toHaveLength(layout.buildings.length + 4);
-    expect(townPillars()).toEqual([{ x: layout.tree.x, z: layout.tree.z, r: layout.tree.radius, minY: 0, maxY: expect.any(Number) }]);
+  it('has a box per building (the edge is the island rim, not boxes); the Tree trunk is a cylinder', () => {
+    expect(solids).toHaveLength(layout.buildings.length);
+    expect(townPillars()[0]).toEqual({ x: layout.tree.x, z: layout.tree.z, r: layout.tree.radius, minY: 0, maxY: expect.any(Number) });
   });
 
   it('leaves the start, the dummy and every pad (and the gate) walkable', () => {
@@ -34,6 +34,7 @@ describe('town solids', () => {
   it('keeps a player in the town and out of the buildings', () => {
     const world = new PhysicsWorld();
     for (const b of solids) world.add(b);
+    for (const c of townPillars()) world.addCylinder(c);
     const armory = layout.buildings.find((b) => b.id === 'armory')!;
     const p = makeBody(world, new Vector3(armory.x + armory.w / 2 + 3, 0, armory.z));
     p.run(0.1);

@@ -5,6 +5,25 @@
   "camera": { "distance": 21, "followSharpness": 4.5, "boundsMargin": -1, "portraitMinWidth": 15, "maxDistance": 34 },
   "signs": { "widthFrac": 0.22, "minPx": 150, "maxPx": 250, "margin": { "x": 0.03, "top": 0.05, "bottom": 0.56 }, "fadeOut": 0.35, "fadeSpeed": 10 },
   "floor": { "y": 0, "size": [40, 30] },
+  "island": {
+    "_note": "The town floats. Its ground is the rounded rectangle of `bounds` (corner radius `corner`, the edge pulled in by up to `wobble` m so it is not a box); src/scenes/townIsland.ts turns it into the outline the floor, the rim line, the rocky underside and the collision all follow. rim = the invisible wall along the edge: a chain of upright cylinders of `radius` m, one every `spacing` m along the outline, touching it from outside (nothing inside the visible ground blocks you). rock = the underside: rings of [depth m, scale of the outline], `noise` m of lumpiness, colours top to bottom. sky = the dome's colours (haze at the top of the view, the void at the bottom) and the fog the town uses so the far side melts into it. clouds / chunks = drifting puffs and floating rocks round and below the island: count, ring = radii from the centre, y = heights, size.",
+    "corner": 3.5,
+    "wobble": 0.4,
+    "points": 120,
+    "rim": { "radius": 2.5, "spacing": 1.4 },
+    "lip": { "width": 0.32, "color": "#ffb0c4", "opacity": 0.5 },
+    "rock": {
+      "rings": [[0, 1], [1.4, 0.97], [3.2, 0.87], [5.6, 0.7], [8, 0.46], [10.2, 0.2], [12, 0]],
+      "noise": 1.1,
+      "top": "#a36a74",
+      "bottom": "#2a1624",
+      "emissive": "#3a1020",
+      "emissiveIntensity": 0.5
+    },
+    "sky": { "haze": "#c98aa6", "mid": "#5b2d5e", "void": "#0c0616", "fog": { "color": "#4a2250", "near": 70, "far": 190 } },
+    "clouds": { "count": 30, "color": "#f6cddb", "opacity": 0.42, "drift": 0.5, "ring": [20, 52], "y": [-17, -3], "size": [14, 32] },
+    "chunks": { "count": 10, "color": "#6a4450", "ring": [24, 40], "y": [-14, -2], "size": [1.2, 3.4], "bob": 0.6 }
+  },
   "dummy": {"id": "dummy", "name": "Training dummy", "x": 0, "z": 12, "color": "#d9b36b", "ringRadius": 1.5, "resetAfter": 3},
   "playerStart": { "x": 0, "z": 8 },
   "heightByLevel": [0.45, 0.7, 0.85, 1],

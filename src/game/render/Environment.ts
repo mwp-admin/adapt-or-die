@@ -28,6 +28,8 @@ export interface FloorLayout {
   tintAt?: (x: number, z: number, out: THREE.Color) => void;
   /** colour of the capillary sheet of each chamber, in `chambers` order (white = as drawn) */
   veinTints?: readonly string[];
+  /** a floor that is not a set of rectangles (the town's island): the ground is this polygon (x, z), the plane ends at its edge instead of fading into the dark, and the capillary sheets are cut to it. `rects` are then its bounding box */
+  outline?: readonly { x: number; z: number }[];
 }
 
 /** How one wall or pillar leans from the scene's wall colour: toward `color` by `mix`, its vein light coloured `glow`. */
@@ -493,11 +495,13 @@ export class Environment {
     }
     this.veinFloors = [];
     if (!this.veinFloorTex) return;
+    const outline = this.floorBox.outline;
     this.floorBox.chambers.forEach((r, i) => {
       const mat = new THREE.MeshBasicMaterial({ map: this.veinFloorTex, transparent: true, opacity: v.floorOpacity, depthWrite: false, fog: false });
       const tint = this.floorBox.veinTints?.[i];
       if (tint) mat.color.set(tint);
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0).rotateX(-Math.PI / 2), mat);
+      const geo = outline ? outlineGeometry(outline, r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0).rotateX(-Math.PI / 2) : new THREE.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0).rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(geo, mat);
       m.position.set((r.x0 + r.x1) / 2, this.floorBox.y + 0.012, (r.z0 + r.z1) / 2);
       m.rotation.y = (i % 2) * Math.PI;
       m.renderOrder = 0;
@@ -583,16 +587,18 @@ export class Environment {
   private floorSize = { cx: 0, cz: 0, w: 1, d: 1 };
   private floorExtent(): { cx: number; cz: number; w: number; d: number } {
     const rs = this.floorBox.rects;
-    const x0 = Math.min(...rs.map((r) => r.x0)) - FLOOR_MARGIN;
-    const x1 = Math.max(...rs.map((r) => r.x1)) + FLOOR_MARGIN;
-    const z0 = Math.min(...rs.map((r) => r.z0)) - FLOOR_MARGIN;
-    const z1 = Math.max(...rs.map((r) => r.z1)) + FLOOR_MARGIN;
+    const m = this.floorBox.outline ? 0 : FLOOR_MARGIN;
+    const x0 = Math.min(...rs.map((r) => r.x0)) - m;
+    const x1 = Math.max(...rs.map((r) => r.x1)) + m;
+    const z0 = Math.min(...rs.map((r) => r.z0)) - m;
+    const z1 = Math.max(...rs.map((r) => r.z1)) + m;
     return { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 };
   }
 
   /** The plane under everything: 1 over the walkable rectangles, fading to `outsideDim` over 8 m beyond them. */
-  private floorGeometry(outsideDim: number): THREE.PlaneGeometry {
+  private floorGeometry(outsideDim: number): THREE.BufferGeometry {
     const ext = this.floorExtent();
+    if (this.floorBox.outline) return outlineGeometry(this.floorBox.outline, ext.cx - ext.w / 2, ext.cz - ext.d / 2, ext.w, ext.d);
     const seg = (len: number) => Math.min(160, Math.max(24, Math.ceil(len / 2)));
     const geo = new THREE.PlaneGeometry(ext.w, ext.d, seg(ext.w), seg(ext.d));
     const pos = geo.attributes.position!;
@@ -903,4 +909,36 @@ class Motes {
       pos.needsUpdate = true;
     });
   }
+}
+
+/**
+ * A flat sheet cut to a polygon (x, z), laid in the same local frame as a PlaneGeometry of `w` x `d` centred on the box (x0, z0)..(x0 + w, z0 + d)
+ * (lay it flat with rotation.x = -PI/2, as the floor plane is): same UVs, so a texture sits on it as it would on the plane. Vertex colours white.
+ */
+export function outlineGeometry(poly: readonly { x: number; z: number }[], x0: number, z0: number, w: number, d: number): THREE.BufferGeometry {
+  const cx = x0 + w / 2;
+  const cz = z0 + d / 2;
+  const pts = poly.map((p) => new THREE.Vector2(p.x - cx, cz - p.z)); // local y runs up the screen
+  const faces = THREE.ShapeUtils.triangulateShape(pts, []);
+  const pos = new Float32Array(pts.length * 3);
+  const uv = new Float32Array(pts.length * 2);
+  pts.forEach((p, i) => {
+    pos.set([p.x, p.y, 0], i * 3);
+    uv.set([p.x / w + 0.5, p.y / d + 0.5], i * 2);
+  });
+  const index: number[] = [];
+  for (const [a, b, c] of faces) {
+    const pa = pts[a!]!;
+    const pb = pts[b!]!;
+    const pc = pts[c!]!;
+    const up = (pb.x - pa.x) * (pc.y - pa.y) - (pb.y - pa.y) * (pc.x - pa.x) > 0; // counter-clockwise = facing +z, which lies up once laid flat
+    index.push(a!, up ? b! : c!, up ? c! : b!);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pts.length * 3).fill(1), 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return geo;
 }

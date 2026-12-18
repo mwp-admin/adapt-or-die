@@ -19,12 +19,15 @@ import { Sign, SignBoard, type SignTuning } from './townSigns';
 import type { TownCombat } from './townSandbox';
 import { buildPadExtras, buildPortal, columnTexture, popScale, Rate, RIM_WIDTH, stepPad, zoneBandGeometry, zoneShape, type PadView, type Portal } from './townFx';
 import { buildRuin, hashSeed, type Ruin } from './townRuins';
+import { islandOutline, islandRim } from './townIsland';
+import { IslandView } from './townSky';
 
-/** The town's one floor rectangle, in the shape the level floors use. */
-const townFloor = (): FloorLayout => {
-  const [w, d] = [layout.floor.size[0]!, layout.floor.size[1]!];
-  const rect = { x0: -w / 2, x1: w / 2, z0: -d / 2, z1: d / 2 };
-  return { y: layout.floor.y, rects: [rect], chambers: [rect] };
+/** The town's floor: the island's outline, in the shape the level floors use (its bounding box as the one rectangle). */
+const townFloor = (outline: ReturnType<typeof islandOutline>): FloorLayout => {
+  const xs = outline.map((p) => p.x);
+  const zs = outline.map((p) => p.z);
+  const rect = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+  return { y: layout.floor.y, rects: [rect], chambers: [rect], outline };
 };
 
 export interface TownDeps {
@@ -72,6 +75,10 @@ export class TownScene implements Scene {
   private built = false;
   private three = new THREE.Scene();
   private env!: Environment;
+  private outline = islandOutline();
+  /** the invisible wall along the island's edge (the sim's solids carry the same, see townSandbox) */
+  private rim = islandRim(layout, this.outline);
+  private island!: IslandView;
   private iso: IsoCamera;
   private clips?: ClipPlayer;
   private held?: HeldWeapon;
@@ -193,8 +200,10 @@ export class TownScene implements Scene {
     this.built = true;
     const d = this.deps;
     const t = this.three;
-    this.env = new Environment({ scene: t, renderer: d.renderer, camera: this.iso.camera, floor: townFloor(), cfg: d.sceneTuning, lowfx: d.lowfx, poolScale: 2 });
+    this.env = new Environment({ scene: t, renderer: d.renderer, camera: this.iso.camera, floor: townFloor(this.outline), cfg: () => ({ ...d.sceneTuning(), fog: layout.island.sky.fog }), lowfx: d.lowfx, poolScale: 2 });
     this.iso.setBounds(layout.bounds.halfX, layout.bounds.halfZ);
+    this.island = new IslandView(this.outline, layout.island, d.lowfx);
+    t.add(this.island.root);
     this.particles = new Particles(t, d.particles, { lowfx: d.lowfx });
     this.columnTex = columnTexture();
 
@@ -418,6 +427,7 @@ export class TownScene implements Scene {
       if (v.glb) this.free(v.glb.root);
     }
     this.board.dispose();
+    this.island?.dispose();
     this.portal?.dispose();
     this.columnTex?.dispose();
   }
@@ -442,7 +452,7 @@ export class TownScene implements Scene {
     if (c) c.step(dt, !blocked); // the sim walks the knight (WASD, dash, attacks); `axis` above still reads the pad for E
     else {
       const dir = { x: a?.x ?? 0, z: a?.y ?? 0 };
-      this.mover.step(dt, dir, { boxes: this.model.boxes, circles: this.model.circles, halfX: layout.bounds.halfX, halfZ: layout.bounds.halfZ });
+      this.mover.step(dt, dir, { boxes: this.model.boxes, circles: [...this.model.circles, ...this.rim], halfX: layout.bounds.halfX, halfZ: layout.bounds.halfZ });
       if (Math.hypot(this.mover.vx, this.mover.vz) > 0.5) this.facing = Math.atan2(this.mover.vx, this.mover.vz);
     }
 
@@ -505,6 +515,7 @@ export class TownScene implements Scene {
     }
     this.iso.update(Math.min(0.1, dt), this.focus.set(p.x, 0, p.z));
     this.board.update(this.iso.camera, this.vw, this.vh, signs, this.focus, dt);
+    this.island.update(dt, this.iso.camera.position);
     this.env.update(dt, this.focus);
     this.env.render();
   }
