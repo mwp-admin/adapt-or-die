@@ -260,6 +260,22 @@
       "status": "approved",
       "file": "public/audio/style/style_ui_click.mp3",
       "notes": "UI click; try 2 of 2 (try 1 was near-silent, peak -27 dB); art:audio (mono, -20 dBFS RMS, trimmed). Style pilot, not wired into the game."
+    },
+    {
+      "id": "pilot_knight_meshy_rigged",
+      "type": "model",
+      "class": "hero",
+      "batch": "style-pilot",
+      "model": "fal-ai/meshy/rigging/multi-animation",
+      "prompt": "Auto-rig + 8 clips on pilot_knight_meshy: Meshy action ids idle 0, run 658, swing_1 219, swing_2 97, swing_3 240, dash 158, hurt 178, die 8 (same as the knight_3d rig). Clips merged onto one skeleton, then art:ingest --class hero.",
+      "refs": [
+        "public/models/style/knight_meshy.glb"
+      ],
+      "falRequestId": "01a28a77-e31d-73e3-b796-7e93003faac5",
+      "owner": "hugo",
+      "status": "approved",
+      "file": "public/models/style/knight_meshy_rigged.glb",
+      "notes": "Rig pilot, not wired into the game. 24 joints (same names as knight_3d, RightHand present), 8 clips, 15k tris, 554 KB, fal rig time ~56 s. approved only so art:check budgets the file."
     }
   ]
 }
