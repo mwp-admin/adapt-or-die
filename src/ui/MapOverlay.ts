@@ -5,6 +5,8 @@ import type { LevelDef, MinimapRoom } from '../world/level';
 const W = 720;
 const H = 520;
 const PAD = 40;
+const CLOSE_HINT = 'M / Esc closes';
+const BLOCKED_NOTE = `Can't teleport in combat\n${CLOSE_HINT}`;
 
 export class MapOverlay {
   private root = document.createElement('div');
@@ -29,7 +31,7 @@ export class MapOverlay {
     this.img.style.cssText = `width:min(${W}px,92vw);aspect-ratio:${W}/${H};background:#0a0610;border:1px solid var(--edge,#555);border-radius:10px;cursor:default`;
     this.img.alt = 'level map';
     this.img.draggable = false;
-    this.note.style.cssText = 'min-height:20px;font-weight:600';
+    this.note.style.cssText = 'min-height:20px;font-weight:600;white-space:pre-line;text-align:center';
     this.root.append(this.img, this.note);
     parent.appendChild(this.root);
     this.img.addEventListener('mousemove', (e) => {
@@ -42,7 +44,7 @@ export class MapOverlay {
     this.img.addEventListener('click', (e) => {
       const id = this.at(e);
       if (id && this.targets.has(id)) this.onPick(id);
-      else if (id && this.blocked) this.note.textContent = "Can't teleport in combat";
+      else if (id && this.blocked) this.note.textContent = BLOCKED_NOTE;
     });
     this.root.addEventListener('contextmenu', (e) => {
       e.preventDefault();
@@ -60,7 +62,7 @@ export class MapOverlay {
     this.blocked = blocked;
     this.targets = new Set(blocked ? [] : targets.map((t) => t.chamber.id));
     this.hover = null;
-    this.note.textContent = blocked ? "Can't teleport in combat" : 'Click a cleared room to teleport · M / Esc closes';
+    this.note.textContent = blocked ? BLOCKED_NOTE : `Click a cleared room to teleport · ${CLOSE_HINT}`;
     this.root.style.display = 'flex';
     this.redraw();
   }
