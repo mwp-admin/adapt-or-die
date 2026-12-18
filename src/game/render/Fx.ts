@@ -190,6 +190,11 @@ export class Fx {
     }
   }
 
+  /** The kill point light (null with ?lowfx). A lit material's program is keyed by the scene's light count: a warm-up that draws without it compiles the wrong programs. */
+  get killLight(): THREE.Light | null {
+    return this.glow?.light ?? null;
+  }
+
   /**
    * Compile the kill vfx shaders once up front (dummy meshes in the scene for one `compile`), so the first death of a run
    * doesn't stall the frame on a GPU shader build (a 300 ms hitch on Metal).

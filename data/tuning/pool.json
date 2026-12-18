@@ -1,4 +1,13 @@
 {
   "id": "pool",
+  "prewarm": {
+    "chaser": 6,
+    "spitter": 3,
+    "shelled": 3,
+    "bloater": 2,
+    "lobber": 2,
+    "brute": 2,
+    "colony_colossus": 1
+  },
   "keep": 12
 }
