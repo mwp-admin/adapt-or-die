@@ -164,6 +164,15 @@ describe('the keep-alive', () => {
     expect(g.gain.value).toBeGreaterThan(0);
     expect(g.gain.value).toBeLessThan(0.001);
   });
+  it('also feeds a steady low hum, never digital silence, straight to the output', () => {
+    const { ctx } = setup();
+    const hum = ctx.nodes.find((n) => n.kind === 'osc' && n.type === 'sine' && paths(n, ctx.destination).length > 0)!;
+    expect(paths(hum, ctx.destination)).toEqual([['osc', 'gain', 'destination']]);
+    expect(hum.frequency.value).toBeLessThanOrEqual(40);
+    const g = hum.edges[0]!;
+    expect(g.gain.value).toBeGreaterThan(0.0001); // above one step of a 16-bit output
+    expect(g.gain.value).toBeLessThan(0.001); // below -60 dB
+  });
   it('stops and resumes a running context on a nudge, and only resumes one that is not running', async () => {
     const { ctx, backend } = setup();
     backend.nudge();

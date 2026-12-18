@@ -298,3 +298,24 @@ describe('the soundscape after a rebuild', () => {
     expect(ctx()).toBe(made[1]);
   });
 });
+
+describe('the audio clock against the wall clock', () => {
+  it('reads level with the wall clock while the output plays, and writes nothing to the ring log', async () => {
+    const { sfx, ctx } = await make();
+    run(sfx, ctx(), 0, 10);
+    const c = sfx.diag().clock;
+    expect(Math.abs(c.drift)).toBeLessThan(0.1);
+    expect(c.wall).toBeGreaterThan(9.5);
+    expect(sfx.events().filter((e) => e.kind === 'clock')).toEqual([]);
+  });
+  it('falls behind when the output sleeps, and the ring log says by how much', async () => {
+    const { sfx, ctx } = await make();
+    const wall = run(sfx, ctx(), 0, 2);
+    run(sfx, ctx(), wall, 1.5, true); // the output went to sleep: the audio clock stands still
+    const c = sfx.diag().clock;
+    expect(c.drift).toBeLessThan(-1.2);
+    const e = sfx.events().find((x) => x.kind === 'clock')!;
+    expect(e.why).toMatch(/audio clock .*s, wall .*s, behind /);
+    expect(sfx.events().some((x) => x.kind === 'stall' && /audio clock \d/.test(x.why))).toBe(true);
+  });
+});

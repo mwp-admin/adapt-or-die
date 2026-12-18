@@ -74,10 +74,12 @@ const HITCH_SECONDS = 0.25;
 const RETRY_AFTER = [2, 5, 12, 30, 60, 120];
 /** Seconds after a context starts in which the limiter's reading means nothing (it starts out reporting a deep cut on silence). */
 const LIMITER_WARMUP = 2;
+/** Seconds the audio clock may drift from the wall clock between two "clock" notes (it runs level with it while the output plays). */
+const DRIFT_NOTE = 0.25;
 /** How many events the ring log keeps. */
 const RING = 60;
 
-export type AudioEventKind = 'rebuild' | 'state' | 'device' | 'stall' | 'hitch' | 'cut' | 'duck' | 'limiter' | 'sample' | 'silent';
+export type AudioEventKind = 'rebuild' | 'state' | 'device' | 'stall' | 'hitch' | 'cut' | 'duck' | 'limiter' | 'sample' | 'silent' | 'clock';
 
 /** One "the sound went quiet, or might have" moment: when (the wall clock, seconds), what kind, and the reason in words. */
 export interface AudioEvent {
@@ -114,6 +116,8 @@ export interface AudioDiag {
   samples: { ready: number; failed: number };
   /** the master limiter's pull on the mix right now, in dB (0 = none), and the most it pulled since the page loaded */
   limiter: { now: number; max: number };
+  /** the audio clock against the wall clock (`performance.now`), both in seconds since the context started; `drift` = audio minus wall, 0 while the output plays */
+  clock: { audio: number; wall: number; drift: number };
   /** the last few ring-log events, newest first (`ago` in seconds) */
   events: { ago: number; kind: AudioEventKind; why: string; n: number }[];
 }
@@ -184,6 +188,9 @@ export class SfxEngine {
   private lastWall = -Infinity;
   private clock = -1;
   private clockMoved = false;
+  /** audio and wall time of the first look at this context, and the drift last written to the ring log */
+  private clockBase: { audio: number; wall: number } | null = null;
+  private driftNoted = 0;
   private stalled = 0;
   private last: { name: string; at: number } | null = null;
   private readonly refused = { muted: 0, locked: 0, cooldown: 0, stolen: 0, heard: 0 };
@@ -239,9 +246,9 @@ export class SfxEngine {
         if (why === 'device') {
           this.deviceEvents++;
           this.deviceAt = this.lastWall;
-          this.note('device', 'output device change reported');
+          this.note('device', `output device change reported; ${this.clockText()}`);
         } else {
-          this.note('state', `context ${this.backend?.state?.() ?? 'running'}`);
+          this.note('state', `context ${this.backend?.state?.() ?? 'running'}; ${this.clockText()}`);
         }
         this.kick();
       }) ?? null;
@@ -261,6 +268,7 @@ export class SfxEngine {
     if (gap >= HITCH_SECONDS && gap < 1e6) this.note('hitch', `frame took ${gap.toFixed(2)}s`);
     this.retryLoads(wall);
     this.watchLimiter(backend, wall);
+    this.watchClock(backend, wall);
     this.watchOutput(backend, gap);
     this.watchDuckEpisode(backend.now());
     const state = backend.state?.() ?? 'running';
@@ -286,18 +294,46 @@ export class SfxEngine {
       if (this.stalled >= 0.3 && this.stalledSince < 0) {
         this.stalledSince = wall - this.stalled;
         this.nudged = false;
-        this.note('stall', 'audio clock stands still');
+        this.note('stall', `audio clock stands still; ${this.clockText()}`);
       }
       // first try to wake it (an idle output stream, a "running" context that lost its device); only a context that stays stuck is replaced
       if (this.stalledSince >= 0 && !this.nudged && this.clockMoved) {
         this.nudged = true;
         this.resumes++;
-        this.note('stall', 'asked the stuck context to stop and resume');
+        this.note('stall', `asked the stuck context to stop and resume; ${this.clockText()}`);
         if (backend.nudge) backend.nudge();
         else backend.resume();
       }
       const limit = wall - this.deviceAt <= DEVICE_WINDOW ? DEVICE_STALL_SECONDS : STALL_SECONDS;
       if (this.clockMoved && this.stalled >= limit) this.rebuild(wall, `clock stood still ${this.stalled.toFixed(1)}s`);
+    }
+  }
+
+  /** The audio clock against the wall clock since this context started (0 drift = the output has played the whole time). */
+  private clockRead(): { audio: number; wall: number; drift: number } {
+    const base = this.clockBase;
+    const audio = this.backend?.now() ?? 0;
+    if (!base || !Number.isFinite(this.lastWall)) return { audio: 0, wall: 0, drift: 0 };
+    const a = audio - base.audio;
+    const w = this.lastWall - base.wall;
+    return { audio: a, wall: w, drift: a - w };
+  }
+
+  private clockText(): string {
+    const c = this.clockRead();
+    return `audio clock ${c.audio.toFixed(1)}s, wall ${c.wall.toFixed(1)}s, ${c.drift < 0 ? 'behind' : 'ahead'} ${Math.abs(c.drift).toFixed(1)}s`;
+  }
+
+  /**
+   * Audio time (`currentTime`) against wall time (`performance.now`): while the output plays they move together; an output that
+   * went to sleep (a Bluetooth headset) stops the audio clock and the gap grows. One note each time the gap moves by a quarter second.
+   */
+  private watchClock(backend: SfxBackend, wall: number): void {
+    if (!this.clockBase) this.clockBase = { audio: backend.now(), wall };
+    const d = this.clockRead().drift;
+    if (Math.abs(d - this.driftNoted) >= DRIFT_NOTE) {
+      this.driftNoted = d;
+      this.note('clock', this.clockText(), 'clock');
     }
   }
 
@@ -337,7 +373,7 @@ export class SfxEngine {
     this.silentFor += gap < 0.5 ? gap : 0;
     if (this.silentFor >= SILENT_SECONDS && !this.silentLogged) {
       this.silentLogged = true;
-      this.note('silent', `output is silent (${this.active} voices, ${this.loops.size} loops, music duck x${this.duckGain('music').toFixed(2)}, clock ${this.stalled > 0 ? 'still' : 'moving'})`);
+      this.note('silent', `output is silent (${this.active} voices, ${this.loops.size} loops, music duck x${this.duckGain('music').toFixed(2)}, clock ${this.stalled > 0 ? 'still' : 'moving'}; ${this.clockText()})`);
     }
   }
 
@@ -358,13 +394,15 @@ export class SfxEngine {
     const old = this.backend;
     if (!old || wall - this.lastRebuild < REBUILD_EVERY) return;
     this.lastRebuild = wall;
-    this.note('rebuild', `new audio context: ${why}; ${this.voices.length} voices and ${this.loops.size} loops dropped`);
+    this.note('rebuild', `new audio context: ${why}; ${this.clockText()}; ${this.voices.length} voices and ${this.loops.size} loops dropped`);
     this.stalledSince = -1;
     this.loops.clear();
     this.rebuilds++;
     this.stalled = 0;
     this.clock = -1;
     this.clockMoved = false;
+    this.clockBase = null;
+    this.driftNoted = 0;
     this.deviceAt = -Infinity;
     this.unwatch?.();
     for (const v of this.voices.splice(0)) {
@@ -434,6 +472,7 @@ export class SfxEngine {
       refused: { ...this.refused },
       samples: { ready: bufs.filter(Boolean).length, failed: bufs.filter((b) => b === null).length },
       limiter: { now: this.limiterNow, max: this.limiterMax },
+      clock: this.clockRead(),
       events: this.ring.slice(-5).reverse().map((e) => ({ ago: Math.max(0, (Number.isFinite(this.lastWall) ? this.lastWall : 0) - e.at), kind: e.kind, why: e.why, n: e.n })),
     };
   }

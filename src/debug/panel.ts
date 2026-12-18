@@ -350,6 +350,7 @@ export class DebugPanel {
       line('voices', `sfx ${v.sfx}  music ${v.music}  ambient ${v.ambient}  ·  ducks ${a.ducks} (music x${a.ducked.music.toFixed(2)}, ambient x${a.ducked.ambient.toFixed(2)})`),
       line('last sfx', a.last ? `${a.last.name}  ${a.last.ago.toFixed(1)}s ago` : '—'),
       line('refused', `muted ${r.muted}  locked ${r.locked}  cooldown ${r.cooldown}  cut ${r.stolen} (heard ${r.heard})  ·  files ${a.samples.ready} ok ${a.samples.failed} failed  ·  ${a.music.scene}`),
+      line('clock', `audio ${a.clock.audio.toFixed(1)}s  ·  wall ${a.clock.wall.toFixed(1)}s  ·  drift ${a.clock.drift.toFixed(1)}s`, a.clock.drift < -0.5 ? 'dbg-err' : undefined),
       line('limiter', `now -${a.limiter.now.toFixed(1)} dB  ·  worst -${a.limiter.max.toFixed(1)} dB`, a.limiter.now >= 6 ? 'dbg-err' : undefined),
       ...(a.events.length === 0
         ? [line('quiet log', '— (nothing went silent)')]
