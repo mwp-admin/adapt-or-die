@@ -150,7 +150,7 @@ describe('run sites', () => {
     expect(s.name).toContain(site.name);
     expect(s.level).toEqual(siteLevel(t.meta.incursions.get('gut')!.level!, site.size));
     expect(() => runSetup(t, 'gut', 'gut_99')).toThrow(/unknown site/);
-    expect(runSetup(t, 'gut').resources).toEqual(Object.keys(t.meta.incursions.get('gut')!.loot).filter((r) => t.meta.resources.has(r))); // a run without a site (?autostart) takes the incursion's own list
+    expect(runSetup(t, 'gut').resources).toEqual(resourcePool(t.meta.incursions.get('gut')!).filter((r) => t.meta.resources.has(r))); // a run without a site takes the part's pool, the list its region card shows
   });
 
   it('size moves chambers, half as many branches and packs, inside the limits', () => {
