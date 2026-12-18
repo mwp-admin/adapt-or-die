@@ -156,6 +156,9 @@ During a run, killed germs drop DNA. Each DNA level-up (first at 3 DNA, then eac
 game and offers 3 cards; at most 1 is "risky". Germs feed the cards: a germ's DNA tags make matching cards
 likelier ("fed by").
 
+**Decision (owner, v2):** germs must NOT affect which adaptations are offered. The "fed by" bias and its card
+label are removed (queued as dna-bias-off). Offers depend only on the weapon, the parts pool (Lab) and rank rules.
+
 The offer already mixes two sources:
 - **Handmade adaptations** (`data/adaptations/`, 25% of cards): Acid Grenade, Infection, Spore Shot, Shockwave
   Rings, Mitosis, Synapse, Cytokine Storm (risky), plus Lunge and Charged Slam (not offered).
