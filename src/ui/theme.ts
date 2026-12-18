@@ -96,6 +96,7 @@ export function installHud(cfg: HudTuning): void {
 /* the "E: ..." prompt sits above the skills row (and its pips); the first-run tip steps up above the prompt while it shows */
 .hud-prompt{bottom:calc(136px + env(safe-area-inset-bottom,0px))}
 body:has(.hud-prompt.on) .hud-tip{bottom:calc(184px + env(safe-area-inset-bottom,0px))!important}
+@media (min-width:961px){.boss-on [data-role=run-tag]{max-width:calc(50vw - 280px - 12px);box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 @media (max-width:960px){
 [data-role=run-tag]{top:42px!important;left:10px!important;max-width:calc(100vw - 134px);box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px!important;padding:4px 9px!important}
 .hud-boss-root{top:84px!important}
