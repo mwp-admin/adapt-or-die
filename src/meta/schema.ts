@@ -111,6 +111,10 @@ export const Incursion = z.strictObject({
   /** the biome's look in a run: the arena's fog, lights, floor and walls lean toward `color` by `mix` (0..1) */
   tint: z.strictObject({ color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color is #rrggbb'), mix: z.number().min(0).max(1) }).optional(),
   text: z.string().optional(),
+  /** one line for the hover popup on the body map */
+  blurb: z.string().optional(),
+  /** general info about the biome, one paragraph each: the side panel of the region view */
+  info: z.array(z.string().min(1)).default([]),
 });
 export type IncursionDef = z.infer<typeof Incursion>;
 

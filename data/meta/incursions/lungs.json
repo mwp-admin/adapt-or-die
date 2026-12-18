@@ -70,5 +70,10 @@
     "color": "#4fb0ff",
     "mix": 0.6
   },
-  "text": "Airy, pale blue."
+  "text": "Airy, pale blue.",
+  "blurb": "Airy and pale blue: a gentle place to start.",
+  "info": [
+    "Wide, open chambers with air gusts that push you around and alveoli pillars to hide behind. Germs arrive in loose packs.",
+    "Oxygen ore is everywhere here, iron less so. The first Lung Infection is led by the Colony Colossus."
+  ]
 }

@@ -69,5 +69,10 @@
     "color": "#e0a020",
     "mix": 0.5
   },
-  "text": "Warm yellow and wet."
+  "text": "Warm yellow and wet.",
+  "blurb": "Warm, yellow and wet: slick floors and acid.",
+  "info": [
+    "Mucus-slick floors make footing tricky, and acid pools eat at anything that stands still. The germs here are denser and tougher.",
+    "Glucose is plentiful, calcium and iron are scattered along the folds, and amino acids turn up in the villi."
+  ]
 }

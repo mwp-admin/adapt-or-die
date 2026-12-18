@@ -1,4 +1,4 @@
-// Run sites: what a body part offers when you zoom into it. Each site is a run with its own resources, boss and size.
+// Run sites: what a body part offers when you go into it on the body map. Each site is a run with its own resources, boss and size.
 // Pure and seeded (no DOM, no Three): the same seed and data always roll the same sites, so tests can pin them.
 import type { Rng } from './town';
 import type { IncursionDef, SiteDef } from './schema';
