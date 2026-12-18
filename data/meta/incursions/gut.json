@@ -16,8 +16,7 @@
   },
   "threat": 2,
   "features": [
-    "acid_pool",
-    "mucus_floor"
+    "acid_pool"
   ],
   "enemies": [
     "coccus",
@@ -70,9 +69,9 @@
     "mix": 0.5
   },
   "text": "Warm yellow and wet.",
-  "blurb": "Warm, yellow and wet: slick floors and acid.",
+  "blurb": "Warm, yellow and wet: denser germs and acid.",
   "info": [
-    "Mucus-slick floors make footing tricky, and acid pools eat at anything that stands still. The germs here are denser and tougher.",
-    "Glucose is plentiful, calcium and iron are scattered along the folds, and amino acids turn up in the villi."
+    "Longer levels than the lungs, with denser germ packs. Acid pools lie in some chambers.",
+    "Coccus, puffball and toxin bloater germs fight here."
   ]
 }

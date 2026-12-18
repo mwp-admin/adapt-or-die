@@ -97,7 +97,7 @@ export const Incursion = z.strictObject({
   enemies: z.array(id).default([]),
   /** how far up the germ tiers it reaches: 1 = tier 1 only, 2 adds tier 2, 3+ all tiers and more elites */
   threat: z.number().int().min(1),
-  /** environment features of the arena (air_gust, acid_pool ...): rooms and hazards read them */
+  /** environment features of the arena (only acid_pool is real today): rooms and hazards read them */
   features: z.array(id).default([]),
   /** boss pool in unlock order: one is rolled per visit from those whose data/meta/bosses entry is met (GDD 5.1) */
   bosses: z.array(id).min(1),
