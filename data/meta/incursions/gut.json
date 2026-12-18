@@ -1,0 +1,49 @@
+{
+  "id": "gut",
+  "name": "Gut Outbreak",
+  "biome": "gut",
+  "rooms": 3,
+  "level": {
+    "chambers": [
+      4,
+      5
+    ],
+    "branches": [
+      1,
+      2
+    ],
+    "packs": 8
+  },
+  "threat": 2,
+  "features": [
+    "acid_pool",
+    "mucus_floor"
+  ],
+  "enemies": [
+    "coccus",
+    "puffball",
+    "toxin_bloater"
+  ],
+  "bosses": [
+    "colony_colossus",
+    "capsid_prime",
+    "spore_queen",
+    "gut_worm"
+  ],
+  "loot": {
+    "glucose": [
+      10,
+      14
+    ],
+    "calcium": [
+      2,
+      4
+    ]
+  },
+  "bossLoot": {
+    "glucose": 4,
+    "calcium": 2,
+    "stem_crystal": 1
+  },
+  "text": "Warm yellow and wet. Pays Glucose and Calcium."
+}

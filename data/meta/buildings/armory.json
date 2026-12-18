@@ -1,0 +1,44 @@
+{
+  "id": "armory",
+  "name": "Armory",
+  "text": "Craft weapons and armor.",
+  "levels": [
+    {
+      "cost": {},
+      "unlocks": [],
+      "text": "Ruined. Only the starter sword."
+    },
+    {
+      "cost": {
+        "oxygen": 6,
+        "iron": 1
+      },
+      "unlocks": [
+        "weapon:spear",
+        "armor:chitin_plate"
+      ],
+      "text": "Craft the Spear and Chitin Plate."
+    },
+    {
+      "cost": {
+        "iron": 8,
+        "calcium": 6,
+        "stem_crystal": 1
+      },
+      "unlocks": [
+        "weapon:bow",
+        "armor:spiked_membrane"
+      ],
+      "text": "Craft the Bow and Spiked Membrane."
+    },
+    {
+      "cost": {
+        "iron": 20,
+        "calcium": 15,
+        "stem_crystal": 2
+      },
+      "unlocks": [],
+      "text": "Weapon tier 2."
+    }
+  ]
+}
