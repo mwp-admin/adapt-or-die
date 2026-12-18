@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { ClipsTuning, SkillDef } from '../../core/content/schema';
-import { CONTENT, glbClipSeconds } from '../testkit';
+import { SkillAction } from '../../core';
+import { CONTENT, DT, glbClipSeconds, makeBody } from '../testkit';
 import { buildBody, clearGlbs, registerGlb } from './Model';
 import { Animator } from './Animator';
 import { ClipPlayer, skillHitTime, skillTime, type ClipFrame } from './ClipPlayer';
@@ -337,5 +338,48 @@ describe('clips per state of a skill, and the overlay', () => {
     p.update(0.016, still);
     expect(p.overlayTime).toBeNull();
     expect(p.playing).toBe('idle');
+  });
+});
+
+describe('ClipPlayer restarts', () => {
+  it('a skill chained into itself through an interruptible state restarts its clip', () => {
+    const { root, clips } = rig(['idle', 'bow_shot'], 1);
+    const p = new ClipPlayer(root, clips, tuning, {}, KNIGHT);
+    const body = makeBody();
+    const frame = (): ClipFrame => {
+      const a = body.ac.current as SkillAction | null;
+      return { ...still, skill: a ? { id: a.id, def: a.def, token: a } : null, state: a?.state?.name ?? null };
+    };
+    // the clip's time falls back to its start on every restart: count the falls
+    let starts = 0;
+    let last = Infinity;
+    const step = () => {
+      body.run(DT);
+      p.update(DT, frame());
+      const t = p.clipTime ?? 0;
+      if (t < last - 1e-6) starts++;
+      last = t;
+    };
+    const shoot = () => body.ac.tryStart(new SkillAction(CONTENT.skills.get('bow_shot')!, body.ch, { registry: body.registry }));
+    expect(shoot()).toBe(true);
+    for (let i = 0; i < 1 / DT && (body.ac.current as SkillAction).state?.name !== 'follow'; i++) step();
+    expect((body.ac.current as SkillAction).state?.name).toBe('follow');
+    const first = body.ac.current;
+    expect(shoot()).toBe(true); // the follow-through is interruptible: the next shot cuts in while the first is still current
+    expect(body.ac.current).not.toBe(first);
+    step();
+    step();
+    expect(starts).toBe(2); // the first shot out of idle, and the second cutting in
+    expect(p.playing).toBe('bow_shot');
+  });
+
+  it('without a token, a skill id that changes is still a new cast', () => {
+    const { root, clips } = rig(['idle', 'swing_1', 'swing_2'], 1);
+    const p = new ClipPlayer(root, clips, tuning, {}, KNIGHT);
+    p.update(0.1, casting('swing_1'));
+    p.update(0.1, casting('swing_1'));
+    expect(p.clipTime!).toBeGreaterThan(0.1);
+    p.update(0.01, casting('swing_2'));
+    expect(p.playing).toBe('swing_2');
   });
 });

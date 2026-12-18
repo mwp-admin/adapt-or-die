@@ -11,7 +11,7 @@ export interface ClipFrame {
   speed: number;
   grounded: boolean;
   /** the skill playing now, if any */
-  skill: { id: string; def: SkillDef } | null;
+  skill: { id: string; def: SkillDef; /** the running action: each cast is a new one, even of the same skill chained into itself */ token?: object } | null;
   /** the name of the state the skill is in (a charge's `draw`, a slam's `fall`), for entries keyed `skill:state` */
   state?: string | null;
 }
@@ -61,7 +61,7 @@ export class ClipPlayer {
   private readonly clips = new Map<string, THREE.AnimationClip>();
   private current: Playing | null = null;
   /** a skill's key is held until the skill is seen to end, so a one-shot isn't restarted by the loop around it */
-  private lastSkill: string | null = null;
+  private lastCast: object | string | null = null;
   /** a one-shot asked for from outside (a boss's entrance): it plays through ahead of locomotion, and a skill that starts cuts it off */
   private cued: string | null = null;
   /** an upper-body clip over the locomotion (the weapon switch): the legs keep running under it */
@@ -143,10 +143,11 @@ export class ClipPlayer {
     // a held clip (die) stays on its last frame after its skill ends, until reset()
     const held = this.current && cfg.states[this.current.key]?.hold && !f.skill;
     const key = held ? this.current!.key : this.pick(f);
-    // one-shot clips are not restarted while their skill goes on; a new cast of the same skill is a new action
+    // one-shot clips are not restarted while their skill goes on; a new action (even of the same skill, chained through an interruptible state) restarts it
     const skillId = f.skill?.id ?? null;
-    const recast = skillId !== null && skillId !== this.lastSkill;
-    this.lastSkill = skillId;
+    const cast = f.skill ? f.skill.token ?? f.skill.id : null;
+    const recast = cast !== null && cast !== this.lastCast;
+    this.lastCast = cast;
     if (skillId) {
       this.cued = null;
       this.stopOverlay();
@@ -221,7 +222,7 @@ export class ClipPlayer {
   reset(): void {
     this.current?.action.stop();
     this.current = null;
-    this.lastSkill = null;
+    this.lastCast = null;
     this.cued = null;
     this.stopOverlay();
   }

@@ -1396,7 +1396,7 @@ function frame(now: number) {
     a.clips?.update(a.gone ? 0 : frameDt * slow, {
       speed: Math.hypot(a.rb.velocity.x, a.rb.velocity.z) / a.moveSpeed,
       grounded: a.rb.grounded,
-      skill: turn ? { id: turn.id, def: turn.def } : null,
+      skill: turn ? { id: turn.id, def: turn.def, token: turn } : null,
       state: turn?.state?.name ?? null,
     });
     const ground = world.surfaceBelow(lerped);
