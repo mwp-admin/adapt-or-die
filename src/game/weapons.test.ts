@@ -286,7 +286,7 @@ describe('the hold before a charge starts', () => {
     a.run(1);
     return a;
   };
-  it('the bow and spear charge only after a 0.25 s hold; the sword keeps 0.2', () => {
+  it('the bow, spear and sword all charge only after a 0.25 s hold', () => {
     expect(weapon('bow').primaryHoldTime).toBe(0.25);
     expect(weapon('spear').primaryHoldTime).toBe(0.25);
     expect(weapon('sword').primaryHoldTime).toBeUndefined();
@@ -299,8 +299,9 @@ describe('the hold before a charge starts', () => {
       expect(late.p.events.filter((e) => e === charged)).toHaveLength(1);
       expect(damage(late.targets[0]!)).toBeGreaterThan(0);
     }
-    // the sword's slot is untouched: 0.2 s, its tap still starts on the press
-    expect(equipped('sword').primary).toMatchObject({ holdTime: 0.2 });
+    // the sword's slot: the same 0.25 s (its air slam charge), its tap still starts on the press
+    expect(equipped('sword').primary).toMatchObject({ holdTime: 0.25 });
+    expect(equipped('sword').secondary).toMatchObject({ holdTime: 0.25 });
     expect(equipped('sword').primary!.deferTap).toBeUndefined();
     expect(equipped('bow').primary).toMatchObject({ holdTime: 0.25, deferTap: true });
   });
@@ -319,6 +320,33 @@ describe('the hold before a charge starts', () => {
     const z1 = a.p.ch.get(RigidbodyComponent).position.z;
     a.run(0.5);
     expect(Math.abs(a.p.ch.get(RigidbodyComponent).position.z - z1)).toBeLessThan(0.05);
+  });
+});
+
+describe('the sword slam charge', () => {
+  it('roots the knight while it gathers, with the move keys held', () => {
+    const a = arena([[0, 8]], 'sword');
+    a.p.input.press('secondary');
+    a.p.input.setMove(a.p.v2(0, 1));
+    a.run(0.6);
+    expect((a.p.ac.current as SkillAction).id).toBe('heavy_slam_charged');
+    const z1 = a.p.ch.get(RigidbodyComponent).position.z;
+    a.run(0.5);
+    expect(Math.abs(a.p.ch.get(RigidbodyComponent).position.z - z1)).toBeLessThan(0.05);
+  });
+  it('is cancelled by a dash: no slam, and letting go afterwards does nothing', () => {
+    const a = arena([[0, 3]], 'sword');
+    a.p.input.press('secondary');
+    a.run(0.8);
+    expect(a.p.events).toContain('heavy_slam_charged');
+    a.p.input.press('dash');
+    a.run(0.1);
+    expect(a.p.events).toContain('dash');
+    const n = a.p.events.length;
+    a.p.input.release('secondary');
+    a.run(1.2);
+    expect(damage(a.targets[0]!)).toBe(0);
+    expect(a.p.events.slice(n)).toEqual([]);
   });
 });
 
@@ -378,6 +406,18 @@ describe('holding the button keeps charging', () => {
     a.run(5);
     expect(a.p.events.filter((e) => e === charged).length).toBeGreaterThanOrEqual(2);
     expect(a.p.events).not.toContain(tap);
+  });
+});
+
+describe('a full bow charge', () => {
+  it('auto-fires and a continued 4 s hold charges again: 2+ charged arrows, no bow_shot', () => {
+    const a = arena([[0, 10]], 'bow');
+    const seen = new Set<object>();
+    a.p.input.press('primary');
+    a.run(4, () => a.fx.combat.transients.projectiles.forEach((pr) => seen.add(pr)));
+    expect(a.p.events.filter((e) => e === 'bow_charged_arrow').length).toBeGreaterThanOrEqual(2);
+    expect(seen.size).toBeGreaterThanOrEqual(2);
+    expect(a.p.events).not.toContain('bow_shot');
   });
 });
 
