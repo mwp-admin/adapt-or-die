@@ -8,22 +8,22 @@
   "variants": {
     "lightning": {
       "color": "#c58cff",
-      "sfx": "hit",
+      "sfx": "arc_lightning",
       "status": "electrocuted"
     },
     "fire": {
       "color": "#ff7a3a",
-      "sfx": "hit",
+      "sfx": "arc_fire",
       "status": "ablaze"
     },
     "frost": {
       "color": "#8fe4ff",
-      "sfx": "hit",
+      "sfx": "arc_frost",
       "status": "frozen"
     },
     "toxic": {
       "color": "#9cff3f",
-      "sfx": "hit",
+      "sfx": "arc_toxic",
       "status": "poisoned"
     }
   }

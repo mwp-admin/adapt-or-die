@@ -79,6 +79,7 @@ function strike(combat: CombatWorld, ctx: EffectContext, def: EffectDef, variant
   const color = def.color ?? variant.color;
   combat.feel.vfx('arc_bolt', { x: from.x, y: BOLT_HEIGHT, z: from.z }, { radius: length, arc: 0, yaw: Math.atan2(dir.x, dir.z), color });
   if (variant.sfx) combat.feel.sfx(variant.sfx, {});
+  combat.feel.vfx('arc_hit', { x: at.x, y: 0, z: at.z }, { radius: 0, arc: 0, yaw: 0, color });
   landHit(ctx, def, target, dir, damage, knockback, combat.hitFeel());
   if (variant.status && target.find(HealthComponent)?.alive) ctx.spawn({ type: 'status', status: variant.status }, { target, pos: { x: at.x, y: 0, z: at.z }, dir: { x: dir.x, y: 0, z: dir.z } });
 }

@@ -272,7 +272,7 @@ const env = new Environment({
 // interact.json adds the cyst, door, orb and pad ones
 const particleTuning = { ...store.content.tuning.particles, recipes: { ...store.content.tuning.particles.recipes, ...store.content.tuning.weaponfx.recipes, ...store.content.tuning.interact.recipes } };
 const particles = new Particles(combatRoot, particleTuning, { lowfx: wantsLowFx(location.search, renderer) });
-const statusLook = new StatusLook(() => store.content.tuning.statuses, (recipe, at, o) => particles.emit(recipe, at, o));
+const statusLook = new StatusLook(() => store.content.tuning.statuses, (recipe, at, o) => particles.emit(recipe, at, o), (name) => void sfx.play(name));
 const fx = new Fx(combatRoot, {
   particles,
   killPop: () => store.content.tuning.killpop,
@@ -314,6 +314,7 @@ const combat = new CombatWorld({
       flashes.push({ holder, age: 0, life: store.content.tuning.arc.life });
       return;
     }
+    if (name === 'arc_hit') return particles.emit('arc_hit', at, { color });
     if (smear.has(name)) {
       // the blade's sparks, air wisps and flash fly out ahead of the smear, in the swing's colour
       const f = { x: Math.sin(yaw), z: Math.cos(yaw) };
@@ -460,17 +461,20 @@ function openShop(): void {
       const r = shop.buy(i, dna);
       if (!r.ok) {
         if (r.reason === 'short') offer.pulse(i, false);
-        if (r.reason === 'short') sfx.event('shopDeny');
+        if (r.reason === 'short') (sfx.event('shopDeny'), view.denyShaper());
         return;
       }
       const { rankUp } = takeCard(r.item.def);
       boughtNow = { def: r.item.def, rankUp };
+      sfx.event('shopBuy');
+      if (level.shop) particles.emit('shaper_buy', { x: level.shop.x, y: 0, z: level.shop.z }, { color: '#7ff0d4' });
+      shake.add(0.12 * settings.value.shake);
       view.flareShaper();
       offer.refreshShop(shopView());
       offer.pulse(i, true);
     },
     reroll() {
-      if (!shop.reroll(dna)) return void sfx.event('shopDeny');
+      if (!shop.reroll(dna)) return void (sfx.event('shopDeny'), view.denyShaper());
       sfx.event('cardAppear');
       offer.refreshShop(shopView());
     },
@@ -527,6 +531,8 @@ interface Actor extends Body {
   revive(): void;
   /** the body colour, for off-screen arrows */
   color: string;
+  /** a Fever elite: the colour of its aura */
+  elite?: string;
   anim: Animator;
   /** skeletal clips, for a GLB that carries them (tuning/clips.json) */
   clips?: ClipPlayer;
@@ -590,6 +596,11 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3, elit
   if (def.team !== 'player' && !def.tags.includes('boss') && !def.tags.includes('dummy')) {
     fx.play('emerge', body.ch, {});
     sfx.play(def.voice.spawn ?? 'spawn'); // the voice is data: a brute rises heavier than a chaser
+    if (elite) {
+      // a Fever elite announces itself: a growl under the spawn voice and a red ring
+      sfx.play('elite_spawn');
+      particles.emit('elite_spawn', { x: at.x, y: 0, z: at.z }, { color: elite.color, scale: elite.size });
+    }
   }
   if (input instanceof AIInput) attachBrain(input, body.ch, def, combat, { content: () => store.content, extraPatterns: (bossId, phaseId) => bossExtras(runFever, bossId, phaseId) });
 
@@ -611,6 +622,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3, elit
     held,
     moveSpeed: Math.max(0.5, def.stats.moveSpeed),
     color: def.model?.color ?? '#cccccc',
+    elite: elite?.color,
     gone: false,
     revive() {
       actor.gone = false;
@@ -1533,7 +1545,7 @@ const panels = new PanelHost(save, {
   onEquip: (id) => pickWeapon(WEAPONS.findIndex((w) => w.id === id), true),
   fever: () => store.content.tuning.fever,
   onFever: () => sfx.event('uiClick'),
-  onPerk: () => sfx.event('uiClick'),
+  onPerk: (perkId) => sfx.event(perkId ? 'perkPick' : 'uiClick'),
 });
 const prompt = createPrompt();
 const townInput = new TownInput();
@@ -1922,6 +1934,7 @@ function playerFx(dt: number, frozen: boolean, cam: THREE.Camera): void {
     pendingHint = null;
   }
   fx.update(dt);
+  for (const a of actors) if (a.elite && !a.gone && Math.random() < dt * 3) particles.emit('elite_aura', { x: a.view.position.x, y: a.view.position.y, z: a.view.position.z }, { color: a.elite, scale: a.rb.radius / 0.55 });
   for (const a of actors) if (!a.gone) statusLook.step(dt, { ch: a.ch, x: a.view.position.x, y: a.view.position.y, z: a.view.position.z, mid: a.rb.stats.height / 2 });
   particles.update(dt);
 }

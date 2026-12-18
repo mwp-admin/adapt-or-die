@@ -94,6 +94,8 @@
     "waveStart":  { "sfx": "wave_start" },
     "waveClear":  { "sfx": "wave_clear" },
     "resist":     { "sfx": "clink" },
+    "shopBuy":    { "sfx": "shop_buy" },
+    "perkPick":   { "sfx": "perk_pick" },
     "heartbeat":  { "sfx": "heartbeat" }
   },
   "presets": {
@@ -228,6 +230,50 @@
     "m_snare": { "bus": "music", "jitter": 0.02, "volumeJitter": 0.1, "layers": [
       { "wave": "noise", "filter": { "type": "bandpass", "freq": 1900, "q": 0.8 }, "decay": 0.13, "gain": 0.22 },
       { "wave": "sine", "freq": [200, 120], "decay": 0.08, "gain": 0.15 } ] },
+    "arc_lightning": { "cooldown": 0.05, "jitter": 0.1, "layers": [
+      { "wave": "square", "freq": [2600, 260], "decay": 0.1, "gain": 0.22 },
+      { "wave": "noise", "filter": { "type": "highpass", "freq": 3200 }, "decay": 0.12, "gain": 0.5 },
+      { "wave": "sine", "freq": [1400, 180], "decay": 0.14, "gain": 0.3 } ] },
+    "arc_fire": { "cooldown": 0.05, "jitter": 0.08, "layers": [
+      { "wave": "noise", "filter": { "type": "bandpass", "freq": [800, 2600], "q": 1 }, "attack": 0.02, "decay": 0.22, "gain": 0.6 },
+      { "wave": "sawtooth", "freq": [190, 80], "filter": { "type": "lowpass", "freq": 700 }, "decay": 0.2, "gain": 0.3 } ] },
+    "arc_frost": { "cooldown": 0.05, "jitter": 0.06, "layers": [
+      { "wave": "sine", "freq": [2600, 3600], "decay": 0.16, "gain": 0.3 },
+      { "wave": "triangle", "freq": [3900, 5200], "decay": 0.1, "gain": 0.14 },
+      { "wave": "noise", "filter": { "type": "highpass", "freq": 6500 }, "decay": 0.06, "gain": 0.3 } ] },
+    "arc_toxic": { "cooldown": 0.05, "jitter": 0.1, "layers": [
+      { "wave": "sine", "freq": [300, 800], "decay": 0.09, "gain": 0.4 },
+      { "wave": "sine", "freq": [420, 1050], "decay": 0.09, "delay": 0.06, "gain": 0.3 },
+      { "wave": "noise", "filter": { "type": "bandpass", "freq": [500, 1400], "q": 2 }, "decay": 0.14, "gain": 0.3 } ] },
+    "status_freeze": { "cooldown": 0.08, "jitter": 0.06, "layers": [
+      { "wave": "triangle", "freq": [3300, 2000], "decay": 0.28, "gain": 0.3 },
+      { "wave": "sine", "freq": [4400, 3000], "decay": 0.2, "delay": 0.04, "gain": 0.18 },
+      { "wave": "noise", "filter": { "type": "highpass", "freq": 7000 }, "decay": 0.07, "gain": 0.3 } ] },
+    "status_shock": { "cooldown": 0.08, "jitter": 0.1, "layers": [
+      { "wave": "square", "freq": [1900, 150], "decay": 0.1, "gain": 0.25 },
+      { "wave": "noise", "filter": { "type": "highpass", "freq": 3000 }, "decay": 0.09, "gain": 0.5 },
+      { "wave": "sine", "freq": [110, 55], "decay": 0.12, "gain": 0.5 } ] },
+    "status_poison": { "cooldown": 0.08, "jitter": 0.12, "layers": [
+      { "wave": "sine", "freq": [240, 720], "decay": 0.1, "gain": 0.4 },
+      { "wave": "sine", "freq": [360, 920], "decay": 0.1, "delay": 0.07, "gain": 0.3 },
+      { "wave": "noise", "filter": { "type": "bandpass", "freq": 500, "q": 1.5 }, "decay": 0.12, "gain": 0.3 } ] },
+    "status_ablaze": { "cooldown": 0.08, "jitter": 0.08, "layers": [
+      { "wave": "noise", "filter": { "type": "bandpass", "freq": [300, 2400], "q": 0.9 }, "attack": 0.03, "decay": 0.32, "gain": 0.7 },
+      { "wave": "sawtooth", "freq": [130, 60], "filter": { "type": "lowpass", "freq": 500 }, "decay": 0.25, "gain": 0.3 } ] },
+    "shop_buy": { "cooldown": 0.1, "jitter": 0.03, "layers": [
+      { "wave": "triangle", "freq": 1319, "decay": 0.12, "gain": 0.4 },
+      { "wave": "triangle", "freq": 1760, "decay": 0.36, "delay": 0.07, "gain": 0.4 },
+      { "wave": "noise", "filter": { "type": "highpass", "freq": 7000 }, "decay": 0.05, "delay": 0.07, "gain": 0.2 },
+      { "wave": "sine", "freq": [240, 100], "decay": 0.16, "gain": 0.5 } ] },
+    "perk_pick": { "cooldown": 0.15, "jitter": 0.02, "layers": [
+      { "wave": "triangle", "freq": [392, 784], "decay": 0.2, "gain": 0.45 },
+      { "wave": "sine", "freq": 784, "decay": 0.25, "delay": 0.08, "gain": 0.4 },
+      { "wave": "sine", "freq": 1175, "decay": 0.5, "delay": 0.16, "gain": 0.35 },
+      { "wave": "noise", "filter": { "type": "highpass", "freq": [2000, 7000] }, "attack": 0.1, "decay": 0.25, "gain": 0.1 } ] },
+    "elite_spawn": { "cooldown": 0.2, "jitter": 0.06, "layers": [
+      { "wave": "sawtooth", "freq": [95, 52], "filter": { "type": "lowpass", "freq": [450, 160], "q": 4 }, "decay": 0.5, "gain": 0.5 },
+      { "wave": "sine", "freq": [72, 34], "decay": 0.55, "gain": 0.9 },
+      { "wave": "noise", "filter": { "type": "bandpass", "freq": [320, 120], "q": 1 }, "decay": 0.4, "gain": 0.4 } ] },
     "bite": { "cooldown": 0.05, "layers": [
       { "wave": "square", "freq": [220, 110], "decay": 0.08, "gain": 0.35 },
       { "wave": "noise", "filter": { "type": "bandpass", "freq": 900, "q": 1.5 }, "decay": 0.06, "gain": 0.5 } ] }
