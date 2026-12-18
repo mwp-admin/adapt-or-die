@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CONTENT } from '../game/testkit';
 import { Footsteps } from './Footsteps';
 import { type Bus, type SfxBackend, SfxEngine } from './SfxEngine';
-import { intensityFor, loopFile, loopGain, noteHz, Soundscape } from './Soundscape';
+import { intensityFor, loopFile, loopGain, noteHz, Soundscape, type MusicScene } from './Soundscape';
 import type { VoicePlan } from './plan';
 
 const sfxCfg = CONTENT.tuning.sfx;
@@ -154,7 +154,7 @@ describe('music maths', () => {
 });
 
 describe('Soundscape', () => {
-  const state = { wave: 1, combat: true, playing: true };
+  const state: { wave: number; combat: boolean; playing: boolean; scene?: MusicScene } = { wave: 1, combat: true, playing: true };
   /** runs `secs` of 60 fps frames; notes by track preset */
   function play(wave: number, secs: number, over: Partial<typeof state> = {}) {
     const { rec, sfx } = make();
@@ -228,11 +228,15 @@ describe('Soundscape', () => {
     sc.update(1 / 60, { wave: 3, combat: true, playing: true });
     expect(rec.plans.length).toBeLessThan(40);
   });
-  it('the music stops with the run (death card, title) but the bed keeps going', () => {
-    const c = counts(play(5, 6, { playing: false }).rec);
+  it('the synth music stops with the run (death card) but the bed keeps going', () => {
+    const c = counts(play(5, 6, { playing: false, scene: 'dead' }).rec);
     expect(c.bed_beat).toBeGreaterThan(0);
     expect(c.m_pad).toBeUndefined();
     expect(c.m_kick).toBeUndefined();
+  });
+  it('the town (title card, town, map) has neither the synth music nor the run\'s bed', () => {
+    const c = counts(play(0, 6, { playing: false, combat: false }).rec);
+    expect(c).toEqual({});
   });
   it('intensity eases toward the target and tracks fade in', () => {
     const { sfx } = make();
@@ -370,62 +374,124 @@ describe('recorded sounds', () => {
   });
 });
 
-describe('recorded music loops', () => {
+describe('recorded music', () => {
   const loops = music.loops!;
-  /** the first update asks for the files; once they have decoded the next one starts the loops */
-  const warm = async (sc: Soundscape, s: { wave: number; combat: boolean; playing: boolean }) => {
+  type St = { wave: number; combat: boolean; playing: boolean; scene?: MusicScene; bossPhase?: number };
+  const town: St = { wave: 0, combat: false, playing: false, scene: 'town' };
+  const run = (wave = 1): St => ({ wave, combat: true, playing: true, scene: 'run' });
+  const boss = (bossPhase = 0): St => ({ wave: 6, combat: true, playing: true, scene: 'boss', bossPhase });
+  /** the first update asks for the files; once they have decoded the next one starts what is wanted */
+  const warm = async (sc: Soundscape, s: St) => {
     sc.update(0.016, s);
     await new Promise((r) => setTimeout(r, 0));
+    sc.update(0.016, s);
   };
-  it('has a calm and a combat loop', () => {
-    expect(loops.tracks.map((t) => t.name)).toEqual(['calm', 'combat']);
+  const loopOf = (rec: SampleRecorder, name: string) => rec.loops.filter((l) => l.path.includes(`music_${name}.`)).at(-1)!;
+  const gain = (rec: SampleRecorder, name: string) => loopOf(rec, name).gain.at(-1)!;
+
+  it('has a town theme, a run loop with a high layer, and a boss loop with a phase-2 layer', () => {
+    expect(loops.tracks.map((t) => [t.name, t.group, t.when.join(), t.phase])).toEqual([
+      ['town', 'town', 'town', 0],
+      ['run', 'run', 'run', 0],
+      ['run_high', 'run', 'run', 0],
+      ['boss', 'boss', 'boss', 0],
+      ['boss_p2', 'boss', 'boss', 1],
+    ]);
+    expect(Object.keys(music.stings).sort()).toEqual(['dead', 'won']);
+    for (const name of Object.values(music.stings)) expect(sfxCfg.samples[name]?.bus, name).toBe('music');
   });
-  it('crossfades by intensity with constant power in the middle', () => {
-    const [calm, combat] = loops.tracks.map((t) => t.curve);
-    expect(loopGain(calm!, 0)).toBeCloseTo(1);
-    expect(loopGain(combat!, 0)).toBeCloseTo(0);
-    expect(loopGain(calm!, 1)).toBeCloseTo(0);
-    expect(loopGain(combat!, 1)).toBeCloseTo(1);
-    for (const i of [0.2, 0.3, 0.4, 0.5]) {
-      const a = loopGain(calm!, i);
-      const b = loopGain(combat!, i);
-      expect(a * a + b * b).toBeCloseTo(1, 5); // equal power
-    }
-    expect(loopGain(calm!, 0.35)).toBeGreaterThan(loopGain(calm!, 0.45)); // calm only fades as it rises
+  it('ships every loop as ogg and mp3 under 1.5 MB', async () => {
+    const { statSync } = await import('node:fs');
+    for (const t of loops.tracks) for (const f of [t.file, t.file.replace(/\.mp3$/, '.ogg')]) expect(statSync(`public/${loops.base}${f}`).size, f).toBeLessThan(1.5 * 1024 * 1024);
+  });
+  it('the run layers join in as the intensity rises, and the high one is off at the start', () => {
+    const [low, high] = loops.tracks.filter((t) => t.group === 'run').map((t) => t.curve);
+    expect(loopGain(low!, 0)).toBeGreaterThan(0.8);
+    expect(loopGain(high!, 0)).toBe(0);
+    expect(loopGain(high!, 1)).toBeCloseTo(1);
+    expect(loopGain(high!, 0.5)).toBeGreaterThan(loopGain(high!, 0.3));
   });
   it('passes each loop its loopStart/loopEnd from the data', async () => {
     const { rec, sfx } = await makeSampled();
-    const cut = { ...music, loops: { ...loops, tracks: loops.tracks.map((t, i) => ({ ...t, loopStart: 0.1 * i, loopEnd: 16.9 })) } };
-    const sc = new Soundscape(sfx, () => cut);
-    await warm(sc, { wave: 1, combat: true, playing: true });
-    sc.update(0.016, { wave: 1, combat: true, playing: true });
-    expect(rec.loops.map((l) => l.region)).toEqual(loops.tracks.map((_, i) => ({ start: 0.1 * i, end: 16.9 })));
+    const sc = new Soundscape(sfx, () => music);
+    await warm(sc, town);
+    expect(rec.loops.map((l) => l.region)).toEqual([{ start: loops.tracks[0]!.loopStart, end: loops.tracks[0]!.loopEnd }]);
   });
-  it('starts both loops together once loaded and eases their gains with the intensity', async () => {
+  it('starts only the town theme in town, and waits for the file (the synth does not fill in)', async () => {
     const { rec, sfx } = await makeSampled();
     const sc = new Soundscape(sfx, () => music);
-    await warm(sc, { wave: 1, combat: true, playing: true });
+    sc.update(0.016, town);
     expect(sc.loopsPlaying).toBe(false); // still loading
-    expect(Object.keys(sfx.played).some((n) => n.startsWith('m_'))).toBe(false); // and the synth waits for them
-    sc.update(0.016, { wave: 1, combat: true, playing: true });
-    expect(rec.loops.map((l) => l.path).sort()).toEqual(loops.tracks.map((t) => loops.base + t.file).sort());
+    await new Promise((r) => setTimeout(r, 0));
+    sc.update(0.016, town);
+    expect(rec.loops.map((l) => l.path)).toEqual([`${loops.base}music_town.${'mp3'}`]);
     expect(sc.loopsPlaying).toBe(true);
-    const combat = rec.loops.find((l) => l.path.includes('combat'))!;
-    const calm = rec.loops.find((l) => l.path.includes('title'))!;
-    expect(calm.gain.at(-1)!).toBeGreaterThan(0);
-    expect(combat.gain.at(-1)!).toBe(0);
-    for (let i = 0; i < 4000; i++) sc.update(0.05, { wave: 12, combat: true, playing: true }); // intensity climbs
-    expect(combat.gain.at(-1)!).toBeGreaterThan(0.2);
-    expect(calm.gain.at(-1)!).toBeCloseTo(0, 5);
+    expect(gain(rec, 'town')).toBeGreaterThan(0);
+    expect(Object.keys(sfx.played).some((n) => n.startsWith('m_'))).toBe(false);
   });
-  it('plays no synth tracks while the loops are up, and the synth takes over if they fail', async () => {
+  it('crossfades town -> run: the run starts at its first bar, the town eases out and stops', async () => {
+    const { rec, sfx } = await makeSampled();
+    const sc = new Soundscape(sfx, () => music);
+    await warm(sc, town);
+    sc.update(0.016, run());
+    sc.update(0.016, run()); // the run files load while the town plays
+    await new Promise((r) => setTimeout(r, 0));
+    sc.update(0.016, run());
+    expect(gain(rec, 'town')).toBe(0); // the gain is asked to ease to 0 over `ease`
+    expect(gain(rec, 'run')).toBeGreaterThan(0);
+    expect(gain(rec, 'run_high')).toBe(0); // intensity 0
+    expect(loopOf(rec, 'run').stopped).toBe(false);
+    for (let i = 0; i < 40; i++) sc.update(0.1, run()); // 4 s: the town has been silent long enough to stop
+    expect(loopOf(rec, 'town').stopped).toBe(true);
+    expect(loopOf(rec, 'run').stopped).toBe(false);
+    for (let i = 0; i < 4000; i++) sc.update(0.05, run(12)); // intensity climbs
+    expect(gain(rec, 'run_high')).toBeGreaterThan(0.3);
+  });
+  it('the boss track starts with the boss and lifts into its second layer at phase 2', async () => {
+    const { rec, sfx } = await makeSampled();
+    const sc = new Soundscape(sfx, () => music);
+    await warm(sc, run());
+    await warm(sc, boss());
+    expect(gain(rec, 'boss')).toBeGreaterThan(0);
+    expect(gain(rec, 'run')).toBe(0);
+    expect(gain(rec, 'boss_p2')).toBe(0);
+    const start = rec.loops.filter((l) => l.path.includes('music_boss')).length;
+    sc.update(0.016, boss(1));
+    expect(gain(rec, 'boss_p2')).toBeGreaterThan(0);
+    expect(rec.loops.filter((l) => l.path.includes('music_boss'))).toHaveLength(start); // the layer was running all along, so it enters on the beat
+  });
+  it('winning or dying plays the sting on the music bus and fades the loops out fast', async () => {
+    const { rec, sfx } = await makeSampled();
+    const sc = new Soundscape(sfx, () => music);
+    await warm(sc, boss());
+    const before = rec.shots.length;
+    sc.update(0.016, { wave: 6, combat: false, playing: false, scene: 'won' });
+    expect(rec.shots.slice(before).map((x) => x.path)).toEqual(['sfx/music_sting_win.mp3']);
+    expect(gain(rec, 'boss')).toBe(0);
+    sc.update(0.016, { wave: 6, combat: false, playing: false, scene: 'won' });
+    expect(rec.shots).toHaveLength(before + 1); // once
+    sc.update(0.016, { wave: 3, combat: false, playing: false, scene: 'dead' });
+    expect(rec.shots.at(-1)!.path).toBe('sfx/music_sting_death.mp3');
+  });
+  it('a restart plays the run from its first bar again', async () => {
+    const { rec, sfx } = await makeSampled();
+    const sc = new Soundscape(sfx, () => music);
+    await warm(sc, run());
+    sc.update(0.016, { wave: 3, combat: false, playing: false, scene: 'dead' });
+    for (let i = 0; i < 60; i++) sc.update(0.1, { wave: 3, combat: false, playing: false, scene: 'dead' });
+    expect(loopOf(rec, 'run').stopped).toBe(true);
+    const n = rec.loops.length;
+    sc.update(0.016, run());
+    expect(rec.loops.length).toBe(n + 2); // run and run_high, together
+  });
+  it('plays no synth tracks while the recordings are up, and the synth takes over if they fail', async () => {
     const a = await makeSampled();
     const sc = new Soundscape(a.sfx, () => music);
-    await warm(sc, { wave: 8, combat: true, playing: true });
+    await warm(sc, run(8));
     for (const k of Object.keys(a.sfx.played)) delete a.sfx.played[k];
     for (let i = 0; i < 40; i++) {
       a.rec.t += 0.1;
-      sc.update(0.1, { wave: 8, combat: true, playing: true });
+      sc.update(0.1, run(8));
     }
     expect(Object.keys(a.sfx.played).filter((n) => n.startsWith('m_'))).toEqual([]);
     const rec = new SampleRecorder();
@@ -434,29 +500,39 @@ describe('recorded music loops', () => {
     sfx.unlock();
     await new Promise((r) => setTimeout(r, 0));
     const sc2 = new Soundscape(sfx, () => music);
-    await warm(sc2, { wave: 8, combat: true, playing: true });
+    await warm(sc2, run(8));
     for (let i = 0; i < 40; i++) {
       rec.t += 0.1;
-      sc2.update(0.1, { wave: 8, combat: true, playing: true });
+      sc2.update(0.1, run(8));
     }
     expect(sc2.loopsPlaying).toBe(false);
     expect(Object.keys(sfx.played).some((n) => n.startsWith('m_'))).toBe(true);
   });
-  it('stops the loops when muted and restarts them on unmute; idle is quieter', async () => {
+  it('without loops (?oldmusic) the synth plays in a run and the town is quiet', async () => {
+    const { rec, sfx } = await makeSampled();
+    const old = { ...music, loops: undefined };
+    const sc = new Soundscape(sfx, () => old);
+    await warm(sc, town);
+    expect(rec.loops).toHaveLength(0);
+    expect(Object.keys(sfx.played).some((n) => n.startsWith('m_'))).toBe(false);
+    sc.intensity = 1;
+    for (let i = 0; i < 40; i++) {
+      rec.t += 0.1;
+      sc.update(0.1, run(8));
+    }
+    expect(Object.keys(sfx.played).some((n) => n.startsWith('m_'))).toBe(true);
+  });
+  it('stops every loop when muted and restarts them on unmute', async () => {
     const { rec, sfx } = await makeSampled();
     const sc = new Soundscape(sfx, () => music);
-    await warm(sc, { wave: 0, combat: false, playing: true });
-    sc.update(0.016, { wave: 0, combat: false, playing: true });
-    const playingGain = rec.loops[0]!.gain.at(-1)!;
-    sc.update(0.016, { wave: 0, combat: false, playing: false });
-    expect(rec.loops[0]!.gain.at(-1)!).toBeCloseTo(playingGain * loops.idle, 5);
+    await warm(sc, town);
     sfx.setMuted(true);
-    sc.update(0.016, { wave: 0, combat: false, playing: true });
+    sc.update(0.016, town);
     expect(rec.loops.every((l) => l.stopped)).toBe(true);
     expect(sc.loopsPlaying).toBe(false);
     sfx.setMuted(false);
-    sc.update(0.016, { wave: 0, combat: false, playing: true });
-    expect(rec.loops).toHaveLength(4);
+    sc.update(0.016, town);
+    expect(rec.loops).toHaveLength(2);
     expect(sc.loopsPlaying).toBe(true);
   });
 });

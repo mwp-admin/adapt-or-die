@@ -2,6 +2,8 @@
   "id": "sfx",
   "sampleBase": "sfx/",
   "samples": {
+    "sting_win": {"files": ["music_sting_win.mp3"], "volume": 0.9, "pitchJitter": 0, "maxVoices": 1, "bus": "music"},
+    "sting_death": {"files": ["music_sting_death.mp3"], "volume": 0.9, "pitchJitter": 0, "maxVoices": 1, "bus": "music"},
     "swing": {"files": ["swing_1.mp3", "swing_2.mp3", "swing_3.mp3"], "volume": 0.7, "pitchJitter": 0.08, "cooldown": 0.06},
     "swing_heavy": {"files": ["swing_1.mp3", "swing_2.mp3", "swing_3.mp3"], "volume": 0.7, "pitchJitter": 0.08, "pitch": 0.8, "cooldown": 0.06},
     "hit": {"files": ["hit_1.mp3", "hit_2.mp3", "hit_3.mp3"], "volume": 0.9, "pitchJitter": 0.1, "cooldown": 0.04},
