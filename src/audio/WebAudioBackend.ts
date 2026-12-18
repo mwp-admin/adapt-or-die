@@ -1,7 +1,12 @@
 import type { LayerPlan, VoicePlan } from './plan';
-import type { LoopHandle, SampleBuffer, SfxBackend } from './SfxEngine';
+import type { Bus, LoopHandle, SampleBuffer, SfxBackend } from './SfxEngine';
 
 const FLOOR = 0.0001; // exponential ramps cannot reach 0
+/**
+ * Level of the keep-alive noise: about -74 dB, a few steps of a 16-bit output, so no device or OS sees digital silence in a quiet
+ * gap (a Bluetooth headset or a Mac in power saving puts an idle output to sleep, and the context's clock stops with it).
+ */
+const KEEP_ALIVE = 0.0002;
 const TAIL = 0.03;
 /** the output is levelled so peaks stay under this, however many voices play */
 const CEILING = 0.97;
@@ -19,32 +24,62 @@ export function softClipCurve(samples = 2048): Float32Array<ArrayBuffer> {
   return curve;
 }
 
-/** Renders plans with WebAudio: oscillators and filtered noise through one master gain and a limiter. */
+/**
+ * Renders plans with WebAudio: oscillators and filtered noise, and recorded samples.
+ *
+ *   sound effects ── limiter ──┐
+ *   music, ambient bed ────────┴─ mix ── master volume ── soft clip ── meter ── out
+ *
+ * A pile-up of effects (a spin on a crowd, a boss fight) makes the limiter take 15 dB or more off its input for about a
+ * second. Anything that goes through it dips with it, so the music and the bed go around it and only meet the effects at
+ * the soft clipper, which keeps the sum under full scale.
+ */
 export class WebAudioBackend implements SfxBackend {
   private readonly master: GainNode;
+  /** where each bus enters the graph */
+  private readonly inputs: Record<Bus, AudioNode>;
   private readonly noise: AudioBuffer;
   private readonly meter: AnalyserNode;
+  private readonly limiter: DynamicsCompressorNode;
   private readonly block: Float32Array<ArrayBuffer>;
 
   /** `base` is the site root that sample paths are relative to (Vite's BASE_URL) */
   constructor(private readonly ctx: AudioContext, private readonly base = '/') {
     this.master = ctx.createGain();
-    // Many voices at once (a spin on a crowd) must not clip: a fast compressor takes the bulk off, a soft clipper rounds what is left.
-    const limiter = ctx.createDynamicsCompressor();
+    // Many effects at once (a spin on a crowd) must not clip: a fast compressor takes the bulk off, a soft clipper rounds what is left.
+    const limiter = (this.limiter = ctx.createDynamicsCompressor());
     limiter.threshold.value = -12;
     limiter.knee.value = 6;
     limiter.ratio.value = 16;
     limiter.attack.value = 0.002;
     limiter.release.value = 0.16;
+    const mix = ctx.createGain();
+    const sfx = ctx.createGain();
+    const bed = ctx.createGain();
+    sfx.connect(limiter).connect(mix);
+    bed.connect(mix);
+    this.inputs = { sfx, music: bed, ambient: bed };
     const clip = ctx.createWaveShaper();
     clip.curve = softClipCurve();
     this.meter = ctx.createAnalyser();
     this.meter.fftSize = 2048;
     this.block = new Float32Array(this.meter.fftSize);
-    this.master.connect(limiter).connect(clip).connect(this.meter).connect(ctx.destination);
+    mix.connect(this.master).connect(clip).connect(this.meter).connect(ctx.destination);
     this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    this.keepAlive(ctx);
+  }
+
+  /** A constant, inaudible noise straight into the output (around the master volume, the clipper and the meter), so the output never goes idle. */
+  private keepAlive(ctx: AudioContext): void {
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const g = ctx.createGain();
+    g.gain.value = KEEP_ALIVE;
+    src.connect(g).connect(ctx.destination);
+    src.start();
   }
 
   now(): number {
@@ -59,6 +94,11 @@ export class WebAudioBackend implements SfxBackend {
     return peak;
   }
 
+  /** dB the limiter is taking off the mix right now (the node reports it as a negative number). */
+  reduction(): number {
+    return -this.limiter.reduction;
+  }
+
   setMaster(gain: number): void {
     this.master.gain.value = gain;
   }
@@ -66,6 +106,12 @@ export class WebAudioBackend implements SfxBackend {
   /** Safari reports "interrupted" (a call, a lock screen) where Chrome says "suspended"; both want a resume. */
   resume(): void {
     if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => undefined);
+  }
+
+  /** The context says "running" but its clock stands still: stop it and start it again (resume alone does nothing to a running one). */
+  nudge(): void {
+    if (this.ctx.state !== 'running') return this.resume();
+    this.ctx.suspend().then(() => this.ctx.resume()).catch(() => undefined);
   }
 
   state(): string {
@@ -88,9 +134,9 @@ export class WebAudioBackend implements SfxBackend {
     this.ctx.close().catch(() => undefined);
   }
 
-  play(plan: VoicePlan): { stop(): void } {
+  play(plan: VoicePlan, bus: Bus = 'sfx'): { stop(): void } {
     const out = this.ctx.createGain();
-    out.connect(this.master);
+    out.connect(this.inputs[bus]);
     const t0 = this.ctx.currentTime;
     const sources = plan.layers.map((l) => this.layer(l, t0, out));
     return {
@@ -111,13 +157,13 @@ export class WebAudioBackend implements SfxBackend {
     return { seconds: buf.duration, audio: buf } as SampleBuffer;
   }
 
-  playSample(buf: SampleBuffer, o: { rate: number; gain: number; delay: number }): { stop(): void } {
+  playSample(buf: SampleBuffer, o: { rate: number; gain: number; delay: number; bus?: Bus }): { stop(): void } {
     const src = this.ctx.createBufferSource();
     src.buffer = (buf as unknown as { audio: AudioBuffer }).audio;
     src.playbackRate.value = o.rate;
     const g = this.ctx.createGain();
     g.gain.value = o.gain;
-    src.connect(g).connect(this.master);
+    src.connect(g).connect(this.inputs[o.bus ?? 'sfx']);
     src.start(this.ctx.currentTime + o.delay);
     return {
       stop: () => {
@@ -130,7 +176,7 @@ export class WebAudioBackend implements SfxBackend {
     };
   }
 
-  loop(buf: SampleBuffer, gain: number, region?: { start?: number; end?: number }): LoopHandle {
+  loop(buf: SampleBuffer, gain: number, region?: { start?: number; end?: number }, bus: Bus = 'music'): LoopHandle {
     const src = this.ctx.createBufferSource();
     src.buffer = (buf as unknown as { audio: AudioBuffer }).audio;
     src.loop = true;
@@ -138,7 +184,7 @@ export class WebAudioBackend implements SfxBackend {
     if (region?.end !== undefined) src.loopEnd = region.end;
     const g = this.ctx.createGain();
     g.gain.value = gain;
-    src.connect(g).connect(this.master);
+    src.connect(g).connect(this.inputs[bus]);
     src.start();
     return {
       setGain: (v, ease) => g.gain.setTargetAtTime(v, this.ctx.currentTime, Math.max(0.01, ease / 3)),

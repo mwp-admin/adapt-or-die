@@ -42,5 +42,9 @@ test('a suspended audio context comes back by itself, and the debug read-out sho
   await expect(page.locator('#debug-panel')).toContainText('audio');
   await expect(page.locator('#debug-panel')).toContainText('last sfx');
   await expect(page.locator('#debug-panel')).toContainText('voices');
+  await expect(page.locator('#debug-panel')).toContainText('limiter');
+  await expect(page.locator('#debug-panel')).toContainText('quiet log');
+  // the rebuild above is in the quiet log, with its reason
+  await expect(page.locator('#debug-panel')).toContainText('new audio context: asked for');
   expect(errors).toEqual([]);
 });
