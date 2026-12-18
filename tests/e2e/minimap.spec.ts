@@ -22,10 +22,12 @@ test('minimap: top right during a run, shows the chambers the fog allows, hidden
   const next = await page.evaluate(() => {
     const lv = window.__game!.level().def;
     const c = lv.chambers.filter((c) => c.onPath)[1]!;
-    return { x: c.cx, z: c.cz };
+    return { id: c.id, x: c.cx, z: c.cz };
   });
   await page.evaluate(({ x, z }) => window.__game!.teleport(x, z), next);
-  await expect.poll(shot, { timeout: process.env.CI ? 45_000 : 10_000 }).not.toBe(atStart);
+  // wait on the game state (the fog's input), not on pixels; then the drawing must have followed it
+  await page.waitForFunction((id) => window.__game!.level().runtime.minimapState().current === id, next.id, { timeout: 45_000 });
+  await expect.poll(shot, { timeout: 45_000 }).not.toBe(atStart);
   expect(errors).toEqual([]);
 
   await page.goto('./?town');
