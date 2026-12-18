@@ -367,6 +367,9 @@ function forgetRolled(): void {
   rolled.clear();
 }
 
+/** The trigger chance an upgrade shows on its item (a boost has no trigger: nothing to show). */
+const chanceOf = (def: AdaptationDef, rarity: Rarity, level: number): { chance?: number } => (def.rules.some((r) => 'proc' in r) && def.kind === 'proc' ? { chance: triggerChance(store.content.tuning.gen, rarity, level) } : {});
+
 /** What the Gene Shaper can deal now: what the weapon and the owned upgrades can use, the owned upgrades, the presets not owned yet. */
 function stockContext(): StockContext {
   const { dna: t, gen } = store.content.tuning;
@@ -408,8 +411,7 @@ function takeCard(def: AdaptationDef): { rankUp: boolean } {
 /** The first upgrade of a run is free: three Common upgrades, take exactly one. */
 function openStarter(): void {
   starterDue = false;
-  const gen = store.content.tuning.gen;
-  const choices = dealStarter(stockContext()).map((item) => ({ def: item.def, rank: 0, rarity: item.rarity, chance: triggerChance(gen, item.rarity, 1) }));
+  const choices = dealStarter(stockContext()).map((item) => ({ def: item.def, rank: 0, rarity: item.rarity, ...chanceOf(item.def, item.rarity, 1) }));
   banner.hide(); // the offer owns the screen
   sfx.event('cardAppear');
   offer.show(choices, (def) => {
@@ -423,9 +425,8 @@ const shopView = (): ShopView => ({
   rerollCost: shop.rerollCost,
   cards: shop.slots.map(({ item, sold }) => {
     const level = player.ad.rankOf(item.def.id);
-    const gen = store.content.tuning.gen;
     // the chance it fires at the level you would have after buying
-    return { def: item.def, rank: level, kind: item.kind, rarity: item.rarity, chance: triggerChance(gen, item.rarity, level + 1), price: shop.priceOf(item), sold };
+    return { def: item.def, rank: level, kind: item.kind, rarity: item.rarity, ...chanceOf(item.def, item.rarity, level + 1), price: shop.priceOf(item), sold };
   }),
 });
 

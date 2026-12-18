@@ -36,7 +36,7 @@ const rarityOf = (def: AdaptationDef): Rarity => def.rarity ?? 'common';
 const hasProc = (def: AdaptationDef): boolean => def.rules.some((r) => 'proc' in r);
 
 /** `n` fresh upgrades (or presets), none the same as another on the table. */
-function fresh(ctx: StockContext, n: number, sigs: Set<string>, presets: AdaptationDef[], rarityFor: () => Rarity): StockItem[] {
+function fresh(ctx: StockContext, n: number, sigs: Set<string>, presets: AdaptationDef[], rarityFor: () => Rarity, allowRisky = true): StockItem[] {
   const out: StockItem[] = [];
   while (out.length < n) {
     if (presets.length && ctx.rand() < ctx.gen.presetShare) {
@@ -45,16 +45,16 @@ function fresh(ctx: StockContext, n: number, sigs: Set<string>, presets: Adaptat
       continue;
     }
     const rarity = rarityFor();
-    const r = rollAdaptation(ctx.gen, ctx.nextId(), ctx.rand, { avoid: sigs, rarity, ...(ctx.kit ? { kit: ctx.kit } : {}) });
+    const r = rollAdaptation(ctx.gen, ctx.nextId(), ctx.rand, { avoid: sigs, rarity, allowRisky, ...(ctx.kit ? { kit: ctx.kit } : {}) });
     sigs.add(r.sig);
     out.push({ def: r.def, kind: 'new', rarity });
   }
   return out;
 }
 
-/** The free pick at the start of a run: `choices` fresh Common upgrades (never presets, never a level-up). */
+/** The free pick at the start of a run: `choices` fresh Common upgrades (never presets, never a level-up, never with a negative effect). */
 export function dealStarter(ctx: StockContext): StockItem[] {
-  return fresh({ ...ctx, gen: { ...ctx.gen, presetShare: 0 } }, ctx.choices, new Set(), [], () => 'common');
+  return fresh({ ...ctx, gen: { ...ctx.gen, presetShare: 0 } }, ctx.choices, new Set(), [], () => 'common', false);
 }
 
 /** A shelf: each slot picks its kind by `gen.stock` weights among what is possible (no level-up with nothing owned, no chain without an owned proc). */

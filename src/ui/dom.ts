@@ -418,7 +418,7 @@ export function createOffer(hooks: OfferHooks = {}) {
     /** the free pick: three cards, take exactly one */
     show(choices: OfferChoice[], onPick: (def: AdaptationDef) => void): void {
       title.textContent = 'ADAPT';
-      hint.textContent = 'click a card, or press 1 / 2 / 3';
+      hint.textContent = 'click an upgrade, or press 1 / 2 / 3';
       bar.style.display = 'none';
       view = null;
       shopHooks = null;

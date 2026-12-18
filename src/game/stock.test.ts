@@ -50,7 +50,7 @@ describe('the rarity table (data)', () => {
 });
 
 describe('the free starter', () => {
-  it('is three fresh Common upgrades: no presets, no level-ups, no chains', () => {
+  it('is three fresh Common upgrades: no presets, no level-ups, no chains, no negative effect', () => {
     const owned = ownedOf(dealStarter(ctx()).map((i) => i.def));
     for (let seed = 1; seed < 40; seed++) {
       const items = dealStarter(ctx({ rand: seeded(seed), owned, presets: [...CONTENT.adaptations.values()].filter((a) => a.rarity) }));
@@ -59,6 +59,7 @@ describe('the free starter', () => {
         expect(it.kind).toBe('new');
         expect(it.rarity).toBe('common');
         expect(it.def.rarity).toBe('common');
+        expect(it.def.negative).toBeUndefined();
         expect(it.def.id.startsWith('rolled_')).toBe(true);
       }
     }
