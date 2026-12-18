@@ -129,6 +129,29 @@ describe('training dummy', () => {
     expect(t.ch.get(HealthComponent).alive).toBe(true);
   });
 
+  it('one huge hit leaves it standing: 1 HP at least, no death, no despawn, then the keeper refills it', () => {
+    const fx = makeCombat();
+    const t = makeBody(new PhysicsWorld(), at, def, fx);
+    const h = t.ch.get(HealthComponent);
+    const events: string[] = [];
+    for (const e of ['death', 'despawn'] as const) t.ch.events.on(e, () => events.push(e));
+    const keeper = new DummyKeeper(3);
+    t.ch.events.on('damaged', () => keeper.hit(h.hp, h.maxHp) && h.revive()); // the wiring in main.ts spawnDummy
+    hit(t, 999);
+    expect(h.hp).toBe(h.maxHp - 999);
+    for (const amount of [1e6, 1e9]) {
+      hit(t, amount);
+      expect(h.alive).toBe(true);
+      expect(h.hp).toBe(h.maxHp); // big enough to trip the keeper's floor: refilled at once
+    }
+    h.hp = 5;
+    hit(t, 1e6); // without the keeper: it still holds 1 HP
+    h.hp = 1;
+    expect(hit(t, 50)).toBe(0);
+    expect(events).toEqual([]);
+    expect(t.ch.tags.has('dead')).toBe(false);
+  });
+
   it('a swing of the knight hurts it but never moves it', () => {
     const fx = makeCombat();
     const world = new PhysicsWorld();
