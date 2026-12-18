@@ -1,5 +1,5 @@
 {
-  "_note": "Body map v2 hover shapes and site anchors. All coordinates are fractions 0..1 of the image, from its top-left. body.parts[<incursion id>]: `shape` or `shapes` (ellipse {cx,cy,rx,ry,rot?degrees} or polygon {points:[[x,y]...]}), `color`, optional `label` [x,y] = where the popup and D-pad focus point (default: the middle of the shapes). regions[<incursion id>]: the close-up `image`, and `sites`: anchor points, slot i = site i (6+, keep them ~0.1 apart). `crop` {x,y,w,h} shows only that part of the image (a stand-in while a region has no picture of its own; leave it out for a real close-up). A part with no entry takes a spare spot in body_map.layout.json.",
+  "_note": "Body map v2 hover shapes and site anchors. All coordinates are fractions 0..1 of the image, from its top-left. body.parts[<incursion id>]: `shape` or `shapes` (ellipse {cx,cy,rx,ry,rot?degrees} or polygon {points:[[x,y]...]}), `color`, optional `label` [x,y] = where the popup and D-pad focus point (default: the middle of the shapes). regions[<incursion id>]: the close-up `image`, and `sites`: anchor points, slot i = site i (6+, keep them ~0.1 apart). `crop` {x,y,w,h} shows only that part of the image (not used now: every region has its own close-up). Each site's `area` is a name hint for the spot on the picture. A part with no entry takes a spare spot in body_map.layout.json.",
   "body": {
     "parts": {
       "brain": {
@@ -7,9 +7,9 @@
         "shape": {
           "type": "ellipse",
           "cx": 0.5,
-          "cy": 0.105,
-          "rx": 0.065,
-          "ry": 0.06
+          "cy": 0.088,
+          "rx": 0.062,
+          "ry": 0.052
         }
       },
       "lungs": {
@@ -19,40 +19,36 @@
             "type": "polygon",
             "points": [
               [
-                0.386,
-                0.293
-              ],
-              [
-                0.4,
-                0.244
+                0.42,
+                0.255
               ],
               [
                 0.435,
-                0.22
+                0.225
               ],
               [
-                0.469,
-                0.229
-              ],
-              [
-                0.483,
-                0.264
+                0.46,
+                0.213
               ],
               [
                 0.485,
-                0.322
+                0.235
               ],
               [
-                0.469,
-                0.361
+                0.49,
+                0.285
               ],
               [
-                0.43,
-                0.386
+                0.48,
+                0.33
               ],
               [
-                0.381,
-                0.376
+                0.445,
+                0.356
+              ],
+              [
+                0.418,
+                0.34
               ]
             ]
           },
@@ -60,40 +56,36 @@
             "type": "polygon",
             "points": [
               [
-                0.614,
-                0.293
+                0.582,
+                0.34
               ],
               [
-                0.6,
-                0.244
+                0.555,
+                0.356
               ],
               [
-                0.565,
-                0.22
+                0.52,
+                0.33
               ],
               [
-                0.531,
-                0.229
-              ],
-              [
-                0.517,
-                0.264
+                0.51,
+                0.285
               ],
               [
                 0.515,
-                0.322
+                0.235
               ],
               [
-                0.531,
-                0.361
+                0.54,
+                0.213
               ],
               [
-                0.57,
-                0.386
+                0.565,
+                0.225
               ],
               [
-                0.619,
-                0.376
+                0.58,
+                0.255
               ]
             ]
           }
@@ -105,56 +97,56 @@
           "type": "polygon",
           "points": [
             [
-              0.391,
-              0.479
+              0.425,
+              0.4
             ],
             [
-              0.42,
-              0.467
+              0.47,
+              0.39
             ],
             [
-              0.488,
-              0.479
+              0.53,
+              0.39
             ],
             [
-              0.586,
-              0.457
+              0.575,
+              0.385
             ],
             [
-              0.615,
-              0.474
+              0.59,
+              0.41
             ],
             [
-              0.615,
-              0.605
+              0.59,
+              0.49
             ],
             [
-              0.586,
-              0.645
+              0.565,
+              0.52
             ],
             [
-              0.522,
-              0.654
+              0.525,
+              0.525
             ],
             [
-              0.508,
-              0.708
+              0.515,
+              0.565
             ],
             [
-              0.483,
-              0.708
+              0.49,
+              0.565
             ],
             [
-              0.479,
-              0.645
+              0.485,
+              0.52
             ],
             [
-              0.43,
-              0.617
+              0.45,
+              0.5
             ],
             [
-              0.396,
-              0.586
+              0.425,
+              0.46
             ]
           ]
         }
@@ -163,107 +155,147 @@
   },
   "regions": {
     "brain": {
-      "image": "assets/ui/body_map.jpg",
-      "crop": {
-        "x": 0.3,
-        "y": 0.0,
-        "w": 0.4,
-        "h": 0.4
-      },
+      "image": "assets/ui/region_brain.jpg",
       "sites": [
         {
-          "x": 0.3,
-          "y": 0.28
+          "x": 0.22,
+          "y": 0.45,
+          "area": "Frontal lobe"
         },
         {
-          "x": 0.7,
-          "y": 0.24
+          "x": 0.62,
+          "y": 0.28,
+          "area": "Parietal lobe"
         },
         {
           "x": 0.5,
-          "y": 0.5
+          "y": 0.62,
+          "area": "Temporal lobe"
         },
         {
-          "x": 0.24,
-          "y": 0.62
+          "x": 0.82,
+          "y": 0.5,
+          "area": "Occipital lobe"
         },
         {
-          "x": 0.74,
-          "y": 0.58
+          "x": 0.72,
+          "y": 0.76,
+          "area": "Cerebellum"
         },
         {
-          "x": 0.46,
-          "y": 0.8
+          "x": 0.33,
+          "y": 0.27,
+          "area": "Prefrontal cortex"
+        },
+        {
+          "x": 0.5,
+          "y": 0.42,
+          "area": "Motor strip"
+        },
+        {
+          "x": 0.54,
+          "y": 0.82,
+          "area": "Brain stem"
         }
       ]
     },
     "lungs": {
-      "image": "assets/ui/body_map.jpg",
-      "crop": {
-        "x": 0.3,
-        "y": 0.12,
-        "w": 0.4,
-        "h": 0.4
-      },
+      "image": "assets/ui/region_lungs.jpg",
       "sites": [
         {
           "x": 0.3,
-          "y": 0.28
+          "y": 0.36,
+          "area": "Left upper lobe"
         },
         {
           "x": 0.7,
-          "y": 0.24
+          "y": 0.36,
+          "area": "Right upper lobe"
         },
         {
           "x": 0.5,
-          "y": 0.5
+          "y": 0.2,
+          "area": "Trachea"
         },
         {
-          "x": 0.24,
-          "y": 0.62
+          "x": 0.2,
+          "y": 0.8,
+          "area": "Left lower lobe"
         },
         {
-          "x": 0.74,
-          "y": 0.58
+          "x": 0.82,
+          "y": 0.8,
+          "area": "Right lower lobe"
         },
         {
-          "x": 0.46,
-          "y": 0.8
+          "x": 0.5,
+          "y": 0.78,
+          "area": "Heart"
+        },
+        {
+          "x": 0.5,
+          "y": 0.47,
+          "area": "Bronchial fork"
+        },
+        {
+          "x": 0.22,
+          "y": 0.56,
+          "area": "Left bronchi"
+        },
+        {
+          "x": 0.78,
+          "y": 0.56,
+          "area": "Right bronchi"
         }
       ]
     },
     "gut": {
-      "image": "assets/ui/body_map.jpg",
-      "crop": {
-        "x": 0.3,
-        "y": 0.4,
-        "w": 0.4,
-        "h": 0.4
-      },
+      "image": "assets/ui/region_gut.jpg",
       "sites": [
         {
-          "x": 0.3,
-          "y": 0.28
+          "x": 0.35,
+          "y": 0.28,
+          "area": "Liver"
         },
         {
-          "x": 0.7,
-          "y": 0.24
+          "x": 0.62,
+          "y": 0.27,
+          "area": "Stomach"
         },
         {
           "x": 0.5,
-          "y": 0.5
+          "y": 0.6,
+          "area": "Small intestine"
         },
         {
-          "x": 0.24,
-          "y": 0.62
+          "x": 0.29,
+          "y": 0.55,
+          "area": "Ascending colon"
         },
         {
-          "x": 0.74,
-          "y": 0.58
+          "x": 0.73,
+          "y": 0.6,
+          "area": "Descending colon"
         },
         {
           "x": 0.46,
-          "y": 0.8
+          "y": 0.38,
+          "area": "Pancreas"
+        },
+        {
+          "x": 0.6,
+          "y": 0.45,
+          "area": "Transverse colon"
+        },
+        {
+          "x": 0.37,
+          "y": 0.74,
+          "area": "Appendix"
+        },
+        {
+          "x": 0.5,
+          "y": 0.85,
+          "area": "Rectum"
         }
       ]
     }
