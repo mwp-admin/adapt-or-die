@@ -1091,6 +1091,7 @@ const loop = new FixedLoop(configJson.fixedHz, (dt) => {
       if (ore.collectSfx) sfx.play(ore.collectSfx);
       for (const p of picked) getTown().discover(p.resource); // first pickup of a kind puts it in the inventory
       orePouchHud.set(orePouch.carried, oreInfo);
+      inventory.refresh();
     }
   }
   // A pick waits for pops and death throes to finish, so the card never hides what just happened.
@@ -1347,10 +1348,10 @@ function updateReadability(t: number): void {
 }
 /** Something is over the game (title, a menu, a card, a banner, the map), so a control prompt steps aside and its clock waits. */
 // The inventory (I / Tab / pad Select): in the town and in a run, never over the title, a menu, a card, the map or a finished run. The sim waits while it is open.
-// runLoot is the run's pouch (picked up, not banked yet); the ore nodes (R2) feed it.
+// runLoot is the run's pouch (picked up, not banked yet); the ore nodes (R2) feed it. In the town it is banked already, so nothing shows.
 const inventory = createInventory(save, {
   canOpen: () => started && !menus.open && !offer.open && !deathScreen.open && !banner.visible && !panels.open && !(hub.on && scenes.active?.id === 'map') && (inTown() || !run.over),
-  runLoot: () => ({}),
+  runLoot: () => (inTown() ? {} : orePouch.carried),
   sound: (kind) => void sfx.play('ui_click', { pitch: kind === 'close' ? 1.2 : 1.5, volume: 0.35 }),
 });
 save.onChange(() => inventory.refresh());

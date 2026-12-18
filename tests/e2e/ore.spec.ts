@@ -43,6 +43,11 @@ test('ore: swinging at a node breaks it, its pickups are collected into the pouc
   const n = carried[node.resource]!;
   await expect(page.locator(`[data-role=ore-pouch] [data-resource=${node.resource}]`)).toBeVisible();
 
+  // the inventory shows the pouch next to the banked count
+  await page.keyboard.press('KeyI');
+  await expect(page.locator(`[data-panel=inventory] [data-resource=${node.resource}] .hud-inv-run`)).toHaveText(`+${n}`);
+  await page.keyboard.press('KeyI');
+
   // a death banks ceil(n / 2) and shows the rest as lost
   await page.evaluate(() => {
     (window as unknown as { release: () => void }).release();
