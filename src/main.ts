@@ -78,6 +78,15 @@ const content = store.content;
 // `?oldknight` puts the previous knight (player.json `altModels.oldknight`) on the player, to compare the two; only that body's file is fetched.
 const oldKnight = content.characters.get('player')!.altModels.oldknight;
 if (oldKnight && new URLSearchParams(location.search).has('oldknight')) content.characters.get('player')!.model = oldKnight;
+// `?oldgerms` shows the germs without their code skeletons (the mesh and the procedural pose only), to compare the two looks.
+if (new URLSearchParams(location.search).has('oldgerms')) {
+  for (const c of content.characters.values()) {
+    if (!c.model?.glb?.rig) continue;
+    delete c.model.glb.rig;
+    delete c.model.glb.clipNames;
+    delete c.model.anim; // the rigged germs' lighter soft-body numbers
+  }
+}
 await loadGlbs([
   ...glbFiles(content.characters.values()),
   ...WEAPONS.flatMap((w) => (w.held ? [w.held.file] : [])),

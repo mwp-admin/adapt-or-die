@@ -243,6 +243,20 @@ adapt.grant(ch, id) / adapt.revoke(ch, id) / adapt.list()
 - `file` is under `public/` (served at the site base). Meshopt + webp GLBs from pix's pipeline load as-is. All GLBs load before the first spawn; a file that fails to load is logged and the character keeps its procedural `body` + `parts` (so keep those as the fallback).
 - Fit: the longest side of the GLB spans the body diameter (2 x `radius`), centred on the body. Then `scale` (multiplier), `yaw` (degrees about y; a GLB is expected to face +Z, and `yaw: -90` turns one that faces +X, which is what Tripo's germs do: put the model next to a +Z arrow to check), `offset` (in radii: right, up, forward). Optional `tint` (a colour multiplied into every material: one GLB reused for another germ), `opacity` (< 1 = translucent membrane) and `roughness`. Metalness is forced to 0.
 - A GLB body has no procedural parts. Squash, lean, hurt, hit-flash (emissive + bodyTint on the textured material), death inflate, kill splat/gibs (use `model.color`) and CellLook adaptation parts work on it unchanged. Each actor gets its own materials; geometry is shared.
+### Code-rigged germs (`glb.rig`)
+
+Tripo's germs are single static meshes. `glb.rig` gives one a skeleton built in code (`src/game/render/GermRig.ts`) and keyframe clips written in the character's data, played through `ClipPlayer` like the knight's. The mesh keeps its texture and the wet-jelly look; the soft-body deform stays on as a light layer (`model.anim.jelly.germs.<id>` turns it down). `?oldgerms` drops every `rig` (and the `anim`/`clipNames` that go with it) to show the plain mesh.
+
+```json
+"glb": { "file": "models/chaser.glb", "yaw": -90, "clipNames": { "run": "move" },
+  "rig": { "spine": 4, "jaw": { "length": 0.46, "width": 0.13 }, "mouth": { "size": 0.12 }, "tail": { "bones": 4, "length": 0.5 },
+           "clips": { "bite_lunge": { "duration": 1.9, "tracks": { "jaw": { "mirror": true, "keys": [[0,0,0,0],[0.8,0,62,0],[0.86,0,-22,0]] } } } } } }
+```
+- The mesh is baked into the body frame once: turned by `yaw`, centred, longest side = 1, facing +Z. Rig sizes (`length`, `width`, `size`) are fractions of that side. `dir` is a direction from the body's centre; the part is rooted where that ray meets the mesh.
+- `spine` bones run tail to head; each vertex follows the two joints it lies between (by position along Z). `lobes` (`from`, `to`: distance from the middle, in body lengths) lets the side lobes (fins) follow a bone each. `jaw` is two curved mandibles (the second mirrors `dir.x`), `mouth` a dark mouth in a lip ring, `tail` and `tentacles` are skinned tapered chains. Anything left out is not built.
+- Clips: `duration`, `loop` (a looping clip's last key must equal its first) and `tracks` by group: `root`, `spine`, `lobes`, `jaw`, `mouth`, `tail`, `tentacles`. A key is `[t, rx, ry, rz]` (degrees in the bone's own frame: +Z along the chain, +Y up, so `rx` nods the nose down, `ry` swings sideways, `rz` rolls) or `[t, rx, ry, rz, sx, sy, sz]` to scale the bone too. Keys are smoothed without overshoot. `lag` (s) makes each bone down a chain trail the one before it, `gain` multiplies the amplitude per bone, `phase` shifts each chain of the group (tentacle 0, 1, ...) by a fraction of the clip, `mirror` negates `ry`/`rz` on every second chain (the left mandible).
+- Names: `idle` and `move` (ClipPlayer's `run`, via `clipNames`) loop; any other clip is named for the skill it plays for (`bite_lunge`, `spit`, `stagger`, `die`) and needs an entry in `tuning/clips.json` `states`. Author an attack clip at the skill's own time with its blow on the skill's hit time (the start of the state with the `swing` or `projectile` effect) and put that time in `clips.json` `files.<glb>.<skill>.hit`: `fit` then keeps the clip's strike on the damage if the skill's timings are tuned. A test checks both.
+
 ### The 3D knight: clips, timings, held weapons
 
 - `glb.handBone` (e.g. `"RightHand"`): the bone the equipped weapon's mesh is parented to (`src/game/render/HeldWeapon.ts`). A body whose file has no such bone shows no weapon (the old knight has its sword in the mesh).

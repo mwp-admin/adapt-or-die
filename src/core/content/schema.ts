@@ -201,6 +201,59 @@ const ModelBody = z.strictObject({
     .optional(),
 });
 
+/**
+ * A code skeleton for a GLB mesh that has none (game/render/GermRig.ts): the mesh is skinned to a spine chain by position along its
+ * length, and appendages (mandibles, a mouth, a tail, tentacles) are built on it. Sizes are fractions of the body's longest side.
+ * Rotations are degrees in each bone's own frame (+Z along the chain, +Y up): rx nods, ry swings sideways, rz rolls.
+ */
+const RigVec = z.tuple([z.number(), z.number(), z.number()]);
+const RigColor = z.string().regex(/^#[0-9a-fA-F]{3,8}$/);
+/** `[t, rx, ry, rz]`, or `[t, rx, ry, rz, sx, sy, sz]` to scale the bone too */
+const RigKey = z.array(z.number()).min(4).max(7);
+const RigTrack = z.strictObject({
+  /** seconds each bone down a chain trails the one before it (a wave travelling along it) */
+  lag: z.number().default(0),
+  /** amplitude multiplier per bone down the chain */
+  gain: z.number().default(1),
+  /** fraction of the clip each further chain of the group (tentacle 0, 1, 2...) is shifted by */
+  phase: z.number().default(0),
+  /** every odd chain gets ry and rz negated (the right mandible mirrors the left) */
+  mirror: z.boolean().default(false),
+  keys: z.array(RigKey).min(2),
+});
+const RigClip = z.strictObject({
+  duration: z.number().positive(),
+  loop: z.boolean().default(false),
+  tracks: z.partialRecord(z.enum(['root', 'spine', 'lobes', 'jaw', 'mouth', 'tail', 'tentacles']), RigTrack),
+});
+const Rig = z.strictObject({
+  /** bones in the spine, tail end to head end */
+  spine: z.number().int().min(2).max(8).default(4),
+  /** the mesh's side lobes (fins) follow a bone of their own: vertices further out than `from` (body lengths from the middle) start to, and past `to` they follow it fully */
+  lobes: z.strictObject({ from: z.number().positive(), to: z.number().positive() }).optional(),
+  /** two curved mandibles hinged at the front, `dir` is where each points at rest (x mirrored for the second) */
+  jaw: z.strictObject({ length: z.number().positive().default(0.28), width: z.number().positive().default(0.09), dir: RigVec.default([0.5, 0, 1]), color: RigColor.optional() }).optional(),
+  /** a dark mouth on the face, in a lip ring; it opens by scale */
+  mouth: z.strictObject({ size: z.number().positive().default(0.16), dir: RigVec.default([0, 0.25, 1]), color: RigColor.optional(), lip: RigColor.optional() }).optional(),
+  tail: z.strictObject({ bones: z.number().int().min(2).max(8).default(4), length: z.number().positive().default(0.5), width: z.number().positive().default(0.06), dir: RigVec.default([0, 0.15, -1]), color: RigColor.optional() }).optional(),
+  /** `count` tentacles fanned over `arc` degrees about the face, `pitch` degrees below (-) or above (+) the horizon */
+  tentacles: z
+    .strictObject({
+      count: z.number().int().min(1).max(10).default(5),
+      bones: z.number().int().min(2).max(6).default(3),
+      length: z.number().positive().default(0.35),
+      width: z.number().positive().default(0.05),
+      arc: z.number().default(120),
+      pitch: z.number().default(-20),
+      color: RigColor.optional(),
+    })
+    .optional(),
+  /** keyframe clips by name: the locomotion ones (`idle`, `move`) and the skill ids (`bite_lunge`, `stagger`, `die`) */
+  clips: z.record(z.string(), RigClip).default({}),
+});
+export type RigDef = z.infer<typeof Rig>;
+export type RigClipDef = z.infer<typeof RigClip>;
+
 /** A GLB body (game/render/Model.ts): fitted so its longest side spans the body's diameter, then `scale`d, turned by `yaw` and moved by `offset`. */
 const ModelGlb = z.strictObject({
   /** path under the site base, e.g. `models/spitter.glb` */
@@ -222,6 +275,8 @@ const ModelGlb = z.strictObject({
   handBone: z.string().optional(),
   /** tuning/clips.json clip name -> the clip's name in this file, where the file names it differently (`{ "run": "Armature|Run_A" }`) */
   clipNames: z.record(z.string(), z.string()).optional(),
+  /** a code skeleton + keyframe clips for this mesh (game/render/GermRig.ts); the mesh is baked to the body frame, so `yaw` is applied to the geometry */
+  rig: Rig.optional(),
   /** the wet-jelly look (game/render/GlbMaterial.ts): gloss, rim, fake translucency, a pulsing core. Every colour defaults to the character's `model.color`. */
   material: z
     .strictObject({
