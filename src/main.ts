@@ -55,7 +55,7 @@ import { equip, WEAPONS } from './game/weapons';
 import { registerCharge } from './game/tags/charge';
 import { registerMovementTags } from './game/tags/movement';
 import { installHud } from './ui/theme';
-import { createBanner, createDeathScreen, createEdgeArrows, createHpBar, createHurtFlash, createVignette, createMeter, createOffer, createPauseOverlay, createStartOverlay, createSystemsHud, createVeil } from './ui/dom';
+import { createBanner, createDeathScreen, createEdgeArrows, createHpBar, createHurtFlash, createVignette, createMeter, createOffer, createStartOverlay, createSystemsHud, createVeil } from './ui/dom';
 import { type AbilitySource, createAbilityBar, createWeaponSlots } from './ui/AbilityBar';
 import { SystemsFeed } from './ui/systemsFeed';
 import { BossBar, type BossEventSource } from './ui/BossBar';
@@ -68,6 +68,8 @@ import { type RunSetup, runSetup } from './meta/runSetup';
 import { createRunTag } from './ui/IncursionCard';
 import { FixedLoop as HubLoop } from './game/FixedLoop';
 import { getTown } from './meta';
+import { SettingsStore } from './meta/settings';
+import { createMenus } from './ui/menus';
 import { RunScene } from './scenes/RunScene';
 import { TownScene } from './scenes/TownScene';
 import { TownInput } from './scenes/townInput';
@@ -113,10 +115,23 @@ world.groundY = 0;
 
 // Sound: procedural WebAudio presets (data/tuning/sfx.json). The context starts on the first click / key.
 const MUTE_KEY = 'adapt-or-die.muted';
+// The player's settings (pause / title menu): each one scales the tuned data, so 100% is "as tuned".
+const settings = new SettingsStore(
+  (() => {
+    try {
+      return localStorage;
+    } catch {
+      return null;
+    }
+  })(),
+);
+HitstopComponent.enabled = settings.value.hitstop;
+settings.onChange((s) => (HitstopComponent.enabled = s.hitstop));
 const sfx = new SfxEngine({
   tuning: () => store.content.tuning.sfx,
-  volume: () => store.content.config.volume,
-  busVolume: (bus) => store.content.config[`${bus}Volume`],
+  volume: () => store.content.config.volume * settings.value.master,
+  // the ambient bed (heartbeat, blood flow) is sound effects as far as the player is concerned: it follows the Effects slider
+  busVolume: (bus) => store.content.config[`${bus}Volume`] * (bus === 'music' ? settings.value.music : settings.value.sfx),
   createBackend: () => createWebAudioBackend(import.meta.env.BASE_URL),
   muted: (() => {
     try {
@@ -168,6 +183,7 @@ const fx = new Fx(scene, {
   hitFlash: () => store.content.tuning.readability.hitFlash,
   germHitFlash: () => store.content.tuning.readability.germHitFlash,
   hitFeel: () => store.content.tuning.hitfeel,
+  numbers: () => settings.value.numbers,
   light: !wantsLowFx(location.search, renderer),
 });
 if (!wantsLowFx(location.search, renderer)) fx.warm(renderer, iso.camera);
@@ -183,7 +199,7 @@ const flashes: { holder: THREE.Group; age: number }[] = [];
 const FLASH_TIME = 0.18;
 const FLASH_OPACITY = 0.85;
 const combat = new CombatWorld({
-  shake: (amount) => shake.add(amount),
+  shake: (amount) => shake.add(amount * settings.value.shake),
   fx: (name, ch, info) => fx.play(name, ch, info),
   sfx: (name, info) => void sfx.play(name, info),
   vfx: (name, at, { radius, arc, yaw, color }) => {
@@ -900,7 +916,21 @@ document.body.appendChild(hud);
 // Title card: the sim waits for the first click / key / gamepad A. ?autostart (or ?debug) skips it for e2e and the debug panel.
 hud.style.display = params.has('debug') ? 'block' : 'none'; // the developer read-out; the ~ panel has the same and more
 let started = params.has('autostart') || params.has('debug') || params.has('town');
-const startOverlay = started ? null : createStartOverlay(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window, turntable);
+// Pause menu and Settings (src/ui/menus): the title card opens Settings too; both keep their own keyboard / pad handling.
+const menus = createMenus({
+  settings,
+  sound: (kind) => (kind === 'ok' ? sfx.event('uiClick') : void sfx.play('ui_click', { pitch: 1.5, volume: 0.35 })),
+  hub: () => hub.on,
+  canPause: () => canPause(),
+  onPause: (open) => {
+    if (!open) playerInput.clearStartPress(); // the click / key that resumed is not an attack
+  },
+  restart: () => (run.restart(), runSteps.reset()),
+  town: () => goTown(),
+  onTitle: () => startOverlay?.open === true,
+});
+const pause = menus.pause;
+const startOverlay = started ? null : createStartOverlay(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window, turntable, { open: () => menus.settings.open(), blocked: () => menus.open });
 if (startOverlay) turntable.set([]); // the title card shows the plain cell, turning
 if (startOverlay) {
   meter.show(false); // no HP bar / DNA meter behind the title card
@@ -1014,9 +1044,6 @@ if (hub.on) goTown();
 else if (started) minimap.show(true); // ?autostart / ?debug: straight into a run
 
 // Pause: Esc / P / gamepad Start, and on its own when the tab loses focus. Not during the title card or a pick.
-const pause = createPauseOverlay((open) => {
-  if (!open) playerInput.clearStartPress(); // the click / key that resumed is not an attack
-});
 startOverlay?.setMuted(sfx.muted);
 pause.setMuted(sfx.muted);
 // M mutes (works on the cards and in a pause too).
@@ -1077,7 +1104,7 @@ function frame(now: number) {
   const pausePicks = store.content.tuning.dna.offer.pause && offer.open;
   startOverlay?.pollPad();
   deathScreen.pollPad();
-  if (pause.open || canPause()) pause.pollPad();
+  menus.pollPad(now);
   if (hub.on) scenes.flush();
   if (inTown()) {
     // the hub: its own scene and camera; the arena sim below stays frozen
