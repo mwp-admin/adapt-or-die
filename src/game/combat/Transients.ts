@@ -9,6 +9,36 @@ import { RigidbodyComponent } from '../RigidbodyComponent';
 
 type Dir = { x: number; z: number };
 
+/** A solid box shots stop at: the level's wall boxes (PhysicsWorld.boxes) fit it. */
+export interface WallBox {
+  min: { x: number; y: number; z: number };
+  max: { x: number; y: number; z: number };
+}
+
+/**
+ * How far along the segment (ox, oz) -> (nx, nz) at height `y` it first enters `b`: 0 to 1, or null when it never does.
+ * A start inside the box is not a hit (a germ pressed to a wall can still shoot away from it).
+ */
+export function wallEntry(b: WallBox, y: number, ox: number, oz: number, nx: number, nz: number): number | null {
+  if (y < b.min.y || y > b.max.y) return null;
+  if (ox > b.min.x && ox < b.max.x && oz > b.min.z && oz < b.max.z) return null;
+  let t0 = 0;
+  let t1 = 1;
+  for (const [o, d, lo, hi] of [[ox, nx - ox, b.min.x, b.max.x], [oz, nz - oz, b.min.z, b.max.z]] as const) {
+    if (Math.abs(d) < 1e-9) {
+      if (o < lo || o > hi) return null;
+      continue;
+    }
+    let a = (lo - o) / d;
+    let c = (hi - o) / d;
+    if (a > c) [a, c] = [c, a];
+    t0 = Math.max(t0, a);
+    t1 = Math.min(t1, c);
+    if (t0 > t1) return null;
+  }
+  return t0;
+}
+
 /** A pulled germ stops this far short of the owner's centre, beyond both radii. */
 const PULL_GAP = 0.3;
 
@@ -164,6 +194,8 @@ export class Transients {
     private readonly hitFeel: () => HitFeelTuning = () => DEFAULT_HIT_FEEL,
     /** true when a projectile struck something that is not a character (ore, a cyst): it ends there like on a germ */
     private readonly structure: (p: Projectile) => boolean = () => false,
+    /** the level's solid boxes: a projectile ends at the first one it crosses */
+    private readonly walls: () => readonly WallBox[] = () => [],
   ) {}
 
   /** Drop everything in flight (room restart). */
@@ -228,11 +260,15 @@ export class Transients {
       const sx = -p.dir.z;
       const sz = p.dir.x;
       p.age += dt;
+      const ox = p.x;
+      const oz = p.z;
       const lateral = p.wobble > 0 ? p.wobble * Math.sin(p.age * p.wobbleHz * Math.PI * 2) : 0;
       p.x += p.dir.x * move + sx * (lateral - p.lateral);
       p.z += p.dir.z * move + sz * (lateral - p.lateral);
       p.lateral = lateral;
       p.range -= move;
+      // a wall on the way ends the shot at its face, however fast it flies (the segment is swept, not just the end point)
+      const wall = this.stopAtWall(p, ox, oz);
       let done = p.range <= 1e-6;
       for (const target of this.enemiesOf(p.ctx.ch)) {
         if (p.hit.has(target)) continue;
@@ -258,8 +294,25 @@ export class Transients {
         if (typeof p.def.impactSfx === 'string') this.sound(p.def.impactSfx);
         done = true;
       }
+      if (wall && !done) {
+        if (typeof p.def.impactSfx === 'string') this.sound(p.def.impactSfx);
+        done = true;
+      }
       if (done) this.projectiles.splice(i, 1);
     }
+  }
+
+  /** Pull `p` back to the first wall face its last step crossed; true when it hit one. Germs on the near side of the wall are still hit. */
+  private stopAtWall(p: Projectile, ox: number, oz: number): boolean {
+    let best = 2;
+    for (const b of this.walls()) {
+      const t = wallEntry(b, p.y, ox, oz, p.x, p.z);
+      if (t !== null && t < best) best = t;
+    }
+    if (best > 1) return false;
+    p.x = ox + (p.x - ox) * best;
+    p.z = oz + (p.z - oz) * best;
+    return true;
   }
 
   /** Turn a homing projectile toward the nearest enemy it has not hit, at most `homing` rad/s. */

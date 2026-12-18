@@ -1000,6 +1000,8 @@ combat.onStrike = (strike) => {
   if (used) weaponUses.set(used, (weaponUses.get(used) ?? 0) + 1);
   chipStructures((c) => inSector(strike.origin, strike.facing, strike.radius, strike.arc, c, c.size * 0.6));
 };
+// shots stop at the same wall boxes the bodies collide with
+combat.walls = () => world.boxes;
 // the player's arrows and other shots chip them too, and stop there
 combat.onProjectile = (p) => {
   if (p.ctx.ch !== player.ch || run.over) return false;
