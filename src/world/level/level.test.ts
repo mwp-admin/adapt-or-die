@@ -13,6 +13,44 @@ const TUNE = CONTENT.tuning.level;
 const make = (seed: number): LevelDef => generateLevel(CONTENT.rooms, TUNE, seed);
 const SEEDS = Array.from({ length: 120 }, (_, i) => i + 1);
 
+describe('the Gene Shaper room', () => {
+  it('every level has exactly one, off the main path, beside a path chamber and never the start or the boss', () => {
+    for (const seed of SEEDS) {
+      const lv = make(seed);
+      const shops = lv.chambers.filter((c) => c.kind === 'shop');
+      expect(shops, `seed ${seed}`).toHaveLength(1);
+      const shop = shops[0]!;
+      expect(shop.onPath).toBe(false);
+      const link = lv.corridors.filter((c) => c.from === shop.id || c.to === shop.id);
+      expect(link, `seed ${seed}`).toHaveLength(1); // a dead end
+      const parent = lv.chambers.find((c) => c.id === (link[0]!.from === shop.id ? link[0]!.to : link[0]!.from))!;
+      expect(parent.onPath).toBe(true);
+      expect(['start', 'boss']).not.toContain(parent.kind);
+      expect(lv.shop?.chamber).toBe(shop.id);
+    }
+  });
+
+  it('holds no germs, cysts or ore, and the player can walk to it without going near the boss chamber', () => {
+    for (const seed of SEEDS) {
+      const lv = make(seed);
+      expect(lv.slots.filter((s) => s.chamber === 'shop')).toEqual([]);
+      expect(lv.chests.filter((c) => c.chamber === 'shop')).toEqual([]);
+      expect(lv.ore.filter((o) => o.chamber === 'shop')).toEqual([]);
+      expect(lv.obstacles.filter((o) => o.chamber === 'shop')).toEqual([]);
+      expect(validateLevel(lv)).toEqual([]);
+      const m = lv.shop!;
+      expect(chamberAt(lv, m.x, m.z)?.id).toBe('shop');
+    }
+  });
+
+  it('is absent when the tuning names no shop room, and a level is the same for the same seed', () => {
+    const lv = generateLevel(CONTENT.rooms, { ...TUNE, shopRoom: undefined }, 9);
+    expect(lv.shop).toBeNull();
+    expect(lv.chambers.some((c) => c.kind === 'shop')).toBe(false);
+    expect(make(9)).toEqual(make(9));
+  });
+});
+
 describe('generateLevel', () => {
   it('is the same level for the same seed, another for another', () => {
     expect(make(42)).toEqual(make(42));
@@ -23,7 +61,7 @@ describe('generateLevel', () => {
     for (const seed of SEEDS) {
       const lv = make(seed);
       const path = lv.chambers.filter((c) => c.onPath);
-      const side = lv.chambers.filter((c) => !c.onPath);
+      const side = lv.chambers.filter((c) => c.kind === 'branch'); // the Gene Shaper is a dead end of its own, not counted here
       // 3 to 4 fights between the start and the boss, 1 to 2 dead ends
       expect(path.length).toBeGreaterThanOrEqual(TUNE.chambers[0] + 1);
       expect(path.length).toBeLessThanOrEqual(TUNE.chambers[1] + 1);
@@ -33,7 +71,7 @@ describe('generateLevel', () => {
       expect(path.at(-1)!.kind).toBe('boss');
       expect(lv.chambers.filter((c) => c.kind === 'boss')).toHaveLength(1);
       for (let i = 1; i < path.length; i++) expect(path[i]!.cell.gz).toBeLessThanOrEqual(path[i - 1]!.cell.gz);
-      expect(lv.corridors).toHaveLength(path.length - 1 + side.length);
+      expect(lv.corridors).toHaveLength(path.length - 1 + side.length + 1);
       expect([lv.chambers[0]!.cx, lv.chambers[0]!.cz]).toEqual([0, 0]);
     }
   });
@@ -236,7 +274,7 @@ describe('sizedTune (the site card picks the level size)', () => {
         for (const seed of SEEDS.slice(0, 25)) {
           const lv = generateLevel(CONTENT.rooms, sizedTune(TUNE, card), seed);
           const main = lv.chambers.filter((c) => c.onPath && c.kind !== 'boss').length; // the card counts the start and the fights, not the boss room
-          const side = lv.chambers.filter((c) => !c.onPath).length;
+          const side = lv.chambers.filter((c) => c.kind === 'branch').length; // the Gene Shaper is not a branch of the card
           expect(main).toBeGreaterThanOrEqual(card.chambers[0]);
           expect(main).toBeLessThanOrEqual(card.chambers[1]);
           expect(side).toBeLessThanOrEqual(card.branches[1]);
@@ -249,6 +287,6 @@ describe('sizedTune (the site card picks the level size)', () => {
   it('a bigger site makes a bigger level', () => {
     const count = (chambers: [number, number]) => SEEDS.slice(0, 30).reduce((n, seed) => n + generateLevel(CONTENT.rooms, sized(chambers, [1, 1]), seed).chambers.length, 0);
     expect(count([6, 6])).toBeGreaterThan(count([2, 2]));
-    expect(generateLevel(CONTENT.rooms, sized([2, 2], [0, 0]), 5).chambers.map((c) => c.kind)).toEqual(['start', 'combat', 'boss']);
+    expect(generateLevel(CONTENT.rooms, sized([2, 2], [0, 0]), 5).chambers.map((c) => c.kind)).toEqual(['start', 'combat', 'boss', 'shop']);
   });
 });

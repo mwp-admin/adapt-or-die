@@ -557,7 +557,7 @@ export type ChestDef = z.infer<typeof Chest>;
  */
 export const Room = z.strictObject({
   id,
-  kind: z.enum(['combat', 'boss']),
+  kind: z.enum(['combat', 'boss', 'shop']),
   /** playable half extents */
   bounds: z.strictObject({ halfX: z.number().min(6), halfZ: z.number().min(5) }),
   obstacles: z.array(Obstacle).default([]),
@@ -642,6 +642,8 @@ export const Level = z.strictObject({
   /** templates (data/rooms) the start and combat chambers are built from, picked at random */
   rooms: z.array(id).min(1),
   bossRoom: id,
+  /** the template of the one Gene Shaper room per level, an extra dead end off the main path (absent = no shop) */
+  shopRoom: id.optional(),
   wall: z.strictObject({ thickness: z.number().min(0.2).max(2), height: z.number().positive(), frontHeight: z.number().positive() }),
   corridor: z.strictObject({ width: z.number().min(3), length: z.number().min(4) }),
   /** the plugs that close a chamber's corridor mouths while its fight runs */
@@ -2067,7 +2069,7 @@ export const Ore = z.strictObject({
   id: z.literal('ore'),
   place: z.strictObject({
     /** nodes per chamber by kind: [min, max] */
-    perChamber: z.strictObject({ start: Range, combat: Range, branch: Range, boss: Range }),
+    perChamber: z.strictObject({ start: Range, combat: Range, branch: Range, boss: Range, shop: Range }),
     /** footprint (m) and swings to break */
     size: z.number().positive(),
     hp: z.number().int().min(1),

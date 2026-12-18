@@ -1,0 +1,23 @@
+{
+  "id": "gene_shaper",
+  "kind": "shop",
+  "bounds": {
+    "halfX": 16.8,
+    "halfZ": 12.0
+  },
+  "obstacles": [],
+  "spawns": {
+    "player": {
+      "x": 0.0,
+      "z": 5.0
+    },
+    "enemies": [
+      {
+        "x": 0.0,
+        "z": -4.0
+      }
+    ]
+  },
+  "hazards": [],
+  "chests": []
+}
