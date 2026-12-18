@@ -113,6 +113,9 @@ export const Held = z.strictObject({
 });
 export type HeldDef = z.infer<typeof Held>;
 
+/** How a button shows on the HUD's ability bar: an icon name (src/ui/icons.ts) and a label. */
+export const HudAbility = z.strictObject({ icon: id, name: z.string().min(1) });
+
 export const Weapon = z.strictObject({
   id,
   name: z.string().min(1),
@@ -128,6 +131,8 @@ export const Weapon = z.strictObject({
   starter: z.boolean().default(false),
   /** display + cross-check: the building level that lists this weapon in its unlocks */
   craft: z.strictObject({ building: id, level: z.number().int().min(1) }).optional(),
+  /** LMB and RMB on the ability bar */
+  hud: z.strictObject({ primary: HudAbility, secondary: HudAbility }).optional(),
   /** the mesh the knight holds while this weapon is equipped */
   held: Held.optional(),
 });

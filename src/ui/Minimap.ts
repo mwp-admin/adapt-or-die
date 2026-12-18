@@ -67,6 +67,7 @@ export class Minimap {
 
   constructor(parent: HTMLElement = document.body) {
     this.root.id = 'minimap';
+    this.root.className = 'hud-mini';
     this.root.style.cssText = `position:fixed;right:14px;top:14px;width:${SIZE}px;height:${SIZE}px;display:none;pointer-events:none;z-index:15;background:#0a0610b8;border:1px solid var(--edge);border-radius:8px;box-shadow:0 2px 10px #0008`;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     this.canvas.width = this.canvas.height = Math.round(SIZE * dpr);

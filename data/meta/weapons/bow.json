@@ -1,4 +1,5 @@
 { "id": "bow", "name": "Bow", "order": 3,
   "combo": ["bow_shot"], "hold": "bow_charged_arrow",
   "secondary": "volley", "secondaryHold": "volley_wide",
+  "hud": {"primary": {"icon": "bow", "name": "Shot"}, "secondary": {"icon": "volley", "name": "Volley"}},
   "held": {"file": "models/weapon_bow.glb", "pos": [0, 0.04, 0], "rot": [180, 0, 0]} }

@@ -15,7 +15,7 @@ function el(tag: string, css: string, parent: HTMLElement = document.body): HTML
 }
 
 export function createMeter() {
-  const root = el('div', 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:380px;color:var(--text);pointer-events:none;font:600 13px var(--hud-body);letter-spacing:.04em');
+  const root = el('div', 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(380px,calc(100vw - 24px));color:var(--text);pointer-events:none;font:600 13px var(--hud-body);letter-spacing:.04em');
   const top = el('div', 'display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;text-shadow:0 1px 3px #000', root);
   const label = el('div', 'font-weight:800;color:var(--dna);letter-spacing:.1em;transform-origin:left center', top);
   const info = el('div', 'color:var(--dim);font-weight:600', top);
@@ -64,21 +64,9 @@ export function createMeter() {
   };
 }
 
-/** A small corner label for the weapon in hand and the temporary 1/2/3 pick (until the Armory owns it). */
-export function createWeaponLabel() {
-  const root = el('div', 'position:fixed;left:14px;bottom:14px;pointer-events:none;font:700 13px var(--hud-body);color:var(--text);text-shadow:0 1px 3px #000,0 0 3px #000;letter-spacing:.04em');
-  return {
-    show(v: boolean): void {
-      root.style.display = v ? '' : 'none';
-    },
-    set(names: readonly string[], current: number): void {
-      root.textContent = names.map((n, i) => (i === current ? `[${i + 1}] ${n.toUpperCase()}` : `${i + 1} ${n}`)).join('   ');
-    },
-  };
-}
-
 export function createHpBar() {
-  const root = el('div', 'position:fixed;left:50%;top:14px;transform:translateX(-50%);width:360px;display:flex;align-items:center;gap:8px;pointer-events:none;font:700 13px var(--hud-body);color:var(--text)');
+  const root = el('div', 'position:fixed;left:50%;top:14px;transform:translateX(-50%);width:min(360px,calc(100vw - 28px));display:flex;align-items:center;gap:8px;pointer-events:none;font:700 13px var(--hud-body);color:var(--text)');
+  root.className = 'hud-hp';
   const heart = el('div', 'font-size:22px;line-height:1;color:var(--hp);text-shadow:0 0 8px var(--hp2),0 1px 2px #000', root);
   heart.textContent = '♥';
   const track = el('div', 'position:relative;flex:1;height:20px;background:#12070e;border:1px solid var(--edge);border-radius:10px;overflow:hidden;box-shadow:inset 0 2px 4px #000a,0 2px 8px #0008', root);

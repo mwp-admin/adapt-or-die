@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BUILD, buildLabel } from './build';
-import { type AdaptationDef, type Character, type CharacterDef, ContentStore, formatError, missingBehaviours, registry, type SkillAction } from './core';
+import { type AdaptationDef, type Character, type CharacterDef, ContentStore, formatError, missingBehaviours, registry, type SkillAction, SlotController } from './core';
 import { dataFiles } from './core/content/dataFiles';
 import { installDebugPanel } from './debug';
 import { CameraShake } from './game/camera/CameraShake';
@@ -55,7 +55,8 @@ import { equip, WEAPONS } from './game/weapons';
 import { registerCharge } from './game/tags/charge';
 import { registerMovementTags } from './game/tags/movement';
 import { installHud } from './ui/theme';
-import { createWeaponLabel, createBanner, createDeathScreen, createEdgeArrows, createHpBar, createHurtFlash, createVignette, createMeter, createOffer, createPauseOverlay, createStartOverlay, createSystemsHud, createVeil } from './ui/dom';
+import { createBanner, createDeathScreen, createEdgeArrows, createHpBar, createHurtFlash, createVignette, createMeter, createOffer, createPauseOverlay, createStartOverlay, createSystemsHud, createVeil } from './ui/dom';
+import { type AbilitySource, createAbilityBar, createWeaponSlots } from './ui/AbilityBar';
 import { SystemsFeed } from './ui/systemsFeed';
 import { BossBar, type BossEventSource } from './ui/BossBar';
 import { Minimap } from './ui/Minimap';
@@ -535,7 +536,10 @@ debug.setPlayer(player.ch);
 const playerLive = content.characters.get('player')!;
 let playerBase = structuredClone(playerLive);
 let weaponIndex = Math.max(0, WEAPONS.findIndex((w) => w.starter));
-const weaponLabel = createWeaponLabel();
+const weaponSlots = createWeaponSlots();
+const abilityBar = createAbilityBar();
+/** the weapon slots and the ability bar are one piece of HUD: in a run, not in town or under a card */
+const combatHud = { show: (v: boolean) => (weaponSlots.show(v), abilityBar.show(v)) };
 const pickWeapon = (i: number, flourish = false) => {
   if (!WEAPONS[i]) return;
   const changed = i !== weaponIndex;
@@ -543,7 +547,8 @@ const pickWeapon = (i: number, flourish = false) => {
   equip(playerLive, playerBase, WEAPONS[i]!);
   player.held?.set(WEAPONS[i]!.held);
   if (flourish && changed) weaponFx.flourish(player.held, player.rb.position);
-  weaponLabel.set(WEAPONS.map((w) => w.name), i);
+  weaponSlots.set(WEAPONS.map((w) => ({ name: w.name, icon: w.hud?.primary.icon ?? 'sword' })), i);
+  abilityBar.setWeapon(WEAPONS[i]!.hud);
 };
 pickWeapon(weaponIndex);
 // Hot reload hands the def the file's slots again: put the weapon back in the hands.
@@ -556,6 +561,13 @@ addEventListener('keydown', (e) => {
   // With the debug panel open the digits spawn germs instead.
   if (n && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !debug.visible) pickWeapon(Number(n) - 1, true);
 });
+const playerSlots = player.ch.get(SlotController);
+const abilitySource: AbilitySource = {
+  slot: (n) => player.ad.slot(n),
+  cooldownLeft: (id) => playerSlots.cooldownLeft(id),
+  held: (n) => player.input.held(n),
+  action: () => (player.ac.current as SkillAction | null)?.id ?? null,
+};
 feed.attach(player.ch);
 player.ch.events.on('chargeFull', () => fx.chargeFullPop(player.ch));
 
@@ -632,7 +644,7 @@ function startBoss(): void {
   if (!def) return;
   const at = level.bossSpawn;
   const boss = (bossActor = spawn(def, new AIInput(), new THREE.Vector3(at.x, 0.5, at.z)));
-  bossBar.track(boss.ch.events as BossEventSource); // Character events are loosely typed (an index signature); the boss ones are declared in game/ai/boss.ts
+  bossBar.track(boss.ch.events as BossEventSource, content.bosses.get(id)!.phases.slice(1).map((p) => p.hpBelow)); // Character events are loosely typed (an index signature); the boss ones are declared in game/ai/boss.ts
   banner.show(content.bosses.get(id)!.name.toUpperCase(), '#ff5566', { sub: 'BOSS', flash: true });
   boss.ch.events.on('death', () => {
     if (run.over) return;
@@ -889,13 +901,13 @@ if (startOverlay) turntable.set([]); // the title card shows the plain cell, tur
 if (startOverlay) {
   meter.show(false); // no HP bar / DNA meter behind the title card
   hpBar.show(false);
-  weaponLabel.show(false);
+  combatHud.show(false);
 }
 startOverlay?.show(() => {
   started = true;
   meter.show(!inTown());
   hpBar.show(!inTown());
-  weaponLabel.show(!inTown());
+  combatHud.show(!inTown());
   minimap.show(!inTown());
   sfx.unlock();
   sfx.event('uiClick');
@@ -951,7 +963,7 @@ function beginRun(params: SceneParams = {}): void {
   runSteps.reset();
   meter.show(true);
   hpBar.show(true);
-  weaponLabel.show(true);
+  combatHud.show(true);
   minimap.show(true);
 }
 /** The one exit for "a run is over": back to the hub with the run HUD off. */
@@ -961,7 +973,7 @@ function goTown(): void {
   banner.hide();
   meter.show(false);
   hpBar.show(false);
-  weaponLabel.show(false);
+  combatHud.show(false);
   minimap.show(false);
   systemsHud.toggle(false);
   edgeArrows.begin();
@@ -1171,6 +1183,7 @@ function frame(now: number) {
     `seed ${level.seed}  chamber ${runtime.chamber?.id ?? '-'}  fights ${run.chambers}/${runtime.fightCount}${runtime.chamber && runtime.isLocked(runtime.chamber.id) ? ' LOCKED' : ''}  germs ${germCount()}${fight.pending.length ? `  (+${fight.pending.length} incoming)` : ''}`;
   const hp = player.ch.get(HealthComponent);
   hpBar.set(hp.hp, hp.maxHp);
+  abilityBar.update(abilitySource, frameDt);
   meter.set(dna.dna, dna.threshold, dna.pending, dna.level);
   systemsHud.render({
     action: action ? `${action.id}:${action.state?.name ?? ''}` : '',

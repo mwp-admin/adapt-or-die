@@ -1,4 +1,5 @@
 { "id": "sword", "name": "Sword", "order": 1, "starter": true,
   "combo": ["swing_1", "swing_2", "swing_3"],
   "secondary": "heavy_slam", "secondaryHold": "heavy_slam_charged",
+  "hud": {"primary": {"icon": "sword", "name": "Slash"}, "secondary": {"icon": "slam", "name": "Slam"}},
   "held": {"file": "models/weapon_sword.glb", "pos": [0, 0.04, 0], "rot": [90, -45, 0]} }
