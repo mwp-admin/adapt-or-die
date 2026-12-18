@@ -44,7 +44,7 @@ type NumSchema = typeof Num | typeof RankNum;
 /** Stats that mods can change by name. */
 export const EFFECT_STATS = [
   'damage', 'count', 'spread', 'size', 'speed', 'range', 'duration', 'chain', 'pierce',
-  'bounce', 'knockback', 'homing', 'radius', 'arc', 'amount', 'time', 'dps', 'slow',
+  'bounce', 'knockback', 'homing', 'radius', 'arc', 'amount', 'time', 'dps', 'slow', 'arcs',
 ] as const;
 
 export interface EffectDef {
@@ -58,6 +58,8 @@ export interface EffectDef {
   impactSfx?: string;
   color?: string;
   status?: string;
+  /** arc: a key of tuning/arc.json `variants` (its colour and debuff) */
+  variant?: string;
   targets?: 'enemies' | 'all';
   playerDamageMul?: number;
   onHit?: EffectDef[];
@@ -129,6 +131,8 @@ function effectSchema(n: NumSchema): z.ZodType<EffectDef> {
       volume: n.optional(),
       color: z.string().optional(),
       status: id.optional(),
+      /** arc: a key of tuning/arc.json `variants` */
+      variant: id.optional(),
       /** who a strike hits: the owner's enemies (default) or everyone alive but the owner (blasts) */
       targets: z.enum(['enemies', 'all']).optional(),
       /** a strike's damage x this when the target is on the player's team (blasts that hurt germs more than you) */
@@ -2134,6 +2138,34 @@ export const Chain = z.strictObject({
 });
 export type ChainTuning = z.infer<typeof Chain>;
 
+/**
+ * data/tuning/arc.json: the `arc` effect, an instant bolt from the trigger point to the nearest germ that may jump on. The look and the debuff
+ * of each variant (lightning, fire, frost, toxic) live here; the effect itself only says `variant`, `damage`, `chain` (jumps) and `arcs` (bolts at once).
+ */
+export const Arc = z.strictObject({
+  id: z.literal('arc'),
+  /** how far from the trigger point the first germ of a bolt may be (m); the effect's own `range` overrides it */
+  range: z.number().positive(),
+  /** how far a bolt may jump from the germ it just hit to the next one (m) */
+  jumpRange: z.number().positive(),
+  /** how long a bolt stays drawn (s) */
+  life: z.number().positive(),
+  /** how thick a bolt is drawn (m) */
+  width: z.number().positive(),
+  /** the variant an effect without one uses */
+  fallback: id,
+  variants: z.record(id, z.strictObject({
+    color: z.string(),
+    /** a sound preset (tuning/sfx.json) played per bolt */
+    sfx: id.optional(),
+    /** the debuff each hit leaves: a key of data/tuning/statuses.json, applied as a `status` effect */
+    status: id.optional(),
+  })).refine((v) => Object.keys(v).length > 0, 'at least one variant'),
+}).superRefine((a, ctx) => {
+  if (!(a.fallback in a.variants)) ctx.addIssue({ code: 'custom', message: `fallback "${a.fallback}" is not one of the variants`, path: ['fallback'] });
+});
+export type ArcTuning = z.infer<typeof Arc>;
+
 /** One extra boss attack Fever adds: the same fields as a phase pattern (`slot` is one of the boss character's slots). */
 const FeverBossPattern = z.strictObject({ slot: z.enum(SLOTS), weight: z.number().positive(), minRange: z.number().min(0), maxRange: z.number().positive(), gap: z.number().min(0) });
 
@@ -2239,5 +2271,5 @@ export const Statuses = z.strictObject({
 });
 export type StatusesTuning = z.infer<typeof Statuses>;
 
-export const TUNING = { statuses: Statuses, aim: Aim, arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, tells: Tells, particles: Particles, dressing: Dressing, weaponfx: WeaponFx, interact: Interact, ore: Ore, chain: Chain, fever: Fever, prompts: Prompts } as const;
+export const TUNING = { statuses: Statuses, aim: Aim, arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, tells: Tells, particles: Particles, dressing: Dressing, weaponfx: WeaponFx, interact: Interact, ore: Ore, chain: Chain, arc: Arc, fever: Fever, prompts: Prompts } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };
