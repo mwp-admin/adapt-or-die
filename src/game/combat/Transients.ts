@@ -1,6 +1,6 @@
 import type { Character, EffectContext, EffectDef } from '../../core';
 import { PROJECTILE_HEIGHT } from '../effects/projectile';
-import { StatusComponent } from '../effects/status';
+import { StatusComponent, type StatusHost } from '../effects/status';
 import { landHit, passesThrough } from '../effects/swing';
 import type { HitFeelTuning } from '../../core/content/schema';
 import { DEFAULT_HIT_FEEL } from './hitWeight';
@@ -252,6 +252,8 @@ export class Transients {
     private readonly walls: () => readonly WallBox[] = () => [],
     /** the level's solid cylinders, same rule */
     private readonly pillars: () => readonly WallCylinder[] = () => [],
+    /** what a status a zone applies needs from the fight (its data, who stands next to whom) */
+    private readonly statusHost: () => StatusHost | undefined = () => undefined,
   ) {}
 
   /** Drop everything in flight (room restart). */
@@ -310,7 +312,7 @@ export class Transients {
         if (!health?.alive || passesThrough(z.ctx, target)) continue;
         const trb = target.find(RigidbodyComponent);
         if (!trb || Math.hypot(trb.position.x - z.x, trb.position.z - z.z) > z.radius + trb.radius * 0.5) continue;
-        const comp = target.find(StatusComponent) ?? target.add(new StatusComponent());
+        const comp = target.find(StatusComponent) ?? target.add(new StatusComponent(this.statusHost()));
         comp.apply(z.status, ZONE_LINGER, z.dps * (health.team === 'player' ? z.playerMul : 1), owner, z.slow, true, z.ctx);
       }
     }

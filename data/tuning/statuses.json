@@ -1,0 +1,32 @@
+{
+  "id": "statuses",
+  "statuses": {
+    "frozen": {
+      "name": "Frozen",
+      "duration": 4,
+      "slow": { "from": 0.75, "ramp": 2.5, "perHit": 0.6 },
+      "look": { "recipe": "status_frost", "every": 0.22, "color": "#9fe8ff" }
+    },
+    "electrocuted": {
+      "name": "Electrocuted",
+      "duration": 3,
+      "stun": { "every": 1, "length": 0.35 },
+      "jump": { "reach": 0.8, "duration": 2.5 },
+      "look": { "recipe": "status_shock", "every": 0.18, "color": "#ffe14a" }
+    },
+    "poisoned": {
+      "name": "Poisoned",
+      "duration": 5,
+      "dps": 3,
+      "stacks": true,
+      "look": { "recipe": "status_poison", "every": 0.3, "color": "#8fe03a" }
+    },
+    "ablaze": {
+      "name": "Ablaze",
+      "duration": 4,
+      "dps": 5,
+      "spreadOnDeath": { "reach": 2.2, "duration": 4 },
+      "look": { "recipe": "status_fire", "every": 0.12, "color": "#ff7a2a" }
+    }
+  }
+}

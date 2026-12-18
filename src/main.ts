@@ -17,6 +17,7 @@ import './game/ai/boss'; // registers the `boss` brain
 import { fits, rollAdaptation } from './core/adapt/generate';
 import { registerCombatEffects } from './game/effects';
 import { StatusComponent } from './game/effects/status';
+import { StatusLook } from './game/render/StatusLook';
 import { Footsteps } from './audio/Footsteps';
 import { SfxEngine } from './audio/SfxEngine';
 import { Soundscape, type MusicScene } from './audio/Soundscape';
@@ -264,6 +265,7 @@ const env = new Environment({
 // interact.json adds the cyst, door, orb and pad ones
 const particleTuning = { ...store.content.tuning.particles, recipes: { ...store.content.tuning.particles.recipes, ...store.content.tuning.weaponfx.recipes, ...store.content.tuning.interact.recipes } };
 const particles = new Particles(combatRoot, particleTuning, { lowfx: wantsLowFx(location.search, renderer) });
+const statusLook = new StatusLook(() => store.content.tuning.statuses, (recipe, at, o) => particles.emit(recipe, at, o));
 const fx = new Fx(combatRoot, {
   particles,
   killPop: () => store.content.tuning.killpop,
@@ -314,7 +316,7 @@ const combat = new CombatWorld({
     combatRoot.add(holder);
     flashes.push({ holder, age: 0 });
   },
-}, () => store.content.tuning.hitfeel);
+}, () => store.content.tuning.hitfeel, () => store.content.tuning.statuses);
 registerMovementTags(registry, combat);
 registerCombatEffects(registry, combat);
 registerCharge(registry);
@@ -1283,7 +1285,7 @@ declare global {
     __perf?: PerfProbe;
     /** the aim ring and the bow's aim line (e2e and the debug read-out) */
     __aim?: { ring: AimRing; preview: AimPreview };
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; chain: Chain; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec>; dressing: readonly DressingSpot[] }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number>; beds: Record<string, number>; duck: number }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; germ(index: number): { hp: number; max: number; damageMul: number } | null; owned(): string[]; nextSeed(seed: number): void; ore(): { nodes: LevelDef['ore']; intact(index: number): boolean; carried: Record<string, number>; onFloor: number; shown: number; bank(won: boolean): Record<string, number> }; dummy(): { x: number; z: number; hp: number; max: number } | null; weapon(): string; equipWeapon(id: string): boolean };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; chain: Chain; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; applyStatus(index: number, status: string): void; statusOf(index: number): { names: string[]; stunned: boolean; stacks: number; speed: number } | null; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec>; dressing: readonly DressingSpot[] }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number>; beds: Record<string, number>; duck: number }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; germ(index: number): { hp: number; max: number; damageMul: number } | null; owned(): string[]; nextSeed(seed: number): void; ore(): { nodes: LevelDef['ore']; intact(index: number): boolean; carried: Record<string, number>; onFloor: number; shown: number; bank(won: boolean): Record<string, number> }; dummy(): { x: number; z: number; hp: number; max: number } | null; weapon(): string; equipWeapon(id: string): boolean };
   }
 }
 window.__game = {
@@ -1298,6 +1300,19 @@ window.__game = {
   holdPlayerTag: (tag) => player.ch.tags.add(tag),
   grantPlayer: (id) => void player.ad.grant(id),
   spawnGerm: sandboxSpawn,
+  /** puts a debuff (data/tuning/statuses.json) on the actor at `index`, as if a player effect landed it (tests, ?debug) */
+  applyStatus: (index, status) => {
+    const a = actors[index];
+    const data = store.content.tuning.statuses.statuses[status];
+    if (!a || !data) return;
+    const comp = a.ch.find(StatusComponent) ?? a.ch.add(new StatusComponent(combat));
+    comp.apply(status, data.duration, data.dps, player.ch, 1, false, { tags: ['debug'], depth: 1 });
+  },
+  statusOf: (index) => {
+    const a = actors[index];
+    const comp = a?.ch.find(StatusComponent);
+    return a && comp ? { names: comp.names(), stunned: comp.stunned, stacks: Math.max(0, ...comp.names().map((n) => comp.stacksOf(n))), speed: a.mover.speedMul } : null;
+  },
   sfx,
   env,
   particles,
@@ -1850,6 +1865,7 @@ function playerFx(dt: number, frozen: boolean, cam: THREE.Camera): void {
     pendingHint = null;
   }
   fx.update(dt);
+  for (const a of actors) if (!a.gone) statusLook.step(dt, { ch: a.ch, x: a.view.position.x, y: a.view.position.y, z: a.view.position.z, mid: a.rb.stats.height / 2 });
   particles.update(dt);
 }
 
