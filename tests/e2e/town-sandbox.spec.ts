@@ -41,6 +41,8 @@ test('the town has a training dummy that takes hits, dash works, and pads still 
       { timeout: SLOW },
     )
     .toBeLessThan(50000);
+  // the dummy is a target like a germ: its name and health bar show at the top
+  await expect(page.locator('.hud-target')).toContainText(/training dummy/i);
   // the dummy never dies and is not shoved, and it is not an XP / loot source
   expect(await page.evaluate(() => window.__hub!.town.state.runs)).toBe(0);
 
@@ -149,6 +151,10 @@ test('the town shows the weapon slots and the ability bar with live cooldowns; t
   await expect(page.locator('.hud-ws')).toBeVisible();
   await expect(page.locator('.hud-ab')).toBeVisible();
   await expect(page.locator('.hud-hp')).toBeHidden();
+  // back from hidden, the skills are still one horizontal row (display must come back as flex, not block)
+  const ys = await page.evaluate(() => [...document.querySelectorAll('.hud-ab-tile')].filter((t) => (t as HTMLElement).style.display !== 'none').map((t) => Math.round(t.getBoundingClientRect().y)));
+  expect(ys.length).toBeGreaterThanOrEqual(3);
+  expect(new Set(ys).size).toBe(1);
   await expect(page.locator('.hud-ab-cool')).toHaveCount(0);
 
   // a dash starts the dash cooldown, and the bar shows it

@@ -347,6 +347,8 @@ const CharacterModel = z.strictObject({
 
 export const Character = z.strictObject({
   id,
+  /** what the HUD calls it (the target bar); the id when missing */
+  name: z.string().min(1).optional(),
   extends: id.optional(),
   tags: tagList.default([]),
   team: id,

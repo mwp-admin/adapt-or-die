@@ -63,7 +63,7 @@ import { equip, WEAPONS } from './game/weapons';
 import { registerCharge } from './game/tags/charge';
 import { registerMovementTags } from './game/tags/movement';
 import { installHud } from './ui/theme';
-import { createBanner, createEdgeArrows, createHpBar, createHurtFlash, createVignette, createMeter, createOffer, createSystemsHud, createVeil } from './ui/dom';
+import { createBanner, createEdgeArrows, createHpBar, createHurtFlash, createTargetBar, createVignette, createMeter, createOffer, createSystemsHud, createVeil } from './ui/dom';
 import { createDeathScreen } from './ui/RunRecap';
 import { createStartOverlay } from './ui/TitleCard';
 import { InputDevice } from './ui/inputDevice';
@@ -72,6 +72,7 @@ import { createTips } from './ui/Tips';
 import { attachPromptInput } from './ui/promptInput';
 import { readPads } from './ui/menuModel';
 import { type AbilitySource, createAbilityBar, createWeaponSlots } from './ui/AbilityBar';
+import { TargetTracker } from './ui/targetModel';
 import { SystemsFeed } from './ui/systemsFeed';
 import { BossBar, type BossEventSource } from './ui/BossBar';
 import { Minimap } from './ui/Minimap';
@@ -313,6 +314,8 @@ const dna = new DnaSystem(() => store.content.tuning.dna);
 installHud(content.tuning.hud);
 const meter = createMeter();
 const hpBar = createHpBar();
+const targetBar = createTargetBar();
+const target = new TargetTracker(); // the last germ the player hit (the bar under the boss bar, or alone at the top)
 // Readability under a fixed camera: low-HP vignette + heartbeat, off-screen germ arrows, i-frame blink (data/tuning/readability.json).
 const readability = () => store.content.tuning.readability;
 const vignette = createVignette();
@@ -517,6 +520,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
     const weight = hitWeight(store.content.tuning.hitfeel, e.amount, !body.ch.get(HealthComponent).alive);
     fx.hit(body.ch, { amount: e.amount, dir: e.dir, onPlayer: def.team === 'player', quiet, mul: e.mul, weight });
     if (!quiet) anim.hit(e.dir, body.mover.facingAngle, Math.min(1.6, 0.6 + e.amount / 25));
+    if (e.source === player.ch && e.amount > 0 && def.team !== 'player' && !def.tags.includes('boss')) target.hit(body.ch, def.name ?? def.id, body.ch.get(HealthComponent)); // bosses have their own bar
     if ((e.mul ?? 1) < 1) sfx.event('resist');
     if (!quiet && def.voice.hurt && body.ch.get(HealthComponent).alive) sfx.play(def.voice.hurt);
     const hint = hints.onDamaged({ onPlayer: def.team === 'player', byPlayer: e.source === player.ch, mul: e.mul });
@@ -683,7 +687,20 @@ const weaponUses = new Map<string, number>();
 const weaponSlots = createWeaponSlots();
 const abilityBar = createAbilityBar();
 /** the weapon slots and the ability bar are one piece of HUD: in a run, not in town or under a card */
-const combatHud = { show: (v: boolean) => (weaponSlots.show(v), abilityBar.show(v)) };
+const combatHud = {
+  show: (v: boolean) => {
+    weaponSlots.show(v);
+    abilityBar.show(v);
+    targetBar.show(v);
+    if (!v) target.clear();
+  },
+};
+/** once a frame: the last-hit bar follows its germ, and sits right under the boss bar while there is one */
+function targetHud(dt: number): void {
+  target.step(dt);
+  targetBar.setTop(bossBar.visible ? bossBar.bottom + 8 : null);
+  targetBar.set(target.view());
+}
 const pickWeapon = (i: number, flourish = false) => {
   if (!WEAPONS[i]) return;
   const changed = i !== weaponIndex;
@@ -882,6 +899,7 @@ const resetWorld = () => {
   bossActor = null;
   bossPhase = 0;
   bossBar.detach();
+  target.clear();
   hints.reset();
   pendingHint = null;
   weaponUses.clear();
@@ -912,6 +930,7 @@ const resetLeg = () => {
   bossActor = null;
   bossPhase = 0;
   bossBar.detach();
+  target.clear();
   hints.reset();
   pendingHint = null;
   dropLevel();
@@ -1379,6 +1398,7 @@ const townCombat: TownCombat = {
     tickFlashes(dt);
     effectsView(dt, now / 1000, cam.camera);
     abilityBar.update(abilitySource, dt);
+    targetHud(dt);
     dnaOrbs.sync(dna.drops, now / 1000, player.rb.position);
     townPlayerAt.lerpVectors(player.rb.prevPosition, player.rb.position, alpha);
     return { x: townPlayerAt.x, z: townPlayerAt.z };
@@ -1785,6 +1805,7 @@ function frame(now: number) {
   const hp = player.ch.get(HealthComponent);
   hpBar.set(hp.hp, hp.maxHp);
   abilityBar.update(abilitySource, frameDt);
+  targetHud(frameDt);
   meter.set(dna.dna, dna.threshold, dna.pending, dna.level);
   systemsHud.render({
     action: action ? `${action.id}:${action.state?.name ?? ''}` : '',

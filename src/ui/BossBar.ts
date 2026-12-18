@@ -1,4 +1,4 @@
-// Boss health bar: top centre, under the cell's own bar, shown while a boss is alive. Listens to the boss's own `ch.events`
+// Boss health bar: top centre (the last-hit enemy bar sits right below it), shown while a boss is alive. Listens to the boss's own `ch.events`
 // (bossStart | bossHp | bossPhase | bossDead, payload {name, hp, max, phase}); knows nothing else about bosses.
 // A name plate over a bar with a notch at each phase threshold; it drops in when the boss starts, the bar filling up, and a
 // phase change cracks the notch and calls the phase out. Styled from the HUD variables (src/ui/theme.ts, the .hud-boss rules).
@@ -32,7 +32,7 @@ const ENTRANCE_MS = 900;
 const FILL_EASE = 'width .15s';
 
 export class BossBar {
-  private root = div('position:fixed;left:50%;top:52px;transform:translateX(-50%);width:min(520px,60vw);display:none;pointer-events:none;z-index:20;color:var(--text)', undefined, 'hud-boss-root');
+  private root = div('position:fixed;left:50%;top:14px;transform:translateX(-50%);width:min(520px,60vw);display:none;pointer-events:none;z-index:20;color:var(--text)', undefined, 'hud-boss-root');
   private plate = div('', this.root, 'hud-boss');
   private head = div('display:flex;align-items:center;gap:8px;margin-bottom:6px', this.plate);
   private nameEl = div('', this.head, 'hud-boss-name');
@@ -60,6 +60,11 @@ export class BossBar {
 
   get visible(): boolean {
     return this.root.style.display !== 'none';
+  }
+
+  /** the bar's lower edge on screen, in px (the last-hit enemy bar hangs from it) */
+  get bottom(): number {
+    return this.root.getBoundingClientRect().bottom;
   }
 
   /**

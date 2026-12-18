@@ -1,4 +1,5 @@
 { "id": "brute",
+  "name": "Brute",
   "tags": ["germ", "bacterium", "big"],
   "team": "germ",
   "input": { "ai": "chaser", "attackRange": 3.2, "attackCooldown": 3, "hurlRange": 11, "hurlCooldown": 6 },

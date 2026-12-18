@@ -96,7 +96,7 @@ export function createAbilityBar() {
   return {
     /** hidden between runs (title card, town) */
     show(v: boolean): void {
-      root.style.display = v ? '' : 'none';
+      root.style.display = v ? 'flex' : 'none'; // '' would drop the inline flex: the tiles then stacked in a column after the title card
     },
     /** A new weapon is in the hands: its icons, and a clean slate for the cooldown readings. */
     setWeapon(w: Record<'primary' | 'secondary', AbilityLook> | undefined): void {
@@ -162,15 +162,15 @@ export interface WeaponSlotLook {
   icon: string;
 }
 
-/** The 1/2/3 weapon pick, bottom-left: the one in hand is lit and named. */
+/** The 1/2/3 weapon pick, bottom-left above the cell's health bar: the one in hand is lit and named. */
 export function createWeaponSlots() {
-  const root = el('div', 'position:fixed;left:14px;bottom:14px;display:flex;gap:8px;align-items:flex-end;pointer-events:none;z-index:12', document.body);
+  const root = el('div', 'position:fixed;left:14px;bottom:56px;display:flex;gap:8px;align-items:flex-end;pointer-events:none;z-index:12', document.body);
   root.className = 'hud-ws';
   let tiles: HTMLElement[] = [];
   let shown = -1;
   return {
     show(v: boolean): void {
-      root.style.display = v ? '' : 'none';
+      root.style.display = v ? 'flex' : 'none';
     },
     set(weapons: readonly WeaponSlotLook[], current: number): void {
       if (tiles.length !== weapons.length) {
