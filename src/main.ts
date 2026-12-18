@@ -1085,6 +1085,7 @@ const loop = new FixedLoop(configJson.fixedHz, (dt) => {
     const picked = orePouch.step(dt, { x: at.x, z: at.z });
     if (picked.length) {
       if (ore.collectSfx) sfx.play(ore.collectSfx);
+      for (const p of picked) getTown().discover(p.resource); // first pickup of a kind puts it in the inventory
       orePouchHud.set(orePouch.carried, oreInfo);
     }
   }

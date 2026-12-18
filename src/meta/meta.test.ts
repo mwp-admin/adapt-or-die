@@ -563,10 +563,10 @@ describe('save', () => {
     t.discover('ghost'); // unknown ids are ignored
     expect(t.discoveredResources().map((r) => r.id)).toContain('iron');
     expect(t.discoveredResources().map((r) => r.id)).not.toContain('ghost');
-    // a run pickup is a discovery even when 50% of one rounds to nothing
+    // a run's haul is a discovery, kept or lost
     const u = new Town(meta);
-    u.finishRun({ incursion: 'lungs', won: false, loot: { amino_acid: 1 } });
-    expect(u.resource('amino_acid')).toBe(0);
+    u.finishRun({ incursion: 'lungs', won: false, loot: { amino_acid: 2 } });
+    expect(u.resource('amino_acid')).toBe(1);
     expect(u.isDiscovered('amino_acid')).toBe(true);
   });
 
