@@ -124,6 +124,11 @@ interface Placed {
   mirror: boolean;
 }
 
+/** The level tuning with a run's size on it: the site card's chamber and side-branch ranges replace the data defaults (null = the defaults). */
+export function sizedTune(tune: LevelTuning, size: { chambers: readonly [number, number]; branches: readonly [number, number] } | null | undefined): LevelTuning {
+  return size ? { ...tune, chambers: [size.chambers[0], size.chambers[1]], branches: [size.branches[0], size.branches[1]] } : tune;
+}
+
 /**
  * Generate the level of one run. Same seed, same level. Walks up to ATTEMPTS derived seeds until one passes
  * `validateLevel` (everything reachable), so a bad roll is never played.
