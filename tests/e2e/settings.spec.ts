@@ -62,10 +62,13 @@ test('pause in a run: Restart run and Back to town ask twice, keyboard only', as
   await goFromMap(page);
   await page.waitForFunction(() => window.__hub!.scene() === 'run');
 
+  // The site click left the pointer where the pause card's first rows will appear. A card that opens under a still pointer gets a late
+  // hover on that row (about a second later at CI frame rates), which takes the focus back from the keys. Park the pointer first.
+  await page.mouse.move(2, 2);
   await page.keyboard.press('Escape');
   await expect(page.locator('.hud-menu-title', { hasText: 'PAUSED' })).toBeVisible();
-  await page.mouse.move(2, 2);
   await page.keyboard.press('ArrowDown'); // Restart run
+  await expect(page.locator('[data-row="Restart run"]')).toHaveClass(/\bon\b/);
   await page.keyboard.press('Enter'); // arms
   await expect(page.locator('[data-row="Restart run"]')).toHaveText('Restart run? Press again');
   await page.keyboard.press('ArrowDown'); // moving away disarms
