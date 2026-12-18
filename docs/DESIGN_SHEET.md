@@ -4,7 +4,7 @@ Working document for the owner and the Game Director to discuss and lock. Each p
 game does, read from `data/` on main 3526997) and **Proposal**. Open questions are numbered **Q1, Q2, ...**, each
 with a recommendation. Reply with the number, e.g. "Q3 yes" or "Q5: B".
 
-Status: v5. The owner answered Q2-Q29 (2026-12-18). Still open: Q3 (re-asked), Q30 (mastery perks), Q31 (Lab).
+Status: v6. The owner answered Q2-Q31 (2026-12-18). No open questions.
 Sections marked **Locked** are decided; everything else is a proposal.
 
 ---
@@ -41,13 +41,17 @@ One rule for every building: **each level must change the next run in a way you 
 - Building upgrades cost resources **and** can require a World Tree level.
 
 **World Tree: where you can go**
-- L0: Lungs. L1: Gut. L2: Brain (as now). L3: open (Q3).
+- L0: Lungs. L1: Gut. L2: Brain (as now). **The World Tree stops at L2** (Q3 locked: B) until a 4th region exists;
+  then L3 opens it. Its old L3 ("Harder incursion tiers") is removed.
 - Its level gates the other buildings (see Armory).
 
 **Armory: what you fight with (locked)**
 - Upgrading the Armory unlocks weapons: L1 Spear, L2 Bow (as now). The Armory is where you pick the run's weapon.
 - Each Armory level needs resources **and** the matching World Tree level. Default: Armory Ln needs World Tree Ln.
-- L3: one **mastery perk** per weapon (Q4, locked). Perk list: Q30.
+  While the Tree stops at L2, **Armory L3 needs World Tree L2**.
+- L3: one **mastery perk** per weapon (Q4, Q30 locked): Sword **Cleave** (the combo finisher hits all around you),
+  Spear **Skewer** (a full flurry ends with a thrust that pierces every germ in a line), Bow **Split** (a charged
+  arrow splits into 3 on its first hit). The perk is on for the weapon you pick once the Armory is L3.
 - **Armor is cut** (Q2, locked): Chitin Plate and Spiked Membrane are removed from the Armory and the save.
 
 **Gym: who you are (locked: one pick per run)**
@@ -58,8 +62,8 @@ One rule for every building: **each level must change the next run in a way you 
 
 **Lab: what DNA can build (locked direction)**
 - The Lab researches the adaptations your character can meet; research unlocks what you can build with DNA in a run.
-- Proposal (Q31): the Lab unlocks upgrade **rarities** in the Gene Shaper (4.3). L0: Common only. L1: + Uncommon.
-  L2: + Rare. L3: + Legendary.
+- **Locked (Q31):** the Lab unlocks upgrade **rarities** in the Gene Shaper (4.3). L0: Common only. L1: + Uncommon.
+  L2: + Rare. L3: + Legendary. Blueprints are removed.
 
 **Heart: how hard you play (locked)**
 - The Heart sets a **Fever** you can switch on before a run: harder run, bigger rewards. Off by default.
@@ -70,15 +74,11 @@ One rule for every building: **each level must change the next run in a way you 
 
 Open questions:
 - ~~Q2~~ Locked: cut armor.
-- **Q3 (re-asked).** What does World Tree L3 give? A. **Deep start:** your run begins at Depth 2 (the difficulty of a
-  2nd chained leg: germs +25% HP/damage, more packs) and pays more resources. Overlaps the Heart. B. The World Tree
-  **stops at L2** until a 4th region exists; then L3 opens it. *Rec: B (no level that does nothing, no overlap).*
+- ~~Q3~~ Locked: B, the World Tree stops at L2 until a 4th region exists.
 - ~~Q4~~ Locked: one mastery perk per weapon at Armory L3.
 - ~~Q17~~ Locked: Gym list as above.
-- **Q30.** Mastery perks? *Rec:* Sword **Cleave** (the combo finisher hits all around you). Spear **Skewer** (a full
-  flurry ends with a thrust that pierces every germ in a line). Bow **Split** (a charged arrow splits into 3 on its
-  first hit).
-- **Q31.** Lab = unlocks rarities in the Gene Shaper (see Lab above)? *Rec: yes.*
+- ~~Q30~~ Locked: Cleave / Skewer / Split as above.
+- ~~Q31~~ Locked: the Lab unlocks rarities.
 - ~~Q18~~ Locked: Heart (Fever).
 
 ---
