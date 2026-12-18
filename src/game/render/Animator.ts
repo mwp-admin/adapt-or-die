@@ -38,12 +38,12 @@ function nodeKey(name: string, rules: AnimTuning['nodes']): { rule: string; inde
 export class Animator {
   /** The group the body hangs from: scaled, tilted and shifted about the feet. */
   readonly root = new THREE.Group();
-  private readonly solver: PoseSolver;
+  private solver: PoseSolver;
   private wiggles: Wiggle[] = [];
   private time = 0;
   private lastCfg: AnimTuning | null = null;
   private jelly: JellyState | null = null;
-  private readonly seed: number;
+  private seed: number;
 
   /**
    * `body` (the hit-squash group) is moved under `root`, and `root` goes under `view`.
@@ -102,6 +102,22 @@ export class Animator {
       if (k) this.wiggles.push({ obj: o, ...k, rot: o.rotation.clone(), pos: o.position.clone(), scale: o.scale.clone() });
     });
     this.lastCfg = rules ? this.cfg : null;
+  }
+
+  /** Back to a fresh body's state with a new `seed` (a pooled body going back into play): the pose, the soft body and the node wiggles start over. */
+  reset(seed: number): void {
+    this.seed = seed;
+    this.solver = new PoseSolver(seed);
+    this.time = seed * 7;
+    this.jelly?.reset(seed);
+    for (const w of this.wiggles) {
+      w.obj.rotation.copy(w.rot);
+      w.obj.position.copy(w.pos);
+      w.obj.scale.copy(w.scale);
+    }
+    this.root.scale.set(1, 1, 1);
+    this.root.rotation.set(0, 0, 0);
+    this.root.position.set(0, 0, 0);
   }
 
   /** The body was hit: it jiggles along `dir` (world). */

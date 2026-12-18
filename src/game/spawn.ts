@@ -16,6 +16,8 @@ export interface Body {
   ac: ActionController;
   mover: MoverComponent;
   rb: RigidbodyComponent;
+  /** drops the hot-reload listener (the character is done) */
+  off(): void;
 }
 
 /** The store as far as spawning needs it. */
@@ -47,7 +49,7 @@ export function spawnCharacter(
   rb.teleport(at);
   ch.add(rb);
   // Hot reload: the source reads the def's slots, so point it at the new def, and refresh the movement numbers in place.
-  store.onChange((c) => {
+  const off = store.onChange((c) => {
     const next = c.characters.get(def.id);
     if (!next) return;
     Object.assign(def, next);
@@ -55,5 +57,5 @@ export function spawnCharacter(
     health.poise = next.stats.poise ?? 0;
     health.resist = next.resist;
   });
-  return { ch, input, ad, ac, mover, rb };
+  return { ch, input, ad, ac, mover, rb, off };
 }

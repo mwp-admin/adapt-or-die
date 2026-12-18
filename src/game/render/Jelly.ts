@@ -110,7 +110,7 @@ function patch(mat: THREE.Material, shared: Shared, own: { jToBody: THREE.IUnifo
 
 export class JellyState {
   private t: number;
-  private readonly seed: number;
+  private seed: number;
   private readonly drag = [new Spring(), new Spring()];
   private readonly shared: Shared = {
     jBreath: { value: 0 },
@@ -133,6 +133,14 @@ export class JellyState {
   constructor(seed: number) {
     this.seed = seed;
     this.t = seed * 13;
+  }
+
+  /** A fresh soft body with a new `seed`: the springs at rest, the phases moved (a pooled body going back into play). */
+  reset(seed: number): void {
+    this.seed = seed;
+    this.t = seed * 13;
+    for (const d of this.drag) d.x = d.v = 0;
+    this.dir.set(0, 1);
   }
 
   /**

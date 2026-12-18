@@ -53,4 +53,42 @@ describe('CharacterWarmup', () => {
     expect(h.log).toEqual([]);
     expect(w.done).toBe(true);
   });
+
+  it('draws `copies` bodies of a character, and hands each to `keep` as it was built (nothing pinned)', () => {
+    const h = host();
+    const kept: THREE.Object3D[] = [];
+    const w = new CharacterWarmup(
+      { ...h, copies: (d) => (d.id === 'chaser' ? 3 : 1), keep: (d, body) => (d.id === 'chaser' ? (kept.push(body), true) : false) },
+      [def('chaser'), def('brute')],
+    );
+    expect(w.pending).toBe(4);
+    while (!w.done) w.step();
+    expect(h.log).toEqual(['chaser', 'chaser', 'chaser', 'brute']);
+    expect(kept).toHaveLength(3);
+    const mesh = kept[0]!.children[0] as THREE.Mesh;
+    // a kept body goes on to be played: culling, shadow flag and height are as they were before the warm-up drew it
+    expect(mesh.frustumCulled).toBe(true);
+    expect(mesh.castShadow).toBe(false);
+    expect(kept[0]!.position.y).toBe(0);
+  });
+
+  it('draws the variants once after the characters, and counts them as a step', () => {
+    const h = host();
+    const w = new CharacterWarmup(
+      {
+        ...h,
+        variants: () => {
+          const g = new THREE.Group();
+          g.name = 'variants';
+          return g;
+        },
+      },
+      [def('chaser')],
+    );
+    expect(w.pending).toBe(2);
+    while (!w.done) w.step();
+    w.step();
+    expect(h.log).toEqual(['chaser', 'variants']);
+    expect(h.scene.children).toHaveLength(0);
+  });
 });

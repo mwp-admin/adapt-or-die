@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MODEL_PARTS, type ModelDef } from '../../core/content/schema';
 import { CONTENT } from '../testkit';
-import { buildBody, buildModel, clearGlbs, disposeBody, FALLBACK_MODEL, PARTS, primaryMaterial, registerGlb } from './Model';
+import { buildBody, buildModel, clearGlbs, disposeBody, FALLBACK_MODEL, PARTS, primaryMaterial, registerGlb, snapshotMaterials } from './Model';
 
 const build = (id: string, seed = 1) => {
   const def = CONTENT.characters.get(id)!;
@@ -175,5 +175,28 @@ describe('GLB bodies', () => {
     buildBody({ ...spit, glb: { file: FILE, scale: 1, yaw: 0, offset: [0, 0, 0] } }, spit.radius, 1, into);
     expect(into.getObjectByName('pore')).toBeUndefined();
     expect(primaryMaterial(into)).toBeInstanceOf(THREE.MeshStandardMaterial);
+  });
+});
+
+describe('snapshotMaterials', () => {
+  it('puts back what a flash, a fade and a rim dip leave on a body', () => {
+    const mat = new THREE.MeshStandardMaterial({ color: '#33aa55', emissive: '#001100', emissiveIntensity: 0.2 });
+    mat.userData.rimScale = { value: 1 };
+    const root = new THREE.Group();
+    root.add(new THREE.Mesh(new THREE.BoxGeometry(), mat));
+    const restore = snapshotMaterials(root);
+    mat.color.set('#ffffff');
+    mat.emissive.set('#ff0000');
+    mat.emissiveIntensity = 0.9;
+    mat.opacity = 0.3;
+    mat.transparent = true;
+    mat.userData.rimScale.value = 0.25;
+    restore();
+    expect(mat.color.getHexString()).toBe('33aa55');
+    expect(mat.emissive.getHexString()).toBe('001100');
+    expect(mat.emissiveIntensity).toBe(0.2);
+    expect(mat.opacity).toBe(1);
+    expect(mat.transparent).toBe(false);
+    expect(mat.userData.rimScale.value).toBe(1);
   });
 });

@@ -47,6 +47,9 @@ export interface FrameStats {
   triangles: number;
 }
 
+/** a frame this long is a hitch the player sees */
+const LONG_FRAME_MS = 50;
+
 export class PerfProbe {
   private dts: number[] = [];
   private renders: number[] = [];
@@ -59,6 +62,13 @@ export class PerfProbe {
   glbLoadMs = 0;
   /** characters still to warm in the town (-1 before the warm-up starts) */
   warmPending: () => number = () => -1;
+  /** the cost of each `spawn()` call (main.ts), in ms: a wave spawning in one frame is the sum of these */
+  spawns: { id: string; ms: number; pooled: boolean }[] = [];
+  /** frames over `LONG_FRAME_MS`, most recent last (time since page load, ms) */
+  longFrames: { at: number; ms: number; render: number }[] = [];
+  private lastRender = 0;
+  /** the look pool's counters: bodies built, reused and freed, and how many idle (main.ts) */
+  pool: () => { built: number; reused: number; disposed: number; idle: number } = () => ({ built: 0, reused: 0, disposed: 0, idle: 0 });
 
   constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Object3D) {
     renderer.info.autoReset = false; // the composer renders several passes a frame: count them all
@@ -73,14 +83,25 @@ export class PerfProbe {
     this.calls = info.render.calls;
     this.tris = info.render.triangles;
     info.reset();
-    if (this.last) this.dts.push(t0 - this.last);
+    if (this.last) {
+      this.dts.push(t0 - this.last);
+      if (t0 - this.last > LONG_FRAME_MS) this.longFrames.push({ at: Math.round(t0), ms: Math.round(t0 - this.last), render: Math.round(this.lastRender) });
+      if (this.longFrames.length > 50) this.longFrames.shift();
+    }
     this.last = t0;
     this.renders.push(t1 - t0);
+    this.lastRender = t1 - t0;
     if (this.dts.length > 600) {
       this.dts.shift();
       this.renders.shift();
     }
     if (!this.firstFrameMs) this.firstFrameMs = performance.now();
+  }
+
+  /** One `spawn()` took `ms`. */
+  spawned(id: string, ms: number, pooled: boolean): void {
+    this.spawns.push({ id, ms: Math.round(ms * 100) / 100, pooled });
+    if (this.spawns.length > 200) this.spawns.shift();
   }
 
   /** Forgets the frame history (call before the stretch you want to measure). */

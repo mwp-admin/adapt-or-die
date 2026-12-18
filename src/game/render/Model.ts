@@ -458,6 +458,29 @@ export function tintBody(root: THREE.Object3D, color: string, mix: number): void
   });
 }
 
+/** Remembers how `root`'s materials look now; the returned function puts them back (a hit flash, a fade or a pop leaves marks on a body that is to be reused). */
+export function snapshotMaterials(root: THREE.Object3D): () => void {
+  const saved: { m: THREE.MeshStandardMaterial; color: THREE.Color; emissive: THREE.Color; intensity: number; opacity: number; transparent: boolean; rim: number }[] = [];
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (!(m instanceof THREE.MeshStandardMaterial)) continue;
+      saved.push({ m, color: m.color.clone(), emissive: m.emissive.clone(), intensity: m.emissiveIntensity, opacity: m.opacity, transparent: m.transparent, rim: (m.userData.rimScale as { value: number } | undefined)?.value ?? 1 });
+    }
+  });
+  return () => {
+    for (const s of saved) {
+      s.m.color.copy(s.color);
+      s.m.emissive.copy(s.emissive);
+      s.m.emissiveIntensity = s.intensity;
+      s.m.opacity = s.opacity;
+      s.m.transparent = s.transparent;
+      const rim = s.m.userData.rimScale as { value: number } | undefined;
+      if (rim) rim.value = s.rim;
+    }
+  };
+}
+
 /** Frees what `root` owns: its materials and any geometry that isn't a GLB's shared one. */
 export function disposeBody(root: THREE.Object3D): void {
   root.traverse((o) => {
