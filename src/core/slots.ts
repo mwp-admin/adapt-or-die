@@ -1,6 +1,7 @@
 // Slot input layer: turns button edges into skills. Tap = combo step (fires on press),
 // hold = the alternate skill that takes over the press's own action at holdTime,
-// repeat = keep pressing the combo while the button stays down (grounded only).
+// repeat = keep pressing the combo while the button stays down (grounded only; never on a
+// deferTap slot, where a held button charges again instead).
 // AI presses the same slots as the player; nothing here knows a skill's id.
 import { Component } from './character';
 import { ActionController } from './actions';
@@ -71,6 +72,8 @@ interface SlotState {
   variant: Variant | null;
   heldFor: number;
   holdFired: boolean;
+  /** the hold ran its course with the button still down and is counting again: a release now is not a tap */
+  rearmed: boolean;
   /** buffered press: seconds left to retry */
   pending: number | null;
   /** action this press (or its hold) started; release signals it */
@@ -83,7 +86,7 @@ interface SlotState {
 }
 
 const newSlot = (): SlotState => ({
-  pressed: false, variant: null, heldFor: 0, holdFired: false, pending: null,
+  pressed: false, variant: null, heldFor: 0, holdFired: false, rearmed: false, pending: null,
   active: null, last: null, lastEndedAt: null, step: -1,
 });
 
@@ -138,10 +141,16 @@ export class SlotController extends Component {
       if (!st.pressed) continue;
       if (input.up(name) || !input.held(name)) {
         st.pressed = false;
-        if (st.variant?.deferTap && !st.holdFired && st.variant.tap.length > 0) {
+        if (st.variant?.deferTap && !st.holdFired && !st.rearmed && st.variant.tap.length > 0) {
           // let go before the hold took over: this was a tap
           if (!this.startTap(name, st)) st.pending = this.opts.inputBuffer ?? 0.12;
         } else if (st.active && this.ac.current === st.active) st.active.signal('release');
+      } else if (st.variant?.deferTap && st.holdFired && st.active && this.ac.current !== st.active) {
+        // The charge ended (fired, or cut short by a dash or a hit) with the button still down: charge again after a fresh hold.
+        st.holdFired = false;
+        st.rearmed = true;
+        st.heldFor = 0;
+        st.active = null;
       } else if (st.variant?.hold && !st.holdFired) {
         st.heldFor += dt;
         if (st.heldFor >= st.variant.holdTime - 1e-9) this.fireHold(name, st);
@@ -159,6 +168,7 @@ export class SlotController extends Component {
     st.pressed = true;
     st.heldFor = 0;
     st.holdFired = false;
+    st.rearmed = false;
     st.active = null;
     st.pending = null;
     if (st.variant.tap.length === 0 || st.variant.deferTap) return;
@@ -184,7 +194,7 @@ export class SlotController extends Component {
     const base = { holdTime: def.holdTime ?? DEFAULT_HOLD_TIME, comboGrace: def.comboGrace ?? DEFAULT_COMBO_GRACE };
     if (air) return { ...base, tap: def.airTap ? [def.airTap] : [], hold: def.airHold, combo: false, repeat: false, deferTap: false };
     const tap = def.tap ?? [];
-    return { ...base, tap, hold: def.hold, combo: tap.length > 1, repeat: def.repeat === true && tap.length > 0, deferTap: def.deferTap === true && !!def.hold };
+    return { ...base, tap, hold: def.hold, combo: tap.length > 1, repeat: def.repeat === true && tap.length > 0 && !(def.deferTap === true && !!def.hold), deferTap: def.deferTap === true && !!def.hold };
   }
 
   private nextStep(st: SlotState, v: Variant): number {

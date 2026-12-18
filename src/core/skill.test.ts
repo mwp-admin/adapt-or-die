@@ -207,3 +207,50 @@ describe('SkillAction', () => {
     expect(() => a.start()).toThrow(/skill swing_1 › state windup › tag velocity/);
   });
 });
+
+describe('onInterrupt (a cut-short charge)', () => {
+  const other = (s: ReturnType<typeof setup>) =>
+    new SkillAction({ id: 'other', tags: [], priority: 5, cooldown: 0, states: [{ name: 'go', duration: 1 }] }, s.ch, { registry: new Registry() });
+  const projectiles = (s: ReturnType<typeof setup>) => s.spawned.filter((e) => e.type === 'projectile');
+
+  it('bow_charged_arrow drawn 0.5 s then cut by another action looses one arrow at the charge reached', () => {
+    const s = setup();
+    s.run('bow_charged_arrow');
+    s.tick(0.5);
+    expect(projectiles(s)).toHaveLength(0);
+    expect(s.ac.tryStart(other(s), { force: true })).toBe(true);
+    const arrows = projectiles(s);
+    expect(arrows).toHaveLength(1);
+    expect(arrows[0]!.damage).toBeCloseTo(7 + 33 * 0.5, 0);
+  });
+
+  it('a release is not an interrupt: the arrow comes once, from the loose state', () => {
+    const s = setup();
+    const a = s.run('bow_charged_arrow');
+    s.tick(0.5);
+    a.signal('release');
+    s.tick(1);
+    expect(projectiles(s)).toHaveLength(1);
+  });
+
+  it('a forced end, a death and a charge that never opens a fire state loose nothing', () => {
+    const s = setup();
+    s.run('bow_charged_arrow');
+    s.tick(0.5);
+    s.ac.forceEnd('interrupted');
+    expect(projectiles(s)).toHaveLength(0);
+    s.run('bow_charged_arrow');
+    s.tick(0.5);
+    s.ch.tags.add('dead');
+    s.ac.tryStart(other(s), { force: true });
+    expect(projectiles(s)).toHaveLength(0);
+  });
+
+  it('spear_charge_thrust cut during the charge throws nothing', () => {
+    const s = setup();
+    s.run('spear_charge_thrust');
+    s.tick(0.8);
+    s.ac.tryStart(other(s), { force: true });
+    expect(s.spawned.filter((e) => e.type === 'swing')).toHaveLength(0);
+  });
+});

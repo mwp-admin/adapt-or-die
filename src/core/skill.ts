@@ -120,6 +120,12 @@ export class SkillAction implements Action {
     }
   }
 
+  /** Another action is about to take over (the controller calls this before `end`; forced ends, death and errors never do). */
+  cut(): void {
+    if (this.ended || this.ch.tags.has('dead')) return;
+    this.fireInterrupt();
+  }
+
   end(_reason: EndReason): void {
     if (this.ended) return;
     this.ended = true;
@@ -169,6 +175,16 @@ export class SkillAction implements Action {
     // Already on the ground: no `landed` event will come, so exit now instead of waiting out the duration.
     if (state.exitOn?.includes('landed') && this.ch.tags.has('grounded')) this.exitNow = true;
     this.spawnDue();
+  }
+
+  /** The state being left names a state whose effects fire now, with the vars as they are (a charged arrow at the charge reached). */
+  private fireInterrupt(): void {
+    const name = this.state?.onInterrupt;
+    const target = name ? this.def.states.find((s) => s.name === name) : undefined;
+    if (!target) return;
+    const spawn = this.opts.spawn ?? defaultSpawn(this.opts.registry);
+    const init = { ch: this.ch, action: this, vars: this.vars, baseTags: this.tags, depth: 0 };
+    for (const def of target.effects ?? []) spawn(def, makeEffectContext(init, def, spawn));
   }
 
   private exitState(): void {

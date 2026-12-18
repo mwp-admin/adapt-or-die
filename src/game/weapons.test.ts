@@ -188,7 +188,7 @@ describe('bow', () => {
     expect(dmg(1, 24)).toBeGreaterThan(0);
   });
   it('any release fires exactly one arrow, and the damage never drops as the hold gets longer', () => {
-    const dmgs = [0.05, 0.3, 0.55, 0.7, 1.2].map((hold) => {
+    const dmgs = [0.05, 0.15, 0.4, 0.7, 1.2].map((hold) => {
       const a = arena([[0, 4]], 'bow');
       const h = a.targets[0]!.ch.get(HealthComponent);
       h.maxHp = h.hp = 500;
@@ -202,7 +202,7 @@ describe('bow', () => {
       return damage(a.targets[0]!);
     });
     expect(dmgs[0]).toBe(7); // a tap stays bow_shot
-    expect(dmgs[1]).toBe(7); // a release before 0.5 s is still the tap
+    expect(dmgs[1]).toBe(7); // a release before 0.25 s is still the tap
     expect(dmgs[2]).toBeGreaterThan(dmgs[0]!);
     for (let i = 1; i < dmgs.length; i++) expect(dmgs[i]).toBeGreaterThanOrEqual(dmgs[i - 1]!);
   });
@@ -217,7 +217,7 @@ describe('bow', () => {
       return a.targets.filter((t) => damage(t) > 0).length;
     };
     expect(hit(0.05)).toBe(1);
-    expect(hit(0.3)).toBe(1);
+    expect(hit(0.15)).toBe(1);
     expect(hit(0.55)).toBe(2);
   });
   it('volley fires a fan that hits germs off to the side, the wide one more of them', () => {
@@ -286,25 +286,25 @@ describe('the hold before a charge starts', () => {
     a.run(1);
     return a;
   };
-  it('the bow and spear charge only after a 0.5 s hold; the sword keeps 0.2', () => {
-    expect(weapon('bow').primaryHoldTime).toBe(0.5);
-    expect(weapon('spear').primaryHoldTime).toBe(0.5);
+  it('the bow and spear charge only after a 0.25 s hold; the sword keeps 0.2', () => {
+    expect(weapon('bow').primaryHoldTime).toBe(0.25);
+    expect(weapon('spear').primaryHoldTime).toBe(0.25);
     expect(weapon('sword').primaryHoldTime).toBeUndefined();
     for (const [id, tap, charged] of [['spear', 'spear_thrust_1', 'spear_charge_thrust'], ['bow', 'bow_shot', 'bow_charged_arrow']] as const) {
-      const early = press(id, 0.3);
-      expect(early.p.events, `${id} at 0.3 s`).toContain(tap);
+      const early = press(id, 0.15);
+      expect(early.p.events, `${id} at 0.15 s`).toContain(tap);
       expect(early.p.events).not.toContain(charged);
-      const late = press(id, 0.55);
-      expect(late.p.events, `${id} at 0.55 s`).toContain(charged);
+      const late = press(id, 0.35);
+      expect(late.p.events, `${id} at 0.35 s`).toContain(charged);
       expect(late.p.events.filter((e) => e === charged)).toHaveLength(1);
       expect(damage(late.targets[0]!)).toBeGreaterThan(0);
     }
     // the sword's slot is untouched: 0.2 s, its tap still starts on the press
     expect(equipped('sword').primary).toMatchObject({ holdTime: 0.2 });
     expect(equipped('sword').primary!.deferTap).toBeUndefined();
-    expect(equipped('bow').primary).toMatchObject({ holdTime: 0.5, deferTap: true });
+    expect(equipped('bow').primary).toMatchObject({ holdTime: 0.25, deferTap: true });
   });
-  it('a release soon after the 0.5 s hold still fires the charged skill', () => {
+  it('a release soon after the 0.25 s hold still fires the charged skill', () => {
     for (const [id, charged] of [['spear', 'spear_charge_thrust'], ['bow', 'bow_charged_arrow']] as const) {
       const a = press(id, 0.6);
       expect(a.p.events.filter((e) => e === charged), id).toHaveLength(1);
@@ -319,6 +319,65 @@ describe('the hold before a charge starts', () => {
     const z1 = a.p.ch.get(RigidbodyComponent).position.z;
     a.run(0.5);
     expect(Math.abs(a.p.ch.get(RigidbodyComponent).position.z - z1)).toBeLessThan(0.05);
+  });
+});
+
+describe('a charge cut short by a dash', () => {
+  const dashed = (id: string, held: number) => {
+    const a = arena([[0, 6]], id);
+    const seen = new Set<object>();
+    const watch = () => a.fx.combat.transients.projectiles.forEach((pr) => seen.add(pr));
+    a.p.input.press('primary');
+    a.run(held, watch);
+    a.p.input.press('dash');
+    a.run(0.1, watch);
+    return { ...a, arrows: () => seen.size, watch };
+  };
+  it('the bow looses one arrow at the charge reached, and the dash still happens', () => {
+    const a = dashed('bow', 0.8);
+    expect(a.p.events).toContain('dash');
+    expect(a.p.events.filter((e) => e === 'bow_charged_arrow')).toHaveLength(1);
+    a.run(1, a.watch);
+    expect(a.arrows()).toBe(1);
+    // one arrow at about 0.55 charge (0.8 s hold minus the 0.25 s before it starts, fill 1/s): 7 + 33*0.55 = 25, not the full 40
+    expect(damage(a.targets[0]!)).toBeGreaterThan(22);
+    expect(damage(a.targets[0]!)).toBeLessThan(29);
+  });
+  it('the bow looses nothing for a dash during the 0.25 s hold before the charge', () => {
+    const a = dashed('bow', 0.15);
+    expect(a.p.events).toContain('dash');
+    expect(a.p.events).not.toContain('bow_charged_arrow');
+    a.run(1, a.watch);
+    expect(a.arrows()).toBe(0);
+  });
+  it('the spear throws no thrusts: the charge is just dropped', () => {
+    const a = dashed('spear', 0.8);
+    expect(a.p.events).toContain('dash');
+    expect(a.p.events).toContain('spear_charge_thrust');
+    a.run(1);
+    expect(damage(a.targets[0]!)).toBe(0);
+  });
+  it('letting go after the dash does not release anything either', () => {
+    for (const id of ['bow', 'spear']) {
+      const a = dashed(id, 0.8);
+      const n = a.p.events.length;
+      a.p.input.release('primary');
+      a.run(0.5);
+      expect(a.p.events.slice(n), id).toEqual([]);
+    }
+  });
+});
+
+describe('holding the button keeps charging', () => {
+  it.each([
+    ['bow', 'bow_charged_arrow', 'bow_shot'],
+    ['spear', 'spear_charge_thrust', 'spear_thrust_1'],
+  ] as const)('%s: a 5 s hold charges over and over and never falls back to taps', (id, charged, tap) => {
+    const a = arena([[0, 3]], id);
+    a.p.input.press('primary');
+    a.run(5);
+    expect(a.p.events.filter((e) => e === charged).length).toBeGreaterThanOrEqual(2);
+    expect(a.p.events).not.toContain(tap);
   });
 });
 
