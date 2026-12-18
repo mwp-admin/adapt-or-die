@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import type { AppContext, Scene, SceneParams } from '../app/SceneManager';
-import type { ClipsTuning, ModelDef, SceneTuning } from '../core/content/schema';
+import type { ClipsTuning, InteractTuning, ModelDef, ParticlesTuning, SceneTuning } from '../core/content/schema';
 import type { HeldDef } from '../meta/schema';
 import { IsoCamera, type CameraConfig } from '../game/camera/IsoCamera';
 import { Environment, type FloorLayout } from '../game/render/Environment';
+import { Particles } from '../game/render/Particles';
 import { ClipPlayer } from '../game/render/ClipPlayer';
 import { HeldWeapon } from '../game/render/HeldWeapon';
 import { buildBody } from '../game/render/Model';
@@ -14,6 +15,7 @@ import layout from './town.layout.json';
 import { TownInput } from './townInput';
 import { type BuildingSpec, buildTownModel, clampLevel } from './townModel';
 import { loadTownModel, type TownModel } from './townGlb';
+import { buildPadExtras, buildPortal, columnTexture, Rate, stepPad, type PadView, type Portal } from './townFx';
 
 /** The town's one floor rectangle, in the shape the level floors use. */
 const townFloor = (): FloorLayout => {
@@ -39,18 +41,15 @@ export interface TownDeps {
   prompt(text: string | null): void;
   /** true while a panel is open: the walk and E wait */
   blocked(): boolean;
+  /** data/tuning/interact.json: the pads' ripple and column, the gate's membrane */
+  interact: () => InteractTuning;
+  /** the particles tuning with the recipes of every tuning file merged in (the pads' motes and rings are recipes) */
+  particles: ParticlesTuning;
 }
 
 const PLAYER_SPEED = 7;
 const PLAYER_RADIUS = 0.6;
 const PAD_IDLE = 0.32;
-
-interface Pad {
-  group: THREE.Group;
-  disc: THREE.MeshBasicMaterial;
-  rim: THREE.MeshBasicMaterial;
-  phase: number;
-}
 
 /**
  * The hub: a block-out town on the prototype's floor and lights (its own Environment, same tuning).
@@ -84,7 +83,12 @@ export class TownScene implements Scene {
   private treeView: THREE.Group | null = null;
   private unsubscribe: (() => void) | null = null;
   private nearId: string | null = null;
-  private pads = new Map<string, Pad>();
+  private pads = new Map<string, PadView>();
+  private particles!: Particles;
+  private columnTex!: THREE.Texture;
+  private portal: Portal | null = null;
+  private portalMotes = new Rate();
+  private wasNear: string | null = null;
   private clock = 0;
   private disposed = false;
 
@@ -146,6 +150,8 @@ export class TownScene implements Scene {
     const t = this.three;
     this.env = new Environment({ scene: t, renderer: d.renderer, camera: this.iso.camera, floor: townFloor(), cfg: d.sceneTuning, lowfx: d.lowfx, poolScale: 2 });
     this.iso.setBounds(layout.bounds.halfX, layout.bounds.halfZ);
+    this.particles = new Particles(t, d.particles, { lowfx: d.lowfx });
+    this.columnTex = columnTexture();
 
     // the Tree: a trunk and a crown, red and blue (arteries and veins), blocking its trunk
     const tree = new THREE.Group();
@@ -188,14 +194,16 @@ export class TownScene implements Scene {
     }
     const arch = new THREE.Mesh(new THREE.BoxGeometry(g.w + 0.8, 0.8, 0.8), postMat);
     arch.position.y = 4.9;
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(g.w - 0.8, 4.4), new THREE.MeshBasicMaterial({ color: g.color, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
-    glow.position.y = 2.4;
-    gate.add(arch, glow);
+    gate.add(arch);
     gate.position.set(g.x, 0, g.z);
     const gateLabel = label(g.name);
     gateLabel.position.set(g.x, 6.6, g.z);
     t.add(gate, gateLabel);
     this.addPad(g.id, g.pad, g.color);
+    // the membrane in the arch stands apart from the block-out gate, so it stays when the GLB arch replaces it
+    this.portal = buildPortal(this.deps.interact().gate);
+    this.portal.mesh.position.set(g.x, this.deps.interact().gate.y, g.z + 0.1);
+    t.add(this.portal.mesh);
 
     // the player: the arena's knight, standing still (the walk is a slide for now)
     const pr = this.deps.player.radius;
@@ -218,7 +226,7 @@ export class TownScene implements Scene {
     this.interactables = this.model.spots.map((s) => ({ ...s, onInteract: () => this.interact.emit('interact', s.id) }));
   }
 
-  /** The ground pad of one entrance: a soft disc and a bright rim in the accent colour, always visible, livelier while stood on. */
+  /** The ground pad of one entrance: a soft disc and a bright rim in the accent colour, a ripple always rising off it, a column of light while stood on. */
   private addPad(id: string, pad: { x: number; z: number; r: number }, color: string): void {
     const disc = new THREE.Mesh(new THREE.CircleGeometry(pad.r, 48), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: PAD_IDLE, depthWrite: false }));
     const rim = new THREE.Mesh(new THREE.RingGeometry(pad.r * 0.9, pad.r, 48), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false }));
@@ -227,7 +235,8 @@ export class TownScene implements Scene {
     g.rotation.x = -Math.PI / 2;
     g.position.set(pad.x, 0.04, pad.z);
     this.three.add(g);
-    this.pads.set(id, { group: g, disc: disc.material as THREE.MeshBasicMaterial, rim: rim.material as THREE.MeshBasicMaterial, phase: this.pads.size * 1.3 });
+    const base = { group: g, disc: disc.material as THREE.MeshBasicMaterial, rim: rim.material as THREE.MeshBasicMaterial, phase: this.pads.size * 1.3 };
+    this.pads.set(id, buildPadExtras(pad, color, this.columnTex, this.deps.interact().pad, base));
   }
 
   /** A building's look follows its level: same footprint, taller and brighter as it is rebuilt. */
@@ -313,6 +322,8 @@ export class TownScene implements Scene {
   dispose(): void {
     this.disposed = true;
     for (const v of this.buildingViews.values()) if (v.glb) this.free(v.glb.root);
+    this.portal?.dispose();
+    this.columnTex?.dispose();
   }
 
   /** A GLB building grows uniformly with its level (never squashed) and its clay warms with an accent glow. */
@@ -347,13 +358,18 @@ export class TownScene implements Scene {
 
   render(alpha: number, dt: number): void {
     this.clock += dt;
+    const it = this.deps.interact();
     for (const [id, p] of this.pads) {
       const on = id === this.nearId;
-      const w = Math.sin(this.clock * (on ? 7 : 2) + p.phase) * 0.5 + 0.5;
-      p.disc.opacity = on ? 0.55 + 0.25 * w : PAD_IDLE + 0.08 * w;
-      p.rim.opacity = on ? 1 : 0.55 + 0.25 * w;
-      p.group.scale.setScalar(on ? 1 + 0.04 * w : 1);
+      stepPad(p, this.clock, dt, on, it.pad, PAD_IDLE);
+      if (on && id !== this.wasNear) this.particles.emit(it.pad.enterFx, { x: p.x, y: 0.1, z: p.z }, { color: p.color });
+      for (let i = p.motes.step(dt, on ? it.pad.moteRate : 0); i > 0; i--) this.particles.emit(it.pad.moteFx, { x: p.x, y: 0.1, z: p.z }, { color: p.color });
     }
+    this.wasNear = this.nearId;
+    const gate = layout.gate;
+    this.portal?.step(this.clock, dt, this.nearId === gate.id);
+    for (let i = this.portalMotes.step(dt, it.gate.moteRate); i > 0; i--) this.particles.emit(it.gate.moteFx, { x: gate.x, y: 0, z: gate.z + 0.3 }, { color: it.gate.rim });
+    this.particles.update(dt);
     const w = this.deps.weapon();
     if (this.held && w !== this.heldDef) this.held.set((this.heldDef = w));
     this.clips?.update(dt, { speed: Math.hypot(this.mover.vx, this.mover.vz) / PLAYER_SPEED, grounded: true, skill: null });

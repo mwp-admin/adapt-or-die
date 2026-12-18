@@ -176,6 +176,24 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
     if (tuning.level.branches[0] > tuning.level.branches[1]) err('data/tuning/level.json', 'branches', 'min is more than max');
   }
 
+  // Looks of the things you walk up to: every recipe named must exist (particles.json, weaponfx.json or interact.json's own).
+  if (tuning.interact && tuning.particles) {
+    const it = tuning.interact;
+    const known = new Set([...Object.keys(tuning.particles.recipes), ...Object.keys(tuning.weaponfx?.recipes ?? {}), ...Object.keys(it.recipes)]);
+    const fxRef = (path: string, name: string | undefined) => {
+      if (name !== undefined && !known.has(name)) err('data/tuning/interact.json', path, `unknown particle recipe "${name}"`);
+    };
+    fxRef('door.closeFx', it.door.closeFx);
+    fxRef('door.openFx', it.door.openFx);
+    fxRef('chest.hitFx', it.chest.hitFx);
+    fxRef('chest.burstFx', it.chest.burstFx);
+    fxRef('launch.landFx', it.launch.landFx);
+    fxRef('orb.collectFx', it.orb.collectFx);
+    fxRef('pad.enterFx', it.pad.enterFx);
+    fxRef('pad.moteFx', it.pad.moteFx);
+    fxRef('gate.moteFx', it.gate.moteFx);
+  }
+
   // Sounds: every `sfx` named by an effect or an event must be a preset or a recording.
   if (tuning.sfx) {
     const { presets, samples } = tuning.sfx;
@@ -186,6 +204,12 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
     sfxRef('data/tuning/sfx.json', 'footsteps.sfx', tuning.sfx.footsteps?.sfx);
     sfxRef('data/tuning/sfx.json', 'town.pad', tuning.sfx.town?.pad);
     sfxRef('data/tuning/sfx.json', 'town.door', tuning.sfx.town?.door);
+    if (tuning.interact) {
+      const { door, chest } = tuning.interact;
+      sfxRef('data/tuning/interact.json', 'door.closeSfx', door.closeSfx);
+      sfxRef('data/tuning/interact.json', 'chest.hitSfx', chest.hitSfx);
+      sfxRef('data/tuning/interact.json', 'chest.burstSfx', chest.burstSfx);
+    }
     for (const [name, ch] of characters) {
       const file = raw.characters.get(name)!.file;
       sfxRef(file, 'voice.hurt', ch.voice.hurt);

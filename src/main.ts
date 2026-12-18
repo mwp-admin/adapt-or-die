@@ -50,7 +50,7 @@ import { Hints, type Hint } from './game/hints';
 import { PhysicsWorld } from './game/physics/World';
 import { inSector } from './game/combat/geometry';
 import { chamberAt, chamberRect, generateLevel, hash, levelFree, LevelRuntime, minimapRooms, rng, type Chamber, type LevelDef } from './world/level';
-import { floorLayout, LevelView } from './world/level/LevelView';
+import { floorLayout, LevelView, type LevelFx } from './world/level/LevelView';
 import { type Body, spawnCharacter } from './game/spawn';
 import { equip, WEAPONS } from './game/weapons';
 import { registerCharge } from './game/tags/charge';
@@ -186,7 +186,9 @@ const env = new Environment({
 // Swing arcs: a curved smear (data/tuning/smear.json); any other area vfx is a flat wedge that fades out.
 // Soft additive sprites from the VFX atlas (data/tuning/particles.json): hits, kills, dashes, pickups and the adapt burst.
 // weaponfx.json brings its own recipes (trail flashes, bow looses, arrow impacts); they join the atlas recipes
-const particles = new Particles(scene, { ...store.content.tuning.particles, recipes: { ...store.content.tuning.particles.recipes, ...store.content.tuning.weaponfx.recipes } }, { lowfx: wantsLowFx(location.search, renderer) });
+// interact.json adds the cyst, door, orb and pad ones
+const particleTuning = { ...store.content.tuning.particles, recipes: { ...store.content.tuning.particles.recipes, ...store.content.tuning.weaponfx.recipes, ...store.content.tuning.interact.recipes } };
+const particles = new Particles(scene, particleTuning, { lowfx: wantsLowFx(location.search, renderer) });
 const fx = new Fx(scene, {
   particles,
   killPop: () => store.content.tuning.killpop,
@@ -546,7 +548,8 @@ function syncTransients(): void {
 const hazards = new Hazards(scene, particles, (l) => l.ctx.ch.find(HealthComponent)?.team === 'player');
 
 // DNA drops: glowing orbs tinted by the germ they came from, bobbing until the magnet takes them.
-const dnaOrbs = new DnaOrbs(scene, () => store.content.tuning.trails);
+const dnaOrbs = new DnaOrbs(scene, () => store.content.tuning.trails, () => store.content.tuning.interact);
+dnaOrbs.onFx = (recipe, at, color) => particles.emit(recipe, at, { color });
 
 const ndc = new THREE.Vector2();
 let cursorSeen = false;
@@ -625,7 +628,8 @@ function buildLevel(): void {
   const tune = store.content.tuning.level;
   env.setFloor(floorLayout(level));
   env.setMood(null, true);
-  view = new LevelView(level, tune, env, wantsLowFx(location.search, renderer), store.content.tuning.dressing);
+  view = new LevelView(level, tune, env, wantsLowFx(location.search, renderer), () => store.content.tuning.interact, store.content.tuning.dressing);
+  view.onFx = levelFx;
   scene.add(view.group);
   runtime = new LevelRuntime(level, tune.door.lockInset);
   runtime.syncPhysics(world);
@@ -654,16 +658,33 @@ function buildLevel(): void {
     else particles.emit('hit', { x: p.x, y: p.y + 0.3, z: p.z }, { color: store.content.tuning.level.hazard.spikes.tip });
   });
   runtime.events.on('chest', ({ chest, index, dna: orbs }) => {
-    view.breakChest(index);
+    view.breakChest(index); // the sac swells, then bursts: `levelFx` plays the burst; the loot is thrown out after the swell
     runtime.syncPhysics(world);
     const color = store.content.tuning.level.chest.color;
-    particles.emit('pop', { x: chest.x, y: 0.6, z: chest.z }, { color, scale: 1.6 });
-    sfx.event('kill');
+    const swell = store.content.tuning.interact.chest.swell;
     for (let i = 0; i < orbs; i++) {
       const a = (i / orbs) * Math.PI * 2 + 0.5;
       dna.drop({ x: chest.x + Math.cos(a) * 1.1, y: 0.5, z: chest.z + Math.sin(a) * 1.1 }, 1, [], 'cyst', color);
+      dnaOrbs.launch(dna.drops[dna.drops.length - 1]!, { x: chest.x, y: 0.6, z: chest.z }, swell);
     }
   });
+}
+
+/** What the level asks to be played: a cyst bursting, a door slamming or opening (data/tuning/interact.json). */
+function levelFx(e: LevelFx): void {
+  const it = store.content.tuning.interact;
+  if (e.kind === 'chestBurst') {
+    particles.emit(it.chest.burstFx, { x: e.x, y: e.y, z: e.z }, { color: store.content.tuning.level.chest.color });
+    if (it.chest.burstSfx) sfx.play(it.chest.burstSfx);
+    return;
+  }
+  // a doorway is a line: three bursts along it
+  const alongZ = e.hz > e.hx;
+  const half = alongZ ? e.hz : e.hx;
+  for (const k of [-0.6, 0, 0.6]) {
+    particles.emit(e.kind === 'doorClose' ? it.door.closeFx : it.door.openFx, { x: e.x + (alongZ ? 0 : k * half), y: 0.1, z: e.z + (alongZ ? k * half : 0) }, { color: e.color });
+  }
+  if (e.kind === 'doorClose' && it.door.closeSfx) sfx.play(it.door.closeSfx, { volume: 0.9 });
 }
 
 /** Takes the old level's meshes, walls and collision out of the world. */
@@ -824,8 +845,11 @@ combat.onStrike = (strike) => {
   const { hit } = runtime.hitChests((c) => inSector(strike.origin, strike.facing, strike.radius, strike.arc, c, c.size * 0.6));
   for (const i of hit) {
     const c = level.chests[i]!;
+    if (!runtime.chests.intact(i)) continue; // the last hit is the burst's, not a chip
     view.hitChest(i);
-    particles.emit('hit', { x: c.x, y: 0.7, z: c.z }, { color: store.content.tuning.level.chest.color });
+    const { hitFx, hitSfx } = store.content.tuning.interact.chest;
+    particles.emit(hitFx, { x: c.x, y: 0.7, z: c.z }, { color: store.content.tuning.level.chest.color });
+    if (hitSfx) sfx.play(hitSfx);
   }
 };
 const clearGerms = () => {
@@ -997,6 +1021,8 @@ const townScene = new TownScene({
   input: townInput,
   prompt: (text) => prompt.set(text),
   blocked: () => panels.open,
+  interact: () => store.content.tuning.interact,
+  particles: particleTuning,
 });
 const townSteps = new Footsteps();
 /** the pad the town player stood on last tick (a sound plays when it changes to a new one) */
@@ -1250,7 +1276,7 @@ function frame(now: number) {
   trails.update(frameDt);
   smear.update(frameDt);
   syncTells();
-  dnaOrbs.sync(dna.drops, now / 1000);
+  dnaOrbs.sync(dna.drops, now / 1000, player.rb.position);
   trails.track('dna', dna.drops, frameDt, iso.camera);
   env.update(frameDt, lerped);
   if ((frameNo++ & 15) === 0) for (const a of actors) env.markShadows(a.view);
