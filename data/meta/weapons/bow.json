@@ -1,0 +1,3 @@
+{ "id": "bow", "name": "Bow", "order": 3,
+  "combo": ["bow_shot"], "hold": "bow_charged_arrow",
+  "secondary": "volley", "secondaryHold": "volley_wide" }

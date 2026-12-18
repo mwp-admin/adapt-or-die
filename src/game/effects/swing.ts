@@ -1,12 +1,25 @@
 import { type Character, type EffectContext, type EffectDef, num, type Registry } from '../../core';
 import { HealthComponent } from '../combat/HealthComponent';
-import { inSector } from '../combat/geometry';
+import { type AttackShape, inShape, shapeRadius } from '../combat/geometry';
 import type { CombatWorld } from '../combat/CombatWorld';
 import { MoverComponent } from '../MoverComponent';
 import { RigidbodyComponent } from '../RigidbodyComponent';
 
 /** The numbers a sector strike reads from its def; the effect type picks the defaults. */
 export type StrikeDefaults = { damage: number; radius: number; arc: number; knockback: number; vfx: string };
+
+/**
+ * The shape a def asks for: `shape` arc | circle | rect plus its numbers (`radius` + `arc`, `radius`, `length` + `width`).
+ * Without `shape` it is an arc (a full 360 is a circle), or a rect when it has a `width`.
+ */
+export function shapeOf(def: EffectDef, d: Pick<StrikeDefaults, 'radius' | 'arc'>, vars: EffectContext['vars']): AttackShape {
+  const n = (k: string, fallback: number) => (def[k] === undefined ? fallback : num(def[k] as number, vars));
+  const kind = (def.shape as string | undefined) ?? (def.width !== undefined ? 'rect' : 'arc');
+  if (kind === 'rect') return { kind: 'rect', length: n('length', n('radius', d.radius)), width: n('width', 1) };
+  const radius = n('radius', d.radius);
+  const arc = n('arc', d.arc);
+  return kind === 'circle' || arc >= 360 ? { kind: 'circle', radius } : { kind: 'arc', radius, arc };
+}
 
 /** One hit on one target: damage, knockback (beaten by the target's poise), `hitTarget` (exitOn), `hit`/`kill` for adaptations, then `onHit` children. */
 export function landHit(ctx: EffectContext, def: EffectDef, target: Character, dir: { x: number; z: number }, damage: number, knockback: number): void {
@@ -32,14 +45,17 @@ export function strike(combat: CombatWorld, ctx: EffectContext, def: EffectDef, 
   const rb = owner.get(RigidbodyComponent);
   const mover = owner.get(MoverComponent);
   const facing = mover.facing;
-  const stat = (k: 'damage' | 'radius' | 'arc' | 'knockback') => (def[k] === undefined ? defaults[k] : num(def[k] as number, ctx.vars));
-  const [damage, radius, arc, knockback] = [stat('damage'), stat('radius'), stat('arc'), stat('knockback')];
+  const stat = (k: 'damage' | 'knockback') => (def[k] === undefined ? defaults[k] : num(def[k] as number, ctx.vars));
+  const [damage, knockback] = [stat('damage'), stat('knockback')];
+  const shape = shapeOf(def, defaults, ctx.vars);
   const origin = at ?? rb.position;
-  combat.feel.vfx(def.vfx ?? defaults.vfx, origin, { radius, arc, yaw: mover.facingAngle, color: def.color });
+  // A rect lane is drawn as the thin wedge that covers it.
+  const arc = shape.kind === 'arc' ? shape.arc : shape.kind === 'rect' ? (2 * Math.atan2(shape.width / 2, shape.length) * 180) / Math.PI : 360;
+  combat.feel.vfx(def.vfx ?? defaults.vfx, origin, { radius: shapeRadius(shape), arc, yaw: mover.facingAngle, color: def.color });
 
   for (const target of def.targets === 'all' ? combat.othersOf(owner) : combat.enemiesOf(owner)) {
     const trb = target.get(RigidbodyComponent);
-    if (!inSector(origin, facing, radius, arc, trb.position, trb.radius)) continue;
+    if (!inShape(shape, origin, facing, trb.position, trb.radius)) continue;
     const dx = trb.position.x - origin.x;
     const dz = trb.position.z - origin.z;
     const len = Math.hypot(dx, dz);

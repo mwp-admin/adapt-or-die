@@ -57,8 +57,8 @@ describe('every tag with data has a behaviour', () => {
   });
 
   it('flags a behaviour tag nobody registered', () => {
-    expect(missingBehaviours(CONTENT, ['velocity', 'lunge'])).toEqual([
-      expect.stringContaining('skill charged_slam'),
-    ]);
+    const missing = missingBehaviours(CONTENT, ['velocity', 'lunge']);
+    expect(missing).toContainEqual(expect.stringContaining('skill charged_slam'));
+    expect(missing.every((m) => m.includes('"charge"'))).toBe(true);
   });
 });

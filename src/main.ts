@@ -41,10 +41,11 @@ import { alertPulse, blinkHidden, edgeMark, LowHpWarning } from './game/readabil
 import { Hints, type Hint } from './game/hints';
 import { buildWorld } from './game/room';
 import { type Body, spawnCharacter } from './game/spawn';
+import { equip, WEAPONS } from './game/weapons';
 import { registerCharge } from './game/tags/charge';
 import { registerMovementTags } from './game/tags/movement';
 import { installHud } from './ui/theme';
-import { createBanner, createDeathScreen, createEdgeArrows, createHpBar, createVignette, createMeter, createOffer, createPauseOverlay, createStartOverlay, createSystemsHud } from './ui/dom';
+import { createWeaponLabel, createBanner, createDeathScreen, createEdgeArrows, createHpBar, createVignette, createMeter, createOffer, createPauseOverlay, createStartOverlay, createSystemsHud } from './ui/dom';
 import { SystemsFeed } from './ui/systemsFeed';
 
 const loaded = ContentStore.load(dataFiles);
@@ -442,6 +443,30 @@ const player = spawn(content.characters.get('player')!, playerInput, new THREE.V
 iso.setBounds(fw / 2, fd / 2);
 iso.snapTo(player.rb.position);
 debug.setPlayer(player.ch);
+
+// Weapons (data/meta/weapons): keys 1/2/3 pick one (temporary, until the Armory in town owns it) and the debug panel can too.
+// A pick rewrites the player's primary/secondary slots; DNA adaptations read the slots through the same def, so they apply to every weapon.
+const playerLive = content.characters.get('player')!;
+let playerBase = structuredClone(playerLive);
+let weaponIndex = Math.max(0, WEAPONS.findIndex((w) => w.starter));
+const weaponLabel = createWeaponLabel();
+const pickWeapon = (i: number) => {
+  if (!WEAPONS[i]) return;
+  weaponIndex = i;
+  equip(playerLive, playerBase, WEAPONS[i]!);
+  weaponLabel.set(WEAPONS.map((w) => w.name), i);
+};
+pickWeapon(weaponIndex);
+// Hot reload hands the def the file's slots again: put the weapon back in the hands.
+store.onChange((c) => {
+  playerBase = structuredClone(c.characters.get('player')!);
+  equip(playerLive, playerBase, WEAPONS[weaponIndex]!);
+});
+addEventListener('keydown', (e) => {
+  const n = /^Digit([1-9])$/.exec(e.code)?.[1];
+  // With the debug panel open the digits spawn germs instead.
+  if (n && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !debug.visible) pickWeapon(Number(n) - 1);
+});
 feed.attach(player.ch);
 player.ch.events.on('chargeFull', () => fx.chargeFullPop(player.ch));
 
@@ -572,6 +597,7 @@ debug.setSandbox({
   },
   restart: () => run.restart(),
   count: () => actors.length,
+  weapons: { list: () => WEAPONS.map((w) => ({ id: w.id, name: w.name })), current: () => WEAPONS[weaponIndex]!.id, pick: (id) => pickWeapon(WEAPONS.findIndex((w) => w.id === id)) },
 });
 
 // Exposed for the Playwright smoke test and the debug panel.
@@ -648,11 +674,13 @@ if (startOverlay) turntable.set([]); // the title card shows the plain cell, tur
 if (startOverlay) {
   meter.show(false); // no HP bar / DNA meter behind the title card
   hpBar.show(false);
+  weaponLabel.show(false);
 }
 startOverlay?.show(() => {
   started = true;
   meter.show(true);
   hpBar.show(true);
+  weaponLabel.show(true);
   sfx.unlock();
   sfx.event('uiClick');
   playerInput.clearStartPress();

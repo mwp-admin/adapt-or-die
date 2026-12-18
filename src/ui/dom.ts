@@ -56,6 +56,19 @@ export function createMeter() {
   };
 }
 
+/** A small corner label for the weapon in hand and the temporary 1/2/3 pick (until the Armory owns it). */
+export function createWeaponLabel() {
+  const root = el('div', 'position:fixed;left:14px;bottom:14px;pointer-events:none;font:700 13px var(--hud-body);color:var(--text);text-shadow:0 1px 3px #000,0 0 3px #000;letter-spacing:.04em');
+  return {
+    show(v: boolean): void {
+      root.style.display = v ? '' : 'none';
+    },
+    set(names: readonly string[], current: number): void {
+      root.textContent = names.map((n, i) => (i === current ? `[${i + 1}] ${n.toUpperCase()}` : `${i + 1} ${n}`)).join('   ');
+    },
+  };
+}
+
 export function createHpBar() {
   const root = el('div', 'position:fixed;left:50%;top:14px;transform:translateX(-50%);width:360px;display:flex;align-items:center;gap:8px;pointer-events:none;font:700 13px var(--hud-body);color:var(--text)');
   const heart = el('div', 'font-size:22px;line-height:1;color:var(--hp);text-shadow:0 0 8px var(--hp2),0 1px 2px #000', root);

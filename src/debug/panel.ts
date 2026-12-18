@@ -25,6 +25,8 @@ export interface SandboxHooks {
   restart(): void;
   /** Characters currently in the fight, the player included. */
   count(): number;
+  /** The weapon in hand (data/meta/weapons) and a way to switch it. */
+  weapons?: { list(): { id: string; name: string }[]; current(): string; pick(id: string): void };
 }
 
 export interface DebugPanelOptions {
@@ -201,7 +203,17 @@ export class DebugPanel {
     const spawns = this.spawnables().map((id, i) =>
       button(`${i < 9 ? `[${i + 1}] ` : ''}${id}`, () => this.spawn(id)),
     );
+    const weapons = box.weapons;
+    const weaponRow = weapons
+      ? el('div', { class: 'dbg-row' }, el('span', {}, 'weapon'), ...weapons.list().map((w, i) => {
+          const b = button(`${w.name}`, act(() => weapons.pick(w.id)));
+          if (weapons.current() === w.id) b.classList.add('dbg-on');
+          b.title = `key ${i + 1} when the panel is closed`;
+          return b;
+        }))
+      : el('div', {});
     this.sandboxEl.replaceChildren(
+      weaponRow,
       el('div', { class: 'dbg-row' }, god, button('restart', act(() => box.restart())), button('clear germs', act(() => box.clear()))),
       el('div', { class: 'dbg-row' }, el('span', {}, 'spawn at cursor ×'), count, ...spawns),
       el('div', { class: 'dbg-dim' }, `${box.count()} in fight · hover the arena and press 1–9 to spawn`),
