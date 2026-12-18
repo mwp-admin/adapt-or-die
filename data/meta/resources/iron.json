@@ -6,7 +6,7 @@
   "icon": "icons/resources/iron.png",
   "color": "#c0583a",
   "drop": [
-    1,
+    2,
     3
   ]
 }
