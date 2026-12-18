@@ -4,6 +4,8 @@ import type { AABB, PhysicsWorld } from './physics/World';
 import type { MovementStats } from './stats';
 
 const EPS = 1e-4;
+/** How many times a step re-settles the body between boxes and cylinders. */
+const SETTLE_PASSES = 4;
 
 /**
  * Kinematic body: the only thing that moves a character. Everyone else writes
@@ -108,7 +110,13 @@ export class RigidbodyComponent extends Component {
     const speed = Math.hypot(v.x, v.z);
     const hitX = this.moveHorizontal('x', v.x * dt, normal);
     const hitZ = this.moveHorizontal('z', v.z * dt, normal);
-    const hitRound = this.pushOutOfCylinders(normal);
+    let hitRound = this.pushOutOfCylinders(normal);
+    // Pushed out of one cylinder into the next, or into a box (a corner pocket): settle them against each other, cylinders last.
+    for (let i = 0; i < SETTLE_PASSES && hitRound; i++) {
+      const boxed = this.pushOutOfBoxes(normal);
+      if (!this.pushOutOfCylinders(normal) && !boxed) break;
+    }
+    const hitBounds = this.keepInside(normal);
 
     if (this.grounded) this.airTime = 0;
     else {
@@ -121,7 +129,7 @@ export class RigidbodyComponent extends Component {
     if (this.grounded && !wasGrounded) {
       this.ch.events.emit('landed', { fallHeight: Math.max(0, this.apexY - this.position.y) });
     }
-    const hitWall = hitX || hitZ || hitRound;
+    const hitWall = hitX || hitZ || hitRound || hitBounds;
     if (hitWall && !this.touchingWall) {
       this.wallNormal.copy(normal).normalize();
       this.wallSpeed = speed;
@@ -217,6 +225,47 @@ export class RigidbodyComponent extends Component {
       hit = true;
     }
     return hit;
+  }
+
+  /** The world says where a step may end (`keepIn`): a step that ends outside slides along one axis, or goes back to where the body stood. */
+  private keepInside(normal: Vector3): boolean {
+    const keep = this.world.keepIn;
+    const p = this.position;
+    if (!keep || keep(p.x, p.z)) return false;
+    const from = this.prevPosition;
+    if (!keep(from.x, from.z)) return false; // it started outside (a spawn): nothing to go back to
+    const { x, z } = p;
+    if (keep(x, from.z)) p.z = from.z;
+    else if (keep(from.x, z)) p.x = from.x;
+    else {
+      p.x = from.x;
+      p.z = from.z;
+    }
+    normal.x += from.x - x;
+    normal.z += from.z - z;
+    if (p.x !== x) this.velocity.x = 0;
+    if (p.z !== z) this.velocity.z = 0;
+    return true;
+  }
+
+  /** Pushes the body out of every box it still overlaps, along the shallower horizontal axis. True when it moved. */
+  private pushOutOfBoxes(normal: Vector3): boolean {
+    const p = this.position;
+    const r = this.radius;
+    let moved = false;
+    for (const o of this.overlapping()) {
+      const left = p.x + r - o.min.x;
+      const right = o.max.x - (p.x - r);
+      const near = p.z + r - o.min.z;
+      const far = o.max.z - (p.z - r);
+      const m = Math.min(left, right, near, far);
+      if (m === left) { p.x -= left; normal.x -= 1; this.velocity.x = Math.min(0, this.velocity.x); }
+      else if (m === right) { p.x += right; normal.x += 1; this.velocity.x = Math.max(0, this.velocity.x); }
+      else if (m === near) { p.z -= near; normal.z -= 1; this.velocity.z = Math.min(0, this.velocity.z); }
+      else { p.z += far; normal.z += 1; this.velocity.z = Math.max(0, this.velocity.z); }
+      moved = true;
+    }
+    return moved;
   }
 
   private moveHorizontal(axis: 'x' | 'z', d: number, normal: Vector3): boolean {

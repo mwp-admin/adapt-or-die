@@ -8,7 +8,7 @@ const CSS = `
 .hud-pad-b{border-color:#e0524f;color:#ff9a98}
 .hud-pad-x{border-color:#4f8fe0;color:#9cc4ff}
 .hud-pad-y{border-color:#e0b84f;color:#ffe29a}
-.hud-tip{position:fixed;left:50%;bottom:calc(116px + env(safe-area-inset-bottom,0px));z-index:19;display:none;align-items:center;gap:12px;padding:9px 18px;max-width:calc(100vw - 24px);box-sizing:border-box;background:#14070fea;border:1px solid var(--edge);border-radius:14px;box-shadow:0 8px 28px #000b,0 0 22px #7ff0d41f;font:700 15px/1.25 var(--hud-body);letter-spacing:.03em;color:var(--text);pointer-events:none;transform:translateX(-50%)}
+.hud-tip{position:fixed;left:50%;bottom:calc(136px + env(safe-area-inset-bottom,0px));z-index:19;display:none;align-items:center;gap:12px;padding:9px 18px;max-width:calc(100vw - 24px);box-sizing:border-box;background:#14070fea;border:1px solid var(--edge);border-radius:14px;box-shadow:0 8px 28px #000b,0 0 22px #7ff0d41f;font:700 15px/1.25 var(--hud-body);letter-spacing:.03em;color:var(--text);pointer-events:none;transform:translateX(-50%)}
 .hud-tip.in{display:flex;animation:hud-tip-in .38s cubic-bezier(.2,1.2,.3,1) both}
 .hud-tip.in::after{content:"";position:absolute;inset:-1px;border-radius:14px;border:1px solid var(--accent);opacity:0;animation:hud-tip-ring 1.6s ease-out .3s 2}
 .hud-tip.done{border-color:var(--accent);box-shadow:0 8px 28px #000b,0 0 26px #7ff0d466}

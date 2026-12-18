@@ -217,12 +217,14 @@ export class PanelHost {
 
 /** The one "E: ..." line at the bottom of the screen. `set(null)` hides it. */
 export function createPrompt() {
-  const root = div('position:fixed;left:50%;bottom:48px;transform:translateX(-50%);padding:8px 18px;background:#000b;border:1px solid var(--edge,#6fd);border-radius:8px;color:var(--text,#eee);font:700 15px var(--hud-body,ui-monospace,monospace);letter-spacing:.04em;pointer-events:none;display:none;z-index:20');
+  const root = div('position:fixed;left:50%;transform:translateX(-50%);padding:8px 18px;background:#000b;border:1px solid var(--edge,#6fd);border-radius:8px;color:var(--text,#eee);font:700 15px var(--hud-body,ui-monospace,monospace);letter-spacing:.04em;pointer-events:none;display:none;z-index:20');
   root.dataset.role = 'prompt';
+  root.className = 'hud-prompt'; // its spot, clear of the skills row, is in theme.ts
   document.body.appendChild(root);
   return {
     set(text: string | null): void {
       root.style.display = text ? 'block' : 'none';
+      root.classList.toggle('on', !!text);
       if (text && root.textContent !== text) root.textContent = text;
     },
   };

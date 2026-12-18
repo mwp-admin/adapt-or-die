@@ -2,7 +2,7 @@ import type { Object3D } from 'three';
 import { box, type AABB, type Cylinder } from '../game/physics/World';
 import type { IsoCamera } from '../game/camera/IsoCamera';
 import { buildTownModel } from './townModel';
-import { islandRim } from './townIsland';
+import { insideOutline, islandOutline, islandRim, type Pt } from './townIsland';
 import layout from './town.layout.json';
 
 /**
@@ -38,6 +38,11 @@ export function townSolids(l: typeof layout = layout): AABB[] {
 /** The town's round solids: the Tree's trunk is a cylinder, so the knight slides round it; then the rim, a chain of cylinders just outside the island's outline (shots stop at it too). */
 export function townPillars(l: typeof layout = layout): Cylinder[] {
   return [...buildTownModel(l).circles.map((c) => ({ x: c.x, z: c.z, r: c.r, minY: 0, maxY: WALL_H })), ...islandRim(l)];
+}
+
+/** Where the knight's feet may end a step: over the island's ground. The rim is the wall; this is the backstop behind it. */
+export function townKeepIn(poly: readonly Pt[] = islandOutline()): (x: number, z: number) => boolean {
+  return (x, z) => insideOutline(poly, x, z);
 }
 
 /**

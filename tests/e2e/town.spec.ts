@@ -40,6 +40,28 @@ test('boots into the town; a building panel shows name and level 0', async ({ pa
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
+for (const [w, h] of [[1280, 720], [1920, 1080]]) {
+  test(`the E prompt and the control tip stay off the skills row at ${w}x${h}`, async ({ page }) => {
+    await page.setViewportSize({ width: w!, height: h! });
+    await page.goto('./?town');
+    await page.waitForFunction(() => window.__hub?.scene() === 'town');
+    await page.keyboard.press('Enter'); // off the title card: the HUD row and the first tip show
+    await page.evaluate(() => window.__hub!.townScene.teleportToPad('armory'));
+    await expect(page.locator('[data-role=prompt]')).toBeVisible();
+    await expect(page.locator('[data-role=tip]')).toBeVisible();
+    await page.waitForTimeout(800); // the tip slides in over ~0.4 s: measure it at rest
+    const boxes = await page.evaluate(() => {
+      const r = (e: Element | null) => (e ? e.getBoundingClientRect() : null);
+      const tiles = [...document.querySelectorAll('.hud-ab-tile, .hud-ab-pip')].map(r).filter((b) => b && b.height > 0); // pips that are hidden have no box
+      return { tiles, prompt: r(document.querySelector('[data-role=prompt]')), tip: r(document.querySelector('[data-role=tip]')) };
+    });
+    expect(boxes.tiles.length).toBeGreaterThan(2);
+    const top = Math.min(...boxes.tiles.map((t) => t!.top));
+    expect(boxes.prompt!.bottom).toBeLessThanOrEqual(top);
+    expect(boxes.tip!.bottom).toBeLessThanOrEqual(boxes.prompt!.top); // the tip stacks above the prompt
+  });
+}
+
 test('the gate starts a run; dying returns to the town and the run count survives a reload', async ({ page }) => {
   const errors: string[] = [];
   page.on('console', (msg) => msg.type() === 'error' && errors.push(msg.text()));
