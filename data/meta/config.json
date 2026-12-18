@@ -3,7 +3,8 @@
   "keepOnDeath": 0.5,
   "startResources": {},
   "startUnlocks": [
-    "weapon:sword"
+    "weapon:sword",
+    "rarity:common"
   ],
   "startLoadout": {
     "weapon": "sword"

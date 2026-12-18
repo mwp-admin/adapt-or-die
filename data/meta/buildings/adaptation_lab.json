@@ -1,28 +1,32 @@
 {
   "id": "adaptation_lab",
   "name": "Lab",
-  "text": "Build blueprints into adaptations for the DNA pool.",
+  "text": "Decides which upgrade rarities the Gene Shaper can sell.",
   "levels": [
     {
       "cost": {},
       "unlocks": [],
-      "text": "Ruined. Only the starter adaptations."
+      "text": "Ruined. The Gene Shaper only sells Common upgrades."
     },
     {
       "cost": {
         "oxygen": 8,
         "glucose": 8
       },
-      "unlocks": [],
-      "text": "Build common blueprints."
+      "unlocks": [
+        "rarity:uncommon"
+      ],
+      "text": "The Gene Shaper also sells Uncommon upgrades."
     },
     {
       "cost": {
         "glucose": 16,
         "calcium": 6
       },
-      "unlocks": [],
-      "text": "Build rare blueprints."
+      "unlocks": [
+        "rarity:rare"
+      ],
+      "text": "The Gene Shaper also sells Rare upgrades."
     },
     {
       "cost": {
@@ -30,8 +34,10 @@
         "glucose": 30,
         "amino_acid": 2
       },
-      "unlocks": [],
-      "text": "Build exotic blueprints."
+      "unlocks": [
+        "rarity:legendary"
+      ],
+      "text": "The Gene Shaper also sells Legendary upgrades."
     }
   ]
 }

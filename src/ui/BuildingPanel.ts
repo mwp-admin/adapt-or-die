@@ -14,10 +14,10 @@ export function div(css: string, text?: string, parent?: HTMLElement): HTMLEleme
   return e;
 }
 
-/** "weapon:spear" -> "Spear (weapon)" */
+/** "weapon:spear" -> "Spear (weapon)", "rarity:rare" -> "Rare upgrades" */
 function unlockText(u: string): string {
   const [kind, id] = u.split(':') as [string, string];
-  return `${prettifyId(id)} (${kind})`;
+  return kind === 'rarity' ? `${prettifyId(id)} upgrades` : `${prettifyId(id)} (${kind})`;
 }
 
 const SHORT = '#ff5a5a';

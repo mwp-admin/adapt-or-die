@@ -82,20 +82,13 @@ describe('meta data', () => {
   it('costs, loot and building output that name an unknown resource fail the load', () => {
     expect(errorsOf((f) => { f['buildings/armory.json'].levels[1].cost = { unobtainium: 1 }; }).join('\n')).toContain('unknown resource "unobtainium"');
     expect(errorsOf((f) => { f['incursions/gut.json'].loot.unobtainium = [1, 2]; }).join('\n')).toContain('unknown resource "unobtainium"');
-    expect(errorsOf((f) => { f['blueprints/cytokine_burst.json'].cost = { unobtainium: 1 }; }).join('\n')).toContain('unknown resource "unobtainium"');
     expect(errorsOf((f) => { f['config.json'].startResources = { unobtainium: 1 }; }).join('\n')).toContain('unknown resource "unobtainium"');
     expect(errorsOf((f) => { delete f['resources/iron.json']; }).join('\n')).toContain('unknown resource "iron"'); // iron is still named by costs
   });
 
   it('rejects typos, unknown refs and unreachable content with file › path: why', () => {
-    expect(errorsOf((f) => (f['blueprints/engulf.json'].adaptation = 'x'))).toContain('data/meta/blueprints/engulf.json: set exactly one of "adaptation" or "special"');
-    expect(errorsOf((f) => (f['blueprints/engulf.json'].cost = {}))).toContain('data/meta/blueprints/engulf.json › cost: a blueprint you build needs a cost (or set "starter": true)');
-    expect(errorsOf((f) => (f['blueprints/acid_grenade.json'].requires = 'adaptation_lab:7'))).toContain('data/meta/blueprints/acid_grenade.json › requires: adaptation_lab only has levels 0-3');
-    expect(errorsOf((f) => (f['bosses/gut_worm.json'].blueprint = 'nope'))).toContain('data/meta/bosses/gut_worm.json › blueprint: unknown blueprint "nope"');
     expect(errorsOf((f) => (f['incursions/gut.json'].bosses = ['ghost']))).toContain('data/meta/incursions/gut.json › bosses.0: "ghost" has no data/meta/bosses/ghost.json');
     expect(errorsOf((f) => (f['incursions/lungs.json'].firstBoss = 'gut_worm', f['incursions/lungs.json'].bosses = ['spore_queen']))).toContain('data/meta/incursions/lungs.json › firstBoss: "gut_worm" is not in the boss pool');
-    expect(errorsOf((f) => (f['bosses/gut_worm.json'].blueprintTier = 2))).toContain('data/meta/bosses/gut_worm.json: set exactly one of "blueprint" or "blueprintTier"');
-    expect(errorsOf((f) => (f['bosses/spore_queen.json'] = { id: 'spore_queen', blueprintTier: 2 }))).toEqual([]); // a tier with no blueprint yet is fine, the drop falls back
     expect(errorsOf((f) => (f['bosses/spore_queen.json'].requires = 'tree:9'))).toContain('data/meta/bosses/spore_queen.json › requires: tree only has levels 0-2');
     expect(errorsOf((f) => delete f['weapons/bow.json'].secondary)[0]).toMatch(/weapons\/bow.json › secondary/);
     expect(errorsOf((f) => (f['buildings/tree.json'].levels[1].cost.oxigen = 5))).toContain('data/meta/buildings/tree.json › levels.1.cost: unknown resource "oxigen"');
@@ -119,12 +112,10 @@ describe('meta data', () => {
   });
 
   it('checks skill and character ids when core content is supplied', () => {
-    const { errors } = loadMeta(files(), { skillIds: ['swing_1'], adaptationIds: ['mitosis'], characterIds: ['chaser'] });
+    const { errors } = loadMeta(files(), { skillIds: ['swing_1'], characterIds: ['chaser'] });
     const text = errors.map(formatMetaError).join('\n');
     expect(text).toMatch(/unknown skill "swing_2"/);
     expect(text).toMatch(/unknown skill "heavy_slam"/);
-    expect(text).toMatch(/blueprints\/engulf.json › special: unknown skill "engulf"/);
-    expect(text).toMatch(/blueprints\/spore_shot.json › adaptation: unknown adaptation "spore_shot"/);
     expect(text).toMatch(/unknown character "capsid_prime"/);
   });
 });
@@ -302,19 +293,17 @@ describe('town economy', () => {
     expect(t.equip('weapon', 'bow')).toBe(false); // armory L2
   });
 
-  it('finishRun: win keeps all ore + boss blueprint, death keeps half (rounded up); bosses drop no resources', () => {
+  it('finishRun: win keeps all ore, death keeps half (rounded up); bosses drop no resources', () => {
     const win = new Town(load());
     const w = win.finishRun({ incursion: 'lungs', won: true, loot: { oxygen: 7, iron: 1 } });
     expect(w.total).toEqual({ oxygen: 7, iron: 1 });
     expect(w.lost).toEqual({});
-    expect(w.blueprints).toEqual(['acid_grenade']);
     expect(win.state.wins).toEqual({ lungs: 1 });
     const dead = new Town(load());
     const r = dead.finishRun({ incursion: 'lungs', won: false, loot: { oxygen: 7, iron: 1 } });
     expect(r.kept).toEqual({ oxygen: 4, iron: 1 }); // 3.5 -> 4, 0.5 -> 1
     expect(r.lost).toEqual({ oxygen: 3 });
     expect(r.produced).toEqual({});
-    expect(r.blueprints).toEqual([]); // the boss drop is a win-only drop
     expect(dead.state.resources).toEqual({ oxygen: 4, iron: 1 });
     expect(dead.state.runs).toBe(1);
     expect(dead.state.wins).toEqual({});
@@ -423,49 +412,32 @@ describe('town economy', () => {
   });
 });
 
-describe('adaptation lab', () => {
+describe('lab', () => {
   const real = () => new Town(load());
 
-  it('starter blueprints are built from the start and make the DNA pool (~6)', () => {
+  it('Common is there from the start; each Lab level unlocks the next rarity', () => {
     const t = real();
-    expect(t.adaptationPool().sort()).toEqual(['infection', 'lunge', 'mitosis', 'shockwave_rings', 'spore_shot', 'synapse']);
-    expect(t.specialPool()).toEqual([]);
-    expect(t.blueprintList().every((e) => e.status === 'built')).toBe(true);
-  });
-
-  it('a blueprint goes hidden -> found -> built; the lab level and the cost gate it', () => {
-    const t = real();
-    expect(t.blueprintStatus('acid_grenade')).toBe('hidden');
-    expect(t.buildBlueprint('acid_grenade')).toEqual({ ok: false, reason: 'notFound' });
-    expect(t.findBlueprint('acid_grenade')).toBe(true);
-    expect(t.findBlueprint('acid_grenade')).toBe(false); // already found
-    expect(t.findBlueprint('nope')).toBe(false);
-    expect(t.blueprintList().find((e) => e.def.id === 'acid_grenade')).toMatchObject({ status: 'found', locked: true });
-    expect(t.buildBlueprint('acid_grenade')).toEqual({ ok: false, reason: 'locked' });
+    expect(t.rarities()).toEqual(['common']);
     t.state.buildings.adaptation_lab = 1;
-    expect(t.buildBlueprint('acid_grenade')).toEqual({ ok: false, reason: 'cantAfford', missing: { oxygen: 6, glucose: 6 } });
-    t.add({ oxygen: 7, glucose: 6 });
-    expect(t.buildBlueprint('acid_grenade')).toEqual({ ok: true });
-    expect(t.state.resources).toEqual({ oxygen: 1, glucose: 0 });
-    expect(t.adaptationPool()).toContain('acid_grenade');
-    expect(t.buildBlueprint('acid_grenade')).toEqual({ ok: false, reason: 'maxed' });
-    expect(t.buildBlueprint('nope')).toEqual({ ok: false, reason: 'unknown' });
+    expect(t.rarities()).toEqual(['common', 'uncommon']);
+    t.state.buildings.adaptation_lab = 2;
+    expect(t.rarities()).toEqual(['common', 'uncommon', 'rare']);
+    t.state.buildings.adaptation_lab = 3;
+    expect(t.rarities()).toEqual(['common', 'uncommon', 'rare', 'legendary']);
   });
 
-  it('special blueprints feed the special pool, not the adaptation pool', () => {
-    const t = real();
-    t.debugUnlockAll();
-    expect(t.specialPool().sort()).toEqual(['cytokine_burst', 'engulf']);
-    expect(t.adaptationPool()).not.toContain('engulf');
+  it('the Lab text says what each level adds, and no blueprint is left in the data or the save', () => {
+    const meta = load();
+    const lab = meta.buildings.get('adaptation_lab')!;
+    expect(lab.name).toBe('Lab');
+    expect(lab.levels.map((l) => l.unlocks)).toEqual([[], ['rarity:uncommon'], ['rarity:rare'], ['rarity:legendary']]);
+    expect(JSON.stringify(lab)).not.toMatch(/blueprint/i);
+    expect(Object.keys(Town.freshState(meta))).not.toContain('blueprints');
+    expect('blueprints' in meta).toBe(false);
   });
 
-  it('boss blueprints drop on a win; found ones stay found and are kept on death', () => {
-    const t = real();
-    expect(t.finishRun({ incursion: 'lungs', won: true, loot: {} }).blueprints).toEqual(['acid_grenade']);
-    expect(t.finishRun({ incursion: 'lungs', won: true, loot: {} }).blueprints).toEqual([]); // nothing new
-    const r = t.finishRun({ incursion: 'gut', won: false, loot: {}, blueprints: ['engulf', 'engulf', 'spore_shot', 'nope'] });
-    expect(r.blueprints).toEqual(['engulf']); // dedup; starters and unknown ids are not "found"
-    expect(t.blueprintStatus('engulf')).toBe('found');
+  it('an unknown rarity in an unlock fails the load', () => {
+    expect(errorsOf((f) => (f['buildings/adaptation_lab.json'].levels[1].unlocks = ['rarity:mythic']))).toContain('data/meta/buildings/adaptation_lab.json › levels.1.unlocks.0: unknown rarity "mythic"');
   });
 
   it('boss roll: first visit is firstBoss, then a roll over the unlocked pool, stable until the run is settled', () => {
@@ -483,47 +455,6 @@ describe('adaptation lab', () => {
     expect(t.bossFor('nowhere')).toBeNull();
   });
 
-  it('the blueprint belongs to the boss: a win against gut_worm drops engulf wherever it was fought, a death drops nothing', () => {
-    const t = real();
-    t.state.buildings.tree = 2;
-    expect(t.finishRun({ incursion: 'lungs', won: false, loot: {}, boss: 'gut_worm' }).blueprints).toEqual([]);
-    expect(t.finishRun({ incursion: 'lungs', won: true, loot: {}, boss: 'gut_worm' }).blueprints).toEqual(['engulf']);
-    expect(t.blueprintStatus('engulf')).toBe('found');
-    // a run settles the boss rolled for it when the report doesn't name one
-    t.bossFor('gut', () => 0.5);
-    const rolled = t.state.nextBoss.gut!;
-    const drop = t.meta.bossMeta.get(rolled)!.blueprint!;
-    const wasFound = t.blueprintStatus(drop) === 'found';
-    expect(t.finishRun({ incursion: 'gut', won: true, loot: {} }).blueprints).toEqual(wasFound ? [] : [drop]);
-  });
-
-  it('a tier boss drops one unfound blueprint of that tier', () => {
-    const f = files() as Record<string, any>;
-    f['blueprints/cytokine_storm.json'] = { ...f['blueprints/cytokine_storm.json'], tier: 3 }; // keep tier 2 to the test blueprint
-    f['blueprints/acid_spit.json'] = { id: 'acid_spit', name: 'Acid Spit', tier: 2, adaptation: 'acid_grenade', cost: { glucose: 5 } };
-    f['bosses/spore_queen.json'] = { id: 'spore_queen', blueprintTier: 2 };
-    const t = new Town(load(f));
-    t.state.buildings.tree = 2;
-    expect(t.finishRun({ incursion: 'lungs', won: true, loot: {}, boss: 'spore_queen' }).blueprints).toEqual(['acid_spit']);
-  });
-
-  it('a tier boss falls back to a lower tier, then to nothing (a boss pays no resources)', () => {
-    const f = files() as Record<string, any>;
-    f['blueprints/cytokine_storm.json'] = { ...f['blueprints/cytokine_storm.json'], tier: 3 };
-    f['bosses/spore_queen.json'] = { id: 'spore_queen', blueprintTier: 2 }; // no tier-2 blueprint exists
-    const t = new Town(load(f));
-    const tier1 = [...t.meta.blueprints.values()].filter((b) => !b.starter && b.tier === 1 && t.blueprintStatus(b.id) === 'hidden').map((b) => b.id);
-    for (let i = 0; i < tier1.length; i++) {
-      const w = t.finishRun({ incursion: 'lungs', won: true, loot: {}, boss: 'spore_queen' });
-      expect(w.blueprints.length).toBe(1);
-    }
-    const before = t.resource('amino_acid');
-    const last = t.finishRun({ incursion: 'lungs', won: true, loot: {}, boss: 'spore_queen' });
-    expect(last.blueprints).toEqual([]);
-    expect(last.total).toEqual(last.produced);
-    expect(t.resource('amino_acid')).toBe(before + (last.produced.amino_acid ?? 0));
-  });
-
   it('a saved boss that left the pool, has no fight yet or is no longer unlocked is dropped on load', () => {
     const meta = load();
     const st = Town.freshState(meta);
@@ -533,16 +464,6 @@ describe('adaptation lab', () => {
     expect(out.nextBoss).toEqual({}); // gut_worm is in the pool but has no fight yet; unknown bosses and parts go too
     expect(new Town(meta, out).bossFor('lungs')).toBe('colony_colossus');
     expect(out.visits).toEqual({ lungs: 2 });
-  });
-
-  it('rollBlueprint draws only unfound blueprints, lower tiers likelier, null when none left', () => {
-    const t = real();
-    const first = t.rollBlueprint(() => 0)!;
-    expect(t.blueprintStatus(first)).toBe('hidden');
-    expect(t.meta.blueprints.get(first)!.tier).toBe(1);
-    expect(t.rollBlueprint(() => 0.999)).toBe('engulf'); // last unfound one in file order
-    for (const b of t.meta.blueprints.keys()) t.findBlueprint(b);
-    expect(t.rollBlueprint()).toBeNull();
   });
 
   it('boosts add up over the buildings at their current level (none today)', () => {
@@ -611,14 +532,21 @@ describe('save', () => {
     st.buildings = { tree: 99, ghost_hut: 2 };
     st.wins = { lungs: 1, atlantis: 3 };
     st.loadout = { weapon: 'spear', perk: 'haste' }; // nothing built, so not unlocked
-    st.blueprints = { acid_grenade: 'found', spore_shot: 'built', ghost_bp: 'built' };
     const out = readSave(meta, JSON.stringify(st))!;
     expect(out.resources).toEqual({ oxygen: 5 });
     expect(out.buildings.tree).toBe(2);
     expect(out.buildings.ghost_hut).toBeUndefined();
     expect(out.wins).toEqual({ lungs: 1 });
     expect(out.loadout).toEqual({ weapon: 'sword' });
-    expect(out.blueprints).toEqual({ acid_grenade: 'found' }); // starters are never stored, unknown ids dropped
+  });
+
+  it('migrates a v6 save quietly: the blueprints found or built are dropped, nothing else changes', () => {
+    const meta = load();
+    const v6 = { ...Town.freshState(meta), version: 6, runs: 5, blueprints: { acid_grenade: 'found', spore_shot: 'built' } } as Record<string, unknown>;
+    const out = readSave(meta, JSON.stringify(v6))!;
+    expect(out.version).toBe(SAVE_VERSION);
+    expect(out.runs).toBe(5);
+    expect('blueprints' in out).toBe(false);
   });
 
   it('migrates a v5 save quietly: worn armor and bought Gym levels go, the weapon stays', () => {
@@ -650,17 +578,15 @@ describe('save', () => {
     expect(meta).not.toHaveProperty('upgrades');
   });
 
-  it('migrates a v1 save: secondary/special leave the loadout, blueprints start empty', () => {
+  it('migrates a v1 save: secondary/special leave the loadout', () => {
     const meta = load();
     const v1 = { ...Town.freshState(meta), version: 1, loadout: { weapon: 'sword', secondary: 'heavy_slam', special: 'engulf' } } as Record<string, unknown>;
-    delete v1.blueprints;
     v1.buildings = { tree: 1, bone_forge: 2, gene_lab: 3 };
     const out = readSave(meta, JSON.stringify(v1))!;
     expect(out.version).toBe(SAVE_VERSION);
     expect(out.best).toEqual({ kills: 0, seconds: 0, depth: 0 });
     expect(out.visits).toEqual({});
     expect(out.loadout).toEqual({ weapon: 'sword' });
-    expect(out.blueprints).toEqual({});
     expect(out.buildings.tree).toBe(1);
     expect(out.buildings.armory).toBe(0);
   });

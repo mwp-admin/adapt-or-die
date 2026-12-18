@@ -1,5 +1,8 @@
 // The Gene Shaper's stock: rarity table, chance and power by level (no cap), the mix of fresh / level-up / chain items, the free starter.
 import { describe, expect, it } from 'vitest';
+import { readDataDir } from '../core/content/readDataDir';
+import { loadMeta } from '../meta/loader';
+import { Town } from '../meta/town';
 import { powerOf, rollRarity, triggerChance } from '../core/adapt/rarity';
 import { RARITIES, type AdaptationDef } from '../core/content/schema';
 import { CONTENT } from './testkit';
@@ -140,5 +143,30 @@ describe('prices', () => {
     expect(priceOf(item('chain', 'rare'), 0, GEN, PRICES)).toBe(30);
     expect(priceOf(item('level', 'legendary'), 1, GEN, PRICES)).toBe(6);
     expect(priceOf(item('level', 'legendary'), 7, GEN, PRICES)).toBe(42);
+  });
+});
+
+describe('the Lab sets the rarities', () => {
+  it('the stock never rolls a rarity above the Lab level (fresh, chains and presets)', () => {
+    const { meta, errors } = loadMeta(readDataDir('data/meta'));
+    expect(errors).toEqual([]);
+    const mine = dealStarter(ctx({ rand: seeded(3) })).map((i) => i.def);
+    const presets = [...CONTENT.adaptations.values()].filter((a) => a.rarity);
+    for (let lab = 0; lab <= 3; lab++) {
+      const town = new Town(meta!);
+      town.state.buildings.adaptation_lab = lab;
+      const allowed = town.rarities();
+      expect(allowed).toEqual(RARITIES.slice(0, lab + 1));
+      const seen = new Set<string>();
+      for (let seed = 1; seed < 150; seed++) {
+        for (const it of dealStock(ctx({ rand: seeded(seed), rarities: allowed, presets, owned: ownedOf(mine) }))) {
+          seen.add(it.rarity);
+          expect(allowed, `${it.kind} ${it.def.id} is ${it.rarity} at Lab ${lab}`).toContain(it.rarity);
+          expect(allowed).toContain(it.def.rarity);
+        }
+      }
+      // every allowed rarity does show up (the Lab is worth building)
+      expect([...seen].sort()).toEqual([...allowed].sort());
+    }
   });
 });

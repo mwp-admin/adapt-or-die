@@ -399,8 +399,8 @@ function stockContext(): StockContext {
   const presets = [...store.content.adaptations.values()].filter((a) => a.rarity && a.offered && !rolled.has(a.id) && player.ad.rankOf(a.id) === 0 && fits(a.needs, kit));
   return { gen, choices: t.offer.choices, owned, presets, kit, rarities: allowedRarities(), rand: Math.random, nextId: () => `rolled_${++rolls}` };
 }
-/** The rarities the Gene Shaper may roll (the Lab will narrow this: all of them for now). */
-const allowedRarities = (): readonly Rarity[] => RARITIES;
+/** The rarities the Gene Shaper may roll: what the Lab has unlocked (Common alone at Lab L0). ?rarities=all rolls every one, for testing. */
+const allowedRarities = (): readonly Rarity[] => (params.get('rarities') === 'all' ? RARITIES : getTown().rarities());
 const buildStock = (): StockItem[] => dealStock(stockContext());
 
 // --- The Gene Shaper: DNA is a currency spent on cards (src/game/shop.ts) ------------------------------

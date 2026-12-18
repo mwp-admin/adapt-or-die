@@ -306,7 +306,7 @@ A run is one generated level (`src/world/level`), made fresh from a seed (`?seed
 
 
 ## 12. Resources (`data/meta/resources/<id>.json`)
-One file per resource; the file name is the id. **A new resource = one new file and its icon, no code.** Costs (`buildings`, `blueprints`), run loot and `config.startResources` name resources by id, and the load fails (`unknown resource "x"`) when an id has no file.
+One file per resource; the file name is the id. **A new resource = one new file and its icon, no code.** Costs (`buildings`), run loot and `config.startResources` name resources by id, and the load fails (`unknown resource "x"`) when an id has no file.
 
 ```json
 { "id": "iron", "name": "Iron", "order": 4, "description": "…", "foundIn": "Liver and Lungs, in rust-red ore veins.",
