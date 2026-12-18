@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enterRegion, goFromMap, hoverPart } from './mapFlow';
+import { enterRegion, goFromMap, hoverPart, standOnPad } from './mapFlow';
 
 const SLOW = process.env.CI ? 45_000 : 15_000;
 
@@ -21,8 +21,7 @@ test('boots into the town; a building panel shows name and level 0', async ({ pa
   expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(0.5);
 
   // stand on the Armory pad: prompt, E opens the panel, E closes it
-  await page.evaluate(() => window.__hub!.townScene.teleportToPad('armory'));
-  await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('armory');
+  await standOnPad(page, 'armory');
   await expect(page.locator('[data-role=prompt]')).toContainText('Armory');
   await page.keyboard.press('KeyE');
   const panel = page.locator('[data-panel=armory]');
@@ -50,8 +49,7 @@ test('the gate starts a run; dying returns to the town and the run count survive
   await page.evaluate(() => window.__hub!.town.debugReset());
   expect(await page.evaluate(() => window.__hub!.town.state.runs)).toBe(0);
 
-  await page.evaluate(() => window.__hub!.townScene.teleportToPad('gate'));
-  await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('gate');
+  await standOnPad(page, 'gate');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => window.__hub!.scene() === 'map');
   await goFromMap(page); // Lungs, its first site
@@ -85,8 +83,7 @@ test('the gate opens the body map: three body parts with different cards; Esc ba
   await page.goto('./?town');
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   await page.evaluate(() => window.__hub!.town.debugReset());
-  await page.evaluate(() => window.__hub!.townScene.teleportToPad('gate'));
-  await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('gate');
+  await standOnPad(page, 'gate');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => window.__hub!.scene() === 'map');
   await expect(page.locator('[data-incursion]')).toHaveCount(3);
@@ -132,8 +129,7 @@ test('the gate opens the body map: three body parts with different cards; Esc ba
   await expect(page.locator('#map')).toHaveCount(0);
 
   // Gut: Go starts a run with Gut's settings and tint
-  await page.evaluate(() => window.__hub!.townScene.teleportToPad('gate'));
-  await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('gate');
+  await standOnPad(page, 'gate');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => window.__hub!.scene() === 'map');
   await goFromMap(page, 'gut');
@@ -158,8 +154,7 @@ test('run sites: a card lists every resource from the start; the site is kept on
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   await page.evaluate(() => window.__hub!.town.debugReset());
   const openMap = async () => {
-    await page.evaluate(() => window.__hub!.townScene.teleportToPad('gate'));
-    await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('gate');
+    await standOnPad(page, 'gate');
     await page.keyboard.press('KeyE');
     await page.waitForFunction(() => window.__hub!.scene() === 'map');
   };

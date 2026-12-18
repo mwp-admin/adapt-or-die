@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { goFromMap } from './mapFlow';
+import { goFromMap, standOnPad } from './mapFlow';
 
 const SLOW = process.env.CI ? 45_000 : 20_000;
 const seen = (page: import('@playwright/test').Page) => page.evaluate(() => JSON.parse(localStorage.getItem('adapt-or-die/tips') ?? '[]') as string[]);
@@ -60,8 +60,7 @@ test('run recap from the town: numbers, weapon, and both buttons; T goes back to
   page.on('pageerror', (err) => errors.push(err.message));
   await page.goto('./?town');
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
-  await page.evaluate(() => window.__hub!.townScene.teleportToPad('gate'));
-  await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('gate');
+  await standOnPad(page, 'gate');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => window.__hub!.scene() === 'map');
   await goFromMap(page);

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { goFromMap } from './mapFlow';
+import { goFromMap, standOnPad } from './mapFlow';
 
 const SLOW = process.env.CI ? 45_000 : 15_000;
 
@@ -73,8 +73,7 @@ test('the town has a training dummy that takes hits, dash works, and pads still 
   await expect.poll(() => page.evaluate(() => window.__game!.dummy()?.hp), { timeout: SLOW }).toBe(50000);
 
   // swinging on a pad does not open it; E does
-  await page.evaluate(() => window.__hub!.townScene.teleportToPad('armory'));
-  await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('armory');
+  await standOnPad(page, 'armory');
   await page.mouse.move(400, 300);
   await page.mouse.down();
   await page.mouse.up();
@@ -107,8 +106,7 @@ test('after a run the sandbox is back: the knight is alive and the dummy stands 
 
   await page.goto('./?town');
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
-  await page.evaluate(() => window.__hub!.townScene.teleportToPad('gate'));
-  await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('gate');
+  await standOnPad(page, 'gate');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => window.__hub!.scene() === 'map');
   expect(await page.evaluate(() => window.__game!.dummy())).toBeNull(); // not on the map
@@ -164,8 +162,7 @@ test('the town shows the weapon slots and the ability bar with live cooldowns; t
   await page.keyboard.up('KeyS');
 
   // the body map is not the town: the combat HUD is off there
-  await page.evaluate(() => window.__hub!.townScene.teleportToPad('gate'));
-  await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('gate');
+  await standOnPad(page, 'gate');
   await page.keyboard.press('KeyE');
   await expect.poll(() => page.evaluate(() => window.__hub!.scene())).toBe('map');
   await expect(page.locator('.hud-ws')).toBeHidden();
