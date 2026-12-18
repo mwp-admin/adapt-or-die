@@ -28,7 +28,7 @@ test('boots into the town; a building panel shows name and level 0', async ({ pa
   const panel = page.locator('[data-panel=armory]');
   await expect(panel).toBeVisible();
   await expect(panel.locator('[data-role=name]')).toHaveText('Armory');
-  await expect(panel.locator('[data-role=level]')).toHaveText('Level 0/3');
+  await expect(panel.locator('[data-role=level]')).toHaveText('Ruined');
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
 

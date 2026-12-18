@@ -1163,7 +1163,14 @@ const save = getTown();
 debug.setSave({ town: save, reset: resetSave });
 debug.setAudio(() => ({ ...sfx.diag(), music: soundscape.status() }));
 const scenes = new SceneManager({ town: save }, createVeil(), (id) => id !== 'run' || charactersLoaded);
-const panels = new PanelHost(save);
+const panels = new PanelHost(save, {
+  device: () => (inputDevice.value === 'pad' ? 'pad' : 'keyboard'),
+  onBuy: (id, result) => {
+    const build = store.content.tuning.interact.build;
+    sfx.play(result.ok ? build.sfx : build.denySfx);
+    if (result.ok) townScene.celebrate(id);
+  },
+});
 const prompt = createPrompt();
 const townInput = new TownInput();
 const townScene = new TownScene({

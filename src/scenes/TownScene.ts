@@ -16,7 +16,8 @@ import { TownInput } from './townInput';
 import { type BuildingSpec, buildTownModel, clampLevel } from './townModel';
 import { loadTownModel, type TownModel } from './townGlb';
 import { Sign, SignBoard, type SignTuning } from './townSigns';
-import { buildPadExtras, buildPortal, columnTexture, Rate, stepPad, type PadView, type Portal } from './townFx';
+import { buildPadExtras, buildPortal, columnTexture, popScale, Rate, stepPad, type PadView, type Portal } from './townFx';
+import { buildRuin, hashSeed, type Ruin } from './townRuins';
 
 /** The town's one floor rectangle, in the shape the level floors use. */
 const townFloor = (): FloorLayout => {
@@ -56,7 +57,7 @@ const signs: SignTuning = layout.signs;
 
 /**
  * The hub: a block-out town on the prototype's floor and lights (its own Environment, same tuning).
- * Buildings are lumpy flesh boxes that grow with their level; a glowing pad on the ground in front of each entrance (and the gate) is where to stand: E on a pad fires `interact` with the building id,
+ * Buildings are lumpy flesh boxes that grow with their level (level 0 is a ruin of broken walls and rubble, rebuilt in three steps); a glowing pad on the ground in front of each entrance (and the gate) is where to stand: E on a pad fires `interact` with the building id,
  * on the gate's pad it fires it with 'gate'. What happens then is the caller's business (panel, start run).
  */
 export class TownScene implements Scene {
@@ -80,7 +81,9 @@ export class TownScene implements Scene {
   private shadow!: THREE.Mesh;
   private facing = 0;
   private focus = new THREE.Vector3();
-  private buildingViews = new Map<string, { mesh: THREE.Mesh; label: Sign; trim: THREE.Mesh; spec: BuildingSpec; glb?: TownModel }>();
+  private buildingViews = new Map<string, { mesh: THREE.Mesh; label: Sign; trim: THREE.Mesh; spec: BuildingSpec; ruin: Ruin; glb?: TownModel }>();
+  /** buildings whose new look is popping in: seconds since the purchase */
+  private pops = new Map<string, number>();
   private gateGroup: THREE.Group | null = null;
   private gateLabel: Sign | null = null;
   private board = new SignBoard();
@@ -187,7 +190,8 @@ export class TownScene implements Scene {
     this.board.add(treeLabel);
     this.addPad(tr.id, tr.pad, tr.accent);
     this.treeView = tree;
-    this.buildingViews.set(tr.id, { mesh: trunk, label: treeLabel, trim: crown, spec: undefined as never });
+    const treeRuin = this.addRuin(tr.id, tr.x, tr.z, { w: tr.radius * 2, d: tr.radius * 2, h: tr.height, color: tr.color, accent: tr.accent, tree: true });
+    this.buildingViews.set(tr.id, { mesh: trunk, label: treeLabel, trim: crown, spec: undefined as never, ruin: treeRuin });
 
     layout.buildings.forEach((b, i) => {
       const mesh = this.env.buildBox({ pos: [b.x, b.h / 2, b.z], size: [b.w, b.h, b.d], kind: 'pillar' }, i);
@@ -201,7 +205,7 @@ export class TownScene implements Scene {
       t.add(mesh, trim, sign.sprite);
       this.board.add(sign);
       this.addPad(b.id, b.pad, b.accent);
-      this.buildingViews.set(b.id, { mesh, label: sign, trim, spec: b });
+      this.buildingViews.set(b.id, { mesh, label: sign, trim, spec: b, ruin: this.addRuin(b.id, b.x, b.z, b) });
     });
 
     // the gate: two posts and a glowing arch at the north edge, walk-through; E starts the run
@@ -261,28 +265,59 @@ export class TownScene implements Scene {
     this.pads.set(id, buildPadExtras(pad, color, this.columnTex, this.deps.interact().pad, base));
   }
 
-  /** A building's look follows its level: same footprint, taller and brighter as it is rebuilt. */
+  /** The ruin of one building (level 0), standing where the building does. */
+  private addRuin(id: string, x: number, z: number, spec: { w: number; d: number; h: number; color: string; accent: string; tree?: boolean }): Ruin {
+    const ruin = buildRuin(spec, hashSeed(id));
+    ruin.group.position.set(x, 0, z);
+    this.three.add(ruin.group);
+    this.env.markShadows(ruin.group);
+    return ruin;
+  }
+
+  /** A building's look follows its level: level 0 is the ruin, then the same footprint with a bigger, brighter building at each step. */
   private refreshLevels(): void {
-    for (const [id, v] of this.buildingViews) {
-      const level = clampLevel(this.ctx.town.buildingLevel(id));
-      const k = layout.heightByLevel[level]!;
-      v.mesh.userData.level = k;
-      if (v.glb) {
-        this.applyGlbLevel(id, v.glb, v.label, k, level);
-        continue;
-      }
-      if (id === layout.tree.id) {
-        this.treeView?.scale.setY(k);
-        v.label.setHeight(layout.tree.height * k + layout.tree.radius * 2.6);
-        continue;
-      }
-      const b = v.spec;
-      v.mesh.scale.y = k;
-      v.mesh.position.y = (b.h * k) / 2;
-      v.trim.position.y = b.h * k + 0.25;
-      v.label.setHeight(b.h * k + 1.8);
-      (v.trim.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.15 + 0.2 * level;
+    for (const [id, v] of this.buildingViews) this.applyLevel(id, v, 1);
+  }
+
+  /** Shows building `id` at its level. `mult` scales the new look while it pops in (1 = settled). */
+  private applyLevel(id: string, v: { mesh: THREE.Mesh; label: Sign; trim: THREE.Mesh; spec: BuildingSpec; ruin: Ruin; glb?: TownModel }, mult: number): void {
+    const level = clampLevel(this.ctx.town.buildingLevel(id));
+    const k = layout.heightByLevel[level]!;
+    const ruined = level === 0;
+    v.mesh.userData.level = k;
+    v.ruin.setLevel(level);
+    if (v.glb) {
+      v.glb.root.visible = !ruined;
+      this.applyGlbLevel(id, v, level, mult);
+      return;
     }
+    if (id === layout.tree.id) {
+      this.treeView!.visible = !ruined;
+      this.treeView?.scale.setY(k * mult);
+      v.label.setHeight(ruined ? v.ruin.height + 1.4 : layout.tree.height * k * mult + layout.tree.radius * 2.6);
+      return;
+    }
+    const b = v.spec;
+    v.mesh.visible = !ruined;
+    v.trim.visible = !ruined;
+    v.mesh.scale.y = k * mult;
+    v.mesh.position.y = (b.h * k * mult) / 2;
+    v.trim.position.y = b.h * k * mult + 0.25;
+    v.label.setHeight(ruined ? v.ruin.height + 1.4 : b.h * k * mult + 1.8);
+    (v.trim.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.15 + 0.2 * level;
+  }
+
+  /** A building was just bought up a level: dust and a burst of its accent colour, and the new look pops in (sound is the caller's). */
+  celebrate(id: string): void {
+    const v = this.buildingViews.get(id);
+    if (!v || !this.built) return;
+    const t = this.deps.interact().build;
+    const at = id === layout.tree.id ? layout.tree : v.spec;
+    const accent = id === layout.tree.id ? layout.tree.accent : v.spec.accent;
+    this.particles.emit(t.dustFx, { x: at.x, y: 0.2, z: at.z });
+    this.particles.emit(t.fx, { x: at.x, y: 0.4, z: at.z }, { color: accent });
+    this.pops.set(id, 0);
+    this.applyLevel(id, v, t.popFrom);
   }
 
   /** Swaps each block-out for its GLB as it arrives (the box stays if the file fails). Collision and pads never change. */
@@ -300,6 +335,7 @@ export class TownScene implements Scene {
         v.glb = m;
         v.mesh.visible = false;
         v.trim.visible = false;
+        if (id === layout.tree.id) this.treeView!.visible = false;
         this.refreshLevels();
       }
     };
@@ -307,7 +343,6 @@ export class TownScene implements Scene {
       loadTownModel(tr.model, tr.radius * 2.4, tr.radius * 2.4).then((m) => {
         if (!m) return;
         if (this.disposed) return this.free(m.root);
-        this.treeView!.visible = false;
         place(tr.id, m, tr.x, tr.z);
       }),
     );
@@ -343,17 +378,21 @@ export class TownScene implements Scene {
   /** The scene is gone: a GLB still loading is dropped when it arrives instead of being added to it. */
   dispose(): void {
     this.disposed = true;
-    for (const v of this.buildingViews.values()) if (v.glb) this.free(v.glb.root);
+    for (const v of this.buildingViews.values()) {
+      v.ruin.dispose();
+      if (v.glb) this.free(v.glb.root);
+    }
     this.board.dispose();
     this.portal?.dispose();
     this.columnTex?.dispose();
   }
 
   /** A GLB building grows uniformly with its level (never squashed) and its clay warms with an accent glow. */
-  private applyGlbLevel(id: string, m: TownModel, label: Sign, k: number, level: number): void {
-    const grow = 0.78 + 0.22 * ((k - layout.heightByLevel[0]!) / (1 - layout.heightByLevel[0]!));
+  private applyGlbLevel(id: string, v: { label: Sign; glb?: TownModel }, level: number, mult: number): void {
+    const m = v.glb!;
+    const grow = layout.glbScaleByLevel[level]! * mult;
     m.root.scale.setScalar(m.fit * grow);
-    label.setHeight(m.height * m.fit * grow + 1.4);
+    v.label.setHeight(level === 0 ? this.buildingViews.get(id)!.ruin.height + 1.4 : m.height * m.fit * grow + 1.4);
     const accent = new THREE.Color(id === layout.tree.id ? layout.tree.accent : layout.buildings.find((b) => b.id === id)?.accent ?? '#ffffff');
     for (const mat of m.materials) {
       mat.emissive.copy(accent);
@@ -374,13 +413,27 @@ export class TownScene implements Scene {
     if (near && this.deps.input.takeInteract()) near.onInteract();
   }
 
+  private stepPops(dt: number): void {
+    if (!this.pops.size) return;
+    const t = this.deps.interact().build;
+    for (const [id, age] of this.pops) {
+      const next = age + dt;
+      const s = next / t.popTime;
+      if (s >= 1) this.pops.delete(id);
+      else this.pops.set(id, next);
+      this.applyLevel(id, this.buildingViews.get(id)!, s >= 1 ? 1 : popScale(s, t.popFrom, t.overshoot));
+    }
+  }
+
   private promptFor(id: string, label: string): string {
     if (id === layout.gate.id) return `E: ${label} (start a run)`;
-    return `E: ${label} (level ${this.ctx.town.buildingLevel(id)})`;
+    const level = this.ctx.town.buildingLevel(id);
+    return `E: ${label} (${level === 0 ? 'ruined' : `level ${level}`})`;
   }
 
   render(alpha: number, dt: number): void {
     this.clock += dt;
+    this.stepPops(dt);
     const it = this.deps.interact();
     for (const [id, p] of this.pads) {
       const on = id === this.nearId;
