@@ -4,7 +4,8 @@ Working document for the owner and the Game Director to discuss and lock. Each p
 game does, read from `data/` on main 3526997) and **Proposal**. Open questions are numbered **Q1, Q2, ...**, each
 with a recommendation. Reply with the number, e.g. "Q3 yes" or "Q5: B".
 
-Status: v2. Section 1.2 has the owner's decisions (2026-12-18). Sections 2-4 are still DRAFT, nothing there is locked.
+Status: v5. The owner answered Q2-Q29 (2026-12-18). Still open: Q3 (re-asked), Q30 (mastery perks), Q31 (Lab).
+Sections marked **Locked** are decided; everything else is a proposal.
 
 ---
 
@@ -46,17 +47,19 @@ One rule for every building: **each level must change the next run in a way you 
 **Armory: what you fight with (locked)**
 - Upgrading the Armory unlocks weapons: L1 Spear, L2 Bow (as now). The Armory is where you pick the run's weapon.
 - Each Armory level needs resources **and** the matching World Tree level. Default: Armory Ln needs World Tree Ln.
-- L3: open (Q4, weapon mastery). Armor: open (Q2, rec cut).
+- L3: one **mastery perk** per weapon (Q4, locked). Perk list: Q30.
+- **Armor is cut** (Q2, locked): Chitin Plate and Spiked Membrane are removed from the Armory and the save.
 
 **Gym: who you are (locked: one pick per run)**
 - Gym levels unlock character upgrades; you take one into each run. Upgrades change the character: move speed,
   health, weapon speed, dash charges and more.
-- Proposed list (Q17): L1 Vitality (+30 max HP), Swift (+15% move). L2 Cilia (+1 dash charge), Haste (+15% attack
+- **Locked list (Q17):** L1 Vitality (+30 max HP), Swift (+15% move). L2 Cilia (+1 dash charge), Haste (+15% attack
   speed). L3 Metabolism (+25% DNA), Thick Membrane (-20% damage taken).
 
 **Lab: what DNA can build (locked direction)**
 - The Lab researches the adaptations your character can meet; research unlocks what you can build with DNA in a run.
-- Exact levels depend on section 4 (the adaptation system, Q11-Q16).
+- Proposal (Q31): the Lab unlocks upgrade **rarities** in the Gene Shaper (4.3). L0: Common only. L1: + Uncommon.
+  L2: + Rare. L3: + Legendary.
 
 **Heart: how hard you play (locked)**
 - The Heart sets a **Fever** you can switch on before a run: harder run, bigger rewards. Off by default.
@@ -66,10 +69,16 @@ One rule for every building: **each level must change the next run in a way you 
 - Reuses the per-leg scaling from chain-runs. Exact numbers get balanced from playtests.
 
 Open questions:
-- **Q2.** Armor: wire it in or cut it? *Rec: cut.*
-- **Q3.** World Tree L3 = Deep start (begin at Depth 2)? *Rec: yes.*
-- **Q4.** Armory L3 = one mastery perk per weapon? *Rec: yes.*
-- **Q17.** Gym list as above? *Rec: yes.*
+- ~~Q2~~ Locked: cut armor.
+- **Q3 (re-asked).** What does World Tree L3 give? A. **Deep start:** your run begins at Depth 2 (the difficulty of a
+  2nd chained leg: germs +25% HP/damage, more packs) and pays more resources. Overlaps the Heart. B. The World Tree
+  **stops at L2** until a 4th region exists; then L3 opens it. *Rec: B (no level that does nothing, no overlap).*
+- ~~Q4~~ Locked: one mastery perk per weapon at Armory L3.
+- ~~Q17~~ Locked: Gym list as above.
+- **Q30.** Mastery perks? *Rec:* Sword **Cleave** (the combo finisher hits all around you). Spear **Skewer** (a full
+  flurry ends with a thrust that pierces every germ in a line). Bow **Split** (a charged arrow splits into 3 on its
+  first hit).
+- **Q31.** Lab = unlocks rarities in the Gene Shaper (see Lab above)? *Rec: yes.*
 - ~~Q18~~ Locked: Heart (Fever).
 
 ---
@@ -110,8 +119,8 @@ Problems found:
   modular parts from section 4, with the germs as the owners.
 - **New germs** only after the town and adaptations are done.
 
-- **Q7.** Per-region germ mix as above? *Rec: yes, cheap and it makes the regions feel different.*
-- **Q8.** Elite germs: yes, later (after adaptations)? *Rec: yes, later.*
+- ~~Q7~~ Locked (owner): **no** per-region germ mix. Every region keeps the same six germs.
+- ~~Q8~~ Locked: elite germs later, after adaptations (the Heart's Fever 2 uses a first simple elite).
 
 ---
 
@@ -143,10 +152,9 @@ Drops: its blueprint (Acid Grenade) on a win. The blueprint doesn't affect anyth
 Each boss reuses existing building blocks (rockfall, zones, rings, summons, projectiles, lobs, shields), so most of
 it is data plus one or two new effects.
 
-- **Q9.** Boss order: Spore Queen next, then Gut Worm, then Capsid Prime? *Rec: yes. Spore Queen reuses the most
-  existing parts.*
-- **Q10.** Should the map only roll bosses that have a fight, until each one exists? *Rec: yes. Right now the card
-  can promise a boss you don't get.*
+- ~~Q9~~ Locked: Spore Queen next, then Gut Worm, then Capsid Prime.
+- ~~Q10~~ Locked: the map only rolls bosses that have their own fight. Until the Spore Queen exists, every site
+  rolls the Colony Colossus.
 
 ---
 
@@ -178,75 +186,80 @@ So the base is there: 10 x 6 proc cards plus boosts and drawbacks is about 100 d
 each part list and adds two new part kinds (Conditions and Modifiers), and through statuses the parts start to
 combine with each other.
 
-### 4.2 Direction (owner, v3): generic effects that chain
+### 4.2 Direction (owner, v5, locked)
 
-The v2 proposal (many specific payloads + conditions + modifiers) is replaced. Keep the 10 triggers; what they fire
-is one of **5 generic effect types**. Each type has **variants**, each effect can be **levelled up** (capped), and
-each effect has **its own triggers**, so effects chain into each other. Depth comes from building on what you own,
-not from a huge random pool.
+Keep the 10 triggers. A trigger fires an **effect**. Each effect has a **type**, a **variant**, a **rarity**, a
+**level**, and **its own triggers**, so effects chain into each other. Everything is bought with DNA at the Gene
+Shaper (4.6). There are no card offers any more.
 
 ```
-Trigger -> Effect (type + variant) -> levels (capped)
-                  |
-                  +-- the effect's own trigger (on hit / on land / ...) -> another Effect -> ...
+Trigger --(chance, from rarity + level)--> Effect (type + variant, level n)
+                                            |
+                                            +-- the effect's own trigger (on hit / on land / ...) -> Effect -> ...
 ```
 
-Example chain: "When you dash, fire a bolt at the nearest germ" -> "When your bolt hits, a lightning strike falls on
-it" -> "When your lightning strikes, the germ is slowed".
+Example chain: "When you dash, fire a bolt at the nearest germ" -> "When your bolt hits, an arc jumps to the
+nearest germ" -> "When the arc hits, the germ is set ablaze".
 
-### 4.3 The 5 effect types
+### 4.3 Effects, statuses, drawbacks (locked)
+
+**Effect types**
 
 | Type | What it is | Variants (first set) | Level-ups | Its own triggers |
 |---|---|---|---|---|
-| **AOE** | an area effect, placed on a **random germ** (default) | lightning strike (instant); acid bomb (lobbed from the player, lands, leaves an acid pool); fireball (lobbed, leaves a magma pool) | bigger area, +1 strike/bomb, more damage, pool lasts longer | on land, on germ hit, on kill inside |
+| **AOE** | an area effect, on a **random germ** (default) | lightning strike (instant); acid bomb (lobbed, leaves an acid pool); fireball (lobbed, leaves a magma pool) | bigger area, +1 strike/bomb, more damage, pool lasts longer | on land, on germ hit, on kill inside |
 | **Projectile** | a shot from the player | straight bolt; homing; piercing needle; bouncing | +1 projectile, faster, more damage, +1 pierce/bounce | on hit, on kill, on end of range |
-| **Arc** | see Q19 | chain lightning (jumps germ to germ) | +1 jump, more damage, longer jump range | on each jump, on last target |
+| **Arc** | jumps from the point where it was triggered to the **nearest germ**. Lightning is only its look; other elements are variants | lightning arc; fire arc; frost arc; toxic arc | +1 chain (jumps on to the next nearest germ), +targets (bonus arcs leave the trigger point at once), more damage | **every hit is a new trigger** (on arc hit) |
 | **Buff** | a timed boost on the player | damage up, attack speed, move speed, shield | longer, stronger | on start, while active (every 1 s), on end |
-| **Negative effect** | a debuff on germs (see Q20) | slow, poison, mark (+25% damage taken), weaken | longer, stronger, spreads on death | on apply, on death while affected |
 
-Rules:
-- **Level cap** per effect (Q21, rec 5).
-- **Chain depth cap** (Q22, rec 3: trigger -> effect -> effect -> effect). A chained effect can never re-fire its own
-  parent in the same chain, so no infinite loops.
-- The statuses from v2 (infected, acid, burning, slowed, marked) become the **Negative effect** variants. Pools
-  (acid, magma) apply them.
-- **Weapon-aware** as now: no swing-only triggers on the bow, and so on.
+**Debuffs (statuses on germs).** Effects and their variants can apply: **Frozen** (slowed, then frozen solid),
+**Electrocuted** (stunned in short bursts, shock jumps to touching germs), **Poisoned** (damage over time,
+stacks), **Ablaze** (burning damage over time, spreads on death). "Status applied" and "germ dies while affected"
+are triggers too.
 
-### 4.4 What a level-up offers
+**Negative effects (on the player).** Some shop upgrades come with a negative effect: a price you pay for more power
+(e.g. each trigger costs 1 HP, dashes cost HP, -20% swing damage). The shop shows it on the upgrade. Not every
+upgrade has one.
 
-Each DNA level-up still shows 3 cards. A card is one of:
-1. **New root:** "When <trigger>, <effect>". (e.g. "When you get hit, lob an acid bomb at a random germ")
-2. **Level up** an effect you own. (e.g. "Acid bomb: +1 bomb")
-3. **Chain** a new effect onto the trigger of an effect you own. (e.g. "When your acid bomb lands, chain lightning
-   from it")
+**Rarity and chance.** Each upgrade has a rarity. Rarity sets how likely its trigger fires and how strong it is;
+levels raise the chance or other numbers. Starting values (data, balanced from playtests):
 
-Rec (Q23): once you own any effect, at least 1 of the 3 cards builds on it (level or chain). Ranks x1.4/x1.8 from
-v2 are replaced by the effect levels. Handmade cards (Acid Grenade, Infection...) are rebuilt as preset chains.
+| Rarity | Trigger chance | Power | Shop price x |
+|---|---|---|---|
+| Common | 25% | x1 | x1 |
+| Uncommon | 40% | x1.3 | x1.5 |
+| Rare | 60% | x1.7 | x2 |
+| Legendary | 100% | x2.2 | x3 |
+
+Each level: +10% chance (up to 100%) or a level-up from the table above, as the upgrade defines.
+
+**No caps (owner).** No level cap per effect, no chain depth cap, no limit on how many upgrades you own. If a build
+breaks the game, that is part of the game. The only guard is invisible: if one frame has too many triggers, the
+extra ones run on the next frame, so the tab never freezes (nothing is dropped).
+
+**Weapon-aware** as now: no swing-only triggers on the bow, and so on. Adaptations do not show on the knight (Q14).
+
+### 4.4 What the shop sells (locked)
+
+No cards. You spend DNA on upgrades at the Gene Shaper. Each item in stock is either:
+1. **A fresh upgrade:** "When <trigger>, <effect>" with its rarity.
+2. **A level-up** of an upgrade you own.
+3. **A chain:** a new effect on the trigger of an effect you own.
+
+Some items carry a negative effect (4.3). The old ranks (x1.4/x1.8) and the generated card names go; handmade
+adaptations (Acid Grenade, Infection...) are rebuilt as preset chains.
 
 ### 4.5 How the town feeds this (link to 1.2)
 
-- **Starter pool:** a few variants per type from the first run.
-- **Adaptation Lab** unlocks more **variants** (blueprints = variants).
+- **Lab** unlocks rarities in the shop (Q31).
 - **Bosses drop a variant** (Colossus = rockfall as an AOE variant).
 
-Open questions (Q11-Q13 from v2 are answered by 4.2; Q14-Q16 still open):
-- **Q14.** Should adaptations show on the knight? *Rec: yes but later, as a polish pass.*
-- **Q15.** Limit on adaptations per run? *Rec: no limit on roots; the level and depth caps bound each chain.*
-- **Q16.** Keep risky cards with drawbacks? *Rec: yes, max 1 per offer, as now.*
-- **Q19.** "Arc" = chain lightning jumping germ to germ, or a sweeping arc in front of the player? *Rec: chain
-  lightning (it chains, and the sweep overlaps the weapons).*
-- **Q20.** "Negative effect" = a debuff on germs (slow, poison, mark)? *Rec: yes; drawbacks on the player stay the
-  risky-card price (Q16).*
-- **Q21.** Level cap per effect? *Rec: 5.*
-- **Q22.** Chain depth cap? *Rec: 3 links.*
-- **Q23.** At least 1 of the 3 offers builds on what you own? *Rec: yes.*
-- **Q24.** (owner: the level-up pause interrupts play, make it fluid.) How do offers appear? Options:
-  A. **Bank + pick on room clear:** a full DNA bar banks a pick (HUD pip + sound, no pause). The 3 cards open by
-     themselves when the room is cleared; a key opens them early with the game slowed to ~25%.
-  B. **Slow-mo side cards:** cards slide in at the screen edge, game runs at ~25% until you pick with 1/2/3.
-  C. **World pickups:** 3 orbs drop at your feet; walk into one to take it (no menu, but less room for card text).
-  *Rec: A (fights are never stopped, and chain cards have text worth reading in a calm moment).*
-  **Answered by 4.6 (owner, v4):** no level-ups at all; DNA is spent at Gene Shaper rooms.
+Answered (owner, v5):
+- Q14 no adaptations on the knight. Q15 no limit. Q16 negative effects stay, on some shop upgrades.
+- Q19 Arc = trigger point -> nearest germ, chains, +targets, each hit is a new trigger.
+- Q20 negative effects are on the player; germ debuffs are Frozen / Electrocuted / Poisoned / Ablaze.
+- Q21, Q22 no caps. Q23 no cards: DNA buys fresh upgrades or level-ups. Q24 replaced by the Gene Shaper (4.6).
+- Q25 triggers fire by chance, set by the upgrade's rarity; levels raise the chance or other numbers.
 
 ### 4.6 DNA is a currency: the Gene Shaper (owner, v4)
 
@@ -255,9 +268,9 @@ rooms inside the level to adapt. Combat is never paused; the choice happens in a
 
 - **Level:** a new room type `shop` (today: start, combat, chest, antechamber, boss). How many per level: Q26.
 - **HUD:** the DNA bar becomes a DNA counter. No level-up pause, no "full bar" moment.
-- **The Gene Shaper:** shows the cards from 4.4 (new root, level up, chain), each with a DNA price. Walk up, press E,
+- **The Gene Shaper:** shows the stock from 4.4 (fresh upgrade, level-up, chain), each with a DNA price. Walk up, press E,
   buy any you can afford. Stock and prices: Q27.
-- **Town link:** the Adaptation Lab still decides which variants can appear in the shop (4.5).
+- **Town link:** the Lab decides which rarities can appear in the shop (4.5, Q31).
 
 Questions:
 - **Q26.** Gene Shapers per level? *Rec: 1 in the middle of the level + 1 in the antechamber before the boss.*
@@ -268,16 +281,16 @@ Questions:
   **Locked (owner):** start with the rec, balance later from playtests.
 - **Q28.** DNA after the run? *Rec: carries across chained legs (chain-runs), lost when you go home or die; the
   town economy stays on resources.* **Locked (owner): yes, as rec.**
-- **Q29.** Free starter pick? *Rec: no.* **Locked (owner): yes.** At run start the Gene Shaper card screen opens
-  once with 3 cards for free; you take exactly one.
+- **Q29.** Free starter pick? *Rec: no.* **Locked (owner): yes.** At run start the Gene Shaper screen opens
+  once with 3 free Common upgrades; you take exactly one.
 
 ---
 
 ## 5. Suggested build order (after the questions are answered)
 
-1. Town v2: renames, dash 3 s, one weapon per run from the Armory with World Tree requirements, then the Gym pick,
-   then the Lab and the Heart (Fever). (Section 1.)
-2. Adaptations v3: the 5 effect types with variants, levels and chains, bought at the Gene Shaper. (Section 4.)
-3. Per-region germ mix. (Section 2, Q7.)
-4. Spore Queen, then Gut Worm, then Capsid Prime. (Section 3.)
-5. Elite germs. (Section 2, Q8.)
+1. Town v2: renames, dash 3 s, one weapon per run (done), the Heart (in progress), the Gym pick + armor cut, then
+   Armory L3 mastery (Q30) and the Lab (Q31). (Section 1.)
+2. Gene Shaper shop (in progress), then adaptations v5: effect types, debuffs, rarity, levels, chains, no caps.
+   (Section 4.)
+3. Map rolls only real bosses (Q10), then Spore Queen, Gut Worm, Capsid Prime. (Section 3.)
+4. Elite germs. (Section 2, Q8.)
