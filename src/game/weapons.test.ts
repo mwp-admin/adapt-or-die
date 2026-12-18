@@ -165,6 +165,37 @@ describe('bow', () => {
     expect(dmg(1, 12)).toBeGreaterThan(dmg(0.3, 12));
     expect(dmg(1, 24)).toBeGreaterThan(0);
   });
+  it('any release fires exactly one arrow, and the damage never drops as the hold gets longer', () => {
+    const dmgs = [0.05, 0.25, 0.3, 0.5, 1.2].map((hold) => {
+      const a = arena([[0, 4]], 'bow');
+      const h = a.targets[0]!.ch.get(HealthComponent);
+      h.maxHp = h.hp = 500;
+      const seen = new Set<object>();
+      const watch = () => a.fx.combat.transients.projectiles.forEach((pr) => seen.add(pr));
+      a.p.input.press('primary');
+      a.run(hold, watch);
+      a.p.input.release('primary');
+      a.run(1.2, watch);
+      expect(seen.size, `release at ${hold}s`).toBe(1);
+      return damage(a.targets[0]!);
+    });
+    expect(dmgs[0]).toBe(7); // a tap stays bow_shot
+    expect(dmgs[1]).toBeGreaterThan(dmgs[0]!);
+    for (let i = 1; i < dmgs.length; i++) expect(dmgs[i]).toBeGreaterThanOrEqual(dmgs[i - 1]!);
+  });
+  it('a tap arrow stops at the first germ, any charged arrow pierces', () => {
+    const hit = (hold: number) => {
+      const a = arena([[0, 4], [0, 7]], 'bow');
+      for (const t of a.targets) t.ch.get(HealthComponent).maxHp = t.ch.get(HealthComponent).hp = 500;
+      a.p.input.press('primary');
+      a.run(hold);
+      a.p.input.release('primary');
+      a.run(1.2);
+      return a.targets.filter((t) => damage(t) > 0).length;
+    };
+    expect(hit(0.05)).toBe(1);
+    expect(hit(0.25)).toBe(2);
+  });
   it('volley fires a fan that hits germs off to the side, the wide one more of them', () => {
     const a = arena([[0, 8], [4, 8], [-4, 8]], 'bow');
     a.cast('volley');
