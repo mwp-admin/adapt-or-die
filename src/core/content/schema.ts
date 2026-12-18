@@ -2121,12 +2121,12 @@ export const Aim = z.strictObject({
   reticle: z.strictObject({
     /** the crosshair's width and height in screen px (a stock cursor is ~16-20) */
     size: z.number().positive(),
-    /** white stroke width, px */
+    /** white ring thickness, px */
     stroke: z.number().positive(),
-    /** dark outline added on each side of the stroke, px, so it reads on any floor */
+    /** dark outline added on each side of the ring and the dot, px, so it reads on any floor */
     outline: z.number().min(0),
-    /** the empty middle, as a fraction of the size: the point you aim at stays clear */
-    gap: z.number().min(0).max(0.9),
+    /** radius of the solid white dot in the middle (the exact aim point), px */
+    dotRadius: z.number().positive(),
     opacity: z.number().min(0).max(1),
   }),
 });

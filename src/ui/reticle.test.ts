@@ -20,6 +20,19 @@ describe('reticle', () => {
     expect(svg.indexOf('rgba(10,12,20')).toBeLessThan(svg.indexOf('#fff'));
   });
 
+  it('is a thick ring with a centre dot, no ticks', () => {
+    const svg = reticleSvg(cfg);
+    expect(cfg).not.toHaveProperty('gap');
+    expect(svg).not.toContain('<path');
+    expect(cfg.stroke).toBeGreaterThanOrEqual(5);
+    expect(svg.match(/<circle/g)).toHaveLength(4); // outline ring, outline dot, white ring, white dot
+    expect(svg).toContain(`stroke-width="${cfg.stroke}"`);
+    expect(svg).toContain(`r="${cfg.dotRadius}"`);
+    const c = cfg.size / 2;
+    const r = Number(/<circle[^>]*r="([\d.]+)" stroke/.exec(svg)![1]);
+    expect(r + cfg.stroke / 2 + cfg.outline).toBeLessThanOrEqual(c); // outline stays inside the box
+  });
+
   it('shows while the game owns the mouse once the pointer is seen; hides when a UI needs it', () => {
     const s = new ReticleState(cfg.size);
     s.setWanted(true);

@@ -6,22 +6,20 @@ export type ReticleCfg = AimTuning['reticle'];
 
 export const RETICLE_ID = 'aim-reticle';
 
-/** The crosshair as SVG markup: four white ticks with a dark outline under them, the middle left empty. Centre is (size/2, size/2). */
+/** The reticle as SVG markup: a thick white ring and a centre dot, each over a dark outline. Centre is (size/2, size/2). */
 export function reticleSvg(cfg: ReticleCfg): string {
-  const { size, stroke, outline, gap, opacity } = cfg;
+  const { size, stroke, outline, dotRadius, opacity } = cfg;
   const c = size / 2;
-  const inner = c * gap;
-  const pad = outline; // the outline must not clip at the edge
-  const ticks = (w: number, color: string): string =>
-    `<path d="M${c} ${pad} V${c - inner} M${c} ${size - pad} V${c + inner} M${pad} ${c} H${c - inner} M${size - pad} ${c} H${c + inner}" ` +
-    `stroke="${color}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
+  const ringR = c - outline - stroke / 2; // the ring's outline reaches the edge of the box and does not clip
+  const dark = 'rgba(10,12,20,0.85)';
+  const ring = (w: number, color: string): string => `<circle cx="${c}" cy="${c}" r="${ringR}" stroke="${color}" stroke-width="${w}" fill="none"/>`;
   const dot = (r: number, color: string): string => `<circle cx="${c}" cy="${c}" r="${r}" fill="${color}"/>`;
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" opacity="${opacity}">` +
-    ticks(stroke + outline * 2, 'rgba(10,12,20,0.85)') +
-    dot(stroke * 0.7 + outline, 'rgba(10,12,20,0.85)') +
-    ticks(stroke, '#fff') +
-    dot(stroke * 0.7, '#fff') +
+    ring(stroke + outline * 2, dark) +
+    dot(dotRadius + outline, dark) +
+    ring(stroke, '#fff') +
+    dot(dotRadius, '#fff') +
     `</svg>`
   );
 }
