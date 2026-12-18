@@ -30,9 +30,7 @@ export const Resource = z.strictObject({
   name: z.string().min(1),
   /** place in the inventory grid (low first); ties and missing go by id */
   order: z.number().int().optional(),
-  /** inventory tooltip: what it is */
-  description: z.string().min(1),
-  /** inventory tooltip: where it is found */
+  /** inventory tooltip: where in the game it is found (no other text) */
   foundIn: z.string().min(1),
   /** inventory icon, a .png under public/ */
   icon: publicPath('png'),

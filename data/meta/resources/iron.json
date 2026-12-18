@@ -2,8 +2,7 @@
   "id": "iron",
   "order": 4,
   "name": "Iron",
-  "description": "Heavy metal that blood cells carry. Hardens weapons and armor.",
-  "foundIn": "Liver and Lungs, in rust-red ore veins.",
+  "foundIn": "Ore crystals at Brain, Gut and Lungs sites.",
   "icon": "icons/resources/iron.png",
   "color": "#c0583a",
   "drop": [

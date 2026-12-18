@@ -2,8 +2,7 @@
   "id": "amino_acid",
   "order": 3,
   "name": "Amino Acid",
-  "description": "The building blocks of proteins. Scarce, and needed for the strongest builds.",
-  "foundIn": "Deep in the Brain and the Gut, in green crystals.",
+  "foundIn": "Ore crystals at Brain, Gut and Lungs sites.",
   "icon": "icons/resources/amino_acid.png",
   "color": "#6be6a4",
   "drop": [

@@ -6,7 +6,6 @@ export interface InventorySlot {
   name: string;
   icon: string;
   color: string;
-  description: string;
   foundIn: string;
   /** banked in the stash */
   count: number;
@@ -25,14 +24,13 @@ export function inventorySlots(town: Town, runLoot: CostDef = {}): InventorySlot
     .map((id) => town.meta.resources.get(id))
     .filter((r): r is NonNullable<typeof r> => !!r)
     .sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.id.localeCompare(b.id))
-    .map((r) => ({ id: r.id, name: r.name, icon: r.icon, color: r.color, description: r.description, foundIn: r.foundIn, count: town.resource(r.id), run: runLoot[r.id] ?? 0 }));
+    .map((r) => ({ id: r.id, name: r.name, icon: r.icon, color: r.color, foundIn: r.foundIn, count: town.resource(r.id), run: runLoot[r.id] ?? 0 }));
 }
 
-/** The tooltip lines for a slot: what it is, where it is found, and the counts. */
-export function slotLines(s: InventorySlot): { title: string; what: string; where: string; counts: string } {
+/** The tooltip lines for a slot: its name, where it is found, and the counts. */
+export function slotLines(s: InventorySlot): { title: string; where: string; counts: string } {
   return {
     title: s.name,
-    what: s.description,
     where: `Found in: ${s.foundIn}`,
     counts: s.run > 0 ? `Banked ${s.count} · this run +${s.run}` : `Banked ${s.count}`,
   };

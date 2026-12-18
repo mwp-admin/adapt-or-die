@@ -2,8 +2,7 @@
   "id": "glucose",
   "order": 1,
   "name": "Glucose",
-  "description": "Sugar the cells burn for quick energy. Everything you build runs on it.",
-  "foundIn": "Everywhere in the body, richest in the Gut.",
+  "foundIn": "Ore crystals at Gut and Lungs sites.",
   "icon": "icons/resources/glucose.png",
   "color": "#ffd23f",
   "drop": [
