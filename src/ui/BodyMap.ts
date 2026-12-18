@@ -4,9 +4,12 @@
 import layout from '../scenes/body_map.layout.json';
 import type { IncursionDef, Town } from '../meta';
 import { div } from './BuildingPanel';
+import { PadNav, readPads, stepIndex } from './menuModel';
 import { incursionCard } from './IncursionCard';
 
 const FALLBACK_COLOR = '#cfd6e2';
+const HINT_KB = 'Click a site, then Go (Enter)';
+const HINT_PAD = 'D-pad: site · A: Go · B: back';
 
 export interface Placed {
   inc: IncursionDef;
@@ -37,6 +40,10 @@ export class BodyMap {
   private cardHost = div('flex:none');
   private markerEls = new Map<string, HTMLElement>();
   private placed: Placed[];
+  private pads = new PadNav();
+  private raf = 0;
+  private dead = false;
+  private hint: HTMLElement;
   private keyHandler = (e: KeyboardEvent) => {
     if (e.repeat) return;
     if (e.code === 'Escape') {
@@ -79,7 +86,8 @@ export class BodyMap {
     back.style.cssText = 'padding:8px 16px;border-radius:8px;border:2px solid #888;background:#222;color:#eee;font:700 14px var(--hud-body,ui-monospace,monospace);cursor:pointer';
     back.addEventListener('click', () => this.onBack());
     const title = div('font:800 22px var(--hud-body,ui-monospace,monospace);letter-spacing:.08em', 'Body map');
-    const hint = div('color:var(--dim,#999);font:600 13px var(--hud-body,ui-monospace,monospace)', 'Click a site, then Go (Enter)');
+    const hint = div('color:var(--dim,#999);font:600 13px var(--hud-body,ui-monospace,monospace)', HINT_KB);
+    this.hint = hint;
     this.root = div(
       'position:fixed;inset:0;z-index:24;background:#0e1014;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--text,#eee)',
     );
@@ -90,6 +98,8 @@ export class BodyMap {
     foot.append(back, hint);
     this.root.append(title, main, foot);
     addEventListener('keydown', this.keyHandler, { capture: true });
+    this.pads.prime(readPads()); // the A that opened the map must not also pick Go
+    this.raf = requestAnimationFrame(this.padFrame);
     this.select((this.placed.find((p) => town.incursionOpen(p.inc.id)) ?? this.placed[0])?.inc.id ?? null);
   }
 
@@ -110,12 +120,30 @@ export class BodyMap {
     this.cardHost.replaceChildren(sel ? incursionCard(this.town, sel.inc.id, sel.color, () => this.go()) : div('padding:16px', 'Pick an infection site.'));
   }
 
+  /** Gamepad: the D-pad / stick walks the sites, A is Go, B goes back to the town. */
+  private padFrame = (now: number): void => {
+    const pads = readPads();
+    this.hint.textContent = pads.length ? HINT_PAD : HINT_KB;
+    for (const ev of this.pads.poll(now, pads)) {
+      if (ev === 'confirm') this.go();
+      else if (ev === 'back') return void this.onBack();
+      else if (ev === 'left' || ev === 'right' || ev === 'up' || ev === 'down') {
+        const at = this.placed.findIndex((p) => p.inc.id === this.selected);
+        const next = this.placed[stepIndex(at, this.placed.length, ev === 'left' || ev === 'up' ? -1 : 1)];
+        if (next) this.select(next.inc.id);
+      }
+    }
+    if (!this.dead) this.raf = requestAnimationFrame(this.padFrame);
+  };
+
   private go(): void {
     if (this.selected && this.town.incursionOpen(this.selected)) this.onGo(this.selected);
   }
 
   destroy(): void {
     removeEventListener('keydown', this.keyHandler, { capture: true });
+    this.dead = true;
+    cancelAnimationFrame(this.raf);
     this.root.remove();
   }
 }
