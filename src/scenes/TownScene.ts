@@ -10,14 +10,14 @@ import { HeldWeapon } from '../game/render/HeldWeapon';
 import { buildBody } from '../game/render/Model';
 import { Emitter } from '../core/events';
 import { PlayerMover } from './PlayerMover';
-import { type Interactable, nearestInteractable } from './interactables';
+import { type Interactable, nearestInteractable, type Zone } from './interactables';
 import layout from './town.layout.json';
 import { TownInput } from './townInput';
-import { type BuildingSpec, buildTownModel, clampLevel } from './townModel';
+import { type BuildingSpec, buildingZone, buildTownModel, clampLevel, gateZone, treeZone } from './townModel';
 import { loadTownModel, type TownModel } from './townGlb';
 import { Sign, SignBoard, type SignTuning } from './townSigns';
 import type { TownCombat } from './townSandbox';
-import { buildPadExtras, buildPortal, columnTexture, popScale, Rate, stepPad, type PadView, type Portal } from './townFx';
+import { buildPadExtras, buildPortal, columnTexture, popScale, Rate, RIM_WIDTH, stepPad, zoneBandGeometry, zoneShape, type PadView, type Portal } from './townFx';
 import { buildRuin, hashSeed, type Ruin } from './townRuins';
 
 /** The town's one floor rectangle, in the shape the level floors use. */
@@ -101,6 +101,8 @@ export class TownScene implements Scene {
   private portal: Portal | null = null;
   private portalMotes = new Rate();
   private wasNear: string | null = null;
+  /** where the knight stood at the last update (a pad's enter burst starts there) */
+  private at = { x: 0, z: 0 };
   private clock = 0;
   private frameNo = 0;
   private disposed = false;
@@ -209,7 +211,7 @@ export class TownScene implements Scene {
     treeLabel.place(tr.x, tr.z, tr.height + tr.radius * 2.6);
     t.add(tree, treeLabel.sprite);
     this.board.add(treeLabel);
-    this.addPad(tr.id, tr.pad, tr.accent);
+    this.addPad(tr.id, treeZone(), tr.accent);
     this.treeView = tree;
     const treeRuin = this.addRuin(tr.id, tr.x, tr.z, { w: tr.radius * 2, d: tr.radius * 2, h: tr.height, color: tr.color, accent: tr.accent, tree: true });
     this.buildingViews.set(tr.id, { mesh: trunk, label: treeLabel, trim: crown, spec: undefined as never, ruin: treeRuin });
@@ -225,7 +227,7 @@ export class TownScene implements Scene {
       sign.place(b.x, b.z, b.h + 1.8);
       t.add(mesh, trim, sign.sprite);
       this.board.add(sign);
-      this.addPad(b.id, b.pad, b.accent);
+      this.addPad(b.id, buildingZone(b), b.accent);
       this.buildingViews.set(b.id, { mesh, label: sign, trim, spec: b, ruin: this.addRuin(b.id, b.x, b.z, b) });
     });
 
@@ -246,7 +248,7 @@ export class TownScene implements Scene {
     gateLabel.place(g.x, g.z, 6.6);
     t.add(gate, gateLabel.sprite);
     this.board.add(gateLabel);
-    this.addPad(g.id, g.pad, g.color);
+    this.addPad(g.id, gateZone(), g.color);
     // the membrane in the arch stands apart from the block-out gate, so it stays when the GLB arch replaces it
     this.portal = buildPortal(this.deps.interact().gate);
     this.portal.mesh.position.set(g.x, this.deps.interact().gate.y, g.z + 0.1);
@@ -285,17 +287,17 @@ export class TownScene implements Scene {
     this.interactables = this.model.spots.map((s) => ({ ...s, onInteract: () => this.interact.emit('interact', s.id) }));
   }
 
-  /** The ground pad of one entrance: a soft disc and a bright rim in the accent colour, a ripple always rising off it, a column of light while stood on. */
-  private addPad(id: string, pad: { x: number; z: number; r: number }, color: string): void {
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(pad.r, 48), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: PAD_IDLE, depthWrite: false }));
-    const rim = new THREE.Mesh(new THREE.RingGeometry(pad.r * 0.9, pad.r, 48), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false }));
+  /** The glowing ground zone of one building (or the gate): a soft disc over the whole zone and a bright rim in the accent colour, a ripple always rising off it, a wall of light while stood in it. */
+  private addPad(id: string, zone: Zone, color: string): void {
+    const disc = new THREE.Mesh(new THREE.ShapeGeometry(zoneShape(zone)), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: PAD_IDLE, depthWrite: false }));
+    const rim = new THREE.Mesh(zoneBandGeometry(zone, RIM_WIDTH), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false }));
     const g = new THREE.Group();
     g.add(disc, rim);
     g.rotation.x = -Math.PI / 2;
-    g.position.set(pad.x, 0.04, pad.z);
+    g.position.set(zone.x, 0.04, zone.z);
     this.three.add(g);
     const base = { group: g, disc: disc.material as THREE.MeshBasicMaterial, rim: rim.material as THREE.MeshBasicMaterial, phase: this.pads.size * 1.3 };
-    this.pads.set(id, buildPadExtras(pad, color, this.columnTex, this.deps.interact().pad, base));
+    this.pads.set(id, buildPadExtras(zone, color, this.columnTex, this.deps.interact().pad, base));
   }
 
   /** The ruin of one building (level 0), standing where the building does. */
@@ -476,8 +478,11 @@ export class TownScene implements Scene {
     for (const [id, p] of this.pads) {
       const on = id === this.nearId;
       stepPad(p, this.clock, dt, on, it.pad, PAD_IDLE);
-      if (on && id !== this.wasNear) this.particles.emit(it.pad.enterFx, { x: p.x, y: 0.1, z: p.z }, { color: p.color });
-      for (let i = p.motes.step(dt, on ? it.pad.moteRate : 0); i > 0; i--) this.particles.emit(it.pad.moteFx, { x: p.x, y: 0.1, z: p.z }, { color: p.color });
+      if (on && id !== this.wasNear) this.particles.emit(it.pad.enterFx, { x: this.at.x, y: 0.1, z: this.at.z }, { color: p.color });
+      for (let i = p.motes.step(dt, on ? it.pad.moteRate : 0); i > 0; i--) {
+        const e = p.edge[Math.floor(Math.random() * p.edge.length)]!;
+        this.particles.emit(it.pad.moteFx, { x: e.x, y: e.y, z: e.z }, { color: p.color });
+      }
     }
     this.wasNear = this.nearId;
     const gate = layout.gate;

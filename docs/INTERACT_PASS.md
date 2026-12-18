@@ -18,3 +18,9 @@ Everything is data in `data/tuning/interact.json` (format in `docs/DATA_FORMAT.m
 - New sounds (`cyst_hit`, `cyst_burst`, `door_lock`) are fal sound effects processed by `docs/interact_sfx_process.py`.
 
 Before/after: `docs/shots/interact-*-before-after.jpg`.
+
+## Town zones
+
+The E zone of a building is its whole footprint grown by 1.5 m (rounded corners), the Tree's is its trunk + 1.5 m, the gate's is both posts + 3 m: E works from any side. The glow draws the whole zone (`src/scenes/townModel.ts` zones, `town.layout.json` `zones` / `zoneMargin`). Where zones overlap, the one you stand deepest in wins; a unit test keeps them apart and off the dummy ring (the Gym's margin is 1.4 for that). `pad` in the layout is now only a spot inside the zone to stand on (teleport, tests).
+
+![town zones](shots/town-zones.png)

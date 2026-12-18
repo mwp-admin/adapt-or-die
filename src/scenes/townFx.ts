@@ -2,6 +2,10 @@
 // stand on one, and the swirling membrane in the gate's arch. Looks only (data/tuning/interact.json `pad`, `gate`).
 import * as THREE from 'three';
 import type { InteractTuning } from '../core/content/schema';
+import { type Zone, zoneOutline } from './interactables';
+
+const RIPPLE_WIDTH = 0.18;
+export const RIM_WIDTH = 0.28;
 
 /** One ripple: how far across the pad (0..1) a ring has spread `t` seconds into a period, and how bright it still is. */
 export function rippleFrame(t: number, period: number): { spread: number; alpha: number } {
@@ -49,8 +53,8 @@ export interface PadView {
   rippleMat: THREE.MeshBasicMaterial;
   column: THREE.Mesh;
   columnMat: THREE.MeshBasicMaterial;
-  radius: number;
-  /** where it stands on the floor */
+  zone: Zone;
+  /** the middle of the zone on the floor */
   x: number;
   z: number;
   color: string;
@@ -58,24 +62,60 @@ export interface PadView {
   /** 0..1, eased */
   on: number;
   motes: Rate;
+  /** world points just inside the zone's edge, where the motes start (under a building the middle would be hidden) */
+  edge: THREE.Vector3[];
 }
 
-/** The extras of a pad (centred at `at`, radius `at.r`): the rising ripple and the column of light. The caller adds `group` (flat on the floor) and the column. */
-export function buildPadExtras(at: { x: number; z: number; r: number }, color: string, columnTex: THREE.Texture, tune: InteractTuning['pad'], base: Pick<PadView, 'disc' | 'rim' | 'group' | 'phase'>): PadView {
-  const r = at.r;
-  const rippleGeo = new THREE.RingGeometry(r * 0.94, r, 48);
+/** The zone, grown by `d` m on every side (negative shrinks it), as a zone of the same kind. */
+export function growZone(z: Zone, d: number): Zone {
+  return z.kind === 'circle' ? { ...z, r: Math.max(0.05, z.r + d) } : { ...z, hx: Math.max(0.05, z.hx + d), hz: Math.max(0.05, z.hz + d), corner: Math.max(0.05, z.corner + d) };
+}
+
+/** The zone's outline as a closed 2D shape, centred on the zone (the pad group lies flat, so shape y is world -z). */
+export function zoneShape(zone: Zone, n = 64): THREE.Shape {
+  return new THREE.Shape(zoneOutline(zone, n).map((p) => new THREE.Vector2(p.x - zone.x, zone.z - p.z)));
+}
+
+/** The band between the zone's edge and `width` m inside it. */
+export function zoneBandGeometry(zone: Zone, width: number): THREE.ShapeGeometry {
+  const shape = zoneShape(zone);
+  shape.holes.push(new THREE.Path(zoneShape(growZone(zone, -width)).getPoints()));
+  return new THREE.ShapeGeometry(shape);
+}
+
+/** A wall of light standing on the zone's outline (open top and bottom), `height` up the pad group's z; v runs 0 at the foot to 1 at the top. */
+export function zoneWallGeometry(zone: Zone, height: number, n = 64): THREE.BufferGeometry {
+  const ring = zoneOutline(zone, n);
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  ring.forEach((p, i) => {
+    pos.push(p.x - zone.x, zone.z - p.z, 0, p.x - zone.x, zone.z - p.z, height);
+    uv.push(i / ring.length, 0, i / ring.length, 1);
+    const a = i * 2;
+    const b = ((i + 1) % ring.length) * 2;
+    idx.push(a, b, a + 1, b, b + 1, a + 1);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
+
+/** The extras of a pad (a zone on the floor): the rising ripple and the wall of light round it. The caller adds `group` (flat on the floor). */
+export function buildPadExtras(zone: Zone, color: string, columnTex: THREE.Texture, tune: InteractTuning['pad'], base: Pick<PadView, 'disc' | 'rim' | 'group' | 'phase'>): PadView {
   const rippleMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-  const ripple = new THREE.Mesh(rippleGeo, rippleMat);
+  const ripple = new THREE.Mesh(zoneBandGeometry(zone, RIPPLE_WIDTH), rippleMat);
   ripple.position.z = 0.01; // the group lies flat, so its z is up
   base.group.add(ripple);
-  const colGeo = new THREE.CylinderGeometry(r * 0.78, r * 0.78, tune.column.height, 28, 1, true);
+  // the wall stands a little inside the edge, so a building's zone does not wrap the whole body in light
   const columnMat = new THREE.MeshBasicMaterial({ color, map: columnTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  const column = new THREE.Mesh(colGeo, columnMat);
-  column.rotation.x = Math.PI / 2; // up in the pad group's flat frame
-  column.position.z = tune.column.height / 2;
+  const column = new THREE.Mesh(zoneWallGeometry(zone.kind === 'circle' ? growZone(zone, -zone.r * 0.22) : growZone(zone, -0.4), tune.column.height), columnMat);
   column.visible = false;
   base.group.add(column);
-  return { ...base, ripple, rippleMat, column, columnMat, radius: r, x: at.x, z: at.z, color, on: 0, motes: new Rate() };
+  const edge = zoneOutline(growZone(zone, -0.5), 24).map((p) => new THREE.Vector3(p.x, 0.1, p.z));
+  return { ...base, ripple, rippleMat, column, columnMat, zone, x: zone.x, z: zone.z, color, on: 0, motes: new Rate(), edge };
 }
 
 /** One frame of a pad: idle ripple always, the stood-on state (brighter disc and rim, faster ripple, the column) eased in and out. */
