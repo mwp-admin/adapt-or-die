@@ -12,4 +12,4 @@
   "slots": { "primary": { "tap": ["colossus_smash"] }, "secondary": { "tap": ["colossus_stomp"] }, "special": { "tap": ["colossus_spray"] }, "jump": { "tap": ["colossus_ram"] }, "dash": { "tap": ["colossus_burst"] } },
   "reactions": { "death": "colossus_die" },
   "voice": { "death": "boss_die" },
-  "dna": 0, "dnaTags": ["blast", "charge"] }
+  "dna": 0 }

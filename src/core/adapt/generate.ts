@@ -17,8 +17,6 @@ export interface RollOptions {
   allowRisky?: boolean;
   /** sigs already on the table */
   avoid?: ReadonlySet<string>;
-  /** offer weight of a part with these tags (DnaSystem.weightOf): "you become what you eat" */
-  bias?: (tags: readonly string[]) => number;
   /** the tags the player's kit provides (weapon + owned adaptations): parts whose `needs` it lacks are not rolled. Unset = everything fits. */
   kit?: ReadonlySet<string>;
 }
@@ -32,8 +30,8 @@ const usable = <T extends { needs: readonly string[] }>(list: readonly T[], kit?
 
 const INTEGER_STATS = new Set(['count', 'chain', 'pierce', 'bounce']);
 
-function pick<T extends { weight: number }>(list: readonly T[], rand: Rand, tagsOf?: (x: T) => readonly string[], bias?: RollOptions['bias']): T {
-  const w = (x: T) => x.weight * (bias && tagsOf ? bias(tagsOf(x)) : 1);
+function pick<T extends { weight: number }>(list: readonly T[], rand: Rand): T {
+  const w = (x: T) => x.weight;
   let r = rand() * list.reduce((s, x) => s + w(x), 0);
   for (const x of list) if ((r -= w(x)) < 0) return x;
   return list[list.length - 1]!;
@@ -72,8 +70,8 @@ function rollOnce(gen: GenDef, id: string, rand: Rand, opts: RollOptions): Rolle
   /** A stronger roll grows a bigger part (scalar sizes only; per-rank arrays are the author's call). */
   const sized = (l: LookDef): LookDef => (typeof l.size === 'number' || l.size === undefined ? { ...l, size: tidy((l.size ?? 1) * Math.min(1.5, Math.max(0.85, strength))) } : l);
   if (isProc) {
-    const trigger = pick(usable(gen.triggers, opts.kit), rand, triggerTags, opts.bias);
-    const payload = pick(usable(gen.payloads, opts.kit), rand, payloadTags, opts.bias);
+    const trigger = pick(usable(gen.triggers, opts.kit), rand);
+    const payload = pick(usable(gen.payloads, opts.kit), rand);
     tags = uniq([...triggerTags(trigger), ...payloadTags(payload)]);
     const power = strength * trigger.power;
     const spawn: Record<string, unknown> = { ...payload.spawn };
@@ -94,7 +92,7 @@ function rollOnce(gen: GenDef, id: string, rand: Rand, opts: RollOptions): Rolle
     desc = `${when}: ${fill(payload.text, { ...first, where: trigger.where, s: first.count === 1 ? '' : 's' })}.`;
     sig = `${trigger.id}+${payload.id}`;
   } else {
-    const boost = pick(usable(gen.boosts, opts.kit), rand, (b) => b.match, opts.bias);
+    const boost = pick(usable(gen.boosts, opts.kit), rand);
     tags = uniq(boost.match);
     const per = ranks.map((r) => {
       if (boost.op === 'mul') return Math.round((1 + (boost.value - 1) * strength * r) * 100) / 100;

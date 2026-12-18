@@ -374,7 +374,7 @@ function buildOffer(): AdaptationDef[] {
   while (out.length < t.offer.choices) {
     let def: AdaptationDef | undefined;
     if (!fixed.length || Math.random() < gen.share) {
-      const r = rollAdaptation(gen, `rolled_${++rolls}`, Math.random, { avoid: sigs, allowRisky: risky < t.offer.maxRisky, bias: (tags) => dna.weightOf(tags), kit });
+      const r = rollAdaptation(gen, `rolled_${++rolls}`, Math.random, { avoid: sigs, allowRisky: risky < t.offer.maxRisky, kit });
       sigs.add(r.sig);
       def = r.def;
     } else {
@@ -390,7 +390,7 @@ function buildOffer(): AdaptationDef[] {
 // Picks wait their turn: while the overlay is open the sim is paused (tuning/dna.json `offer.pause`).
 function openOfferIfDue(): void {
   while (!offer.open && dna.pending > 0) {
-    const choices = buildOffer().map((def) => ({ def, rank: player.ad.rankOf(def.id), fed: dna.fedText(def.tags) }));
+    const choices = buildOffer().map((def) => ({ def, rank: player.ad.rankOf(def.id) }));
     dna.consume();
     if (!choices.length) continue; // everything is maxed
     banner.hide(); // the offer owns the screen
@@ -858,7 +858,7 @@ function buildLevel(keepPouch = false): void {
     const swell = store.content.tuning.interact.chest.swell;
     for (let i = 0; i < orbs; i++) {
       const a = (i / orbs) * Math.PI * 2 + 0.5;
-      dna.drop({ x: chest.x + Math.cos(a) * 1.1, y: 0.5, z: chest.z + Math.sin(a) * 1.1 }, 1, [], 'cyst', color);
+      dna.drop({ x: chest.x + Math.cos(a) * 1.1, y: 0.5, z: chest.z + Math.sin(a) * 1.1 }, 1, color);
       dnaOrbs.launch(dna.drops[dna.drops.length - 1]!, { x: chest.x, y: 0.6, z: chest.z }, swell);
     }
   });

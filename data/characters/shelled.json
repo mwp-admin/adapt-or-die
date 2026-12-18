@@ -39,5 +39,5 @@
   "slots": { "primary": { "tap": ["bite_lunge"] } },
   "reactions": { "damaged": "stagger", "death": "die" },
   "voice": { "spawn": "spawn", "hurt": "germ_hurt", "death": "die_shell" },
-  "dna": 3, "dnaTags": ["shockwave", "dash"],
+  "dna": 3,
   "adaptations": [] }

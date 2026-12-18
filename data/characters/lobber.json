@@ -38,5 +38,5 @@
   "slots": { "primary": { "tap": ["lob_acid"] } },
   "reactions": { "damaged": "stagger", "death": "die" },
   "voice": { "spawn": "spawn", "hurt": "germ_hurt", "death": "die_lobber" },
-  "dna": 2, "dnaTags": ["lob", "aoe"],
+  "dna": 2,
   "adaptations": [] }
