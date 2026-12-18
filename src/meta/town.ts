@@ -409,6 +409,24 @@ export class Town {
     for (const b of this.meta.blueprints.values()) this.state.blueprints[b.id] = 'built';
     this.touch();
   }
+  /** Sets a resource count (floored, never below 0). Unknown ids are ignored. */
+  debugSetResource(id: string, amount: number) {
+    if (!this.meta.resources.has(id)) return;
+    this.state.resources[id] = Math.max(0, Math.floor(Number.isFinite(amount) ? amount : 0));
+    this.touch();
+  }
+  /** Every resource to the same count, with one save. */
+  debugSetAllResources(amount: number) {
+    const n = Math.max(0, Math.floor(Number.isFinite(amount) ? amount : 0));
+    for (const id of this.meta.resources.keys()) this.state.resources[id] = n;
+    this.touch();
+  }
+  /** Sets a building's level, clamped to its levels (0 = ruined). Unknown ids are ignored. */
+  debugSetBuilding(id: string, level: number) {
+    if (!this.meta.buildings.has(id)) return;
+    this.state.buildings[id] = Math.max(0, Math.min(this.maxBuildingLevel(id), Math.floor(Number.isFinite(level) ? level : 0)));
+    this.touch();
+  }
   debugReset() {
     this.state = Town.freshState(this.meta);
     this.touch();

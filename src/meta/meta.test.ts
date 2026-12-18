@@ -520,4 +520,25 @@ describe('save', () => {
     town.debugReset();
     expect(JSON.parse(s.getItem(SAVE_KEY)!)).toEqual(Town.freshState(meta));
   });
+
+  it('debug setters clamp, ignore unknown ids and save at once', () => {
+    const meta = load();
+    const s = mem();
+    const { town } = new SaveStore(s).load(meta);
+    const saved = () => JSON.parse(s.getItem(SAVE_KEY)!) as ReturnType<typeof Town.freshState>;
+    town.debugSetResource('iron', 42.7);
+    expect(saved().resources.iron).toBe(42);
+    town.debugSetResource('iron', -5);
+    expect(saved().resources.iron).toBe(0);
+    town.debugSetResource('nope', 5);
+    expect(saved().resources.nope).toBeUndefined();
+    town.debugSetAllResources(999);
+    for (const id of meta.resources.keys()) expect(saved().resources[id]).toBe(999);
+    town.debugSetBuilding('armory', 2);
+    expect(saved().buildings.armory).toBe(2);
+    town.debugSetBuilding('armory', 99);
+    expect(saved().buildings.armory).toBe(town.maxBuildingLevel('armory'));
+    town.debugSetBuilding('armory', 0);
+    expect(saved().buildings.armory).toBe(0);
+  });
 });

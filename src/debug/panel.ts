@@ -1,6 +1,7 @@
 // The in-game debug panel (`~`). Thin DOM layer over inspect / EventFeed /
 // TagForcer / LiveData, which hold the logic and have the tests.
 import { Adaptations, formatError, type Character, type ContentError, type ContentStore } from '../core';
+import type { Town } from '../meta/town';
 import { EventFeed } from './eventFeed';
 import { inspect } from './inspect';
 import { LiveData, dataName, knownTags } from './liveData';
@@ -29,6 +30,12 @@ export interface SandboxHooks {
   weapons?: { list(): { id: string; name: string }[]; current(): string; pick(id: string): void };
 }
 
+/** What the Save section needs: the town (it saves itself on every change) and the wipe that also clears storage. */
+export interface SaveHooks {
+  town: Town;
+  reset(): void;
+}
+
 export interface DebugPanelOptions {
   store: ContentStore;
   /** the same files the store was loaded from (Vite glob of data/) */
@@ -47,6 +54,8 @@ export class DebugPanel {
   private player: Character | null = null;
   private adapt: AdaptHooks | undefined;
   private sandbox: SandboxHooks | undefined;
+  private save: SaveHooks | undefined;
+  private offSave: (() => void) | null = null;
   private store: ContentStore;
   private timer = 0;
   private offAdapt: (() => void) | null = null;
@@ -57,6 +66,7 @@ export class DebugPanel {
   private tagsEl: HTMLElement;
   private adaptEl: HTMLElement;
   private sandboxEl: HTMLElement;
+  private saveEl: HTMLElement;
   private spawnCount = 1;
   private feedEl: HTMLElement;
   private fileSel: HTMLSelectElement;
@@ -83,6 +93,7 @@ export class DebugPanel {
     this.tagsEl = el('div', { class: 'dbg-chips' });
     this.adaptEl = el('div', { class: 'dbg-adapt' });
     this.sandboxEl = el('div', { class: 'dbg-sandbox' });
+    this.saveEl = el('div', { class: 'dbg-save' });
     this.feedEl = el('div', { class: 'dbg-feed' });
 
     const pause = button('pause', () => {
@@ -108,6 +119,7 @@ export class DebugPanel {
       section('Tags (click to force)', true, this.tagsEl),
       section('Sandbox', true, this.sandboxEl),
       section('Adaptations', true, this.adaptEl),
+      section('Save', true, this.saveEl),
       section('Events', false, el('div', { class: 'dbg-row' }, pause, clear), this.feedEl),
       section(
         'Data (JSON hot reload)',
@@ -134,6 +146,7 @@ export class DebugPanel {
     this.renderTags();
     this.renderAdapt();
     this.renderSandbox();
+    this.renderSave();
   }
 
   get visible(): boolean {
@@ -154,6 +167,48 @@ export class DebugPanel {
   setSandbox(sandbox: SandboxHooks | undefined): void {
     this.sandbox = sandbox;
     this.renderSandbox();
+  }
+
+  /** The town's save: resources, building levels and reset. Works in the town and in a run (same Town). */
+  setSave(save: SaveHooks | undefined): void {
+    this.offSave?.();
+    this.save = save;
+    this.offSave = save ? save.town.onChange(() => this.renderSave()) : null;
+    this.renderSave();
+  }
+
+  private renderSave(): void {
+    const save = this.save;
+    if (!save) {
+      this.saveEl.replaceChildren(el('div', { class: 'dbg-dim' }, 'no save hooks (panel.setSave)'));
+      return;
+    }
+    const { town } = save;
+    const resources = [...town.meta.resources.values()].map((r) => {
+      const field = el('input', { type: 'number', min: '0', step: '1', value: String(town.resource(r.id)), 'data-resource': r.id, title: r.name }) as HTMLInputElement;
+      field.addEventListener('change', () => town.debugSetResource(r.id, Number(field.value)));
+      const step = (n: number) => button(n > 0 ? `+${n}` : `${n}`, () => town.debugSetResource(r.id, town.resource(r.id) + n));
+      return el('div', { class: 'dbg-row' }, el('span', { class: 'dbg-name' }, r.name), step(-10), step(-1), field, step(1), step(10));
+    });
+    const setAll = (n: number) => () => town.debugSetAllResources(n);
+    const buildings = [...town.meta.buildings.values()].map((b) =>
+      el('div', { class: 'dbg-row' }, el('span', { class: 'dbg-name' }, b.name),
+        ...b.levels.map((_, lvl) => {
+          const on = button(String(lvl), () => town.debugSetBuilding(b.id, lvl));
+          on.dataset.building = b.id;
+          on.dataset.level = String(lvl);
+          if (town.buildingLevel(b.id) === lvl) on.classList.add('dbg-on');
+          return on;
+        })),
+    );
+    this.saveEl.replaceChildren(
+      el('div', { class: 'dbg-row' }, button('Reset save', () => {
+        if (window.confirm('Wipe the save? Fresh town, every building ruined, no resources.')) save.reset();
+      }), button('All 999', setAll(999)), button('All 0', setAll(0))),
+      ...resources,
+      el('div', { class: 'dbg-dim' }, 'building level (0 = ruined)'),
+      ...buildings,
+    );
   }
 
   /** Characters the sandbox can spawn: everything but the player and its team. */
@@ -410,6 +465,7 @@ function injectStyle(): void {
 #debug-panel .dbg-err { color: #f77; }
 #debug-panel .dbg-ok { color: #8f8; }
 #debug-panel input[type=number] { width: 3.5em; background: #1b1b24; color: #ddd; border: 1px solid #444; font: inherit; }
+#debug-panel .dbg-name { width: 7.5em; color: #bbb; }
 #debug-panel .dbg-dim { color: #888; }`;
   document.head.appendChild(s);
 }
