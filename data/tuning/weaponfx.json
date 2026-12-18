@@ -280,7 +280,27 @@
    "trail": "thrust_big",
    "windows": [
     [
-     "thrust",
+     "thrust1",
+     0,
+     1
+    ],
+    [
+     "thrust2",
+     0,
+     1
+    ],
+    [
+     "thrust3",
+     0,
+     1
+    ],
+    [
+     "thrust4",
+     0,
+     1
+    ],
+    [
+     "thrust5",
      0,
      1
     ],
@@ -292,7 +312,11 @@
    ],
    "along": {
     "charge": -0.45,
-    "thrust": 1.1,
+    "thrust1": 1.1,
+    "thrust2": 1.1,
+    "thrust3": 1.1,
+    "thrust4": 1.1,
+    "thrust5": 1.1,
     "recover": 0.4
    },
    "glow": {
@@ -304,7 +328,11 @@
    "glowColor": "#ffd34d",
    "emitAt": 1,
    "emit": {
-    "thrust": "thrust_flash_big"
+    "thrust1": "thrust_flash_big",
+    "thrust2": "thrust_flash_big",
+    "thrust3": "thrust_flash_big",
+    "thrust4": "thrust_flash_big",
+    "thrust5": "thrust_flash_big"
    }
   },
   "harpoon": {

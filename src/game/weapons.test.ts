@@ -11,14 +11,14 @@ import { equip, parseWeapons, WEAPONS, type WeaponDef } from './weapons';
 
 const weapon = (id: string): WeaponDef => WEAPONS.find((w) => w.id === id)!;
 
-function arena(germs: [number, number][], weaponId = 'sword', grants: string[] = []) {
+function arena(germs: [number, number][], weaponId = 'sword', grants: string[] = [], foe = 'chaser') {
   const world = new PhysicsWorld();
   const fx = makeCombat();
   const def: CharacterDef = structuredClone(PLAYER);
   equip(def, PLAYER, weapon(weaponId));
   const p = makeBody(world, new Vector3(0, 0, 0), def, fx);
   for (const g of grants) p.ad.grant(g);
-  const chaser = CONTENT.characters.get('chaser')!;
+  const chaser = CONTENT.characters.get(foe)!;
   const targets = germs.map(([x, z]) => makeBody(world, new Vector3(x, 0, z), chaser, fx));
   p.input.setAim(p.v2(0, 1));
   const run = (s: number, each?: () => void) => {
@@ -113,6 +113,24 @@ describe('spear', () => {
     };
     expect(dmg(0.05)).toBe(0);
     expect(dmg(1.2)).toBeGreaterThan(dmg(0.4));
+  });
+  it('charge thrust is a flurry: 1 + floor(4 * charge) thrusts, the last one heavy, with little forward travel', () => {
+    // the dummy takes no knockback, so every thrust lands where the first did
+    const flurry = (hold: number) => {
+      const a = arena([[0, 2.5]], 'spear', [], 'training_dummy');
+      a.cast('spear_charge_thrust');
+      a.run(hold);
+      a.release();
+      a.run(0.8);
+      return { dmg: damage(a.targets[0]!), z: a.p.ch.get(RigidbodyComponent).position.z };
+    };
+    const [quick, half, full] = [flurry(0.2), flurry(0.6), flurry(1.3)];
+    // release at charge 0.2 / 0.5 / 1.0 = 1 / 3 / 5 thrusts: light 10 each, the last one 16
+    expect(quick.dmg).toBe(16);
+    expect(half.dmg).toBe(2 * 10 + 16);
+    expect(full.dmg).toBe(4 * 10 + 16);
+    expect(full.z).toBeLessThan(2);
+    expect(full.z).toBeGreaterThan(0.5);
   });
   it('harpoon drags the germ it hits toward the owner, never through it', () => {
     const a = arena([[0, 8]], 'spear');
