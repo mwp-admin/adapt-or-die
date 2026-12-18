@@ -1,0 +1,30 @@
+{
+  "id": "arc",
+  "range": 12,
+  "jumpRange": 7,
+  "life": 0.18,
+  "width": 0.22,
+  "fallback": "lightning",
+  "variants": {
+    "lightning": {
+      "color": "#c58cff",
+      "sfx": "hit",
+      "status": "electrocuted"
+    },
+    "fire": {
+      "color": "#ff7a3a",
+      "sfx": "hit",
+      "status": "ablaze"
+    },
+    "frost": {
+      "color": "#8fe4ff",
+      "sfx": "hit",
+      "status": "frozen"
+    },
+    "toxic": {
+      "color": "#9cff3f",
+      "sfx": "hit",
+      "status": "poisoned"
+    }
+  }
+}

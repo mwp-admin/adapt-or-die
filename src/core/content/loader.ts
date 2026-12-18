@@ -204,6 +204,13 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
       if (!known.has(name)) err('data/tuning/ore.json', path, `unknown particle recipe "${name}"`);
   }
 
+  // Arc variants: the debuff must be one data/tuning/statuses.json lists.
+  if (tuning.arc && tuning.statuses) {
+    for (const [v, def] of Object.entries(tuning.arc.variants)) {
+      if (def.status !== undefined && !(def.status in tuning.statuses.statuses)) err('data/tuning/arc.json', `variants.${v}.status`, `unknown status "${def.status}" (data/tuning/statuses.json)`);
+    }
+  }
+
   // Sounds: every `sfx` named by an effect or an event must be a preset or a recording.
   if (tuning.sfx) {
     const { presets, samples } = tuning.sfx;

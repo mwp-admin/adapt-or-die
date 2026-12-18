@@ -5,7 +5,7 @@ import { RigidbodyComponent } from '../RigidbodyComponent';
 import { HealthComponent } from './HealthComponent';
 import { type Projectile, Transients, type WallBox, type WallCylinder } from './Transients';
 import type { FxInfo } from '../render/Fx';
-import type { HitFeelTuning, StatusesTuning } from '../../core/content/schema';
+import type { ArcTuning, HitFeelTuning, StatusesTuning } from '../../core/content/schema';
 import type { StatusHost } from '../effects/status';
 
 /** Look-and-feel sinks. The renderer plugs in; tests record. */
@@ -62,9 +62,13 @@ export class CombatWorld implements WorldQueries, StatusHost {
   /** data/tuning/statuses.json, read live; set by whoever hosts the fight (without it no status has data: plain timed tags) */
   statuses: () => StatusesTuning = () => ({ id: 'statuses', statuses: {} });
 
-  constructor(readonly feel: FeelSink, hitFeel: () => HitFeelTuning, statuses?: () => StatusesTuning) {
+  /** data/tuning/arc.json, read live; set by whoever hosts the fight. */
+  arcTune: () => ArcTuning;
+
+  constructor(readonly feel: FeelSink, hitFeel: () => HitFeelTuning, statuses: (() => StatusesTuning) | undefined, arcTune: () => ArcTuning) {
     this.hitFeel = hitFeel;
     if (statuses) this.statuses = statuses;
+    this.arcTune = arcTune;
   }
 
   step(dt: number): void {

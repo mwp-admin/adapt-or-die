@@ -40,8 +40,8 @@
     { "id": "toxin", "look": { "part": "tail", "color": "#9cff3f", "count": 1 }, "word": ["Toxin", "Venom", "Blight"], "text": "lob a toxic glob at the nearest germ that infects it ({damage} dmg + poison)", "dir": "nearestEnemy",
       "spawn": { "type": "projectile", "tags": ["toxin"], "damage": 4, "speed": 14, "size": 0.4, "range": 11, "color": "#9cff3f",
                  "onHit": [ { "type": "status", "status": "infected", "duration": 4, "dps": 5 } ] } },
-    { "id": "zap", "look": { "part": "orbs", "color": "#c58cff", "count": 2 }, "word": ["Spark", "Synapse", "Arc"], "text": "a zap that jumps through {chain} germs ({damage} dmg)", "dir": "nearestEnemy", "scale": ["damage", "chain"],
-      "spawn": { "type": "projectile", "tags": ["zap"], "damage": 5, "chain": 2, "speed": 34, "size": 0.18, "range": 14, "color": "#c58cff" } },
+    { "id": "zap", "look": { "part": "orbs", "color": "#c58cff", "count": 2 }, "word": ["Spark", "Synapse", "Arc"], "text": "a zap that jumps through {chain} germs ({damage} dmg)", "dir": "nearestEnemy", "scale": ["damage", "chain", "arcs"],
+      "spawn": { "type": "arc", "variant": "lightning", "tags": ["zap", "lightning"], "damage": 5, "chain": 2, "arcs": 1, "range": 14, "color": "#c58cff" } },
     { "id": "needles", "look": { "part": "spikes", "color": "#ff9f43", "count": 9, "size": 0.7 }, "word": ["Needles", "Quills", "Barbs"], "text": "a fan of {count} needles where you aim ({damage} dmg each)", "dir": "aim",
       "spawn": { "type": "projectile", "tags": ["needle"], "damage": 4, "count": 5, "spread": 16, "speed": 24, "size": 0.16, "range": 9, "color": "#ff9f43" } }
   ],

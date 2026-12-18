@@ -29,6 +29,7 @@ import { shaperInReach } from './game/shaper';
 import { FixedLoop } from './game/FixedLoop';
 import { Run, resetPlayer } from './game/run';
 import { applyBonuses } from './game/perks';
+import { boltGeometry } from './game/render/ArcBolt';
 import { feverParam, feverScale, feverText, bossExtras, rollElite, type EliteSpec, type FeverScale } from './game/fever';
 import { Chain, depthScale } from './game/chain';
 import { AdaptMoment } from './game/adaptMoment';
@@ -291,7 +292,7 @@ const hints = new Hints(() => store.content.tuning.hints);
 let pendingHint: { ch: Character; hint: Hint } | null = null;
 const viewDir = new THREE.Vector3();
 const lookAt = new THREE.Vector3();
-const flashes: { holder: THREE.Group; age: number }[] = [];
+const flashes: { holder: THREE.Group; age: number; life?: number }[] = [];
 const FLASH_TIME = 0.18;
 const FLASH_OPACITY = 0.85;
 const combat = new CombatWorld({
@@ -299,6 +300,17 @@ const combat = new CombatWorld({
   fx: (name, ch, info) => fx.play(name, ch, info),
   sfx: (name, info) => void sfx.play(name, info),
   vfx: (name, at, { radius, arc, yaw, color }) => {
+    if (name === 'arc_bolt') {
+      // an arc effect's bolt: a flat zigzag ribbon from the trigger point to the germ, gone with the flashes
+      const mat = new THREE.MeshBasicMaterial({ color: color ?? '#ffffff', transparent: true, opacity: FLASH_OPACITY, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+      const holder = new THREE.Group();
+      holder.position.set(at.x, at.y, at.z);
+      holder.rotation.y = yaw;
+      holder.add(new THREE.Mesh(boltGeometry(radius, store.content.tuning.arc.width), mat));
+      combatRoot.add(holder);
+      flashes.push({ holder, age: 0, life: store.content.tuning.arc.life });
+      return;
+    }
     if (smear.has(name)) {
       // the blade's sparks, air wisps and flash fly out ahead of the smear, in the swing's colour
       const f = { x: Math.sin(yaw), z: Math.cos(yaw) };
@@ -319,7 +331,7 @@ const combat = new CombatWorld({
     combatRoot.add(holder);
     flashes.push({ holder, age: 0 });
   },
-}, () => store.content.tuning.hitfeel, () => store.content.tuning.statuses);
+}, () => store.content.tuning.hitfeel, () => store.content.tuning.statuses, () => store.content.tuning.arc);
 registerMovementTags(registry, combat);
 registerCombatEffects(registry, combat);
 registerCharge(registry);
@@ -1857,8 +1869,9 @@ function tickFlashes(dt: number): void {
     f.age += dt;
     const { holder } = f;
     const m = holder.children[0] as THREE.Mesh;
-    (m.material as THREE.MeshBasicMaterial).opacity = FLASH_OPACITY * Math.max(0, 1 - f.age / FLASH_TIME);
-    if (f.age >= FLASH_TIME) {
+    const life = f.life ?? FLASH_TIME;
+    (m.material as THREE.MeshBasicMaterial).opacity = FLASH_OPACITY * Math.max(0, 1 - f.age / life);
+    if (f.age >= life) {
       combatRoot.remove(holder);
       m.geometry.dispose();
       (m.material as THREE.Material).dispose();

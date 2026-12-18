@@ -28,7 +28,7 @@ const usable = <T extends { needs: readonly string[] }>(list: readonly T[], kit?
   return ok.length ? ok : list;
 };
 
-const INTEGER_STATS = new Set(['count', 'chain', 'pierce', 'bounce']);
+const INTEGER_STATS = new Set(['count', 'chain', 'pierce', 'bounce', 'arcs']);
 
 function pick<T extends { weight: number }>(list: readonly T[], rand: Rand): T {
   const w = (x: T) => x.weight;
