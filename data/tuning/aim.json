@@ -1,0 +1,5 @@
+{
+  "id": "aim",
+  "virtual": { "radius": 48, "deadzone": 6, "turnMin": 2 },
+  "arrowScale": 2
+}

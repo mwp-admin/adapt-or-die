@@ -47,6 +47,7 @@ import { Hazards } from './game/render/Hazards';
 import { MoverComponent } from './game/MoverComponent';
 import { RigidbodyComponent } from './game/RigidbodyComponent';
 import { AimRing } from './game/render/AimRing';
+import { PointerLock } from './game/input/pointerLock';
 import { AimPreview } from './game/render/AimPreview';
 import { pendingProjectile, previewShots } from './game/combat/arrowPreview';
 import { Trails } from './game/render/Trails';
@@ -219,7 +220,7 @@ const scene = new THREE.Scene();
 const combatRoot = new THREE.Group();
 scene.add(combatRoot);
 /** the white ground ring and direction arrow round the knight: where the skills go (mouse or pad) */
-const aimRing = new AimRing();
+const aimRing = new AimRing(content.tuning.aim.arrowScale);
 combatRoot.add(aimRing);
 /** the bow's charge line: where the arrow will go, to the wall it would hit, and the germs on the way */
 const aimPreview = new AimPreview();
@@ -696,7 +697,13 @@ const oreInfo = (id: string) => {
 
 const ndc = new THREE.Vector2();
 let cursorSeen = false;
+/** the mouse is locked to the canvas while you play (menus give it back); Esc from the lock opens the pause */
+const pointerLock = new PointerLock(renderer.domElement, {
+  wanted: () => !uiHasMouse,
+  onLost: () => document.hasFocus() && canPause() && pause.set(true),
+});
 renderer.domElement.addEventListener('mousemove', (e) => {
+  if (pointerLock.locked) return; // the locked pointer has no position; the virtual cursor reads the motion
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   cursorSeen = true;
 });
@@ -705,6 +712,10 @@ const playerInput = new PlayerInput({
   element: renderer.domElement,
   cameraYaw: () => activeIso().yaw,
   cursorGround: () => (cursorSeen ? activeIso().groundPoint(ndc, player.rb.position.y) : null),
+  // Pointer locked: the mouse steers a virtual cursor round the knight (src/game/input/virtualAim.ts); not locked: the cursor, as before.
+  locked: () => pointerLock.locked,
+  aimFromScreen: (dx, dy) => activeIso().groundDirection(player.rb.position, dx, dy, innerWidth, innerHeight),
+  virtual: () => store.content.tuning.aim.virtual,
 });
 const player = spawn(content.characters.get('player')!, playerInput, new THREE.Vector3(level.playerSpawn.x, 0, level.playerSpawn.z));
 iso.snapTo(player.rb.position);
@@ -1602,6 +1613,7 @@ addEventListener('keydown', (e) => {
 const canPause = (): boolean => started && !inTown() && !inventory.open && !offer.open && !run.over && !deathScreen.open;
 addEventListener('keydown', (e) => {
   if (e.repeat || (e.code !== 'Escape' && e.code !== 'KeyP')) return;
+  if (e.code === 'Escape' && pointerLock.justLost()) return; // this Esc already opened the pause by releasing the lock
   if (pause.open) pause.set(false);
   else if (canPause()) pause.set(true);
   e.preventDefault();
@@ -1652,6 +1664,8 @@ const inventory = createInventory(save, {
 save.onChange(() => inventory.refresh());
 const covered = (): boolean => !started || menus.open || inventory.open || offer.open || deathScreen.open || banner.visible || panels.open || (hub.on && scenes.active?.id === 'map') || (!inTown() && run.over);
 const padInput = attachPromptInput((a) => tips.did(a), covered);
+/** true while a UI needs the mouse (set once a frame by updateAim); starts true: the title card is up */
+let uiHasMouse = true;
 /** One rule for the mouse: hidden over the game while you play, back whenever a UI needs it (src/ui/cursorRule). The aim ring shows under the same rule, and while the knight lives. */
 function updateAim(alpha: number): void {
   const needsMouse = uiNeedsMouse({
@@ -1663,7 +1677,10 @@ function updateAim(alpha: number): void {
     panel: panels.open,
     map: (hub.on && scenes.active?.id === 'map') || bloodstream !== null,
     recap: !inTown() && run.over,
+    debug: debug.visible || !!window.__tune?.visible,
   });
+  uiHasMouse = needsMouse;
+  pointerLock.sync();
   applyCursorRule(document.body, needsMouse);
   const p = player.rb;
   const x = p.prevPosition.x + (p.position.x - p.prevPosition.x) * alpha;
