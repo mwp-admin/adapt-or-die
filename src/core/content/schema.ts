@@ -2177,12 +2177,10 @@ export type OreTuning = z.infer<typeof Ore>;
 
 /**
  * data/tuning/pool.json: germ bodies are built once and reused (src/game/render/Pool.ts), so a wave spawning builds nothing.
- * `prewarm` is how many bodies of each character the town builds and draws once behind its load (a first wave of the biggest
- * pack roll: `packs.json` pool caps), `keep` how many idle bodies one character holds before a spare is freed.
+ * `keep` is how many idle bodies one character holds before a spare is freed.
  */
 export const PoolTuning = z.strictObject({
   id: z.literal('pool'),
-  prewarm: z.record(z.string(), z.number().int().min(0)),
   keep: z.number().int().min(1),
 });
 export type PoolTuningDef = z.infer<typeof PoolTuning>;

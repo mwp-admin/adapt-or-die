@@ -44,7 +44,6 @@ import { buildBody, disposeBody, FALLBACK_MODEL, primaryMaterial, snapshotMateri
 import { PerfProbe } from './debug/perf';
 import { CharacterWarmup } from './game/render/Warmup';
 import { Pool, type Pooled } from './game/render/Pool';
-import { ProgramPin } from './game/render/ProgramPin';
 import { glbFiles, loadGlbs } from './game/render/GlbLoader';
 import { Environment, wantsLowFx } from './game/render/Environment';
 import { CellLook, resolveLooks } from './game/render/CellLook';
@@ -76,7 +75,6 @@ import { chamberAt, chamberRect, generateLevel, hash, sizedTune, levelFree, Leve
 import { floorLayout, LevelView, type LevelFx } from './world/level/LevelView';
 import type { DressingSpot } from './world/level/dressing';
 import { type Body, spawnCharacter } from './game/spawn';
-import { movementStats } from './game/stats';
 import { equip, WEAPONS, weaponKit } from './game/weapons';
 import { registerCharge } from './game/tags/charge';
 import { registerMovementTags } from './game/tags/movement';
@@ -248,8 +246,6 @@ combatRoot.add(aimRing);
 const aimPreview = new AimPreview();
 combatRoot.add(aimPreview);
 const perf = new PerfProbe(renderer, scene);
-/** shader programs stay compiled once drawn: per-event materials (spawn rings, ghosts, flashes) would compile again every wave */
-const programPin = new ProgramPin(renderer);
 perf.glbLoadMs = glbLoadMs;
 perf.warmPending = () => (warmup ? warmup.pending : -1);
 perf.pool = () => ({ ...lookPool.stats, idle: lookPool.total });
@@ -1817,29 +1813,6 @@ function recordRun(won: boolean): void {
 // While the town is up, each character is drawn once off screen (render/Warmup.ts), so the first room's germs don't compile shaders mid-fight.
 // Not on a straight-into-a-run boot (?autostart, ?debug) or with ?nopreload: tests and the sandbox keep their frame timing.
 let warmup: CharacterWarmup | null = null;
-/** The basic materials a wave draws besides the bodies: the spawn ring, flashes, trails and smears, ghosts, stains, sprites. One of each look, drawn once in the town so the first wave compiles none of them. */
-function warmVariants(): THREE.Object3D {
-  const group = new THREE.Group();
-  const quad = new THREE.PlaneGeometry(0.1, 0.1);
-  const coloured = quad.clone().setAttribute('color', new THREE.Float32BufferAttribute(new Array(12).fill(1), 3));
-  const flat = { transparent: true, depthWrite: false } as const;
-  const mats: [THREE.BufferGeometry, THREE.Material][] = [
-    [quad, tellMat],
-    [quad, new THREE.MeshBasicMaterial()],
-    [quad, new THREE.MeshBasicMaterial({ ...flat })],
-    [quad, new THREE.MeshBasicMaterial({ ...flat, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })],
-    [coloured, new THREE.MeshBasicMaterial({ ...flat, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexColors: true })],
-    [quad, new THREE.MeshBasicMaterial({ ...flat, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })],
-  ];
-  for (const [geo, mat] of mats) group.add(new THREE.Mesh(geo, mat));
-  const dot = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-  dot.needsUpdate = true;
-  group.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, ...flat })));
-  return group;
-}
-
-/** looks being built for the pool by the warm-up, by their view */
-const warming = new Map<THREE.Object3D, Look>();
 let nextWarm = 0;
 let warmed = false; // the last frame ran a warm step, so its length says nothing about the machine
 let calmMs = 16; // smoothed length of the frames that did not
@@ -1852,23 +1825,7 @@ function warmStep(now: number, frameDt: number): void {
     {
       scene,
       render: () => env.render(),
-      copies: (def) => store.content.tuning.pool.prewarm[def.id] ?? 1,
-      variants: warmVariants,
-      keep: (_def, body) => {
-        const look = warming.get(body);
-        if (!look) return false;
-        warming.delete(body);
-        resetLook(look);
-        lookPool.give(look);
-        return true;
-      },
-      // a character with a pool is warmed by building its pooled bodies (drawn once each, then idle in the pool); the rest are pinned
       build: (def) => {
-        if (store.content.tuning.pool.prewarm[def.id]) {
-          const look = buildLook(def, movementStats(def).radius, null);
-          warming.set(look.view, look);
-          return look.view;
-        }
         const view = new THREE.Group();
         const squash = new THREE.Group();
         view.add(squash);
@@ -2160,7 +2117,6 @@ function frame(now: number) {
     warmStep(now, frameDt);
     updateAim(alpha);
     perf.render(() => scenes.render(alpha, frameDt));
-    programPin.step();
     if (startOverlay?.open) turntable.render(frameDt);
     soundscape.update(frameDt, { wave: 0, combat: false, playing: false, scene: 'town' }); // the town theme (title card, town, map)
     requestAnimationFrame(frame);
@@ -2219,7 +2175,6 @@ function frame(now: number) {
   env.update(frameDt, lerped);
   if ((frameNo++ & 15) === 0) markActorShadows();
   perf.render(() => env.render());
-  programPin.step();
   if (deathScreen.open || startOverlay?.open) turntable.render(frameDt);
 
   const g = window.__game!;
