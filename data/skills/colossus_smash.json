@@ -6,6 +6,9 @@
                    { "type": "sfx", "sfx": "windup_boss", "pitch": 0.9 } ] },
     { "name": "smash", "duration": 0.3, "steer": 0, "face": "lock",
       "tags": { "velocity": { "forward": 0, "hold": true } },
-      "effects": [ { "type": "ring", "targets": "enemies", "tags": ["blast"], "count": 2, "radius": 13, "speed": 7, "damage": 12, "knockback": 0, "color": "#8fe39a" },
+      "effects": [ { "type": "rockfall", "count": 7, "near": 2, "time": 0.9, "stagger": 1.4, "lane": 2.4, "nearMin": 1.5, "nearMax": 6, "size": 0.85, "trailWidth": 0.16, "trailLife": 1.2, "rock": true, "color": "#a39587", "landVfx": "rock_break", "impactSfx": "rock_break",
+                     "more": { "tag": "phase_shatter", "count": 12, "near": 4 },
+                     "onGround": [ { "type": "shockwave", "targets": "enemies", "tags": ["blast"], "radius": 2, "damage": 16, "knockback": 7, "vfx": "shockwave", "color": "#d8b48a" },
+                                   { "type": "shake", "amount": 0.18 } ] },
                    { "type": "shake", "amount": 0.7 }, { "type": "sfx", "sfx": "slam", "pitch": 0.7 } ] },
     { "name": "recover", "duration": 1.2, "steer": 0, "tags": { "velocity": { "forward": 0, "hold": true } } } ] }

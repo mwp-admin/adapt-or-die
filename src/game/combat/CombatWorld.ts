@@ -36,6 +36,12 @@ export class CombatWorld implements WorldQueries {
   /** The level's solid boxes, set by whoever hosts the fight: every projectile ends at the first one it crosses. */
   walls: (() => readonly WallBox[]) | null = null;
 
+  /** The floor of the fight (the sealed boss chamber): where a rock rain may land. Null = no arena, rocks fall around the owner. */
+  arena: (() => { x0: number; x1: number; z0: number; z1: number } | null) | null = null;
+
+  /** Random numbers 0..1 for effects that scatter (a rock rain); a test sets a seeded one. */
+  random: () => number = Math.random;
+
   /** The level's solid cylinders (the town's Tree trunk): shots stop at them too. */
   pillars: (() => readonly WallCylinder[]) | null = null;
 

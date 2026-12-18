@@ -112,6 +112,15 @@ describe('the colossus fight', () => {
     expect(a.seen.some((id) => id === 'colossus_ram' || id === 'colossus_spray')).toBe(true);
   });
 
+  it('wears the tag of its phase, so an attack can do more in a later one', () => {
+    const a = arena(8);
+    a.run(0.1);
+    expect(a.boss.ch.tags.list().filter((t) => t.startsWith('phase_'))).toEqual(['phase_smash']);
+    a.health.damage(a.health.maxHp * 0.55, { source: a.player.ch, dir: { x: 1, z: 0 }, tags: [] });
+    a.run(0.2);
+    expect(a.boss.ch.tags.list().filter((t) => t.startsWith('phase_'))).toEqual(['phase_shatter']);
+  });
+
   it('the roar calls adds, and they die with the boss', () => {
     const a = arena(8);
     a.run(0.1);

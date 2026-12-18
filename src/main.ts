@@ -1003,6 +1003,7 @@ combat.onStrike = (strike) => {
 // shots stop at the same wall boxes the bodies collide with
 combat.walls = () => world.boxes;
 combat.pillars = () => world.cylinders;
+combat.arena = () => (runtime.sealed ? level.sealRect : null); // a boss's rock rain falls on the sealed chamber
 // the player's arrows and other shots chip them too, and stop there
 combat.onProjectile = (p) => {
   if (p.ctx.ch !== player.ch || run.over) return false;

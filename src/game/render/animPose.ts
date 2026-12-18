@@ -124,6 +124,8 @@ export class PoseSolver {
     this.t += dt;
     const { idle, move } = cfg;
     const speed = Math.min(1.5, Math.hypot(f.lx, f.lz));
+    // A charge runs many times the body's walking speed: the lean is capped with the speed (else the colossus's ram tips it over the floor and it vanishes).
+    const cap = Math.min(1, 1.5 / Math.max(1e-6, Math.hypot(f.lx, f.lz)));
 
     // Starting squashes, stopping stretches, and the spring carries each one through its overshoot.
     if (dt > 0) this.sq.v -= (speed - this.speed) * move.squash.kick;
@@ -149,8 +151,8 @@ export class PoseSolver {
     this.tell += ((def?.build ? k : 0) - this.tell) * Math.min(1, dt * 25);
 
     // Leaning into the velocity (forward tilt about x, sideways about z).
-    this.lean[0]!.step(dt, f.lz * move.lean.angle, move.lean.spring);
-    this.lean[1]!.step(dt, -f.lx * move.lean.angle, move.lean.spring);
+    this.lean[0]!.step(dt, f.lz * cap * move.lean.angle, move.lean.spring);
+    this.lean[1]!.step(dt, -f.lx * cap * move.lean.angle, move.lean.spring);
     for (const j of this.jig) j.step(dt, 0, cfg.hurt.spring);
     this.tilt.step(dt, 0, cfg.hurt.spring);
 
