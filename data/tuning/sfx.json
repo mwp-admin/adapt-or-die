@@ -35,6 +35,7 @@
     "proj_impact": {"files": ["proj_impact.mp3"], "volume": 0.7, "pitchJitter": 0.08, "cooldown": 0.06},
     "bloater_pop": {"files": ["bloater.mp3"], "volume": 1.0},
     "clink": {"files": ["clink.mp3"], "volume": 0.8, "pitchJitter": 0.1, "cooldown": 0.06},
+    "weapon_switch": {"files": ["clink.mp3"], "volume": 0.7, "pitch": 1.3, "pitchJitter": 0.06, "cooldown": 0.12},
     "wave_start": {"files": ["wave_start.mp3"], "volume": 0.8, "pitchJitter": 0},
     "wave_clear": {"files": ["wave_clear.mp3"], "volume": 0.8, "pitchJitter": 0},
     "heartbeat": {"files": ["heartbeat.mp3"], "volume": 0.6, "pitchJitter": 0, "maxVoices": 1},
