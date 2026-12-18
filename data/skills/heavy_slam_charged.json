@@ -1,6 +1,6 @@
 { "id": "heavy_slam_charged", "tags": ["secondary", "melee", "sword", "slam", "charged"], "priority": 1, "cooldown": 4,
   "states": [
-    {"name": "gather", "duration": 1.2, "exitOn": ["release"], "steer": 0.3, "face": "aim", "tags": {"charge": {"fill": 0.9, "min": 0.25}}, "effects": [{"type": "vfx", "vfx": "telegraph", "duration": 2.5, "shape": "circle", "radius": "3.4 + 2*charge", "live": true, "until": "impact", "color": "#c69bff"}, {"type": "sfx", "sfx": "slam_charge", "pitch": 0.75}]},
+    {"name": "gather", "duration": 1.2, "exitOn": ["release"], "interruptible": true, "steer": 0, "face": "aim", "tags": {"charge": {"fill": 0.9, "min": 0.25}, "velocity": {"forward": 0, "hold": true}}, "effects": [{"type": "vfx", "vfx": "telegraph", "duration": 2.5, "shape": "circle", "radius": "3.4 + 2*charge", "live": true, "until": "impact", "color": "#c69bff"}, {"type": "sfx", "sfx": "slam_charge", "pitch": 0.75}]},
     {"name": "launch", "duration": 0.16, "steer": 0, "face": "lock", "gravity": 0.2, "tags": {"velocity": {"forward": 0, "up": 11, "hold": false}}},
     {"name": "hang", "duration": 0.08, "steer": 0, "face": "lock", "gravity": 0, "tags": {"velocity": {"forward": 0, "up": 0, "hold": true}}},
     {"name": "fall", "duration": 0.5, "exitOn": ["landed"], "steer": 0, "face": "lock", "gravity": 1, "tags": {"velocity": {"forward": 0, "down": 38, "hold": true}}},

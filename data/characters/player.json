@@ -11,7 +11,7 @@
     "jump":    { "tap": ["jump"] },
     "dash":    { "tap": ["dash"] },
     "primary": { "tap": ["swing_1", "swing_2", "swing_3"], "repeat": true,
-                 "airTap": "air_slam", "holdTime": 0.2, "comboGrace": 0.15 }
+                 "airTap": "air_slam", "holdTime": 0.25, "comboGrace": 0.15 }
   },
   "reactions": { "damaged": "hurt", "death": "die" },
   "dna": 0,
