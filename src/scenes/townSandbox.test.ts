@@ -75,9 +75,12 @@ describe('the dummy spot', () => {
     for (const s of buildTownModel().spots) expect(zoneDepth(s.zone, dummy.x, dummy.z), s.id).toBeLessThanOrEqual(-dummy.ringRadius); // the glow zones stay off the ring
   });
 
-  it('is next to the Armory', () => {
-    const a = layout.buildings.find((b) => b.id === 'armory')!;
-    expect(Math.hypot(dummy.x - a.x, dummy.z - a.z)).toBeLessThan(14);
+  it('stands opposite the gate, with room in front of it for the knight to walk', () => {
+    expect(dummy.x).toBe(layout.gate.x);
+    expect(Math.sign(dummy.z)).toBe(-Math.sign(layout.gate.z));
+    expect(Math.abs(dummy.z - layout.gate.z)).toBeGreaterThan(20);
+    expect(Math.abs(dummy.z)).toBeLessThanOrEqual(layout.bounds.halfZ - dummy.ringRadius);
+    expect(Math.hypot(dummy.x - layout.playerStart.x, dummy.z - layout.playerStart.z)).toBeGreaterThan(dummy.ringRadius + 1);
   });
 });
 

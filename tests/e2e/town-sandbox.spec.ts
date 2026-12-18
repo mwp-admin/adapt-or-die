@@ -25,7 +25,7 @@ test('the town has a training dummy that takes hits, dash works, and pads still 
   await expect.poll(() => page.evaluate(() => window.__game!.dummy()?.hp)).toBe(50000);
 
   // stand by the dummy and swing at it
-  await page.evaluate(() => window.__hub!.townScene.teleport(-6.8, 0.5));
+  await page.evaluate(() => window.__hub!.townScene.teleport(0, 10.3));
   await page.waitForTimeout(500);
   const d0 = (await page.evaluate(() => window.__game!.dummy()))!;
   const at = await screenOf(page, d0.x, d0.z);
@@ -123,7 +123,7 @@ test('after a run the sandbox is back: the knight is alive and the dummy stands 
   expect(await page.evaluate(() => window.__game!.hp())).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.__game!.actors.length)).toBe(2); // the knight and the dummy: no germs left over
   const p = await page.evaluate(() => ({ ...window.__hub!.townScene.position }));
-  expect(Math.hypot(p.x - 0, p.z - 9)).toBeLessThan(1);
+  expect(Math.hypot(p.x - 0, p.z - 8)).toBeLessThan(1);
 
   // and a run after the town still starts a fresh level with the town's solids gone
   await page.evaluate(() => window.__hub!.townScene.teleportToPad('gate'));
