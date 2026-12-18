@@ -238,7 +238,7 @@ export interface ShopHooks {
 export function createOffer(hooks: OfferHooks = {}) {
   const root = el('div', 'position:fixed;inset:0;z-index:16;background:radial-gradient(ellipse at 50% 50%,#2a0c1acc 0%,#0a0308ee 100%);display:none;align-items:center;justify-content:center;flex-direction:column;gap:22px;font:13px var(--hud-body);color:var(--text)');
   root.className = 'hud-offer';
-  const title = el('div', 'font:48px var(--hud-display);letter-spacing:.2em;color:var(--accent);text-shadow:0 0 22px #7ff0d466,0 3px 0 #0008', root);
+  const title = el('div', 'font:clamp(30px,8vw,48px) var(--hud-display);letter-spacing:.2em;color:var(--accent);text-shadow:0 0 22px #7ff0d466,0 3px 0 #0008', root);
   title.textContent = 'ADAPT';
   title.className = 'hud-offer-title';
   const row = el('div', 'display:flex;gap:22px;align-items:stretch;flex-wrap:wrap;justify-content:center;max-width:100vw;padding:0 12px', root);
