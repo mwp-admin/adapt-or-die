@@ -144,7 +144,7 @@ export class TownScene implements Scene {
     this.built = true;
     const d = this.deps;
     const t = this.three;
-    this.env = new Environment({ scene: t, renderer: d.renderer, camera: this.iso.camera, floor: townFloor(), cfg: d.sceneTuning, lowfx: d.lowfx });
+    this.env = new Environment({ scene: t, renderer: d.renderer, camera: this.iso.camera, floor: townFloor(), cfg: d.sceneTuning, lowfx: d.lowfx, poolScale: 2 });
     this.iso.setBounds(layout.bounds.halfX, layout.bounds.halfZ);
 
     // the Tree: a trunk and a crown, red and blue (arteries and veins), blocking its trunk

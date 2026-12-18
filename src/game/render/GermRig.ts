@@ -10,7 +10,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { GlbDef, RigClipDef, RigDef } from '../../core/content/schema';
 import { applyGlbLook } from './GlbMaterial';
 
-type Group = 'root' | 'spine' | 'lobes' | 'jaw' | 'mouth' | 'tail' | 'tentacles';
+type Group = 'root' | 'spine' | 'lobes' | 'piece' | 'jaw' | 'mouth' | 'tail' | 'tentacles';
 type Look = NonNullable<GlbDef['material']>;
 type Vec3 = [number, number, number];
 
@@ -246,7 +246,7 @@ function prepare(scene: THREE.Object3D, size: THREE.Vector3, center: THREE.Vecto
   for (const g of bodies) box.union(g.boundingBox!);
 
   const bones: BoneDesc[] = [];
-  const groups: Record<Group, Chain[]> = { root: [], spine: [], lobes: [], jaw: [], mouth: [], tail: [], tentacles: [] };
+  const groups: Record<Group, Chain[]> = { root: [], spine: [], lobes: [], piece: [], jaw: [], mouth: [], tail: [], tentacles: [] };
   const identity = new THREE.Quaternion();
   const add = (d: BoneDesc) => bones.push(d);
   const root: BoneDesc = { name: 'rig_root', parent: null, pos: new THREE.Vector3(), quat: identity.clone(), skinned: true };
@@ -292,12 +292,31 @@ function prepare(scene: THREE.Object3D, size: THREE.Vector3, center: THREE.Vecto
       const near = Math.min(n - 1, Math.max(0, Math.round((c.z - z0) / step)));
       const parent = spine.names[near]!;
       const name = `rig_lobe_${side === 1 ? 0 : 1}`;
-      const pivot = new THREE.Vector3(side * from, c.y, c.z);
+      const pivot = new THREE.Vector3(side * from, rig.lobes.pivot?.[0] ?? c.y, rig.lobes.pivot?.[1] ?? c.z);
       add({ name, parent, pos: pivot.clone().sub(world.get(parent)!), quat: identity.clone(), skinned: true });
       world.set(name, pivot);
       groups.lobes.push({ names: [name], base: [identity.clone()] });
       lobeBones.push(skinnedIndex(name));
     }
+  }
+  // A piece (mortar, shell): one bone hung on the spine joint nearest its pivot; the far side of a plane follows it.
+  let pieceBone = -1;
+  let pieceWeight = (_x: number, _y: number, _z: number): number => 0;
+  if (rig.piece) {
+    const { point, normal, feather, pivot } = rig.piece;
+    const pn = new THREE.Vector3(...normal).normalize();
+    const pp = new THREE.Vector3(...point);
+    const at = new THREE.Vector3(...pivot);
+    const parent = spine.names[Math.min(n - 1, Math.max(0, Math.round((at.z - z0) / step)))]!;
+    add({ name: 'rig_piece', parent, pos: at.clone().sub(world.get(parent)!), quat: identity.clone(), skinned: true });
+    world.set('rig_piece', at);
+    groups.piece.push({ names: ['rig_piece'], base: [identity.clone()] });
+    pieceBone = skinnedIndex('rig_piece');
+    const v = new THREE.Vector3();
+    pieceWeight = (x, y, z) => {
+      const t = Math.min(1, Math.max(0, (v.set(x, y, z).sub(pp).dot(pn) / feather + 1) / 2));
+      return t * t * (3 - 2 * t);
+    };
   }
   for (const g of bodies) {
     const p = g.getAttribute('position');
@@ -307,7 +326,9 @@ function prepare(scene: THREE.Object3D, size: THREE.Vector3, center: THREE.Vecto
       const lobe = rig.lobes && lobeBones.length === 2 ? lobeBones[x >= 0 ? 0 : 1]! : -1;
       const wl = lobe < 0 ? 0 : Math.min(1, Math.max(0, (Math.abs(x) - rig.lobes!.from) / Math.max(1e-6, rig.lobes!.to - rig.lobes!.from)));
       const sm = wl * wl * (3 - 2 * wl);
-      return [[spineIndex(a), spineIndex(b), Math.max(lobe, 0), 0], [(1 - f) * (1 - sm), f * (1 - sm), sm, 0]];
+      const wp = pieceBone < 0 ? 0 : pieceWeight(x, p.getY(i), p.getZ(i)); // the piece wins over a lobe where they meet
+      const k = 1 - wp;
+      return [[spineIndex(a), spineIndex(b), Math.max(lobe, 0), Math.max(pieceBone, 0)], [(1 - f) * (1 - sm) * k, f * (1 - sm) * k, sm * k, wp]];
     });
   }
   const head = spine.names[n - 1]!;

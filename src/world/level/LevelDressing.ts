@@ -60,6 +60,7 @@ export class LevelDressing {
       inst.castShadow = true;
       inst.receiveShadow = true;
       this.env.markShadows(inst);
+      this.env.shade(inst);
       this.instanced.push(inst);
       this.materials.push(mat);
       this.group.add(inst);
