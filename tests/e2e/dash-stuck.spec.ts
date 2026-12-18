@@ -30,15 +30,21 @@ test('dash spam + attacks, then idle: no sliding, control comes back', async ({ 
   // germs may shove a little; a slide is metres per second
   expect(Math.hypot(b.x - a.x, b.z - a.z), 'cell keeps sliding with no input').toBeLessThan(1);
 
+  // The spam leaves the cell wherever the dashes drifted, sometimes against the +x wall. D is (+x, -z) on screen, so
+  // there it only slides along the wall and x barely changes (0.1 m): a false "no control". Steer from the open middle
+  // (teleport touches position and velocity only, not the action or override state) and measure distance, not x.
+  await page.evaluate(() => window.__game!.teleport(0, 0));
+  const start = await pos();
+
   // hold D until it has moved (a slow CI frame rate or a germ in the way can eat the first half second)
   await page.keyboard.down('KeyD');
   const deadline = Date.now() + 3000;
   let c = await pos();
-  while (c.x - b.x <= 0.5 && Date.now() < deadline) {
+  while (Math.hypot(c.x - start.x, c.z - start.z) <= 0.5 && Date.now() < deadline) {
     await page.waitForTimeout(250);
     c = await pos();
   }
   await page.keyboard.up('KeyD');
-  expect(c.x - b.x, 'WASD does not steer after the spam').toBeGreaterThan(0.5);
+  expect(Math.hypot(c.x - start.x, c.z - start.z), 'WASD does not steer after the spam').toBeGreaterThan(0.5);
   expect(errors, errors.join('\n')).toEqual([]);
 });
