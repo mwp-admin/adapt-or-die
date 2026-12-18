@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { ActionController, type Character } from '../../core';
 import type { Particles } from './Particles';
 import { TelegraphMark, telegraphShape, type ShapeSpec } from './Telegraph';
-import type { AdaptTuning, AfterimageTuning, KillPopTuning, ReadabilityTuning, TelegraphTuning } from '../../core/content/schema';
+import { DEFAULT_HIT_FEEL, squashAmount } from '../combat/hitWeight';
+import type { AdaptTuning, AfterimageTuning, HitFeelTuning, KillPopTuning, ReadabilityTuning, TelegraphTuning } from '../../core/content/schema';
 
 /** `shape`, `radius`, `arc`, `width`, `length`, `inner`, `outer`: a telegraph's danger zone, the attack's real hit area (see ShapeSpec). */
 export interface FxInfo extends ShapeSpec {
@@ -55,6 +56,8 @@ export interface HitInfo {
   quiet: boolean;
   /** the resist multiplier the hit met: below 1 shows a grey "resist", above 1 reads as a big hit (default 1) */
   mul?: number;
+  /** the hit's weight (src/game/combat/hitWeight.ts); scales the body squash. Absent = 1 */
+  weight?: number;
 }
 
 const DISC = new THREE.CircleGeometry(0.4, 16);
@@ -93,6 +96,7 @@ export class Fx {
   private afterimage?: () => AfterimageTuning;
   private hitFlash?: () => ReadabilityTuning['hitFlash'];
   private germHitFlash?: () => ReadabilityTuning['germHitFlash'];
+  private hitFeel?: () => HitFeelTuning;
   /** the sprite bursts (data/tuning/particles.json); without it the effects that are only sprites draw nothing */
   private particles?: Pick<Particles, 'emit'>;
 
@@ -102,13 +106,14 @@ export class Fx {
    */
   constructor(
     private scene: THREE.Scene,
-    opts: { killPop?: () => KillPopTuning; telegraph?: () => TelegraphTuning; afterimage?: () => AfterimageTuning; hitFlash?: () => ReadabilityTuning['hitFlash']; germHitFlash?: () => ReadabilityTuning['germHitFlash']; light?: boolean; particles?: Pick<Particles, 'emit'> } = {},
+    opts: { killPop?: () => KillPopTuning; telegraph?: () => TelegraphTuning; afterimage?: () => AfterimageTuning; hitFlash?: () => ReadabilityTuning['hitFlash']; germHitFlash?: () => ReadabilityTuning['germHitFlash']; hitFeel?: () => HitFeelTuning; light?: boolean; particles?: Pick<Particles, 'emit'> } = {},
   ) {
     this.killPop = opts.killPop;
     this.telegraphLook = opts.telegraph;
     this.afterimage = opts.afterimage;
     this.hitFlash = opts.hitFlash;
     this.germHitFlash = opts.germHitFlash;
+    this.hitFeel = opts.hitFeel;
     this.particles = opts.particles;
     if (opts.killPop && opts.light) {
       const l = new THREE.PointLight('#ffffff', 0, opts.killPop().light.distance, 2);
@@ -210,7 +215,8 @@ export class Fx {
       const gf = this.germHitFlash?.() ?? GERM_HIT_FLASH;
       this.flash(b, '#' + b.color.clone().lerp(new THREE.Color('#ffffff'), gf.whiteMix).getHexString(), gf.duration, false, gf.peak);
     }
-    this.squashBody(b, big ? 0.32 : 0.22, 0.16);
+    const hf2 = this.hitFeel?.() ?? DEFAULT_HIT_FEEL;
+    this.squashBody(b, big ? Math.max(0.32, squashAmount(hf2, info.weight ?? 1)) : squashAmount(hf2, info.weight ?? 1), hf2.squash.time);
     if (info.onPlayer) this.particles?.emit('hurt', { x: b.view.position.x, y: b.view.position.y + b.mid, z: b.view.position.z }, { dir: info.dir });
     else this.impact(b, info.dir, big);
   }

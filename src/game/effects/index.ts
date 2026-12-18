@@ -11,7 +11,7 @@ import { registerShockwave, registerSwing } from './swing';
 export function registerCombatEffects(reg: Registry, combat: CombatWorld): void {
   registerSwing(reg, combat);
   registerShockwave(reg, combat);
-  registerHitstop(reg);
+  registerHitstop(reg, combat);
   registerShake(reg, combat);
   registerVfx(reg, combat);
   registerSfx(reg, combat);

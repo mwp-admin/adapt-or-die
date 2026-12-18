@@ -1376,6 +1376,21 @@ export const KillPop = z.strictObject({
 });
 export type KillPopTuning = z.infer<typeof KillPop>;
 
+/**
+ * data/tuning/hitfeel.json: how hard a hit reads. A hit's weight is its damage over `ref`, clamped to `min`..`max`, times `killMul`
+ * when it kills. Weight scales the `hitstop` and `shake` an `onHit` list asks for (so a skill's written numbers are for a hit of
+ * `ref` damage) and the squash the body takes (src/game/combat/hitWeight.ts).
+ */
+export const HitFeel = z.strictObject({
+  id: z.literal('hitfeel'),
+  weight: z.strictObject({ ref: z.number().positive(), min: z.number().positive(), max: z.number().positive(), killMul: z.number().min(1) }),
+  /** longest hitstop (s) and strongest shake (world units) weight may ask for */
+  caps: z.strictObject({ hitstop: z.number().positive(), shake: z.number().positive() }),
+  /** body squash on a hit at weight 1, its ceiling and how long it lasts (s) */
+  squash: z.strictObject({ amount: z.number().min(0), max: z.number().min(0), time: z.number().positive() }),
+});
+export type HitFeelTuning = z.infer<typeof HitFeel>;
+
 /** data/tuning/afterimage.json: the fading ghost copies of the cell a dash leaves (vfx "afterimage", src/game/render/Fx.ts). */
 export const Afterimage = z.strictObject({
   id: z.literal('afterimage'),
@@ -1464,5 +1479,5 @@ export const Particles = z.strictObject({
 });
 export type ParticlesTuning = z.infer<typeof Particles>;
 
-export const TUNING = { arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, afterimage: Afterimage , telegraph: Telegraph, particles: Particles } as const;
+export const TUNING = { arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, particles: Particles } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };
