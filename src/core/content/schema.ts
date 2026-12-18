@@ -228,13 +228,22 @@ const RigTrack = z.strictObject({
 const RigClip = z.strictObject({
   duration: z.number().positive(),
   loop: z.boolean().default(false),
-  tracks: z.partialRecord(z.enum(['root', 'spine', 'lobes', 'jaw', 'mouth', 'tail', 'tentacles']), RigTrack),
+  tracks: z.partialRecord(z.enum(['root', 'spine', 'lobes', 'piece', 'jaw', 'mouth', 'tail', 'tentacles']), RigTrack),
 });
 const Rig = z.strictObject({
   /** bones in the spine, tail end to head end */
   spine: z.number().int().min(2).max(8).default(4),
-  /** the mesh's side lobes (fins) follow a bone of their own: vertices further out than `from` (body lengths from the middle) start to, and past `to` they follow it fully */
-  lobes: z.strictObject({ from: z.number().positive(), to: z.number().positive() }).optional(),
+  /** the mesh's side lobes (fins) follow a bone of their own: vertices further out than `from` (body lengths from the middle) start to, and past `to` they follow it fully; `pivot` is [y, z] of the joint (default: the middle of those vertices) */
+  lobes: z.strictObject({ from: z.number().positive(), to: z.number().positive(), pivot: z.tuple([z.number(), z.number()]).optional() }).optional(),
+  /** a heavy piece on the body (a mortar, a shell) that follows a bone of its own: the vertices on the far side of a plane, blended over `feather`, swing about `pivot` (body frame) */
+  piece: z
+    .strictObject({
+      point: RigVec,
+      normal: RigVec,
+      feather: z.number().positive().default(0.1),
+      pivot: RigVec,
+    })
+    .optional(),
   /** two curved mandibles hinged at the front, `dir` is where each points at rest (x mirrored for the second) */
   jaw: z.strictObject({ length: z.number().positive().default(0.28), width: z.number().positive().default(0.09), dir: RigVec.default([0.5, 0, 1]), color: RigColor.optional() }).optional(),
   /** a dark mouth on the face, in a lip ring; it opens by scale */
