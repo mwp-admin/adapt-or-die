@@ -1,0 +1,11 @@
+{ "id": "training_dummy",
+  "tags": ["dummy"],
+  "team": "dummy",
+  "input": { "ai": "dummy" },
+  "model": {"shape": "sphere", "color": "#d9b36b", "radius": 0.7, "body": {"kind": "sphere", "axes": [0.9, 1.45, 0.9], "noise": {"amount": 0.02, "freq": 2}}, "parts": [{"part": "pore", "size": 0.16, "color": "#5a4320"}]},
+  "stats": { "maxHp": 50000, "moveSpeed": 2.2, "accel": 14, "gravity": 30, "size": 1.4 },
+  "slots": {},
+  "reactions": { "damaged": "stagger" },
+  "voice": {},
+  "dna": 0,
+  "adaptations": [] }

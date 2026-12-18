@@ -72,7 +72,7 @@ export class WeaponFx {
   private readonly hotColor = new THREE.Color();
 
   constructor(
-    private readonly scene: THREE.Scene,
+    private readonly scene: THREE.Object3D,
     private readonly tuning: () => WeaponFxTuning,
     private readonly particles: Particles,
     private readonly sfx: (name: string) => void,

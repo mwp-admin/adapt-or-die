@@ -76,6 +76,26 @@ registerBrain('chaser', (self, def, combat) => {
   };
 });
 
+/** A move vector (length 0..1) from (x, z) toward home: zero within `slack`, easing off over the last `full` metres. */
+export function homeward(x: number, z: number, hx: number, hz: number, slack = 0.12, full = 1.2): { x: number; z: number } {
+  const dx = hx - x;
+  const dz = hz - z;
+  const d = Math.hypot(dx, dz);
+  if (d <= slack) return { x: 0, z: 0 };
+  const k = Math.min(1, d / full) / d;
+  return { x: dx * k, z: dz * k };
+}
+
+/** The training dummy: stands where it was made and never attacks; a hit that knocks it away is walked back off. */
+registerBrain('dummy', (self) => {
+  const rb = self.get(RigidbodyComponent);
+  const home = { x: rb.position.x, z: rb.position.z };
+  return (ai) => {
+    const m = homeward(rb.position.x, rb.position.z, home.x, home.z);
+    ai.setMove(move.set(m.x, m.z));
+  };
+});
+
 /**
  * Picks a spot minRange..maxRange from the target (off to one side of its current bearing, inside `leash` of
  * the arena centre), walks there, stops and shoots, wherever the target is by then. Then picks the next spot.

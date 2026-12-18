@@ -98,7 +98,7 @@ export class Hazards {
   private readonly quad = new THREE.PlaneGeometry(2, 2);
 
   constructor(
-    private readonly scene: THREE.Scene,
+    private readonly scene: THREE.Object3D,
     private readonly fx?: HazardFx,
     /** owner on the player's side? (hostile throws get the danger colour) */
     private readonly friendly: (lob: Lob) => boolean = () => false,

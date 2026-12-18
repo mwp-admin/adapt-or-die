@@ -22,7 +22,7 @@ import { Soundscape, type MusicScene } from './audio/Soundscape';
 import { createWebAudioBackend } from './audio/WebAudioBackend';
 import { DnaSystem, dropOnDeath } from './game/dna/DnaSystem';
 import { FixedLoop } from './game/FixedLoop';
-import { Run } from './game/run';
+import { Run, resetPlayer } from './game/run';
 import { AdaptMoment } from './game/adaptMoment';
 import { ChamberFight } from './game/encounter/ChamberFight';
 import { placePack, rollPacks, type PackSpec } from './game/encounter/packs';
@@ -50,7 +50,7 @@ import { Turntable } from './game/render/Turntable';
 import { buildDeathCard } from './game/deathCard';
 import { alertPulse, blinkHidden, edgeMark, LowHpWarning } from './game/readability';
 import { Hints, type Hint } from './game/hints';
-import { PhysicsWorld } from './game/physics/World';
+import { PhysicsWorld, type AABB } from './game/physics/World';
 import { inSector } from './game/combat/geometry';
 import { chamberAt, chamberRect, generateLevel, hash, levelFree, LevelRuntime, minimapRooms, rng, type Chamber, type LevelDef } from './world/level';
 import { floorLayout, LevelView, type LevelFx } from './world/level/LevelView';
@@ -90,6 +90,8 @@ import { createMenus } from './ui/menus';
 import { RunScene } from './scenes/RunScene';
 import { TownScene } from './scenes/TownScene';
 import { TownInput } from './scenes/townInput';
+import { DummyKeeper, townSolids, type TownCombat } from './scenes/townSandbox';
+import townLayout from './scenes/town.layout.json';
 import { createPrompt, PanelHost } from './ui/BuildingPanel';
 import { createInventory } from './ui/Inventory';
 
@@ -200,6 +202,9 @@ renderer.setSize(innerWidth, innerHeight);
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
+/** every combat visual (bodies, smears, particles, numbers, drops) hangs under this root: the town hangs it in its own scene while its sandbox is up (src/scenes/townSandbox) */
+const combatRoot = new THREE.Group();
+scene.add(combatRoot);
 const perf = new PerfProbe(renderer, scene);
 perf.glbLoadMs = glbLoadMs;
 perf.warmPending = () => (warmup ? warmup.pending : -1);
@@ -228,8 +233,8 @@ const env = new Environment({
 // weaponfx.json brings its own recipes (trail flashes, bow looses, arrow impacts); they join the atlas recipes
 // interact.json adds the cyst, door, orb and pad ones
 const particleTuning = { ...store.content.tuning.particles, recipes: { ...store.content.tuning.particles.recipes, ...store.content.tuning.weaponfx.recipes, ...store.content.tuning.interact.recipes } };
-const particles = new Particles(scene, particleTuning, { lowfx: wantsLowFx(location.search, renderer) });
-const fx = new Fx(scene, {
+const particles = new Particles(combatRoot, particleTuning, { lowfx: wantsLowFx(location.search, renderer) });
+const fx = new Fx(combatRoot, {
   particles,
   killPop: () => store.content.tuning.killpop,
   telegraph: () => store.content.tuning.telegraph,
@@ -242,10 +247,10 @@ const fx = new Fx(scene, {
   light: !wantsLowFx(location.search, renderer),
 });
 if (!wantsLowFx(location.search, renderer)) fx.warm(renderer, iso.camera);
-const trails = new Trails(scene, () => store.content.tuning.trails);
-const smear = new Smear(scene, () => store.content.tuning.smear);
+const trails = new Trails(combatRoot, () => store.content.tuning.trails);
+const smear = new Smear(combatRoot, () => store.content.tuning.smear);
 // The weapon in the hand: blade trails, spear jabs, bow nock and recoil, switch flourish (data/tuning/weaponfx.json)
-const weaponFx = new WeaponFx(scene, () => store.content.tuning.weaponfx, particles, (name) => void sfx.play(name));
+const weaponFx = new WeaponFx(combatRoot, () => store.content.tuning.weaponfx, particles, (name) => void sfx.play(name));
 const hints = new Hints(() => store.content.tuning.hints);
 /** a tip waits for the WAVE / CLEARED banner to go before it shows (same screen height) */
 let pendingHint: { ch: Character; hint: Hint } | null = null;
@@ -276,7 +281,7 @@ const combat = new CombatWorld({
     holder.position.set(at.x, at.y + 0.1, at.z);
     holder.rotation.y = yaw;
     holder.add(mesh);
-    scene.add(holder);
+    combatRoot.add(holder);
     flashes.push({ holder, age: 0 });
   },
 }, () => store.content.tuning.hitfeel);
@@ -437,16 +442,16 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   const ud = cell.userData as { clips?: THREE.AnimationClip[]; clipRoot?: THREE.Object3D; clipNames?: Record<string, string> };
   const clips = ud.clips && ud.clipRoot && new ClipPlayer(ud.clipRoot, ud.clips, () => store.content.tuning.clips, ud.clipNames, def.model?.glb?.file);
   const held = ud.clipRoot && def.model?.glb?.handBone ? new HeldWeapon(ud.clipRoot, def.model.glb.handBone) : undefined;
-  scene.add(view);
+  combatRoot.add(view);
   fx.bind(body.ch, view);
-  if (def.team !== 'player' && !def.tags.includes('boss')) {
+  if (def.team !== 'player' && !def.tags.includes('boss') && !def.tags.includes('dummy')) {
     fx.play('emerge', body.ch, {});
     sfx.play(def.voice.spawn ?? 'spawn'); // the voice is data: a brute rises heavier than a chaser
   }
   if (input instanceof AIInput) attachBrain(input, body.ch, def, combat, { content: () => store.content });
 
   const shadow = env.contactShadow(r);
-  scene.add(shadow);
+  combatRoot.add(shadow);
 
   const pulse = def.model?.pulse;
   const actor: Actor = {
@@ -534,7 +539,7 @@ function removeActor(a: Actor): void {
   actors.splice(actors.indexOf(a), 1);
   combat.remove(a.ch);
   fx.unbind(a.ch);
-  scene.remove(a.view, a.shadow);
+  combatRoot.remove(a.view, a.shadow);
   a.clips?.dispose();
   disposeBody(a.view);
   a.shadow.geometry.dispose();
@@ -572,7 +577,7 @@ function syncTransients(): void {
     const m = mesh(p, () => {
       // an effect with a `look` (arrow, harpoon) is drawn as that, pointing along its flight; the rest are glowing balls
       const made = look ? buildProjectile(look, p.color ?? '#ffffff') : new THREE.Mesh(new THREE.SphereGeometry(p.size, 12, 8), new THREE.MeshBasicMaterial({ color: p.color ?? '#ffffff' }));
-      scene.add(made);
+      combatRoot.add(made);
       return made;
     });
     m.position.set(p.x, p.y, p.z);
@@ -588,7 +593,7 @@ function syncTransients(): void {
         new THREE.MeshBasicMaterial({ color: r.color ?? '#ffffff', transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }),
       );
       made.rotation.x = -Math.PI / 2;
-      scene.add(made);
+      combatRoot.add(made);
       return made;
     });
     m.position.set(r.x, r.y + 0.08, r.z);
@@ -605,23 +610,23 @@ function syncTransients(): void {
       const recipe = typeof shot.def?.impactFx === 'string' ? shot.def.impactFx : spent ? wf.minRecipe : wf.recipe;
       if (recipe) particles.emit(recipe, m.position, { dir: shot.dir });
     }
-    scene.remove(m);
+    combatRoot.remove(m);
     disposeProjectile(m);
     transientViews.delete(key);
   }
 }
 
 // Lobs (a shot in the air and the circle where it will land) and the puddles they leave.
-const hazards = new Hazards(scene, particles, (l) => l.ctx.ch.find(HealthComponent)?.team === 'player');
+const hazards = new Hazards(combatRoot, particles, (l) => l.ctx.ch.find(HealthComponent)?.team === 'player');
 
 // DNA drops: glowing orbs tinted by the germ they came from, bobbing until the magnet takes them.
-const dnaOrbs = new DnaOrbs(scene, () => store.content.tuning.trails, () => store.content.tuning.interact);
+const dnaOrbs = new DnaOrbs(combatRoot, () => store.content.tuning.trails, () => store.content.tuning.interact);
 dnaOrbs.onFx = (recipe, at, color) => particles.emit(recipe, at, { color });
 
 // Ore: the pouch (pickups on the floor + what is carried), the pickups' look, and the HUD chips. The nodes' own view is per level (buildLevel).
 const resourceDef = (id: string) => getMeta().resources.get(id);
 const orePouch = new OrePouch(() => store.content.tuning.ore, resourceDef);
-const oreDrops = new OreDrops(scene, () => store.content.tuning.ore, (id) => resourceDef(id)?.color ?? '#cccccc');
+const oreDrops = new OreDrops(combatRoot, () => store.content.tuning.ore, (id) => resourceDef(id)?.color ?? '#cccccc');
 oreDrops.onCollect = (_resource, at, color) => {
   const o = store.content.tuning.ore.pickup;
   particles.emit(o.collectFx, at, { color });
@@ -641,8 +646,8 @@ renderer.domElement.addEventListener('mousemove', (e) => {
 
 const playerInput = new PlayerInput({
   element: renderer.domElement,
-  cameraYaw: () => iso.yaw,
-  cursorGround: () => (cursorSeen ? iso.groundPoint(ndc, player.rb.position.y) : null),
+  cameraYaw: () => activeIso().yaw,
+  cursorGround: () => (cursorSeen ? activeIso().groundPoint(ndc, player.rb.position.y) : null),
 });
 const player = spawn(content.characters.get('player')!, playerInput, new THREE.Vector3(level.playerSpawn.x, 0, level.playerSpawn.z));
 iso.snapTo(player.rb.position);
@@ -916,7 +921,7 @@ function syncTells(): void {
     if (!m) {
       m = new THREE.Mesh(tellGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(store.content.tuning.tells.colors[store.content.tuning.tells.spawn.ring.tier] ?? '#ffb020'), transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
       m.rotation.x = -Math.PI / 2;
-      scene.add(m);
+      combatRoot.add(m);
       tellViews.set(p, m);
     }
     m.position.set(p.x, 0.06, p.z);
@@ -924,7 +929,7 @@ function syncTells(): void {
   }
   for (const [key, m] of tellViews) {
     if (live.has(key)) continue;
-    scene.remove(m);
+    combatRoot.remove(m);
     (m.material as THREE.Material).dispose();
     tellViews.delete(key);
   }
@@ -1014,7 +1019,7 @@ debug.setSandbox({
 declare global {
   interface Window {
     __perf?: PerfProbe;
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec>; dressing: readonly DressingSpot[] }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number>; beds: Record<string, number>; duck: number }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; nextSeed(seed: number): void; ore(): { nodes: LevelDef['ore']; intact(index: number): boolean; carried: Record<string, number>; onFloor: number; shown: number; bank(won: boolean): Record<string, number> } };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec>; dressing: readonly DressingSpot[] }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number>; beds: Record<string, number>; duck: number }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; nextSeed(seed: number): void; ore(): { nodes: LevelDef['ore']; intact(index: number): boolean; carried: Record<string, number>; onFloor: number; shown: number; bank(won: boolean): Record<string, number> }; dummy(): { x: number; z: number; hp: number; max: number } | null };
   }
 }
 window.__game = {
@@ -1051,6 +1056,12 @@ window.__game = {
   nextSeed: (seed) => void (forcedSeed = seed >>> 0),
   /** the run's ore: the nodes, which still stand, what the pouch holds, the pickups on the floor (and drawn) */
   ore: () => ({ nodes: level.ore, intact: (i) => runtime.ore.intact(i), carried: orePouch.carried, onFloor: orePouch.drops.length, shown: oreDrops.count, bank: (won) => splitLoot(orePouch.carried, won, getMeta().config.keepOnDeath).kept }),
+  /** the town's training dummy: where it stands and its health, null outside the town */
+  dummy: () => {
+    if (!dummy) return null;
+    const h = dummy.actor.ch.get(HealthComponent);
+    return { x: dummy.actor.rb.position.x, z: dummy.actor.rb.position.z, hp: h.hp, max: h.maxHp };
+  },
   playerView: () => {
     let opacity = 1; // the dimmest material: the i-frame blink dims the cell instead of hiding it
     player.view.traverse((o) => {
@@ -1173,6 +1184,79 @@ const panels = new PanelHost(save, {
 });
 const prompt = createPrompt();
 const townInput = new TownInput();
+townInput.padInteract = 2; // X: A is the dash, as in a run
+// --- Town sandbox: the run's own combat on the town floor ---------------------------------------------
+// The same player, weapons, dash, hits, fx and sfx as a run (this file's sim), played on the town's floor with a training dummy to hit
+// (src/scenes/townSandbox). The town scene hangs `combatRoot` in its own scene while it is up and gives it back when it goes.
+let townSolidBoxes: AABB[] = [];
+let dummy: { actor: Actor; keeper: DummyKeeper } | null = null;
+const townPlayerAt = new THREE.Vector3();
+/** the cursor aims through the camera on screen: the town's in the town, the run's otherwise */
+const activeIso = (): IsoCamera => (inTown() ? townScene.cameraRig : iso);
+function spawnDummy(): void {
+  const def = content.characters.get('training_dummy');
+  if (!def) return;
+  const d = townLayout.dummy;
+  const actor = spawn(def, new AIInput(), new THREE.Vector3(d.x, 0.5, d.z));
+  const keeper = new DummyKeeper(d.resetAfter);
+  const hp = actor.ch.get(HealthComponent);
+  // a hit that would leave it nearly dead refills it at once; otherwise it refills after `resetAfter` s without a hit
+  actor.ch.events.on('damaged', () => {
+    if (keeper.hit(hp.hp, hp.maxHp)) hp.revive();
+  });
+  dummy = { actor, keeper };
+}
+const townCombat: TownCombat = {
+  root: combatRoot,
+  enter(at) {
+    runtime.removePhysics(world); // the last level's walls are not the town's
+    townSolidBoxes = townSolids().map((b) => world.add(b));
+    clearGerms();
+    combat.transients.clear();
+    hazards.clear();
+    dna.reset();
+    oreDrops.clear();
+    if (player.gone) player.revive();
+    resetPlayer(player.ch); // the town plays the plain weapon: no adaptations or statuses left from a run
+    player.rb.teleport(new THREE.Vector3(at.x, 0, at.z));
+    player.rb.velocity.set(0, 0, 0);
+    spawnDummy();
+  },
+  exit() {
+    world.boxes = world.boxes.filter((b) => !townSolidBoxes.includes(b));
+    townSolidBoxes = [];
+    if (dummy) removeActor(dummy.actor);
+    dummy = null;
+    combat.transients.clear();
+    hazards.clear();
+    scene.add(combatRoot); // out of the town's scene, back under the run's
+  },
+  step(dt, active) {
+    if (!active) return;
+    for (const a of actors) stepCharacter(a.ch, dt);
+    combat.step(dt);
+    if (dummy?.keeper.step(dt)) dummy.actor.ch.get(HealthComponent).revive();
+  },
+  frame(alpha, dt, cam) {
+    const now = performance.now();
+    poseActors(alpha, dt, now);
+    playerFx(dt, false, cam.camera);
+    shake.update(dt, cam.shakeOffset);
+    cellLook.update(dt);
+    tickFlashes(dt);
+    effectsView(dt, now / 1000, cam.camera);
+    dnaOrbs.sync(dna.drops, now / 1000, player.rb.position);
+    townPlayerAt.lerpVectors(player.rb.prevPosition, player.rb.position, alpha);
+    return { x: townPlayerAt.x, z: townPlayerAt.z };
+  },
+  position: () => ({ x: player.rb.position.x, z: player.rb.position.z }),
+  teleport(x, z) {
+    player.rb.teleport(new THREE.Vector3(x, 0, z));
+    player.rb.velocity.set(0, 0, 0);
+  },
+  casters: () => (dummy ? [player.view, dummy.actor.view] : [player.view]),
+};
+
 const townScene = new TownScene({
   renderer,
   sceneTuning: () => store.content.tuning.scene,
@@ -1182,10 +1266,11 @@ const townScene = new TownScene({
   clips: () => store.content.tuning.clips,
   weapon: () => WEAPONS[weaponIndex]?.held,
   input: townInput,
-  prompt: (text) => prompt.set(text && inputDevice.value === 'pad' ? text.replace(/^E:/, 'A:') : text), // the pad's A is the town's E
+  prompt: (text) => prompt.set(text && inputDevice.value === 'pad' ? text.replace(/^E:/, 'X:') : text), // the pad's X is the town's E (A dashes, as in a run)
   blocked: () => panels.open || inventory.open,
   interact: () => store.content.tuning.interact,
   particles: particleTuning,
+  combat: townCombat,
 });
 const townSteps = new Footsteps();
 /** the pad the town player stood on last tick (a sound plays when it changes to a new one) */
@@ -1377,6 +1462,82 @@ function onboard(dt: number): void {
   });
   tipsView.sync(covered());
 }
+/** The flat swing wedges fade out and go. */
+function tickFlashes(dt: number): void {
+  for (let i = flashes.length - 1; i >= 0; i--) {
+    const f = flashes[i]!;
+    f.age += dt;
+    const { holder } = f;
+    const m = holder.children[0] as THREE.Mesh;
+    (m.material as THREE.MeshBasicMaterial).opacity = FLASH_OPACITY * Math.max(0, 1 - f.age / FLASH_TIME);
+    if (f.age >= FLASH_TIME) {
+      combatRoot.remove(holder);
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+      flashes.splice(i, 1);
+    }
+  }
+}
+
+/** What draws the shots, rings, lobs and puddles the sim throws, and their trails, the swing smears and the spawn tells. */
+function effectsView(dt: number, t: number, cam: THREE.Camera): void {
+  syncTransients();
+  hazards.sync(combat.transients.lobs, combat.transients.zones, dt, t);
+  trails.track('projectile', [...combat.transients.projectiles, ...combat.transients.lobs], dt, cam);
+  trails.update(dt);
+  smear.update(dt);
+  syncTells();
+}
+
+/** The player's weapon (trail, pose, glow, nocked arrows), charge ring and tips, then the fx and particle clocks. Call after `poseActors`; `cam` is the camera the weapon glints toward. */
+function playerFx(dt: number, frozen: boolean, cam: THREE.Camera): void {
+  const held = player.ac.current as SkillAction | null;
+  fx.setCharge(player.ch, held?.vars.charge ?? 0);
+  // after the clips have posed the hand: the weapon's trail, pose, glow and nocked arrows
+  player.view.updateMatrixWorld(true);
+  const face = player.mover.facing;
+  weaponFx.update(frozen ? 0 : dt, {
+    held: player.held,
+    facing: { x: face.x, z: face.y },
+    toCamera: viewDir.subVectors(cam.position, player.view.position).normalize(),
+    skill: held?.state ? { token: held, id: held.id, def: held.def, state: held.state.name, progress: held.stateProgress, charge: typeof held.vars.charge === 'number' ? held.vars.charge : 0 } : null,
+  });
+  if (pendingHint && !banner.visible) {
+    fx.hint(pendingHint.ch, pendingHint.hint.text, pendingHint.hint.color, pendingHint.hint.life, pendingHint.hint.size, pendingHint.hint.height);
+    pendingHint = null;
+  }
+  fx.update(dt);
+  particles.update(dt);
+}
+
+/** Every body from the sim: interpolated spot, squash, clips, contact shadow. `dt` is the (slowed) frame time. */
+function poseActors(alpha: number, dt: number, now: number): void {
+  for (const a of actors) {
+    lerped.lerpVectors(a.rb.prevPosition, a.rb.position, alpha);
+    a.view.position.copy(lerped);
+    a.view.rotation.y = a.mover.facingAngle;
+    a.breathe?.(now / 1000);
+    const turn = a.ac.current as SkillAction | null;
+    a.anim.update(a.gone ? 0 : dt, {
+      facing: a.mover.facingAngle,
+      vx: a.rb.velocity.x,
+      vy: a.rb.velocity.y,
+      vz: a.rb.velocity.z,
+      grounded: a.rb.grounded,
+      state: turn?.state ? { name: turn.state.name, anim: turn.state.anim, progress: turn.stateProgress } : null,
+    });
+    a.clips?.update(a.gone ? 0 : dt, {
+      speed: Math.hypot(a.rb.velocity.x, a.rb.velocity.z) / a.moveSpeed,
+      grounded: a.rb.grounded,
+      skill: turn ? { id: turn.id, def: turn.def, token: turn } : null,
+      state: turn?.state?.name ?? null,
+    });
+    const ground = world.surfaceBelow(lerped);
+    a.shadow.position.set(lerped.x, ground + 0.02, lerped.z);
+    a.shadow.scale.setScalar(Math.max(0.4, 1 - (lerped.y - ground) * 0.12));
+  }
+}
+
 let last = performance.now();
 
 function frame(now: number) {
@@ -1405,49 +1566,10 @@ function frame(now: number) {
   if (!frozen) adapting.step(frameDt);
   const alpha = frozen ? 1 : loop.advance(frameDt * slow);
 
-  for (const a of actors) {
-    lerped.lerpVectors(a.rb.prevPosition, a.rb.position, alpha);
-    a.view.position.copy(lerped);
-    a.view.rotation.y = a.mover.facingAngle;
-    a.breathe?.(now / 1000);
-    const turn = a.ac.current as SkillAction | null;
-    a.anim.update(a.gone ? 0 : frameDt * slow, {
-      facing: a.mover.facingAngle,
-      vx: a.rb.velocity.x,
-      vy: a.rb.velocity.y,
-      vz: a.rb.velocity.z,
-      grounded: a.rb.grounded,
-      state: turn?.state ? { name: turn.state.name, anim: turn.state.anim, progress: turn.stateProgress } : null,
-    });
-    a.clips?.update(a.gone ? 0 : frameDt * slow, {
-      speed: Math.hypot(a.rb.velocity.x, a.rb.velocity.z) / a.moveSpeed,
-      grounded: a.rb.grounded,
-      skill: turn ? { id: turn.id, def: turn.def, token: turn } : null,
-      state: turn?.state?.name ?? null,
-    });
-    const ground = world.surfaceBelow(lerped);
-    a.shadow.position.set(lerped.x, ground + 0.02, lerped.z);
-    a.shadow.scale.setScalar(Math.max(0.4, 1 - (lerped.y - ground) * 0.12));
-  }
+  poseActors(alpha, frameDt * slow, now);
 
   lerped.lerpVectors(player.rb.prevPosition, player.rb.position, alpha);
-  const held = player.ac.current as SkillAction | null;
-  fx.setCharge(player.ch, held?.vars.charge ?? 0);
-  // after the clips have posed the hand: the weapon's trail, pose, glow and nocked arrows
-  player.view.updateMatrixWorld(true);
-  const face = player.mover.facing;
-  weaponFx.update(frozen ? 0 : frameDt * slow, {
-    held: player.held,
-    facing: { x: face.x, z: face.y },
-    toCamera: viewDir.subVectors(iso.camera.position, player.view.position).normalize(),
-    skill: held?.state ? { token: held, id: held.id, def: held.def, state: held.state.name, progress: held.stateProgress, charge: typeof held.vars.charge === 'number' ? held.vars.charge : 0 } : null,
-  });
-  if (pendingHint && !banner.visible) {
-    fx.hint(pendingHint.ch, pendingHint.hint.text, pendingHint.hint.color, pendingHint.hint.life, pendingHint.hint.size, pendingHint.hint.height);
-    pendingHint = null;
-  }
-  fx.update(frameDt * slow);
-  particles.update(frameDt * slow);
+  playerFx(frameDt * slow, frozen, iso.camera);
   soundscape.update(frameDt, {
     wave: run.chambers + (fight.fighting ? 1 : 0),
     combat: germCount() > 0 || fight.pending.length > 0,
@@ -1482,26 +1604,9 @@ function frame(now: number) {
   }
   view.update(now / 1000, frameDt);
   oreView.update(now / 1000, frameDt);
-  for (let i = flashes.length - 1; i >= 0; i--) {
-    const f = flashes[i]!;
-    f.age += frameDt;
-    const { holder } = f;
-    const m = holder.children[0] as THREE.Mesh;
-    (m.material as THREE.MeshBasicMaterial).opacity = FLASH_OPACITY * Math.max(0, 1 - f.age / FLASH_TIME);
-    if (f.age >= FLASH_TIME) {
-      scene.remove(holder);
-      m.geometry.dispose();
-      (m.material as THREE.Material).dispose();
-      flashes.splice(i, 1);
-    }
-  }
+  tickFlashes(frameDt);
   updateReadability(now / 1000);
-  syncTransients();
-  hazards.sync(combat.transients.lobs, combat.transients.zones, frameDt, now / 1000);
-  trails.track('projectile', [...combat.transients.projectiles, ...combat.transients.lobs], frameDt, iso.camera);
-  trails.update(frameDt);
-  smear.update(frameDt);
-  syncTells();
+  effectsView(frameDt, now / 1000, iso.camera);
   dnaOrbs.sync(dna.drops, now / 1000, player.rb.position);
   oreDrops.sync(orePouch.drops, now / 1000, player.rb.position);
   trails.track('dna', dna.drops, frameDt, iso.camera);

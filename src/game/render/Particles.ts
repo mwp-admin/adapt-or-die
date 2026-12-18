@@ -98,7 +98,7 @@ export class Particles {
   private readonly attrs: Record<string, THREE.InstancedBufferAttribute> = {};
   private readonly material: THREE.ShaderMaterial;
 
-  constructor(scene: THREE.Scene, cfg: ParticlesTuning, opts: { lowfx?: boolean; texture?: THREE.Texture } = {}) {
+  constructor(scene: THREE.Object3D, cfg: ParticlesTuning, opts: { lowfx?: boolean; texture?: THREE.Texture } = {}) {
     this.sim = new ParticleSim(cfg, opts.lowfx ? cfg.lowfxCount : 1);
     const quad = new THREE.PlaneGeometry(1, 1);
     this.geo.index = quad.index;

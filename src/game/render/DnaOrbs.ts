@@ -41,7 +41,7 @@ export class DnaOrbs {
   onFx: ((recipe: string, at: { x: number; y: number; z: number }, color: string) => void) | null = null;
 
   constructor(
-    private readonly scene: THREE.Scene,
+    private readonly scene: THREE.Object3D,
     private readonly tuning: () => TrailsTuning,
     private readonly look?: () => InteractTuning,
   ) {}

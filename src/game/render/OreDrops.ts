@@ -23,7 +23,7 @@ export class OreDrops {
   onCollect: ((resource: string, at: { x: number; y: number; z: number }, color: string) => void) | null = null;
 
   constructor(
-    private readonly scene: THREE.Scene,
+    private readonly scene: THREE.Object3D,
     private readonly tune: () => OreTuning,
     private readonly colorOf: (resource: string) => string,
   ) {

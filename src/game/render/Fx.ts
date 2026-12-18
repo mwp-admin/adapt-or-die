@@ -158,7 +158,7 @@ export class Fx {
    * the kill point light (?lowfx).
    */
   constructor(
-    private scene: THREE.Scene,
+    private scene: THREE.Object3D,
     opts: { killPop?: () => KillPopTuning; telegraph?: () => TelegraphTuning; tells?: () => TellsTuning; afterimage?: () => AfterimageTuning; hitFlash?: () => ReadabilityTuning['hitFlash']; germHitFlash?: () => ReadabilityTuning['germHitFlash']; hitFeel?: () => HitFeelTuning; numbers?: () => boolean; light?: boolean; particles?: Pick<Particles, 'emit'> } = {},
   ) {
     this.killPop = opts.killPop;
