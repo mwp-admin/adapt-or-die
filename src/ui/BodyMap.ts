@@ -112,6 +112,8 @@ export class BodyMap {
   private regionPic: HTMLElement;
   private popup: HTMLElement;
   // the biome panel opens by growing its width, so the picture slides over instead of jumping
+  private col!: HTMLElement;
+  private main!: HTMLElement;
   private panelHost = div(`flex:none;width:0;margin-left:0;overflow:hidden;transition:width ${ZOOM_MS}ms ease-in-out,margin-left ${ZOOM_MS}ms ease-in-out`);
   private backArrow: HTMLButtonElement;
   private backBtn: HTMLButtonElement;
@@ -188,6 +190,8 @@ export class BodyMap {
     this.root.id = 'map';
     const main = div('display:flex;gap:0;align-items:center;justify-content:center;flex-wrap:wrap;padding:0 16px');
     main.append(stage, this.panelHost);
+    this.col = col;
+    this.main = main;
     const foot = div('display:flex;gap:14px;align-items:center');
     foot.append(back, hint);
     col.append(title);
@@ -301,6 +305,19 @@ export class BodyMap {
     this.popup.style.transform = `translate(${left}px,${top}px)`;
   }
 
+  /** On a phone the map takes what the card leaves, so the whole screen fits without a scroll whatever font the card gets. */
+  private phoneStageHeight(card: HTMLElement): string {
+    const probe = div('position:absolute;visibility:hidden;width:344px;left:0;top:0');
+    probe.append(card);
+    this.root.append(probe); // measured at its final width (the panel itself is still sliding open)
+    const cardH = card.offsetHeight;
+    probe.remove();
+    this.paintDevice(); // the zoomed back button and hint are the final ones (the hint can wrap)
+    const chrome = this.col.offsetHeight - this.main.offsetHeight; // title, foot, gaps, padding
+    const room = Math.floor(this.root.clientHeight - chrome - cardH);
+    return `min(${STAGE_SIDE_PHONE_REGION},${Math.max(room, 120)}px)`;
+  }
+
   /** Go into a body part's own picture. A locked part does not open. */
   enter(id: string): void {
     const p = this.spec(id);
@@ -310,8 +327,9 @@ export class BodyMap {
     const region = regionOf(id, p.anchor);
     this.buildRegion(p, region);
     const phone = matchMedia('(max-width: 600px)').matches; // the card sits under the map: shrink the map and the card so both fit
-    this.stage.style.height = phone ? STAGE_SIDE_PHONE_REGION : STAGE_SIDE;
-    this.panelHost.replaceChildren(biomePanel(this.town, id, p.color, phone));
+    const card = biomePanel(this.town, id, p.color, phone);
+    this.stage.style.height = phone ? this.phoneStageHeight(card) : STAGE_SIDE;
+    this.panelHost.replaceChildren(card);
     this.panelHost.style.width = '344px';
     this.panelHost.style.marginLeft = '18px';
     this.bodyLayer.style.transformOrigin = `${p.anchor[0] * 100}% ${p.anchor[1] * 100}%`;

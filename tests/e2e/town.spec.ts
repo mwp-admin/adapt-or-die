@@ -230,6 +230,8 @@ test('phone: the region card and its map fit the screen without a scroll', async
   await standOnPad(page, 'gate');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => window.__hub!.scene() === 'map');
+  // a wider, taller font than the dev machine's (CI is Linux): the map must give way, not the screen scroll
+  await page.addStyleTag({ content: '#map *{letter-spacing:.12em !important;line-height:1.7 !important}' });
   await enterRegion(page, 'lungs');
   await expect(page.locator('[data-panel=lungs]')).toBeVisible();
   await page.waitForTimeout(700); // the map and the card finish sliding
