@@ -6,6 +6,7 @@ import layout from '../scenes/body_map.layout.json';
 import type { IncursionDef, Town } from '../meta';
 import { div } from './BuildingPanel';
 import { glyph } from './glyphs';
+import { resourceIcon } from './ResourceIcon';
 import { padActive, type Device } from './inputDevice';
 import { PadNav, readPads, stepIndex } from './menuModel';
 import { incursionCard, siteCard } from './IncursionCard';
@@ -203,9 +204,12 @@ export class BodyMap {
       b.dataset.site = site.id;
       b.title = site.name;
       b.style.cssText = `position:absolute;left:${at.x * 100}%;top:${at.y * 100}%;transform:translate(-50%,-50%) scale(0.4);opacity:0;width:44px;height:44px;padding:0;border:3px solid ${p.color};border-radius:50%;background:#000b;cursor:pointer;color:${p.color};transition:transform .35s ease-out ${ZOOM_MS * 0.6}ms,opacity .35s ease-out ${ZOOM_MS * 0.6}ms`;
-      // the site's resources as little gems on the node, so a glance at the map shows what is where
+      // the site's resources as little icons on the node, so a glance at the map shows what is where
       const gems = div('position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:2px;pointer-events:none');
-      for (const r of site.resources) div(`width:9px;height:9px;transform:rotate(45deg);border-radius:2px;background:${this.town.meta.resources.get(r)?.color ?? '#fff'}`, undefined, gems);
+      for (const r of site.resources) {
+        const def = this.town.meta.resources.get(r);
+        if (def) gems.append(resourceIcon(def, 15));
+      }
       b.append(gems, div('position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:4px;font:700 12px var(--hud-body,ui-monospace,monospace);white-space:nowrap;text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none', site.name));
       b.addEventListener('click', () => this.selectSite(site.id));
       b.addEventListener('mouseenter', () => this.selectSite(site.id));
