@@ -1,4 +1,4 @@
-// Zod schemas for data/meta/**: resources, buildings, incursions, weapons, perks, blueprints, meta config.
+// Zod schemas for data/meta/**: resources, buildings, incursions, weapons, perks, meta config.
 // Strict like core: unknown fields are errors. docs/META_FORMAT.md explains them.
 import { z } from 'zod';
 import { Rule } from '../core/content/schema';
@@ -14,7 +14,7 @@ export type CostDef = z.infer<typeof Cost>;
 const requirement = z.string().regex(/^[a-z][a-z0-9_]*:\d+$/, 'requirements read "building_id:level", e.g. "tree:1"');
 
 /** "kind:id": what a building level unlocks. Kinds are the ones the game knows how to equip or offer. */
-export const UNLOCK_KINDS = ['weapon', 'incursion'] as const;
+export const UNLOCK_KINDS = ['weapon', 'incursion', 'rarity'] as const;
 export type UnlockKind = (typeof UNLOCK_KINDS)[number];
 const unlock = z.string().regex(new RegExp(`^(${UNLOCK_KINDS.join('|')}):[a-z][a-z0-9_]*$`), `unlocks read "kind:id", kind is one of ${UNLOCK_KINDS.join(', ')}`);
 
@@ -122,19 +122,12 @@ export type IncursionDef = z.infer<typeof Incursion>;
 
 /**
  * What a boss means to the town (data/meta/bosses/<id>.json; the fight itself is data/bosses/<id>.json).
- * The blueprint belongs to the boss, not to the body part: whichever incursion it is fought in, a win drops it.
  */
-export const BossMeta = z
-  .strictObject({
-    id,
-    /** the blueprint this boss always drops on a win (when not found yet) */
-    blueprint: id.optional(),
-    /** or: one blueprint of this tier that is not found yet (rolled) */
-    blueprintTier: z.number().int().min(1).max(3).optional(),
-    /** building level that puts the boss in the per-visit roll, e.g. "tree:1"; none = from the start */
-    requires: requirement.optional(),
-  })
-  .refine((b) => Number(b.blueprint !== undefined) + Number(b.blueprintTier !== undefined) === 1, { message: 'set exactly one of "blueprint" or "blueprintTier"' });
+export const BossMeta = z.strictObject({
+  id,
+  /** building level that puts the boss in the per-visit roll, e.g. "tree:1"; none = from the start */
+  requires: requirement.optional(),
+});
 export type BossMetaDef = z.infer<typeof BossMeta>;
 
 /** The weapon's mesh in the player's hand (game/render/HeldWeapon.ts): a GLB with the grip at its origin and the tip along +Y, 1 unit = 1 m. */
@@ -194,29 +187,6 @@ export const Weapon = z.strictObject({
   mastery: Mastery.optional(),
 });
 export type WeaponDef = z.infer<typeof Weapon>;
-
-/**
- * A blueprint is an adaptation (or a special skill) you don't own yet. Found in runs (boss drop, elites, nodes),
- * built at home for `cost`, then it joins the DNA pick pool of every run. Kept on death. `starter` ones are built from the start.
- */
-export const Blueprint = z
-  .strictObject({
-    id,
-    name: z.string().min(1),
-    /** 1 common, 2 rare, 3 exotic (display; the gate is `requires`) */
-    tier: z.number().int().min(1).max(3),
-    /** exactly one of: the core adaptation id it adds to the DNA pool, or the special skill that fills Q for the run */
-    adaptation: id.optional(),
-    special: id.optional(),
-    cost: Cost.default({}),
-    /** "adaptation_lab:2": the building level needed to build it */
-    requires: requirement.optional(),
-    starter: z.boolean().default(false),
-    text: z.string().optional(),
-  })
-  .refine((b) => Number(b.adaptation !== undefined) + Number(b.special !== undefined) === 1, { message: 'set exactly one of "adaptation" or "special"' })
-  .refine((b) => b.starter || Object.keys(b.cost).length > 0, { message: 'a blueprint you build needs a cost (or set "starter": true)', path: ['cost'] });
-export type BlueprintDef = z.infer<typeof Blueprint>;
 
 /** The stats a Gym perk can change; `Town.bonuses()` sums the picked one, the game applies it at run start. */
 export const BONUS_STATS = ['maxHp', 'moveSpeed', 'dashCharges', 'attackSpeed', 'dnaGain', 'damageTaken'] as const;
@@ -280,7 +250,7 @@ function legacyFever(v: unknown): unknown {
 }
 
 /** What a save file holds. Bump SAVE_VERSION and add a migration in save.ts when this changes. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 export const SaveData = z.strictObject({
   version: z.number().int(),
   resources: z.record(id, count),
@@ -288,8 +258,6 @@ export const SaveData = z.strictObject({
   discovered: z.array(id),
   buildings: z.record(id, count),
   loadout: Loadout,
-  /** blueprint id -> 'found' (in the lab's list, not built) or 'built' (in the DNA pool). Starter blueprints are not stored. */
-  blueprints: z.record(id, z.enum(['found', 'built'])),
   /** one-shot story/tutorial flags: { introSeen: true } */
   flags: z.record(z.string(), z.boolean()),
   /** incursion id -> times won; also how "completed" is read */

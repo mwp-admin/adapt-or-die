@@ -1,5 +1,4 @@
 {
   "id": "capsid_prime",
-  "blueprint": "cytokine_storm",
   "requires": "tree:1"
 }

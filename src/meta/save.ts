@@ -15,10 +15,10 @@ export const SAVE_KEY = 'adapt-or-die/save';
 
 /** Upgrades old saves one version at a time. Add `n: (raw) => ...` that returns version n+1 when SAVE_VERSION grows. */
 const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string, unknown>> = {
-  // v1 -> v2 (GDD 0.2): the weapon owns its secondary and specials come from DNA picks, so the loadout keeps only weapon + armor (armor left in v6); blueprints start empty.
+  // v1 -> v2 (GDD 0.2): the weapon owns its secondary and specials come from DNA picks, so the loadout keeps only weapon + armor (armor left in v6).
   1: (raw) => {
     const { secondary: _s, special: _p, ...loadout } = (raw.loadout ?? {}) as Record<string, unknown>;
-    return { ...raw, version: 2, loadout, blueprints: {} };
+    return { ...raw, version: 2, loadout };
   },
   // v2 -> v3 (GDD 0.5): the boss is rolled per visit, so the save counts visits and remembers the rolled boss.
   2: (raw) => ({ ...raw, version: 3, visits: {}, nextBoss: {} }),
@@ -34,6 +34,11 @@ const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string
     const { upgrades: _u, ...rest } = raw;
     const { armor: _a, ...loadout } = (raw.loadout ?? {}) as Record<string, unknown>;
     return { ...rest, version: 6, loadout };
+  },
+  // v6 -> v7: blueprints are gone (the Lab unlocks upgrade rarities instead). What was found or built is dropped quietly.
+  6: (raw) => {
+    const { blueprints: _b, ...rest } = raw;
+    return { ...rest, version: 7 };
   },
 };
 
@@ -66,8 +71,6 @@ function sanitise(meta: MetaContent, s: SaveDataT): SaveDataT {
   const discovered = [...new Set([...s.discovered, ...Object.keys(resources).filter((r) => resources[r]! > 0)])].filter((r) => meta.resources.has(r));
   const buildings = { ...fresh.buildings };
   for (const b of meta.buildings.values()) buildings[b.id] = Math.min(s.buildings[b.id] ?? 0, b.levels.length - 1);
-  const blueprints: SaveDataT['blueprints'] = {};
-  for (const b of meta.blueprints.values()) if (!b.starter && s.blueprints[b.id]) blueprints[b.id] = s.blueprints[b.id]!;
   const wins: Record<string, number> = {};
   for (const [id, n] of Object.entries(s.wins)) if (meta.incursions.has(id)) wins[id] = n;
   const visits: Record<string, number> = {};
@@ -81,7 +84,7 @@ function sanitise(meta: MetaContent, s: SaveDataT): SaveDataT {
     if (inc && list.every((x) => x.region === id && inc.bosses.includes(x.boss) && meta.config.implementedBosses.includes(x.boss) && x.resources.every((r) => meta.resources.has(r)))) sites[id] = list;
   }
   const fever = Object.fromEntries(Object.entries(s.fever).filter(([, on]) => on));
-  const out: SaveDataT = { ...s, fever, resources, discovered, buildings, blueprints, wins, visits, nextBoss, sites, loadout: { ...s.loadout } };
+  const out: SaveDataT = { ...s, fever, resources, discovered, buildings, wins, visits, nextBoss, sites, loadout: { ...s.loadout } };
   // Loadout must be unlocked under the sanitised levels; otherwise fall back to the fresh-save loadout.
   const town = new Town(meta, out);
   const l = out.loadout;

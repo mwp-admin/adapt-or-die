@@ -1,9 +1,10 @@
-// The town's rules: stash, buildings, Gym perk, blueprints, unlocks, loadout, run results.
+// The town's rules: stash, buildings, Gym perk, unlocks, loadout, run results.
 // Pure state + methods (no DOM, no Three). Everything it decides comes from MetaContent (data/meta).
 // UI and scenes call these methods and subscribe to `onChange`; they never edit `state` themselves.
+import { RARITIES, type Rarity } from '../core/content/schema';
 import { Emitter } from '../core/events';
 import type { MetaContent } from './loader';
-import type { BlueprintDef, BonusStat, CostDef, PerkDef, ResourceDef, SaveDataT, SiteDef, UnlockKind, WeaponDef } from './schema';
+import type { BonusStat, CostDef, PerkDef, ResourceDef, SaveDataT, SiteDef, UnlockKind, WeaponDef } from './schema';
 import { SAVE_VERSION } from './schema';
 import { MAX_SITES, rollSites, seededRng, seedOf } from './sites';
 
@@ -21,9 +22,6 @@ export type BuyResult =
   | { ok: true }
   | { ok: false; reason: 'unknown' | 'maxed' | 'locked' | 'notFound' | 'cantAfford'; missing?: CostDef };
 
-/** 'hidden' = not found yet (not shown in the lab), 'found' = can be built, 'built' = in the DNA pool. */
-export type BlueprintStatus = 'hidden' | 'found' | 'built';
-
 export interface RunReport {
   incursion: string;
   won: boolean;
@@ -32,12 +30,10 @@ export interface RunReport {
   seconds?: number;
   /** resources the player picked up during the run */
   loot: CostDef;
-  /** blueprints picked up (elites, nodes). Kept even on death. The boss's own one is added by finishRun on a win. */
-  blueprints?: string[];
   /** the boss that was fought; default is the one `bossFor(incursion)` rolled for this visit */
   boss?: string;
   /**
-   * A chained run (the bloodstream): every boss beaten along the way, whatever the ending. They each drop their blueprint, and each
+   * A chained run (the bloodstream): every boss beaten along the way, whatever the ending. Each
    * counts as a win of its body part. Without it a won run beat `boss` and a lost one beat nothing.
    */
   beaten?: { incursion: string; boss: string }[];
@@ -54,8 +50,6 @@ export interface RunReward {
   lost: CostDef;
   /** building output (`produces`); no building uses it right now */
   produced: CostDef;
-  /** blueprints found this run that were not found before (boss drops included) */
-  blueprints: string[];
   /** everything added to the stash, summed */
   total: CostDef;
 }
@@ -98,7 +92,6 @@ export class Town {
       resources: { ...c.startResources },
       discovered: Object.keys(c.startResources),
       buildings: Object.fromEntries([...meta.buildings.keys()].map((id) => [id, 0])),
-      blueprints: {},
       loadout: { ...c.startLoadout },
       flags: {},
       wins: {},
@@ -264,63 +257,10 @@ export class Town {
     return perkBonuses(this.perk());
   }
 
-  // ---- blueprints (Lab) ---------------------------------------------------------------------------
-  blueprintStatus(id: string): BlueprintStatus {
-    const b = this.meta.blueprints.get(id);
-    if (!b) return 'hidden';
-    return b.starter ? 'built' : (this.state.blueprints[id] ?? 'hidden');
-  }
-  /** Every blueprint the lab panel lists: found or built, sorted by tier then name. Hidden ones are not shown. */
-  blueprintList(): { def: BlueprintDef; status: 'found' | 'built'; locked: boolean }[] {
-    return [...this.meta.blueprints.values()]
-      .map((def) => ({ def, status: this.blueprintStatus(def.id) }))
-      .filter((e): e is { def: BlueprintDef; status: 'found' | 'built' } => e.status !== 'hidden')
-      .map((e) => ({ ...e, locked: !this.meets(e.def.requires) }))
-      .sort((a, b) => a.def.tier - b.def.tier || a.def.name.localeCompare(b.def.name));
-  }
-  /** Mark a blueprint found (a drop). False when unknown or already found/built. Kept on death: it lives in the save. */
-  findBlueprint(id: string): boolean {
-    if (!this.meta.blueprints.has(id) || this.blueprintStatus(id) !== 'hidden') return false;
-    this.state.blueprints[id] = 'found';
-    this.touch();
-    return true;
-  }
-  buildBlueprint(id: string): BuyResult {
-    const b = this.meta.blueprints.get(id);
-    if (!b) return { ok: false, reason: 'unknown' };
-    const status = this.blueprintStatus(id);
-    if (status === 'built') return { ok: false, reason: 'maxed' };
-    if (status === 'hidden') return { ok: false, reason: 'notFound' };
-    if (!this.meets(b.requires)) return { ok: false, reason: 'locked' };
-    const missing = this.missing(b.cost);
-    if (Object.keys(missing).length) return { ok: false, reason: 'cantAfford', missing };
-    this.spend(b.cost);
-    this.state.blueprints[id] = 'built';
-    this.touch();
-    return { ok: true };
-  }
-  private builtBlueprints(): BlueprintDef[] {
-    return [...this.meta.blueprints.values()].filter((b) => this.blueprintStatus(b.id) === 'built');
-  }
-  /** Adaptation ids the run's DNA offer may draw from (starter pool + built blueprints). */
-  adaptationPool(): string[] {
-    return this.builtBlueprints().flatMap((b) => (b.adaptation ? [b.adaptation] : []));
-  }
-  /** Special skill ids a DNA pick may offer for the Q slot (built special blueprints). */
-  specialPool(): string[] {
-    return this.builtBlueprints().flatMap((b) => (b.special ? [b.special] : []));
-  }
-  /** A random blueprint that is not found yet (elite / node drop), lower tiers likelier. `tier` limits it to that tier. Null when nothing is left. */
-  rollBlueprint(rng: Rng = Math.random, tier?: number): string | null {
-    const left = [...this.meta.blueprints.values()].filter((b) => this.blueprintStatus(b.id) === 'hidden' && (tier === undefined || b.tier === tier));
-    if (!left.length) return null;
-    const weights = left.map((b) => 1 / b.tier);
-    let r = rng() * weights.reduce((a, b) => a + b, 0);
-    for (let i = 0; i < left.length; i++) {
-      r -= weights[i]!;
-      if (r < 0) return left[i]!.id;
-    }
-    return left[left.length - 1]!.id;
+  // ---- rarities (Lab) -----------------------------------------------------------------------------------------
+  /** The upgrade rarities the Gene Shaper may roll: Common from the start, each Lab level lists the next one in its unlocks. */
+  rarities(): Rarity[] {
+    return RARITIES.filter((r) => this.isUnlocked('rarity', r));
   }
 
   /** Sum of the `boosts[name]` of every building at its current level (levels are not cumulative). */
@@ -356,22 +296,6 @@ export class Town {
   rolledBoss(incursion: string): string | undefined {
     return this.bossFor(incursion) ?? undefined;
   }
-  /**
-   * What a win against `boss` drops: its own blueprint, or one unfound blueprint of its tier. A tier boss falls back one tier
-   * at a time when its tier has nothing left (or nothing yet), and drops nothing when no tier has (bosses drop no resources).
-   */
-  private bossDrop(boss: string, rng: Rng): string | null {
-    const m = this.meta.bossMeta.get(boss);
-    if (!m) return null;
-    if (m.blueprint) return m.blueprint;
-    if (!m.blueprintTier) return null;
-    for (let tier = m.blueprintTier; tier >= 1; tier--) {
-      const found = this.rollBlueprint(rng, tier);
-      if (found) return found;
-    }
-    return null;
-  }
-
   // ---- run sites (the zoomed body map) ----------------------------------------------------------------------
   /**
    * The sites of a body part: rolled the first time they are asked, then kept in the save until `rerollSites`, so reopening
@@ -438,7 +362,7 @@ export class Town {
   }
 
   // ---- runs --------------------------------------------------------------------------------------------------
-  /** Settle a finished run: win keeps all the ore + the boss's blueprint, death keeps `keepOnDeath` of each resource (rounded up) and all blueprints found. */
+  /** Settle a finished run: a win keeps all the ore, a death keeps `keepOnDeath` of each resource (rounded up). */
   finishRun(report: RunReport, rng: Rng = Math.random): RunReward {
     const inc = this.meta.incursions.get(report.incursion);
     if (!inc) throw new Error(`unknown incursion "${report.incursion}"`);
@@ -446,7 +370,6 @@ export class Town {
     const produced = this.production();
     const bossId = report.boss ?? this.bossFor(inc.id, rng);
     const beaten = report.beaten ?? (report.won && bossId ? [{ incursion: inc.id, boss: bossId }] : []);
-    const drops = beaten.flatMap((b) => this.bossDrop(b.boss, rng) ?? []);
     const total: CostDef = {};
     for (const part of [kept, produced]) for (const [r, n] of Object.entries(part)) total[r] = (total[r] ?? 0) + n;
     for (const [r, n] of Object.entries(total)) {
@@ -455,7 +378,6 @@ export class Town {
     }
     // everything picked up in the run was seen, kept or not
     for (const r of Object.keys(report.loot)) if (this.meta.resources.has(r)) this.markDiscovered(r);
-    const blueprints = [...(report.blueprints ?? []), ...drops].filter((b, i, all) => all.indexOf(b) === i && this.findBlueprint(b));
     this.state.runs += 1;
     this.noteBest(report);
     for (const id of (report.visited ?? [inc.id]).filter((v) => this.meta.incursions.has(v))) {
@@ -464,7 +386,7 @@ export class Town {
     }
     for (const b of beaten.filter((x) => this.meta.incursions.has(x.incursion))) this.state.wins[b.incursion] = (this.state.wins[b.incursion] ?? 0) + 1;
     this.touch();
-    return { kept, lost, produced, blueprints, total };
+    return { kept, lost, produced, total };
   }
   /** A run with no incursion (the prototype's open arena): counts the run and keeps the best result. No loot. */
   recordRun(result: { kills: number; seconds: number; depth?: number }) {
@@ -504,7 +426,6 @@ export class Town {
   }
   debugUnlockAll() {
     for (const b of this.meta.buildings.values()) this.state.buildings[b.id] = b.levels.length - 1;
-    for (const b of this.meta.blueprints.values()) this.state.blueprints[b.id] = 'built';
     this.touch();
   }
   /** Sets a resource count (floored, never below 0). Unknown ids are ignored. */

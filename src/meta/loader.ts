@@ -1,9 +1,10 @@
 // Loads and cross-checks data/meta/**. Errors read `file › path: why`, like core content.
 // Bad data never half-loads: loadMeta returns meta only when there are no errors.
 import type { z } from 'zod';
+import { RARITIES, type Rarity } from '../core/content/schema';
 import {
-  Blueprint, BossMeta, Building, Incursion, MetaConfig, Perk, Resource, Weapon,
-  type BlueprintDef, type BossMetaDef, type BuildingDef, type IncursionDef, type MetaConfigDef, type PerkDef, type ResourceDef, type WeaponDef,
+  BossMeta, Building, Incursion, MetaConfig, Perk, Resource, Weapon,
+  type BossMetaDef, type BuildingDef, type IncursionDef, type MetaConfigDef, type PerkDef, type ResourceDef, type WeaponDef,
 } from './schema';
 import { MAX_SITES, resourcePool } from './sites';
 
@@ -20,21 +21,18 @@ export interface MetaContent {
   incursions: Map<string, IncursionDef>;
   weapons: Map<string, WeaponDef>;
   perks: Map<string, PerkDef>;
-  blueprints: Map<string, BlueprintDef>;
-  /** data/meta/bosses: the blueprint each boss drops and what puts it in the roll */
+  /** data/meta/bosses: what puts each boss in the roll */
   bossMeta: Map<string, BossMetaDef>;
 }
 
 export interface MetaLoadOptions {
-  /** Skill ids from core content; when given, weapon skills (combo, hold, secondary) and special blueprints must exist. */
+  /** Skill ids from core content; when given, weapon skills (combo, hold, secondary) must exist. */
   skillIds?: Iterable<string>;
-  /** Adaptation ids from core content; when given, blueprints must point at one. */
-  adaptationIds?: Iterable<string>;
   /** Germ and boss character ids from core content; when given, incursion enemies/bosses must exist. */
   characterIds?: Iterable<string>;
 }
 
-const FOLDERS = { resources: Resource, buildings: Building, incursions: Incursion, weapons: Weapon, perks: Perk, blueprints: Blueprint, bosses: BossMeta } as const;
+const FOLDERS = { resources: Resource, buildings: Building, incursions: Incursion, weapons: Weapon, perks: Perk, bosses: BossMeta } as const;
 type Folder = keyof typeof FOLDERS;
 
 export function formatMetaError(e: MetaError): string {
@@ -54,7 +52,7 @@ export function loadMeta(files: Record<string, unknown>, opts: MetaLoadOptions =
 
   const maps = {
     resources: new Map<string, ResourceDef>(), buildings: new Map<string, BuildingDef>(), incursions: new Map<string, IncursionDef>(), weapons: new Map<string, WeaponDef>(),
-    perks: new Map<string, PerkDef>(), blueprints: new Map<string, BlueprintDef>(),
+    perks: new Map<string, PerkDef>(),
     bosses: new Map<string, BossMetaDef>(),
   };
   const fileOf = new Map<string, string>(); // "folder/id" -> file, for cross-ref errors
@@ -63,9 +61,9 @@ export function loadMeta(files: Record<string, unknown>, opts: MetaLoadOptions =
   for (const [fullPath, data] of Object.entries(files)) {
     const rel = fullPath.replace(/^.*?data\/meta\//, '');
     const file = `data/meta/${rel}`;
-    const m = /^(?:(resources|buildings|incursions|weapons|perks|blueprints|bosses)\/)?([^/]+)\.json$/.exec(rel);
+    const m = /^(?:(resources|buildings|incursions|weapons|perks|bosses)\/)?([^/]+)\.json$/.exec(rel);
     if (!m || (!m[1] && m[2] !== 'config')) {
-      err(file, '', 'unexpected file: use resources/, buildings/, incursions/, weapons/, perks/, blueprints/, bosses/ or config.json');
+      err(file, '', 'unexpected file: use resources/, buildings/, incursions/, weapons/, perks/, bosses/ or config.json');
       continue;
     }
     const name = m[2]!;
@@ -88,7 +86,6 @@ export function loadMeta(files: Record<string, unknown>, opts: MetaLoadOptions =
   };
   const skills = opts.skillIds ? new Set(opts.skillIds) : null;
   const chars = opts.characterIds ? new Set(opts.characterIds) : null;
-  const adaptations = opts.adaptationIds ? new Set(opts.adaptationIds) : null;
 
   // Cross references.
   for (const b of maps.buildings.values()) {
@@ -102,6 +99,7 @@ export function loadMeta(files: Record<string, unknown>, opts: MetaLoadOptions =
   function checkUnlock(u: string, file: string, path: string) {
     const [kind, uid] = u.split(':') as [string, string];
     if (kind === 'weapon' && !maps.weapons.has(uid)) err(file, path, `unknown weapon "${uid}"`);
+    else if (kind === 'rarity' && !RARITIES.includes(uid as Rarity)) err(file, path, `unknown rarity "${uid}"`);
     else if (kind === 'incursion' && !maps.incursions.has(uid)) err(file, path, `unknown incursion "${uid}"`);
   }
   const checkReq = (req: string, file: string, path: string) => {
@@ -131,7 +129,6 @@ export function loadMeta(files: Record<string, unknown>, opts: MetaLoadOptions =
   for (const b of maps.bosses.values()) {
     const f = at('bosses', b.id);
     if (b.requires) checkReq(b.requires, f, 'requires');
-    if (b.blueprint && !maps.blueprints.has(b.blueprint)) err(f, 'blueprint', `unknown blueprint "${b.blueprint}"`);
     if (chars && !chars.has(b.id)) err(f, '', `unknown character "${b.id}"`);
   }
   for (const p of maps.perks.values()) checkReq(p.requires, at('perks', p.id), 'requires');
@@ -150,13 +147,6 @@ export function loadMeta(files: Record<string, unknown>, opts: MetaLoadOptions =
   }
   function isUnlockable(token: string) {
     return [...maps.buildings.values()].some((b) => b.levels.some((l) => l.unlocks.includes(token)));
-  }
-  for (const b of maps.blueprints.values()) {
-    const f = at('blueprints', b.id);
-    checkCost('blueprints', b.id, 'cost', b.cost);
-    if (b.requires) checkReq(b.requires, f, 'requires');
-    if (b.adaptation && adaptations && !adaptations.has(b.adaptation)) err(f, 'adaptation', `unknown adaptation "${b.adaptation}"`);
-    if (b.special && skills && !skills.has(b.special)) err(f, 'special', `unknown skill "${b.special}"`);
   }
   if (config) {
     const cf = 'data/meta/config.json';

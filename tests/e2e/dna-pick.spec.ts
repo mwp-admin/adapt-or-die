@@ -78,7 +78,8 @@ test('Gene Shaper: E beside the machine opens the shop; buy, short of DNA, rerol
   expect(prices.every((t) => /\d+ DNA/.test(t))).toBe(true);
   const price0 = Number(/(\d+) DNA/.exec(prices[0]!)![1]);
   expect(await page.locator('[data-role=rarity]').count()).toBe(3);
-  await expect(page.locator('[data-role=rarity]').first()).toContainText('% CHANCE');
+  // a fresh save has the Lab in ruins: only Common upgrades are sold
+  for (const t of await page.locator('[data-role=rarity]').allInnerTexts()) expect(t).toMatch(/^COMMON/);
   await page.keyboard.press('Digit1');
   expect(await g(page, (game) => game.owned().length)).toBe(0);
 
