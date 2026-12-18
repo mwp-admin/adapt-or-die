@@ -3,7 +3,7 @@ import { CONTENT } from '../testkit';
 import { Character } from '../../core';
 import { DnaSystem, type DnaTuning, dropOnDeath } from './DnaSystem';
 
-const tuning: DnaTuning = { ...CONTENT.tuning.dna, magnetRadius: 5, magnetSpeed: 10, pickupRadius: 0.5, firstPick: 4, growth: 2, offer: { choices: 3, maxRisky: 1, pause: true, afterDeath: 0.3 } };
+const tuning: DnaTuning = { ...CONTENT.tuning.dna, magnetRadius: 5, magnetSpeed: 10, pickupRadius: 0.5, offer: { choices: 3, maxRisky: 1 } };
 const at = { x: 0, y: 0, z: 0 };
 const all = [...CONTENT.adaptations.values()];
 
@@ -12,44 +12,40 @@ function seeded(seed = 1) {
   return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 }
 
-describe('DnaSystem meter', () => {
-  it('threshold grows by `growth` per pick; overflow carries over', () => {
+describe('DnaSystem pouch', () => {
+  it('DNA is a currency: add fills the pouch, no bar and no level-ups', () => {
     const d = new DnaSystem(() => tuning);
-    expect(d.threshold).toBe(4);
     d.add(5);
-    expect([d.level, d.pending, d.dna, d.threshold]).toEqual([1, 1, 1, 8]);
-    d.add(7);
-    expect([d.level, d.pending, d.dna]).toEqual([2, 2, 0]);
+    d.add(40);
+    expect([d.balance, d.collected]).toEqual([45, 45]);
   });
 
-  it('one big pickup can earn several picks', () => {
+  it('spend takes the price and returns true, or takes nothing and returns false when short', () => {
     const d = new DnaSystem(() => tuning);
-    d.add(4 + 8 + 3);
-    expect([d.pending, d.level, d.dna]).toEqual([2, 2, 3]);
+    d.add(10);
+    expect(d.canAfford(10)).toBe(true);
+    expect(d.spend(4)).toBe(true);
+    expect(d.balance).toBe(6);
+    expect(d.spend(7)).toBe(false);
+    expect(d.balance).toBe(6);
+    expect(d.canAfford(7)).toBe(false);
+    expect(d.collected).toBe(10); // spending does not undo what was collected
   });
 
-  it('consume spends one pending pick', () => {
+  it('reset empties the pouch and the floor (a run that ends at home or in death keeps nothing)', () => {
     const d = new DnaSystem(() => tuning);
-    expect(d.consume()).toBe(false);
-    d.add(4);
-    expect(d.consume()).toBe(true);
-    expect(d.consume()).toBe(false);
+    d.add(12);
+    d.drop({ x: 1, y: 0, z: 0 }, 3);
+    d.reset();
+    expect([d.balance, d.collected, d.drops.length]).toEqual([0, 0, 0]);
   });
 
-  it('dropPending: an unpicked offer leaves the count (taken matches the real list)', () => {
+  it('a chain leg keeps the pouch: only the orbs on the floor are left behind (what main.ts resetLeg does)', () => {
     const d = new DnaSystem(() => tuning);
-    d.add(4 + 8);
-    d.consume();
-    expect([d.level, d.pending, d.taken]).toEqual([2, 1, 1]);
-    d.dropPending();
-    expect([d.level, d.pending, d.taken]).toEqual([1, 0, 1]);
-  });
-
-  it('reads tuning live (hot reload)', () => {
-    let t = tuning;
-    const d = new DnaSystem(() => t);
-    t = { ...tuning, firstPick: 10 };
-    expect(d.threshold).toBe(10);
+    d.add(12);
+    d.drop({ x: 1, y: 0, z: 0 }, 3);
+    d.drops.length = 0;
+    expect(d.balance).toBe(12);
   });
 });
 
@@ -70,7 +66,7 @@ describe('DnaSystem drops', () => {
     for (let i = 0; i < 30 && !got; i++) got = d.step(0.1, at);
     expect(got).toBe(2);
     expect(d.drops).toHaveLength(0);
-    expect(d.dna).toBe(2);
+    expect(d.balance).toBe(2);
   });
 
   it('never overshoots the player', () => {
@@ -181,27 +177,5 @@ describe('offers ignore the germs', () => {
     const none = offerAfter([]);
     expect(offerAfter(['shelled', 'shelled', 'shelled'])).toEqual(none);
     expect(offerAfter(['spitter', 'brute', 'lobber', 'bloater'])).toEqual(none);
-  });
-});
-
-describe('DnaSystem offerReady: a pick waits for death skills', () => {
-  it('is closed while anything is dying, and for afterDeath seconds after the last one ends', () => {
-    const d = new DnaSystem(() => tuning);
-    expect(d.offerReady(0.1, false)).toBe(true);
-    expect(d.offerReady(0.1, true)).toBe(false);
-    expect(d.offerReady(0.1, true)).toBe(false);
-    expect(d.offerReady(0.1, false)).toBe(false); // 0.2 s left
-    expect(d.offerReady(0.1, false)).toBe(false); // 0.1 s left
-    expect(d.offerReady(0.15, false)).toBe(true);
-  });
-
-  it('afterDeath 0 opens the moment nothing is dying', () => {
-    const d = new DnaSystem(() => ({ ...tuning, offer: { ...tuning.offer, afterDeath: 0 } }));
-    expect(d.offerReady(0.1, true)).toBe(false);
-    expect(d.offerReady(0.1, false)).toBe(true);
-  });
-
-  it('the delay ships in data/tuning/dna.json', () => {
-    expect(CONTENT.tuning.dna.offer.afterDeath).toBe(0.3);
   });
 });

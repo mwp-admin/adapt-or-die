@@ -3,6 +3,7 @@
 import type { AdaptationDef } from '../core';
 import type { FeedLine } from './systemsFeed';
 import { cardStyle } from './theme';
+import { PadNav, padReader } from './menuModel';
 
 const FONT = 'font:12px/1.4 ui-monospace,monospace;';
 
@@ -14,24 +15,21 @@ function el(tag: string, css: string, parent: HTMLElement = document.body): HTML
 }
 
 export function createMeter() {
-  const root = el('div', 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(380px,calc(100vw - 24px));color:var(--text);pointer-events:none;font:600 13px var(--hud-body);letter-spacing:.04em');
+  const root = el('div', 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);color:var(--text);pointer-events:none;font:600 13px var(--hud-body);letter-spacing:.04em');
   root.className = 'hud-meter';
-  const top = el('div', 'display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;text-shadow:0 1px 3px #000', root);
-  const label = el('div', 'font-weight:800;color:var(--dna);letter-spacing:.1em;transform-origin:left center', top);
-  const info = el('div', 'color:var(--dim);font-weight:600', top);
-  const track = el('div', 'position:relative;height:14px;background:#12070e;border:1px solid var(--edge);border-radius:8px;overflow:hidden;box-shadow:inset 0 2px 4px #000a', root);
-  const bar = el('div', 'height:100%;width:0;background:linear-gradient(90deg,var(--dna2),var(--dna));border-radius:8px;transition:width .25s ease-out;box-shadow:0 0 10px var(--dna)', track);
-  el('div', 'position:absolute;left:0;right:0;top:0;height:45%;background:linear-gradient(#ffffff40,#ffffff00);border-radius:8px 8px 0 0', track);
-  const ticks = el('div', 'position:absolute;inset:0', track);
-  let tickCount = -1;
+  // DNA is a currency (spent at the Gene Shaper), so the HUD shows a counter, not a bar that fills toward a pick
+  const pill = el('div', 'display:flex;align-items:baseline;gap:10px;padding:5px 16px;background:#12070ecc;border:1px solid var(--edge);border-radius:999px;box-shadow:inset 0 2px 4px #000a,0 2px 8px #0008', root);
+  const label = el('div', 'font-weight:800;color:var(--dna);letter-spacing:.1em;font-size:15px;transform-origin:center', pill);
+  const info = el('div', 'color:var(--dim);font-weight:600;font-size:12px', pill);
+  let shown = -1;
   return {
     /** hidden while the title card is up */
     show(v: boolean): void {
       root.style.display = v ? '' : 'none';
     },
-    /** the bar swells and glows for a moment: DNA just landed */
+    /** the pill swells and glows for a moment: DNA just landed */
     flash(l: { color: string; meterTime: number; meterScale: number }): void {
-      track.animate(
+      pill.animate(
         [
           { transform: `scale(${l.meterScale})`, boxShadow: `0 0 16px 4px ${l.color}`, filter: 'brightness(1.6)' },
           { transform: 'scale(1)', boxShadow: '0 0 0 0 transparent', filter: 'brightness(1)' },
@@ -47,19 +45,13 @@ export function createMeter() {
         { duration: l.meterTime * 1000 * 1.4, easing: 'cubic-bezier(.2,1.4,.4,1)' },
       );
     },
-    set(dna: number, threshold: number, picks: number, level: number): void {
-      bar.style.width = `${Math.min(100, (dna / threshold) * 100)}%`;
-      label.textContent = `DNA ${dna}/${threshold}`;
-      info.textContent = `adaptations ${level - picks}${picks ? `  ·  ${picks} waiting` : ''}`;
-      info.style.color = picks ? 'var(--gold)' : 'var(--dim)';
-      // one divider between each DNA the next adaptation costs
-      if (threshold !== tickCount) {
-        tickCount = threshold;
-        ticks.replaceChildren();
-        for (let i = 1; i < threshold && i < 24; i++) el('div', `position:absolute;top:0;bottom:0;left:${(i / threshold) * 100}%;width:1px;background:#0009`, ticks);
+    /** the pouch; `hint` is a short line beside it (what the Gene Shaper can sell), empty for none */
+    set(balance: number, hint = ''): void {
+      if (balance !== shown) {
+        shown = balance;
+        label.textContent = `DNA ${balance}`;
       }
-      const full = dna >= threshold || picks > 0;
-      track.classList.toggle('hud-full', full);
+      if (info.textContent !== hint) info.textContent = hint;
     },
   };
 }
@@ -220,17 +212,53 @@ export interface OfferHooks {
   hover?: (index: number) => void;
 }
 
+/** One shelf card of the Gene Shaper. */
+export interface ShopCardView extends OfferChoice {
+  price: number;
+  sold: boolean;
+}
+
+/** Everything the Gene Shaper screen shows; `shop()` and `refreshShop()` take it whole. */
+export interface ShopView {
+  balance: number;
+  cards: ShopCardView[];
+  rerollCost: number;
+}
+
+export interface ShopHooks {
+  buy(index: number): void;
+  reroll(): void;
+  close(): void;
+}
+
+/**
+ * The card screen. `show` is the free pick (the starter: take exactly one card, no price); `shop` is the Gene Shaper (prices in DNA,
+ * buy any you can afford, SOLD cards stay, reroll, close). Keys 1/2/3, the mouse and the pad (left/right + A) work in both.
+ */
 export function createOffer(hooks: OfferHooks = {}) {
   const root = el('div', 'position:fixed;inset:0;z-index:16;background:radial-gradient(ellipse at 50% 50%,#2a0c1acc 0%,#0a0308ee 100%);display:none;align-items:center;justify-content:center;flex-direction:column;gap:22px;font:13px var(--hud-body);color:var(--text)');
   root.className = 'hud-offer';
-  const title = el('div', 'font:48px var(--hud-display);letter-spacing:.2em;color:var(--accent);text-shadow:0 0 22px #7ff0d466,0 3px 0 #0008', root);
+  const title = el('div', 'font:clamp(30px,8vw,48px) var(--hud-display);letter-spacing:.2em;color:var(--accent);text-shadow:0 0 22px #7ff0d466,0 3px 0 #0008', root);
   title.textContent = 'ADAPT';
   title.className = 'hud-offer-title';
-  const row = el('div', 'display:flex;gap:22px;align-items:stretch', root);
+  const row = el('div', 'display:flex;gap:22px;align-items:stretch;flex-wrap:wrap;justify-content:center;max-width:100vw;padding:0 12px', root);
+  // the shop's own bar: the pouch, the reroll and the way out
+  const bar = el('div', 'display:none;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center', root);
+  const pouch = el('div', 'font:800 20px var(--hud-body);letter-spacing:.1em;color:var(--dna);text-shadow:0 1px 3px #000', bar);
+  const rerollBtn = el('button', 'font:700 14px var(--hud-body);letter-spacing:.06em;color:var(--text);background:#ffffff10;border:2px solid var(--edge);border-radius:10px;padding:9px 16px;cursor:pointer', bar);
+  rerollBtn.dataset.role = 'reroll';
+  const closeBtn = el('button', 'font:700 14px var(--hud-body);letter-spacing:.06em;color:var(--text);background:#ffffff10;border:2px solid var(--edge);border-radius:10px;padding:9px 16px;cursor:pointer', bar);
+  closeBtn.dataset.role = 'close';
   const hint = el('div', 'color:var(--dim);letter-spacing:.06em', root);
   hint.className = 'hud-offer-hint';
   hint.textContent = 'click a card, or press 1 / 2 / 3';
   let current: { choices: OfferChoice[]; pick: (i: number) => void } | null = null;
+  let shopHooks: ShopHooks | null = null;
+  let view: ShopView | null = null;
+  let sel = 0;
+  const pads = new PadNav();
+  const readPads = padReader();
+  let raf = 0;
 
   /** The pick beat: a copy of the open screen stays for a moment over the resumed game. The picked card flashes and flies up, the others drop away, the backdrop fades. */
   function flashOut(picked: number): void {
@@ -253,59 +281,175 @@ export function createOffer(hooks: OfferHooks = {}) {
     setTimeout(() => ghost.remove(), 600);
   }
 
+  /** Builds the cards into the row. `shop` adds the price tag and the sold stamp; `replay` false keeps the deal animation from running again. */
+  function cards(choices: (OfferChoice & Partial<ShopCardView>)[], shop: boolean, replay: boolean): void {
+    row.replaceChildren();
+    choices.forEach(({ def, rank, price, sold }, i) => {
+      const st = cardStyle(def);
+      const c = st.color;
+      const afford = !shop || (price ?? 0) <= (view?.balance ?? 0);
+      const card = el(
+        'div',
+        `--i:${i};position:relative;width:236px;padding:16px 16px 14px;background:linear-gradient(170deg,#2c1424,#170a13);border:2px solid ${c};border-radius:14px;cursor:${sold || !afford ? 'default' : 'pointer'};display:flex;flex-direction:column;gap:9px;box-shadow:0 8px 28px #000a,0 0 18px ${c}44,inset 0 0 30px ${c}14${sold ? ';filter:grayscale(.85) brightness(.55)' : !afford ? ';filter:saturate(.55) brightness(.8)' : ''}${replay ? '' : ';animation:none'}`,
+        row,
+      );
+      card.className = 'hud-card';
+      card.dataset.index = String(i);
+      if (shop) card.dataset.sold = String(!!sold);
+      card.style.setProperty('--tilt', `${((i - (choices.length - 1) / 2) * 3).toFixed(1)}deg`);
+      card.style.setProperty('--c', c);
+      if (shop && i === sel && !sold) card.style.outline = '3px solid var(--accent)';
+      card.addEventListener('mouseenter', () => {
+        sel = i;
+        card.style.boxShadow = `0 12px 34px #000c,0 0 30px ${c}88,inset 0 0 36px ${c}28`;
+        hooks.hover?.(i);
+      });
+      card.addEventListener('mouseleave', () => (card.style.boxShadow = `0 8px 28px #000a,0 0 18px ${c}44,inset 0 0 30px ${c}14`));
+      const head = el('div', 'display:flex;align-items:center;gap:10px', card);
+      const badge = el('div', `width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;color:${c};background:radial-gradient(circle at 35% 30%,${c}44,#0006);border:2px solid ${c};text-shadow:0 0 10px ${c}`, head);
+      badge.textContent = st.icon;
+      const meta = el('div', 'display:flex;flex-direction:column;gap:3px;flex:1', head);
+      el('div', `font:800 11px var(--hud-body);letter-spacing:.14em;color:${c}`, meta).textContent = st.label === def.kind.toUpperCase() ? st.label : `${st.label} · ${def.kind.toUpperCase()}`;
+      const keyChip = el('span', '', head);
+      keyChip.className = 'hud-key';
+      keyChip.textContent = String(i + 1);
+      el('div', 'font:800 19px/1.15 var(--hud-body);letter-spacing:.01em;text-shadow:0 2px 4px #000a', card).textContent = def.name;
+      el('div', 'color:#e6d3da;line-height:1.45;font-size:13.5px;flex:1', card).textContent = def.desc;
+      if (shop) {
+        const tag = el('div', `display:flex;justify-content:space-between;align-items:baseline;font:800 16px var(--hud-body);letter-spacing:.06em;color:${sold ? 'var(--dim)' : afford ? 'var(--dna)' : '#ff6b7a'}`, card);
+        tag.dataset.role = 'price';
+        el('span', 'font-size:11px;color:var(--dim);letter-spacing:.12em', tag).textContent = sold ? '' : rank > 0 ? `RANK ${rank} → ${rank + 1}` : 'NEW';
+        el('span', '', tag).textContent = sold ? '' : `${price} DNA`;
+        if (sold) el('div', 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 34px var(--hud-display);letter-spacing:.2em;color:#fff;text-shadow:0 2px 10px #000;transform:rotate(-12deg);pointer-events:none', card).textContent = 'SOLD';
+      }
+      card.addEventListener('click', () => (shop ? shopHooks?.buy(i) : current?.pick(i)));
+    });
+  }
+
+  function paintBar(): void {
+    if (!view) return;
+    pouch.textContent = `DNA ${view.balance}`;
+    rerollBtn.textContent = `Reroll (${view.rerollCost} DNA) · R`;
+    const can = view.balance >= view.rerollCost;
+    rerollBtn.style.opacity = can ? '1' : '.45';
+    rerollBtn.style.cursor = can ? 'pointer' : 'default';
+    closeBtn.textContent = 'Leave · E';
+  }
+
+  function stop(): void {
+    cancelAnimationFrame(raf);
+  }
+
+  const poll = (now: number): void => {
+    if (!current && !shopHooks) return;
+    const n = (view?.cards ?? current?.choices ?? []).length;
+    for (const ev of pads.poll(now, readPads())) {
+      if (ev === 'left') sel = (sel + n - 1) % Math.max(1, n);
+      else if (ev === 'right') sel = (sel + 1) % Math.max(1, n);
+      else if (ev === 'confirm') {
+        if (shopHooks) shopHooks.buy(sel);
+        else current?.pick(sel);
+      } else if (ev === 'y') shopHooks?.reroll();
+      else if (ev === 'back') shopHooks?.close();
+      if (!current && !shopHooks) return;
+      if (ev === 'left' || ev === 'right') {
+        if (view) cards(view.cards, true, false);
+        else row.querySelectorAll<HTMLElement>('.hud-card').forEach((c, i) => (c.style.outline = i === sel ? '3px solid var(--accent)' : ''));
+      }
+    }
+    raf = requestAnimationFrame(poll);
+  };
+
   addEventListener('keydown', (e) => {
+    if (shopHooks) {
+      const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
+      if (e.code === 'Escape' || e.code === 'KeyE' || e.code === 'KeyR' || (i >= 0 && !e.repeat)) {
+        e.preventDefault();
+        e.stopImmediatePropagation(); // the screen owns these keys while it is open (Esc must not also open the pause menu)
+        if (e.repeat) return;
+        if (e.code === 'KeyR') shopHooks.reroll();
+        else if (i >= 0) shopHooks.buy(i);
+        else shopHooks.close();
+      }
+      return;
+    }
     if (!current) return;
     const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
     if (i >= 0 && i < current.choices.length) {
       e.preventDefault();
       current.pick(i);
     }
-  });
+  }, { capture: true });
+  rerollBtn.addEventListener('click', () => shopHooks?.reroll());
+  closeBtn.addEventListener('click', () => shopHooks?.close());
+
+  function open(): void {
+    sel = 0;
+    pads.prime(readPads()); // the press that opened it must not also act in it
+    stop();
+    raf = requestAnimationFrame(poll);
+    root.style.display = 'flex';
+  }
 
   return {
     get open(): boolean {
-      return current !== null;
+      return current !== null || shopHooks !== null;
     },
+    /** the free pick: three cards, take exactly one */
     show(choices: OfferChoice[], onPick: (def: AdaptationDef) => void): void {
-      row.replaceChildren();
-      choices.forEach(({ def, rank }, i) => {
-        const st = cardStyle(def);
-        const c = st.color;
-        const card = el(
-          'div',
-          `--i:${i};position:relative;width:236px;padding:16px 16px 14px;background:linear-gradient(170deg,#2c1424,#170a13);border:2px solid ${c};border-radius:14px;cursor:pointer;display:flex;flex-direction:column;gap:9px;box-shadow:0 8px 28px #000a,0 0 18px ${c}44,inset 0 0 30px ${c}14`,
-          row,
-        );
-        card.className = 'hud-card';
-        card.style.setProperty('--tilt', `${((i - (choices.length - 1) / 2) * 3).toFixed(1)}deg`);
-        card.style.setProperty('--c', c);
-        card.addEventListener('mouseenter', () => {
-          card.style.boxShadow = `0 12px 34px #000c,0 0 30px ${c}88,inset 0 0 36px ${c}28`;
-          hooks.hover?.(i);
-        });
-        card.addEventListener('mouseleave', () => (card.style.boxShadow = `0 8px 28px #000a,0 0 18px ${c}44,inset 0 0 30px ${c}14`));
-        const head = el('div', 'display:flex;align-items:center;gap:10px', card);
-        const badge = el('div', `width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;color:${c};background:radial-gradient(circle at 35% 30%,${c}44,#0006);border:2px solid ${c};text-shadow:0 0 10px ${c}`, head);
-        badge.textContent = st.icon;
-        const meta = el('div', 'display:flex;flex-direction:column;gap:3px;flex:1', head);
-        el('div', `font:800 11px var(--hud-body);letter-spacing:.14em;color:${c}`, meta).textContent = st.label === def.kind.toUpperCase() ? st.label : `${st.label} · ${def.kind.toUpperCase()}`;
-        const keyChip = el('span', '', head);
-        keyChip.className = 'hud-key';
-        keyChip.textContent = String(i + 1);
-        el('div', 'font:800 19px/1.15 var(--hud-body);letter-spacing:.01em;text-shadow:0 2px 4px #000a', card).textContent = def.name;
-        el('div', 'color:#e6d3da;line-height:1.45;font-size:13.5px;flex:1', card).textContent = def.desc;
-        card.addEventListener('click', () => current?.pick(i));
-      });
+      title.textContent = 'ADAPT';
+      hint.textContent = 'click a card, or press 1 / 2 / 3';
+      bar.style.display = 'none';
+      view = null;
+      shopHooks = null;
+      sel = 0;
+      cards(choices, false, true);
       current = {
         choices,
         pick: (i) => {
           current = null;
+          stop();
           flashOut(i);
           root.style.display = 'none';
           onPick(choices[i]!.def);
         },
       };
-      root.style.display = 'flex';
+      open();
+      row.querySelectorAll<HTMLElement>('.hud-card')[0]!.style.outline = '3px solid var(--accent)';
+    },
+    /** the Gene Shaper: prices, SOLD, reroll, leave */
+    shop(v: ShopView, h: ShopHooks): void {
+      title.textContent = 'GENE SHAPER';
+      hint.textContent = '1 / 2 / 3 or click: buy · R: reroll · E / Esc: leave';
+      bar.style.display = 'flex';
+      current = null;
+      shopHooks = h;
+      view = v;
+      open();
+      cards(v.cards, true, true);
+      paintBar();
+    },
+    /** the stock or the pouch changed: redraw without the deal animation */
+    refreshShop(v: ShopView): void {
+      if (!shopHooks) return;
+      view = v;
+      sel = Math.min(sel, Math.max(0, v.cards.length - 1));
+      cards(v.cards, true, false);
+      paintBar();
+    },
+    /** the card at `i` flares (bought, or turned down) */
+    pulse(i: number, ok: boolean): void {
+      const card = row.children[i] as HTMLElement | undefined;
+      if (!card) return;
+      if (ok) card.animate([{ boxShadow: '0 0 0 #7ff0d400' }, { boxShadow: '0 0 60px #7ff0d4cc' }, { boxShadow: '0 8px 28px #000a' }], { duration: 600, easing: 'ease-out' });
+      else card.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' }], { duration: 260 });
+    },
+    /** closes the shop screen */
+    hideShop(): void {
+      shopHooks = null;
+      view = null;
+      stop();
+      root.style.display = 'none';
     },
   };
 }

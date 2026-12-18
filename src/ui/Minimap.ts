@@ -44,6 +44,19 @@ function drawIcon(g: CanvasRenderingContext2D, icon: MinimapIcon, x: number, y: 
     g.fill();
     g.fillStyle = CUT;
     g.fillRect(-r, -r * 0.1, r * 2, Math.max(1, r * 0.2)); // the lid seam
+  } else if (icon === 'shaper') {
+    // a double helix: two crossing waves with rungs
+    for (const sign of [1, -1]) {
+      g.moveTo(-r * 0.55, -r);
+      g.bezierCurveTo(sign * r * 1.1, -r * 0.5, -sign * r * 1.1, r * 0.5, -r * 0.55 * 1, r);
+    }
+    g.stroke();
+    g.beginPath();
+    for (const y of [-0.55, 0, 0.55]) {
+      g.moveTo(-r * 0.6, r * y);
+      g.lineTo(r * 0.6, r * y);
+    }
+    g.stroke();
   } else {
     g.arc(0, -r * 0.15, r * 0.85, 0, Math.PI * 2); // skull: dome, jaw, two eye holes
     g.fill();
@@ -116,7 +129,7 @@ export class Minimap {
       g.globalAlpha = 1;
       if (r.visited) {
         // visited: solid; a fight still to win is warm, a cleared or empty room cool
-        g.fillStyle = r.cleared || c.kind === 'start' ? '#3a4a64' : '#6a3a48';
+        g.fillStyle = r.cleared || c.kind === 'start' || c.kind === 'shop' ? '#3a4a64' : '#6a3a48';
         g.fillRect(x, y, w, h);
       } else {
         g.fillStyle = '#ffffff1c'; // next to a visited room: a dim silhouette
@@ -134,7 +147,7 @@ export class Minimap {
       }
       if (r.icon) {
         const ir = Math.max(3.5, Math.min(8, Math.min(w, h) * 0.3));
-        const color = r.icon === 'skull' || r.icon === 'germ' ? danger : r.icon === 'chest' ? '#ffd23f' : text;
+        const color = r.icon === 'skull' || r.icon === 'germ' ? danger : r.icon === 'chest' ? '#ffd23f' : r.icon === 'shaper' ? cssVar('--dna', '#7ff0d4') : text;
         g.globalAlpha = r.visited ? 1 : 0.7;
         drawIcon(g, r.icon, x + w / 2, y + h / 2, ir, color);
         g.globalAlpha = 1;

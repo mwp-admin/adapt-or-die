@@ -28,7 +28,7 @@ test('first run: the move prompt shows once, WASD completes it, and it is rememb
 
 test('Settings: "Show tips again" forgets the prompts', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('adapt-or-die/tips', JSON.stringify(['move', 'attack'])));
-  await page.goto('./');
+  await page.goto('./?nostarter');
   await page.waitForFunction(() => window.__game !== undefined);
   await page.keyboard.press('KeyO');
   await page.locator('[data-row="Show tips again"]').click();
@@ -42,7 +42,7 @@ test('glyphs follow the last input: a gamepad press turns the title card to pad 
     (window as unknown as { __pad: typeof pad }).__pad = pad;
     navigator.getGamepads = () => [pad as unknown as Gamepad];
   });
-  await page.goto('./');
+  await page.goto('./?nostarter');
   await page.waitForFunction(() => window.__game !== undefined);
   const start = page.locator('[data-row=title-start]');
   await expect(start.locator('.hud-key')).toHaveText('ENTER');
@@ -58,7 +58,7 @@ test('glyphs follow the last input: a gamepad press turns the title card to pad 
 test('run recap from the town: numbers, weapon, and both buttons; T goes back to the town', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
-  await page.goto('./?town');
+  await page.goto('./?town&nostarter');
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   await standOnPad(page, 'gate');
   await page.keyboard.press('KeyE');

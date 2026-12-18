@@ -8,7 +8,7 @@ test('boots into the town; a building panel shows name and level 0', async ({ pa
   page.on('console', (msg) => msg.type() === 'error' && errors.push(msg.text()));
   page.on('pageerror', (err) => errors.push(err.message));
 
-  await page.goto('./?town');
+  await page.goto('./?town&nostarter');
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   await expect(page.locator('canvas')).toBeVisible();
 
@@ -43,7 +43,7 @@ test('boots into the town; a building panel shows name and level 0', async ({ pa
 for (const [w, h] of [[1280, 720], [1920, 1080]]) {
   test(`the E prompt and the control tip stay off the skills row at ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w!, height: h! });
-    await page.goto('./?town');
+    await page.goto('./?town&nostarter');
     await page.waitForFunction(() => window.__hub?.scene() === 'town');
     await page.keyboard.press('Enter'); // off the title card: the HUD row and the first tip show
     await page.evaluate(() => window.__hub!.townScene.teleportToPad('armory'));
@@ -67,7 +67,7 @@ test('the gate starts a run; dying returns to the town and the run count survive
   page.on('console', (msg) => msg.type() === 'error' && errors.push(msg.text()));
   page.on('pageerror', (err) => errors.push(err.message));
 
-  await page.goto('./?town');
+  await page.goto('./?town&nostarter');
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   await page.evaluate(() => window.__hub!.town.debugReset());
   expect(await page.evaluate(() => window.__hub!.town.state.runs)).toBe(0);
@@ -103,7 +103,7 @@ test('the gate opens the body map: three body parts with different cards; Esc ba
   page.on('console', (msg) => msg.type() === 'error' && errors.push(msg.text()));
   page.on('pageerror', (err) => errors.push(err.message));
 
-  await page.goto('./?town');
+  await page.goto('./?town&nostarter');
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   await page.evaluate(() => window.__hub!.town.debugReset());
   await standOnPad(page, 'gate');
@@ -173,7 +173,7 @@ test('run sites: a card lists every resource from the start; the site is kept on
   page.on('console', (msg) => msg.type() === 'error' && errors.push(msg.text()));
   page.on('pageerror', (err) => errors.push(err.message));
 
-  await page.goto('./?town');
+  await page.goto('./?town&nostarter');
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   await page.evaluate(() => window.__hub!.town.debugReset());
   const openMap = async () => {
@@ -224,7 +224,7 @@ test('run sites: a card lists every resource from the start; the site is kept on
 
 test('phone: the region card and its map fit the screen without a scroll', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./?town');
+  await page.goto('./?town&nostarter');
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   await page.evaluate(() => window.__hub!.town.debugReset());
   await standOnPad(page, 'gate');

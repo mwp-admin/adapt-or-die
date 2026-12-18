@@ -165,13 +165,14 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
     if (tuning.packs.minGerms > tuning.packs.maxGerms) err('data/tuning/packs.json', 'minGerms', 'is more than maxGerms');
   }
   if (tuning.level) {
-    const room = (path: string, ref: string, kind: 'combat' | 'boss') => {
+    const room = (path: string, ref: string, kind: 'combat' | 'boss' | 'shop') => {
       const r = rooms.get(ref);
       if (!r && !raw.rooms.has(ref)) err('data/tuning/level.json', path, `unknown room "${ref}"`);
       else if (r && r.kind !== kind) err('data/tuning/level.json', path, `room "${ref}" is a ${r.kind} room, not a ${kind} one`);
     };
     tuning.level.rooms.forEach((r, i) => room(`rooms[${i}]`, r, 'combat'));
     room('bossRoom', tuning.level.bossRoom, 'boss');
+    if (tuning.level.shopRoom) room('shopRoom', tuning.level.shopRoom, 'shop');
     if (tuning.level.chambers[0] > tuning.level.chambers[1]) err('data/tuning/level.json', 'chambers', 'min is more than max');
     if (tuning.level.branches[0] > tuning.level.branches[1]) err('data/tuning/level.json', 'branches', 'min is more than max');
   }

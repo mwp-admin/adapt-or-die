@@ -14,7 +14,8 @@ describe('roomType', () => {
     for (const seed of SEEDS) {
       const lv = make(seed);
       const types = lv.chambers.map((c) => ({ c, t: roomType(lv, c) }));
-      expect(types.filter((x) => x.t === 'start')).toHaveLength(1);
+      expect(types.filter((x) => x.t === 'start' && x.c.kind === 'start')).toHaveLength(1);
+      expect(types.filter((x) => x.c.kind === 'shop').map((x) => x.t)).toEqual(['start']); // the Gene Shaper borrows the calm start look
       expect(types.filter((x) => x.t === 'boss')).toHaveLength(1);
       expect(types.filter((x) => x.t === 'antechamber').length).toBeLessThanOrEqual(1);
       for (const { c, t } of types) {

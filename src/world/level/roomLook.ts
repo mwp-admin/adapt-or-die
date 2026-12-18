@@ -9,7 +9,7 @@ import type { Rect } from './walls';
  * boss chamber, on the main path) or `combat` (every other fight).
  */
 export function roomType(level: LevelDef, c: Chamber): RoomType {
-  if (c.kind === 'start') return 'start';
+  if (c.kind === 'start' || c.kind === 'shop') return 'start'; // the Gene Shaper is a calm room: it borrows the start chamber's light, props and music bed
   if (c.kind === 'boss') return 'boss';
   if (level.chests.some((k) => k.chamber === c.id)) return 'chest';
   if (c.onPath && c.id === antechamberId(level)) return 'antechamber';

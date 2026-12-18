@@ -8,7 +8,7 @@ import { type OreNodeDef, type OreSpec, placeOre } from './oreNodes';
 import { validateLevel } from './validate';
 import { type Box, buildWalls, inRect, type Rect, type Wall } from './walls';
 
-export type ChamberKind = 'start' | 'combat' | 'branch' | 'boss';
+export type ChamberKind = 'start' | 'combat' | 'branch' | 'boss' | 'shop';
 
 export interface Chamber {
   id: string;
@@ -64,6 +64,8 @@ export interface LevelDef {
   ore: OreNodeDef[];
   slots: Slot[];
   playerSpawn: { x: number; z: number };
+  /** the Gene Shaper: the one shop chamber and the machine in it (null when the tuning names no shop room) */
+  shop: { chamber: string; x: number; z: number } | null;
   bossChamber: string;
   bossSpawn: { x: number; z: number };
   /** inside the boss chamber, beyond this rectangle the room seals */
@@ -171,6 +173,24 @@ function build(roomsById: ReadonlyMap<string, RoomDef>, tune: LevelTuning, seed:
     used.add(key(cell));
     branches.push({ cell, parent, dir });
   }
+  // the Gene Shaper: one more dead end, its own pass so the site's branch range stays the count of fights and cysts
+  const shopTemplate = tune.shopRoom ? roomsById.get(tune.shopRoom) : undefined;
+  let shopBranch: (typeof branches)[number] | null = null;
+  if (shopTemplate) {
+    for (const parent of shuffle([...Array(path.length - 2).keys()].map((i) => i + 1), rand)) {
+      const at = path[parent]!;
+      const dir = shuffle(Object.keys(DIRS) as Dir[], rand).find((d) => {
+        const c = { gx: at.gx + DIRS[d].dx, gz: at.gz + DIRS[d].dz };
+        return !used.has(key(c)) && Math.abs(c.gx) <= MAX_GX + 1;
+      });
+      if (!dir) continue;
+      const cell = { gx: at.gx + DIRS[dir].dx, gz: at.gz + DIRS[dir].dz };
+      used.add(key(cell));
+      shopBranch = { cell, parent, dir };
+      break;
+    }
+    if (!shopBranch) return null; // no free cell beside the path: another seed
+  }
 
   // 2. pick a template per cell and size the grid so every chamber fits its cell plus a corridor
   const pick = (): RoomDef => templates[Math.floor(rand() * templates.length)]!;
@@ -187,12 +207,13 @@ function build(roomsById: ReadonlyMap<string, RoomDef>, tune: LevelTuning, seed:
     });
   });
   branches.forEach((b) => rooms.push({ cell: b.cell, kind: 'branch', room: pick(), section: b.parent / (path.length - 1), onPath: false }));
+  if (shopBranch && shopTemplate) rooms.push({ cell: shopBranch.cell, kind: 'shop', room: shopTemplate, section: shopBranch.parent / (path.length - 1), onPath: false });
   const pitchX = 2 * Math.max(...rooms.map((r) => r.room.bounds.halfX)) + corridorLength;
   const pitchZ = 2 * Math.max(...rooms.map((r) => r.room.bounds.halfZ)) + corridorLength;
   rooms.forEach((r, i) => {
     const cx = r.cell.gx * pitchX;
     const cz = r.cell.gz * pitchZ;
-    const id = r.kind === 'boss' ? 'boss' : r.kind === 'start' ? 'start' : `${r.kind === 'branch' ? 'branch' : 'c'}${i}`;
+    const id = r.kind === 'boss' ? 'boss' : r.kind === 'start' ? 'start' : r.kind === 'shop' ? 'shop' : `${r.kind === 'branch' ? 'branch' : 'c'}${i}`;
     placed.push({
       chamber: { id, kind: r.kind, template: r.room.id, cx, cz, halfX: r.room.bounds.halfX, halfZ: r.room.bounds.halfZ, section: r.section, onPath: r.onPath, cell: r.cell },
       room: r.room,
@@ -204,7 +225,7 @@ function build(roomsById: ReadonlyMap<string, RoomDef>, tune: LevelTuning, seed:
   // 3. corridors: main path, then branches. A plug sits at each end, flush against the chamber's wall line.
   const links: { a: Placed; b: Placed; dir: Dir }[] = [];
   for (let i = 0; i + 1 < path.length; i++) links.push({ a: at(path[i]!), b: at(path[i + 1]!), dir: dirBetween(path[i]!, path[i + 1]!) });
-  branches.forEach((br) => links.push({ a: at(path[br.parent]!), b: at(br.cell), dir: br.dir }));
+  [...branches, ...(shopBranch ? [shopBranch] : [])].forEach((br) => links.push({ a: at(path[br.parent]!), b: at(br.cell), dir: br.dir }));
 
   const corridors: Corridor[] = [];
   const doors: Door[] = [];
@@ -240,6 +261,7 @@ function build(roomsById: ReadonlyMap<string, RoomDef>, tune: LevelTuning, seed:
     }
   }
   const boss = placed.find((p) => p.chamber.kind === 'boss')!.chamber;
+  const shopChamber = placed.find((p) => p.chamber.kind === 'shop')?.chamber ?? null;
 
   // 4. fill each chamber from its template (mirrored sometimes), moved to its place
   const touches = (r: Rect, x: number, z: number, hx: number, hz: number) => x + hx > r.x0 && x - hx < r.x1 && z + hz > r.z0 && z - hz < r.z1;
@@ -271,14 +293,14 @@ function build(roomsById: ReadonlyMap<string, RoomDef>, tune: LevelTuning, seed:
         chests.push({ ...ch, id: `${c.id}_${ch.id}`, x, z, chamber: c.id });
       }
     }
-    if (c.kind !== 'start') for (const s of room.spawns.enemies) slots.push({ x: mx(s.x), z: mz(s.z), chamber: c.id });
+    if (c.kind !== 'start' && c.kind !== 'shop') for (const s of room.spawns.enemies) slots.push({ x: mx(s.x), z: mz(s.z), chamber: c.id });
   });
 
   // ore: its own random stream, so a level's chambers and fights do not change with the run's resources
   const playerSpawn = { x: placed[0]!.chamber.cx + placed[0]!.room.spawns.player.x, z: placed[0]!.chamber.cz + placed[0]!.room.spawns.player.z };
   const ore = oreSpec
     ? placeOre(
-        placed.map((p) => p.chamber),
+        placed.filter((p) => p.chamber.kind !== 'shop').map((p) => p.chamber),
         oreSpec,
         rng(seed ^ hash('ore')),
         (x, z, pad) =>
@@ -320,6 +342,7 @@ function build(roomsById: ReadonlyMap<string, RoomDef>, tune: LevelTuning, seed:
     ore,
     slots,
     playerSpawn,
+    shop: shopChamber ? { chamber: shopChamber.id, x: shopChamber.cx, z: shopChamber.cz - 1.5 } : null,
     bossChamber: boss.id,
     bossSpawn: { x: boss.cx + (bossPlaced.mirror ? -bs.x : bs.x), z: boss.cz + bs.z },
     sealRect: { x0: boss.cx - boss.halfX + inset, x1: boss.cx + boss.halfX - inset, z0: boss.cz - boss.halfZ + inset, z1: boss.cz + boss.halfZ - inset },

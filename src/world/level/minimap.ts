@@ -2,7 +2,7 @@
 // A chamber shows when it was visited or a corridor joins it to a visited one (the fog); everything else is hidden.
 import type { Chamber, ChamberKind, LevelDef } from './generate';
 
-export type MinimapIcon = 'home' | 'germ' | 'chest' | 'skull';
+export type MinimapIcon = 'home' | 'germ' | 'chest' | 'skull' | 'shaper';
 
 /** What the run knows: the runtime fills this in (see LevelRuntime.minimapState). */
 export interface MinimapState {
@@ -33,6 +33,7 @@ export function neighbours(level: LevelDef, id: string): string[] {
 export function roomIcon(kind: ChamberKind, cleared: boolean, chestsLeft: number): MinimapIcon | null {
   if (kind === 'start') return 'home';
   if (kind === 'boss') return 'skull';
+  if (kind === 'shop') return 'shaper'; // the machine is never used up
   if (kind === 'combat') return !cleared ? 'germ' : chestsLeft > 0 ? 'chest' : null;
   return chestsLeft > 0 ? 'chest' : !cleared ? 'germ' : null;
 }

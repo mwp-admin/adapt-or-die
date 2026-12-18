@@ -106,6 +106,8 @@ export class LevelView {
   readonly fadeables: Fadeable[] = [];
   private doors: DoorView[] = [];
   private chests: ChestView[] = [];
+  /** the Gene Shaper's machine (null on a level without one) */
+  private shaper: { helix: THREE.Mesh; glow: THREE.Sprite; glowMat: THREE.SpriteMaterial; ringMat: THREE.MeshBasicMaterial; hot: number } | null = null;
   private tex: THREE.Texture[] = [];
   /** the level's own sound and sparkle cues (a door slamming or peeling, a cyst bursting): the caller plays them */
   onFx: ((e: LevelFx) => void) | null = null;
@@ -139,6 +141,7 @@ export class LevelView {
     for (const d of level.doors) this.addDoor(d.chamber, d.box, n++, lowfx);
     for (const h of level.hazards) g.add(h.kind === 'acid' ? this.acidPool(h, lowfx) : this.spikeBed(h));
     for (const c of level.chests) this.addChest(c);
+    if (level.shop) this.addShaper(level.shop);
     this.dressing = dressing ? new LevelDressing(scatterDressing(level, dressing, lowfx), dressing, env) : null;
     if (this.dressing) g.add(this.dressing.group);
     this.setLocked(() => false, true);
@@ -305,6 +308,44 @@ export class LevelView {
     this.disposables.push(geo, mat, coreMat, ringGeo, ringMat);
   }
 
+  /** The Gene Shaper: a glass-dark vat on a plinth with a DNA helix turning in it, a glow, and a ring on the floor that marks where E works. */
+  private addShaper(at: NonNullable<LevelDef['shop']>): void {
+    const color = '#7ff0d4';
+    const g = new THREE.Group();
+    g.position.set(at.x, 0, at.z);
+    const plinthGeo = new THREE.CylinderGeometry(1.1, 1.3, 0.5, 24);
+    const plinthMat = new THREE.MeshStandardMaterial({ color: '#2a1626', roughness: 0.6, metalness: 0.2 });
+    const plinth = new THREE.Mesh(plinthGeo, plinthMat);
+    plinth.position.y = 0.25;
+    plinth.castShadow = true;
+    const vatGeo = new THREE.CylinderGeometry(0.75, 0.75, 2.2, 24, 1, true);
+    const vatMat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.25, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false });
+    const vat = new THREE.Mesh(vatGeo, vatMat);
+    vat.position.y = 1.6;
+    const helixGeo = new THREE.TorusKnotGeometry(0.38, 0.09, 96, 10, 2, 5);
+    const helixMat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.1, roughness: 0.35 });
+    const helix = new THREE.Mesh(helixGeo, helixMat);
+    helix.position.y = 1.6;
+    helix.scale.set(1, 1.5, 1);
+    const glowMat = new THREE.SpriteMaterial({ map: this.glowTexture(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6 });
+    const glow = new THREE.Sprite(glowMat);
+    glow.position.y = 1.6;
+    glow.scale.setScalar(4);
+    const ringGeo = new THREE.RingGeometry(2.4, 2.6, 48).rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.4 });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.position.y = 0.05;
+    g.add(plinth, vat, helix, glow, ring);
+    this.group.add(g);
+    this.shaper = { helix, glow, glowMat, ringMat, hot: 0 };
+    this.disposables.push(plinthGeo, plinthMat, vatGeo, vatMat, helixGeo, helixMat, glowMat, ringGeo, ringMat);
+  }
+
+  /** The machine flares for a moment (a card was bought). */
+  flareShaper(): void {
+    if (this.shaper) this.shaper.hot = 1;
+  }
+
   /** A swing landed on cyst `index`: it squashes and flares, and shakes a little. */
   hitChest(index: number): void {
     const c = this.chests[index];
@@ -342,6 +383,15 @@ export class LevelView {
       const t = (time * b.speed + b.phase) % 1;
       b.mesh.position.set(b.x, 0.08 + t * 0.5, b.z);
       b.mesh.scale.setScalar(Math.sin(t * Math.PI));
+    }
+    if (this.shaper) {
+      const m = this.shaper;
+      m.hot = Math.max(0, m.hot - dt * 2);
+      m.helix.rotation.y = time * 0.9;
+      m.helix.position.y = 1.6 + Math.sin(time * 1.4) * 0.06;
+      m.glowMat.opacity = 0.45 + 0.15 * Math.sin(time * 2) + m.hot * 0.5;
+      m.glow.scale.setScalar(4 + m.hot * 1.5);
+      m.ringMat.opacity = 0.3 + 0.15 * Math.sin(time * 2.6) + m.hot * 0.4;
     }
     for (const c of this.chests) {
       if (c.state === 'gone') continue;

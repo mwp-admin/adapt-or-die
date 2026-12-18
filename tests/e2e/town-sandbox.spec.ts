@@ -20,7 +20,7 @@ test('the town has a training dummy that takes hits, dash works, and pads still 
   page.on('console', (msg) => msg.type() === 'error' && errors.push(msg.text()));
   page.on('pageerror', (err) => errors.push(err.message));
 
-  await page.goto('./?town');
+  await page.goto('./?town&nostarter');
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   await expect.poll(() => page.evaluate(() => window.__game!.dummy()?.hp)).toBe(50000);
 
@@ -121,7 +121,7 @@ test('after a run the sandbox is back: the knight is alive and the dummy stands 
   page.on('console', (msg) => msg.type() === 'error' && errors.push(msg.text()));
   page.on('pageerror', (err) => errors.push(err.message));
 
-  await page.goto('./?town');
+  await page.goto('./?town&nostarter');
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   await standOnPad(page, 'gate');
   await page.keyboard.press('KeyE');
@@ -161,7 +161,7 @@ test('after a run the sandbox is back: the knight is alive and the dummy stands 
 });
 
 test('the town shows the ability bar with live cooldowns; the run HUD stays off', async ({ page }) => {
-  await page.goto('./?town');
+  await page.goto('./?town&nostarter');
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   await expect(page.locator('.hud-ab')).toBeVisible();
   await expect(page.locator('.hud-hp')).toBeHidden();
