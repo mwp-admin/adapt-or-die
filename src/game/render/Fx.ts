@@ -1,14 +1,13 @@
 import * as THREE from 'three';
 import { ActionController, type Character } from '../../core';
 import type { Particles } from './Particles';
+import { TelegraphMark, telegraphShape, type ShapeSpec } from './Telegraph';
 import type { AdaptTuning, AfterimageTuning, KillPopTuning, ReadabilityTuning, TelegraphTuning } from '../../core/content/schema';
 
-export interface FxInfo {
+/** `shape`, `radius`, `arc`, `width`, `length`, `inner`, `outer`: a telegraph's danger zone, the attack's real hit area (see ShapeSpec). */
+export interface FxInfo extends ShapeSpec {
   duration?: number;
   color?: string;
-  /** telegraph: the danger zone's size, matching the attack's real hit area */
-  radius?: number;
-  arc?: number;
 }
 
 /** A timed visual with its own cleanup. `t` runs 0..1 over `life`. */
@@ -63,38 +62,6 @@ const STREAK = new THREE.PlaneGeometry(1, 1);
 const GHOST = new THREE.SphereGeometry(1, 20, 14);
 const CHUNK = new THREE.IcosahedronGeometry(1, 0);
 const STAIN = new THREE.CircleGeometry(1, 20);
-/**
- * The outline of a wedge in unit radius, lying in XY like CircleGeometry: a band along the outer arc and, unless the
- * wedge is a full circle, a thin strip down each straight side. `width` is the band's share of the radius.
- */
-function outlineGeometry(rad: number, width: number, start: number, steps = 40): THREE.BufferGeometry {
-  const pos: number[] = [];
-  const idx: number[] = [];
-  const quad = (a: number[], b: number[], c: number[], d: number[]) => {
-    const i = pos.length / 3;
-    pos.push(...a, ...b, ...c, ...d);
-    idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
-  };
-  const at = (r: number, a: number) => [Math.cos(a) * r, Math.sin(a) * r, 0];
-  for (let i = 0; i < steps; i++) {
-    const a0 = start + (rad * i) / steps;
-    const a1 = start + (rad * (i + 1)) / steps;
-    quad(at(1, a0), at(1 - width, a0), at(1, a1), at(1 - width, a1));
-  }
-  if (rad < Math.PI * 2 - 1e-3) {
-    for (const a of [start, start + rad]) {
-      const nx = -Math.sin(a) * width * 0.5;
-      const ny = Math.cos(a) * width * 0.5;
-      const [x, y] = at(1, a) as [number, number];
-      quad([nx, ny, 0], [-nx, -ny, 0], [x + nx, y + ny, 0], [x - nx, y - ny, 0]);
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setIndex(idx);
-  return geo;
-}
-
 /** How long goo stains stay on the floor before fading (s). */
 const STAIN_LIFE = 4;
 /** Oldest stains go first past this many, so a big wave can't flood the floor. */
@@ -599,13 +566,10 @@ export class Fx {
   }
 
   /**
-   * Danger zone on the floor for a wind-up: a faint wedge (`radius`, `arc`) on the facing, a fill that grows out from
-   * the body (dim core, bright leading edge) and a glowing outline whose pulse speeds up toward the strike, then a
-   * white flash when it lands (data/tuning/telegraph.json). Follows the body's turn. Vanishes if the action is cut.
+   * Danger zone on the floor for a wind-up, in the attack's own shape (arc, circle, ring or rect; see TelegraphMark and
+   * data/tuning/telegraph.json). Follows the body's turn, flashes white when the strike lands, vanishes if the action is cut.
    */
   private telegraph(b: Bound, ch: Character, info: FxInfo): void {
-    const radius = info.radius ?? 2;
-    const rad = THREE.MathUtils.degToRad(Math.min(info.arc ?? 90, 360));
     const duration = info.duration ?? 0.6;
     const look = this.telegraphLook?.();
     const ac = ch.find(ActionController);
@@ -618,57 +582,14 @@ export class Fx {
       }, () => this.telegraphs.delete(mark));
       return;
     }
-    const color = new THREE.Color(info.color ?? '#ff3030');
-    const mesh = (geo: THREE.BufferGeometry, mat: THREE.MeshBasicMaterial) => {
-      const m = new THREE.Mesh(geo, mat);
-      m.rotation.x = -Math.PI / 2;
-      return m;
-    };
-    const basic = (opacity: number, vertexColors = false) =>
-      new THREE.MeshBasicMaterial({ color, vertexColors, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-    // Same wedge as the swing: centred on -Y so the flat rotation lands it on the facing (+Z).
-    const start = -Math.PI / 2 - rad / 2;
-    const wedge = new THREE.CircleGeometry(1, 40, start, rad);
-    // radial gradient: the centre vertex is dim, the rim is bright
-    const shade = new Float32Array(wedge.attributes.position!.count * 3);
-    for (let i = 0; i < wedge.attributes.position!.count; i++) shade.fill(i === 0 ? look.fill.core : 1, i * 3, i * 3 + 3);
-    wedge.setAttribute('color', new THREE.BufferAttribute(shade, 3));
-    const edgeGeo = outlineGeometry(rad, look.edge.width, start);
-    const zoneMat = basic(look.zone.opacity);
-    // a dark underlay: additive red barely shows on the red floor, so the zone darkens it instead
-    zoneMat.color.multiplyScalar(look.zone.shade);
-    zoneMat.blending = THREE.NormalBlending;
-    const fillMat = basic(look.fill.from, true);
-    const edgeMat = basic(look.edge.max);
-    const landMat = new THREE.MeshBasicMaterial({ color: look.land.color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-    const zone = mesh(wedge, zoneMat);
-    const fill = mesh(wedge, fillMat);
-    const edge = mesh(edgeGeo, edgeMat);
-    const land = mesh(wedge, landMat);
-    // order over the floor without z-fighting
-    zone.position.y = 0;
-    fill.position.y = 0.01;
-    edge.position.y = 0.02;
-    land.position.y = 0.03;
-    zone.scale.setScalar(radius);
-    edge.scale.setScalar(radius);
-    land.scale.setScalar(radius);
-    land.visible = false;
-    const holder = new THREE.Group();
-    holder.add(zone, fill, edge, land);
+    const tele = new TelegraphMark(telegraphShape(info), look, info.color ?? '#ff3030');
+    const holder = tele.holder;
     this.scene.add(holder);
     const follow = () => {
       holder.position.set(b.view.position.x, b.view.position.y + 0.06, b.view.position.z);
       holder.rotation.y = b.view.rotation.y;
     };
     follow();
-    let phase = 0;
-    const dispose = () => {
-      this.scene.remove(holder);
-      wedge.dispose();
-      edgeGeo.dispose();
-      for (const m of [zoneMat, fillMat, edgeMat, landMat]) m.dispose();
-    };
     this.add(
       duration,
       (t, dt) => {
@@ -677,25 +598,20 @@ export class Fx {
           mark.live = false;
         }
         follow();
-        fill.scale.setScalar(Math.max(0.001, radius * t));
-        fillMat.opacity = look.fill.from + (look.fill.to - look.fill.from) * t;
-        phase += 2 * Math.PI * (look.edge.hzStart + (look.edge.hzEnd - look.edge.hzStart) * t) * dt;
-        edgeMat.opacity = look.edge.min + (look.edge.max - look.edge.min) * (0.5 + 0.5 * Math.sin(phase));
+        tele.update(t, dt);
       },
       () => {
         this.telegraphs.delete(mark);
-        if (!mark.live) return dispose();
+        if (!mark.live) return tele.dispose();
         // the wind-up ran out: the strike is landing, flash the whole zone
-        zone.visible = fill.visible = edge.visible = false;
-        land.visible = true;
-        landMat.opacity = look.land.opacity;
+        tele.strike();
         this.add(
           look.land.time,
           (k) => {
             follow();
-            landMat.opacity = look.land.opacity * (1 - k);
+            tele.flash(k);
           },
-          dispose,
+          () => tele.dispose(),
         );
       },
     );

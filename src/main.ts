@@ -10,6 +10,7 @@ import { CombatWorld } from './game/combat/CombatWorld';
 import { HealthComponent } from './game/combat/HealthComponent';
 import { stepCharacter } from './game/combat/HitstopComponent';
 import { attachBrain } from './game/ai/brains';
+import './game/ai/boss'; // registers the `boss` brain
 import { rollAdaptation } from './core/adapt/generate';
 import { registerCombatEffects } from './game/effects';
 import { SfxEngine } from './audio/SfxEngine';
@@ -51,6 +52,7 @@ import { registerMovementTags } from './game/tags/movement';
 import { installHud } from './ui/theme';
 import { createWeaponLabel, createBanner, createDeathScreen, createEdgeArrows, createHpBar, createVignette, createMeter, createOffer, createPauseOverlay, createStartOverlay, createSystemsHud } from './ui/dom';
 import { SystemsFeed } from './ui/systemsFeed';
+import { BossBar, type BossEventSource } from './ui/BossBar';
 import { SceneManager, type SceneParams } from './app/SceneManager';
 import { setBiomeTint, tinted } from './game/render/biomeTint';
 import { MapScene } from './scenes/MapScene';
@@ -206,6 +208,7 @@ const turntable = new Turntable(playerDef.model?.radius ?? 0.6, playerDef.model 
 const deathScreen = createDeathScreen(turntable);
 const banner = createBanner();
 const offer = createOffer();
+const bossBar = new BossBar();
 const systemsHud = createSystemsHud();
 const adaptationName = (id: string) => store.content.adaptations.get(id)?.name ?? id;
 const feed = new SystemsFeed(adaptationName);
@@ -304,6 +307,12 @@ let frameNo = 0;
 /** each spawn's body noise differs */
 let modelSeed = 1;
 
+/** A boss's adds drop dead with it: that is not a kill and leaves no DNA. */
+const endedWithBoss = (killer: Character | null): boolean => killer !== null && killer === bossActor?.ch;
+
+/** the boss of this run once its chamber has sealed (null before, and after a restart) */
+let bossActor: Actor | null = null;
+
 function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Actor {
   const body = spawnCharacter(def, store, registry, input, world, at, combat);
   const r = body.rb.radius;
@@ -323,7 +332,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   const clips = ud.clips && ud.clipRoot && new ClipPlayer(ud.clipRoot, ud.clips, () => store.content.tuning.clips, ud.clipNames);
   scene.add(view);
   fx.bind(body.ch, view);
-  if (input instanceof AIInput) attachBrain(input, body.ch, def, combat);
+  if (input instanceof AIInput) attachBrain(input, body.ch, def, combat, { content: () => store.content });
 
   const shadow = env.contactShadow(r);
   scene.add(shadow);
@@ -357,10 +366,10 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   if (spawnHint) pendingHint = { ch: body.ch, hint: spawnHint };
   // The `die` reaction (data) plays first; despawn fires when it has finished.
   // Germs drop their `dna` where they die; the magnet pulls it to the player.
-  dropOnDeath(dna, body.ch, def, () => body.rb.position);
-  body.ch.events.on('death', () => {
+  dropOnDeath(dna, body.ch, def, () => body.rb.position, endedWithBoss);
+  body.ch.events.on('death', (e) => {
     if (def.team === 'player') return void sfx.event('playerDeath');
-    run.countKill();
+    if (!endedWithBoss(e.source)) run.countKill();
     sfx.event('kill');
   });
   // Every hit reads, whatever dealt it: flash, squash, sparks, number (skills add hitstop/shake on top).
@@ -382,6 +391,12 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   });
   return actor;
 }
+
+// A boss's `summon` effect calls its adds through here (the same spawn the chamber packs use).
+combat.summoner = (who, x, z) => {
+  const def = content.characters.get(who);
+  return def ? spawn(def, new AIInput(), new THREE.Vector3(x, 0.5, z)).ch : null;
+};
 
 /** Takes a character out of the fight for good (sandbox clear/restart). Not for use mid-step: the tick loop iterates `actors`. */
 function removeActor(a: Actor): void {
@@ -499,6 +514,8 @@ let view: LevelView;
 let runtime: LevelRuntime;
 let packs = new Map<string, PackSpec>();
 let fightNo = 0;
+/** the boss a run fights when it did not come from the body map (?autostart, ?debug) */
+const DEFAULT_BOSS = 'colony_colossus';
 
 /** Builds everything of `level`: the meshes, the collision, the packs. Call `dropLevel` first when there is a level already. */
 function buildLevel(): void {
@@ -513,14 +530,11 @@ function buildLevel(): void {
   iso.setRect(level.bounds);
   runtime.events.on('enter', ({ chamber, first }) => first && !run.over && startFight(chamber));
   runtime.events.on('sealed', () => {
-    // the boss chamber closes behind the player. In this step the room is empty and getting in is the win.
+    // the boss chamber closes behind the player and the boss wakes: killing it is the win
     runtime.syncPhysics(world);
     view.setLocked((c) => runtime.isLocked(c));
     sfx.event(LOCK_SFX);
-    if (!run.over) {
-      run.win();
-      winAt = store.content.tuning.deathcard.winDelay;
-    }
+    if (!run.over) startBoss();
   });
   runtime.events.on('hazard', ({ hazard, damage }) => {
     const hp = player.ch.get(HealthComponent);
@@ -553,6 +567,22 @@ function dropLevel(): void {
   env.disposeBoxes();
 }
 
+/** The boss chamber has sealed: the run's boss appears at the room's boss spot, its bar goes up, its death is the win. */
+function startBoss(): void {
+  const id = runInfo?.fightBoss ?? DEFAULT_BOSS;
+  const def = content.characters.get(content.bosses.get(id)?.character ?? '');
+  if (!def) return;
+  const at = level.bossSpawn;
+  const boss = (bossActor = spawn(def, new AIInput(), new THREE.Vector3(at.x, 0.5, at.z)));
+  bossBar.track(boss.ch.events as BossEventSource); // Character events are loosely typed (an index signature); the boss ones are declared in game/ai/boss.ts
+  banner.show(content.bosses.get(id)!.name.toUpperCase(), '#ff5566');
+  boss.ch.events.on('death', () => {
+    if (run.over) return;
+    run.win();
+    winAt = store.content.tuning.deathcard.winDelay;
+  });
+}
+
 /** The player has walked into a fighting chamber: the doors close, the pack is ringed onto the floor. */
 function startFight(chamber: Chamber): void {
   const pack = packs.get(chamber.id);
@@ -576,6 +606,8 @@ const resetWorld = () => {
   feed.lines.length = 0;
   fight.reset();
   winAt = -1;
+  bossActor = null;
+  bossBar.detach();
   hints.reset();
   pendingHint = null;
   dropLevel();
@@ -704,7 +736,7 @@ debug.setSandbox({
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
   interface Window {
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec> }; teleport(x: number, z: number): void; killGerms(): void; nextSeed(seed: number): void };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec> }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; hurtBoss(amount: number): void; nextSeed(seed: number): void };
   }
 }
 window.__game = {
@@ -729,6 +761,9 @@ window.__game = {
     player.rb.teleport(new THREE.Vector3(x, 0, z));
     player.rb.velocity.set(0, 0, 0);
   },
+  /** the boss's health and phase, null while there is none (tests and the debug panel) */
+  boss: () => (bossActor ? { hp: bossActor.ch.get(HealthComponent).hp, max: bossActor.ch.get(HealthComponent).maxHp, alive: bossActor.ch.get(HealthComponent).alive } : null),
+  hurtBoss: (amount) => void bossActor?.ch.get(HealthComponent).damage(amount, { source: player.ch, dir: { x: 0, z: 1 }, tags: [] }),
   /** every germ dies at once (tests walk a run without fighting it) */
   killGerms: () => actors.filter((a) => a !== player).forEach((a) => void a.ch.get(HealthComponent).damage(1e6, { source: player.ch, dir: { x: 0, z: 1 }, tags: [] })),
   /** the next run's level (the one `restart` makes) */

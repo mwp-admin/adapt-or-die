@@ -37,7 +37,7 @@ describe('loadContent: real data/', () => {
   });
 
   it('checks effect types against the registry when given', () => {
-    const all = ['swing', 'hitbox', 'projectile', 'shockwave', 'ring', 'lob', 'zone', 'area', 'status', 'damageSelf', 'shake', 'hitstop', 'vfx', 'sfx'];
+    const all = ['swing', 'hitbox', 'projectile', 'shockwave', 'ring', 'lob', 'zone', 'area', 'status', 'damageSelf', 'shake', 'hitstop', 'vfx', 'sfx', 'summon'];
     expect(messages(real(), { effectTypes: all })).toEqual([]);
     const errs = messages(real(), { effectTypes: all.filter((t) => t !== 'hitstop') });
     expect(errs.some((e) => e.startsWith('data/skills/swing_1.json › states[1].effects[0].onHit[0].type: unknown effect type "hitstop"'))).toBe(true);
@@ -120,7 +120,7 @@ describe('loadContent: errors name file, path and reason', () => {
 
   it('files outside the known folders are errors', () => {
     expect(messages(withFile('weapons/x.json', { id: 'x' }))).toEqual([
-      'data/weapons/x.json: unexpected file: use characters/, skills/, adaptations/, rooms/, tuning/ or config.json',
+      'data/weapons/x.json: unexpected file: use characters/, skills/, adaptations/, rooms/, bosses/, tuning/ or config.json',
     ]);
   });
 });
