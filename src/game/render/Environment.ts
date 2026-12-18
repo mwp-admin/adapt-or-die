@@ -9,6 +9,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { SceneTuning } from '../../core/content/schema';
 import { drawVeins, veinSegments } from './veins';
+import { Bubbles, DriftCells, LightPool, blendLook, makeLook, wetHeight } from './atmosphere';
 import { lumpyBox, normalsFromHeight, redCellProfile, rng, tissueField, tissueHeight } from './tissue';
 
 /** An axis-aligned floor rectangle in world metres. */
@@ -98,6 +99,8 @@ export interface EnvironmentOptions {
   floor: FloorLayout;
   cfg: () => SceneTuning;
   lowfx: boolean;
+  /** how much wider the pool of light is here (the town is spread out: 1 = the arena) */
+  poolScale?: number;
 }
 
 export class Environment {
@@ -131,6 +134,17 @@ export class Environment {
 
   private life: Life | null = null;
   private motes: Motes | null = null;
+  private drift: DriftCells | null = null;
+  private bubbles: Bubbles | null = null;
+  private pool = new LightPool();
+  private poolScale: number;
+  private look = makeLook();
+  private warm = new THREE.Color();
+  /** the mood (a key of scene.json `atmosphere.moods`) last asked for, where it is heading (1 in, 0 out) and how far in it is (0..1) */
+  private mood: string | null = null;
+  private moodGoal = 0;
+  private moodK = 0;
+  private wetNormal: THREE.DataTexture | null = null;
 
   private contactTex: THREE.CanvasTexture;
   private contactMat: THREE.MeshBasicMaterial;
@@ -148,6 +162,7 @@ export class Environment {
     this.camera = o.camera;
     this.cfg = o.cfg;
     this.lowfx = o.lowfx;
+    this.poolScale = o.poolScale ?? 1;
     this.floorBox = o.floor;
     const c = this.cfg();
 
@@ -174,6 +189,8 @@ export class Environment {
     this.buildFloor();
     if (!this.lowfx) this.life = new Life(this.scene, c.life);
     if (!this.lowfx) this.motes = new Motes(this.scene, c.motes);
+    if (!this.lowfx) this.drift = new DriftCells(this.scene, c.atmosphere.drift);
+    if (!this.lowfx) this.bubbles = new Bubbles(this.scene, c.atmosphere.bubbles);
     this.buildVeins();
     this.buildComposer();
     this.update(0, new THREE.Vector3());
@@ -187,7 +204,11 @@ export class Environment {
   buildBox(b: Box, index: number): THREE.Mesh {
     const c = this.cfg().wall;
     const lump = b.kind === 'wall' ? c.lumpiness : c.lumpiness * 0.5;
-    const mat = new THREE.MeshStandardMaterial({ color: c.color, emissive: c.emissive, emissiveIntensity: c.emissiveIntensity, roughness: c.roughness, map: this.floorTextures[0] ?? null });
+    const wet = this.cfg().atmosphere.wet;
+    const params = { color: c.color, emissive: c.emissive, emissiveIntensity: c.emissiveIntensity, roughness: c.roughness, map: this.floorTextures[0] ?? null };
+    // the full look gives the flesh a wet coat; the cheap one stays a plain standard material
+    const mat = this.lowfx ? new THREE.MeshStandardMaterial(params) : new THREE.MeshPhysicalMaterial({ ...params, clearcoat: wet.wallCoat, clearcoatRoughness: wet.wallCoatRoughness });
+    this.pool.shade(mat);
     if (mat.map) {
       mat.map = mat.map.clone();
       mat.map.repeat.set(Math.max(1, b.size[0] / 14), Math.max(1, b.size[1] / 14));
@@ -233,6 +254,23 @@ export class Environment {
     this.placeVeins();
   }
 
+  /** The material of a prop standing in the world takes the pool of light too (actors never do, so they stay bright against it). */
+  shade(root: THREE.Object3D): void {
+    root.traverse((o) => {
+      const mat = (o as THREE.Mesh).material as THREE.Material | undefined;
+      if (mat && !Array.isArray(mat)) this.pool.shade(mat);
+    });
+  }
+
+  /** Leans the place into a mood from scene.json `atmosphere.moods` (null, or a name with none, is the plain look). It settles in over `atmosphere.fade` seconds; `now` skips that. */
+  setMood(name: string | null, now = false): void {
+    if (name && this.cfg().atmosphere.moods[name]) {
+      this.mood = name;
+      this.moodGoal = 1;
+    } else this.moodGoal = 0;
+    if (now) this.moodK = this.moodGoal;
+  }
+
   /** Lets everything under `root` cast shadows (call again when parts are added). */
   markShadows(root: THREE.Object3D): void {
     if (this.lowfx) return;
@@ -246,26 +284,32 @@ export class Environment {
     const c = this.cfg();
     this.renderer.toneMappingExposure = c.renderer.exposure;
 
+    const a = c.atmosphere;
+    const step = dt / a.fade;
+    this.moodK = this.moodGoal > this.moodK ? Math.min(this.moodGoal, this.moodK + step) : Math.max(this.moodGoal, this.moodK - step);
+    const look = blendLook(this.look, c, this.mood ? a.moods[this.mood] : undefined, this.moodK);
+
     const fog = this.scene.fog as THREE.Fog;
-    fog.color.set(c.fog.color);
-    fog.near = c.fog.near;
-    fog.far = c.fog.far;
-    (this.scene.background as THREE.Color).set(c.fog.color);
+    fog.color.copy(look.fogColor);
+    fog.near = look.fogNear;
+    fog.far = look.fogFar;
+    (this.scene.background as THREE.Color).copy(look.fogColor);
 
     this.hemi.color.set(c.lights.hemi.sky);
     this.hemi.groundColor.set(c.lights.hemi.ground);
-    this.hemi.intensity = c.lights.hemi.intensity;
+    this.hemi.intensity = c.lights.hemi.intensity * look.hemiScale;
+    this.pool.set(focus, look.poolRadius * this.poolScale, a.pool.softness * this.poolScale, look.edgeDark, this.warm.set(a.pool.warm), a.pool.warmGain);
 
     this.keyOffset.set(...c.lights.key.position);
     this.key.color.set(c.lights.key.color);
-    this.key.intensity = c.lights.key.intensity;
+    this.key.intensity = c.lights.key.intensity * look.keyScale;
     this.key.shadow.radius = c.lights.key.shadowRadius;
     this.key.shadow.bias = c.lights.key.shadowBias;
     this.key.position.copy(focus).add(this.keyOffset);
     this.key.target.position.copy(focus);
 
-    this.rim.color.set(c.lights.rim.color);
-    this.rim.intensity = c.lights.rim.intensity;
+    this.rim.color.copy(look.rimColor);
+    this.rim.intensity = c.lights.rim.intensity * look.rimScale;
     this.rim.position.copy(focus).add(new THREE.Vector3(...c.lights.rim.position));
     this.rim.target.position.copy(focus);
 
@@ -284,11 +328,15 @@ export class Environment {
         m.emissiveIntensity = c.wall.emissiveIntensity;
       }
       m.roughness = c.wall.roughness;
+      if (m instanceof THREE.MeshPhysicalMaterial) {
+        m.clearcoat = a.wet.wallCoat;
+        m.clearcoatRoughness = a.wet.wallCoatRoughness;
+      }
     }
     for (const r of this.rims) {
       const rm = r.material as THREE.MeshBasicMaterial;
-      rm.color.set(c.wall.rimColor);
-      rm.opacity = c.wall.rimOpacity;
+      rm.color.copy(look.wallRimColor);
+      rm.opacity = look.wallRimOpacity;
     }
 
     if (this.bloom) {
@@ -298,7 +346,7 @@ export class Environment {
     }
     if (this.grade) {
       const u = this.grade.uniforms;
-      u.strength!.value = c.post.vignette.strength;
+      u.strength!.value = look.vignette;
       u.softness!.value = c.post.vignette.softness;
       (u.vignetteColor!.value as THREE.Color).set(c.post.vignette.color);
       u.saturation!.value = c.post.grade.saturation;
@@ -312,7 +360,10 @@ export class Environment {
     if (JSON.stringify(c.floor) !== this.floorKey) this.buildFloor();
     this.life?.update(dt, c.life, focus, this.camera.position);
     this.motes?.update(dt, c.motes, focus);
-    this.updateVeins(dt, c.veins);
+    this.updateVeins(dt, c.veins, look.glowScale);
+    this.drift?.update(dt, a.drift, focus, this.camera.position);
+    this.bubbles?.update(dt, a.bubbles, focus);
+    this.applyWet(a.wet);
   }
 
   render(): void {
@@ -433,12 +484,12 @@ export class Environment {
   }
 
   private veinT = 0;
-  private updateVeins(dt: number, v: SceneTuning['veins']): void {
+  private updateVeins(dt: number, v: SceneTuning['veins'], glow = 1): void {
     if (JSON.stringify(v) !== this.veinKey) this.buildVeins();
     this.veinT += dt;
     // a slow heartbeat: the glow swells, never goes out
     const beat = 1 - v.pulseDepth * (0.5 - 0.5 * Math.sin(this.veinT * v.pulseHz * Math.PI * 2));
-    if (v.wallGlow > 0) for (const w of this.glowWalls) w.emissiveIntensity = v.wallGlow * beat;
+    if (v.wallGlow > 0) for (const w of this.glowWalls) w.emissiveIntensity = v.wallGlow * beat * glow;
   }
 
   /** The floor is one big plane (the arena and the dim tissue around it) with the tissue tile repeated on it. */
@@ -473,7 +524,10 @@ export class Environment {
     this.floorSize = this.floorExtent();
     for (const t of [map, normalMap]) t.repeat.set(this.floorSize.w / c.tileSize, this.floorSize.d / c.tileSize);
 
-    const mat = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1, 1), roughness: c.roughness, vertexColors: true });
+    const wet = this.cfg().atmosphere.wet;
+    const params = { map, normalMap, normalScale: new THREE.Vector2(1, 1), roughness: c.roughness, vertexColors: true };
+    const mat = this.lowfx ? new THREE.MeshStandardMaterial(params) : new THREE.MeshPhysicalMaterial({ ...params, clearcoat: wet.floorCoat, clearcoatRoughness: wet.floorCoatRoughness });
+    this.pool.shade(mat);
     // a painted tile replaces the procedural one once it has loaded; ?lowfx or no texture keeps the procedural floor
     if (c.texture && !this.lowfx) this.applyFloorTexture(mat, c.texture, this.floorKey);
     const mesh = new THREE.Mesh(geo, mat);
@@ -548,7 +602,9 @@ export class Environment {
       const tile = FLOOR_REF_WIDTH / c.repeat;
       tex.repeat.set(this.floorSize.w / tile, this.floorSize.d / tile);
       mat.map = tex;
-      mat.normalMap = null;
+      // the painted tile has no relief of its own: a soft undulation takes its place, so the sheen breaks up like a wet surface
+      mat.normalMap = this.wetNormalMap();
+      mat.normalScale.set(1, 1);
       mat.color.set(c.tint);
       mat.roughness = c.roughness ?? mat.roughness;
       mat.needsUpdate = true;
@@ -567,6 +623,28 @@ export class Environment {
       undefined,
       () => console.warn(`floor texture ${c.url} failed to load; keeping the procedural floor`),
     );
+  }
+
+  private wetNormalMap(): THREE.DataTexture {
+    if (!this.wetNormal) {
+      const size = 256;
+      const px = normalsFromHeight(wetHeight(size, 31), size, 14);
+      this.wetNormal = this.bake(px, size, THREE.NoColorSpace);
+      this.disposables.push(this.wetNormal);
+    }
+    return this.wetNormal;
+  }
+
+  /** The wet look of the floor, live: the coat, and the undulation's strength and size. */
+  private applyWet(wet: SceneTuning['atmosphere']['wet']): void {
+    const m = this.floorMesh?.material;
+    if (!(m instanceof THREE.MeshPhysicalMaterial)) return;
+    m.clearcoat = wet.floorCoat;
+    m.clearcoatRoughness = wet.floorCoatRoughness;
+    if (this.wetNormal && m.normalMap === this.wetNormal) {
+      m.normalScale.set(wet.undulation, wet.undulation);
+      this.wetNormal.repeat.set(this.floorSize.w / wet.tile, this.floorSize.d / wet.tile);
+    }
   }
 
   private bake(px: Uint8ClampedArray, size: number, space: THREE.ColorSpace): THREE.DataTexture {

@@ -79,5 +79,24 @@
     "radius": 20,
     "maxHeight": 9,
     "drift": 0.5
+  },
+  "atmosphere": {
+    "pool": { "radius": 5, "softness": 13, "edgeDark": 0.3, "warm": "#ffc890", "warmGain": 0.22 },
+    "wet": { "floorCoat": 1, "floorCoatRoughness": 0.15, "wallCoat": 0.45, "wallCoatRoughness": 0.35, "undulation": 1.6, "tile": 11 },
+    "drift": { "count": 28, "color": "#b81e36", "size": [0.22, 0.5], "minHeight": 1.8, "maxHeight": 6.5, "speed": 0.9, "directionDeg": 200, "radius": 24 },
+    "bubbles": { "count": 70, "color": "#ff9ab8", "opacity": 0.22, "size": [0.04, 0.12], "rise": 0.45, "maxHeight": 4.5, "radius": 18 },
+    "fade": 1.4,
+    "moods": {
+      "boss": {
+        "fog": { "color": "#14040c", "near": 10, "far": 40 },
+        "keyScale": 0.55,
+        "hemiScale": 0.6,
+        "rim": { "color": "#ff3a1a", "scale": 2.4 },
+        "pool": { "radius": 6, "edgeDark": 0.15 },
+        "wallRim": { "color": "#ff4a20", "opacity": 0.55 },
+        "glowScale": 1.7,
+        "vignette": 0.8
+      }
+    }
   }
 }
