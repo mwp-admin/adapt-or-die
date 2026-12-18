@@ -1,0 +1,9 @@
+{
+  "id": "metabolism",
+  "name": "Metabolism",
+  "text": "+25% DNA",
+  "order": 5,
+  "requires": "marrow_gym:3",
+  "stat": "dnaGain",
+  "amount": 0.25
+}

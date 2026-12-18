@@ -3,7 +3,7 @@
 // Everything shown is read from the building's data (data/meta/buildings) and the resource registry, so new JSON shows up without touching this file.
 import { type BuyResult, type Town, prettifyId } from '../meta';
 import type { FeverTuning } from '../core/content/schema';
-import { costText, feverRows, upgradeView, weaponRows, type CostRow } from './buildingModel';
+import { costText, feverRows, perkRows, upgradeView, weaponRows, type CostRow } from './buildingModel';
 import { PadNav, padReader } from './menuModel';
 
 export function div(css: string, text?: string, parent?: HTMLElement): HTMLElement {
@@ -50,10 +50,12 @@ export interface PanelHooks {
   fever?: () => FeverTuning;
   /** a Fever switch was flipped for the next run (click, arrows, D-pad): it is saved already */
   onFever?: (switchId: string, on: boolean) => void;
+  /** a Gym perk was picked (or cleared, `null`) for the next run: it is saved already */
+  onPerk?: (perkId: string | null) => void;
 }
 
 /** The panel's content for one building. Pure DOM, no game state beyond `town`; `buy` runs when the button is used. */
-export function buildingPanel(town: Town, buildingId: string, buy?: () => void, device: 'pad' | 'keyboard' = 'keyboard', equip?: (weaponId: string) => void, fever?: { tune: FeverTuning; toggle: (switchId: string) => void; focus: number }): HTMLElement {
+export function buildingPanel(town: Town, buildingId: string, buy?: () => void, device: 'pad' | 'keyboard' = 'keyboard', equip?: (weaponId: string) => void, fever?: { tune: FeverTuning; toggle: (switchId: string) => void; focus: number }, perks?: { pick: (perkId: string) => void; focus: number }): HTMLElement {
   const b = town.meta.buildings.get(buildingId);
   const root = div('min-width:340px;max-width:440px;padding:18px 22px;background:#1a0a12f2;border:2px solid var(--edge,#6fd);border-radius:10px;color:var(--text,#eee);font:600 14px/1.5 var(--hud-body,ui-monospace,monospace);box-shadow:0 8px 40px #000a');
   root.dataset.panel = buildingId;
@@ -61,6 +63,7 @@ export function buildingPanel(town: Town, buildingId: string, buy?: () => void, 
   let hint = `${pad ? 'B' : 'Esc'}: close`;
   let weaponKeys = '';
   let feverKeys = '';
+  let perkKeys = '';
   if (!b) {
     div('font-size:18px', 'Unknown building', root);
     div('color:#f88', `No building "${buildingId}" in data.`, root);
@@ -98,6 +101,30 @@ export function buildingPanel(town: Town, buildingId: string, buy?: () => void, 
         if (w.state === 'owned') row.addEventListener('click', () => equip?.(w.id));
       }
       weaponKeys = weapons.map((w) => w.key).join('/');
+    }
+    const perkList = perkRows(town, b.id);
+    if (perkList.length) {
+      const list = div('margin-top:14px;display:flex;flex-direction:column;gap:5px', undefined, root);
+      list.dataset.role = 'perks';
+      list.style.gap = '4px';
+      div('color:var(--dim,#bbb);font-size:12px;letter-spacing:.06em', 'UPGRADE FOR THE NEXT RUN (PICK ONE)', list);
+      perkList.forEach((r, i) => {
+        const on = r.state === 'picked';
+        const locked = r.state === 'locked';
+        const focused = i === Math.min(perks?.focus ?? 0, perkList.length - 1);
+        const row = div(`display:flex;align-items:center;gap:10px;padding:3px 10px;border-radius:8px;border:2px solid ${on ? 'var(--gold,#ffd23f)' : focused ? '#ffffffaa' : '#6a4a54'};background:${on ? '#3a2a0c' : '#241218'};color:${locked ? '#777' : 'var(--text,#eee)'};cursor:${locked ? 'default' : 'pointer'}`, undefined, list);
+        row.dataset.perk = r.id;
+        row.dataset.state = r.state;
+        row.dataset.focus = String(focused);
+        if (r.need) row.title = r.need;
+        div('width:18px;color:var(--dim,#999)', String(r.key), row);
+        const label = div('flex:1;display:flex;flex-direction:column', undefined, row);
+        div('font-weight:800', r.name, label);
+        div('font-size:12px;color:var(--dim,#999);font-weight:600', r.text, label);
+        div(`font-weight:800;font-size:13px;color:${on ? 'var(--gold,#ffd23f)' : '#aaa'}`, locked ? r.need ?? '' : on ? 'Picked' : 'Pick', row);
+        row.addEventListener('click', () => perks?.pick(r.id)); // a locked row only takes the focus (the town ignores it)
+      });
+      perkKeys = pad ? 'D-pad: pick' : `${perkList.map((r) => r.key).join('/')}: pick`;
     }
     const rows = fever ? feverRows(town, b.id, fever.tune) : [];
     if (fever && rows.length) {
@@ -144,7 +171,7 @@ export function buildingPanel(town: Town, buildingId: string, buy?: () => void, 
       hint = `${pad ? 'A / B' : 'E / Esc'}: close`;
     }
   }
-  div('margin-top:14px;color:var(--dim,#999);font-size:12px', [weaponKeys && `${weaponKeys}: weapon`, feverKeys, hint].filter(Boolean).join(' · '), root).dataset.role = 'hint';
+  div('margin-top:14px;color:var(--dim,#999);font-size:12px', [weaponKeys && `${weaponKeys}: weapon`, feverKeys, perkKeys, hint].filter(Boolean).join(' · '), root).dataset.role = 'hint';
   root.addEventListener('click', (e) => e.stopPropagation());
   return root;
 }
@@ -153,7 +180,7 @@ export function buildingPanel(town: Town, buildingId: string, buy?: () => void, 
 export class PanelHost {
   private layer: HTMLElement;
   private current: string | null = null;
-  /** the Fever row the arrows act on (the Heart panel) */
+  /** the Fever row (the Heart panel) or perk row (the Gym panel) the arrows act on */
   private feverFocus = 0;
   private pads = new PadNav();
   private readPads = padReader();
@@ -170,11 +197,14 @@ export class PanelHost {
         e.stopImmediatePropagation();
         this.close();
       } else if (/^Digit[1-9]$/.test(e.code)) {
-        const row = weaponRows(this.town, this.current).find((w) => w.key === Number(e.code.slice(5)));
-        if (!row) return;
+        const key = Number(e.code.slice(5));
+        const row = weaponRows(this.town, this.current).find((w) => w.key === key);
+        const perk = perkRows(this.town, this.current).find((p) => p.key === key);
+        if (!row && !perk) return;
         e.preventDefault();
-        e.stopImmediatePropagation(); // the digit picks a weapon here, not under the panel
-        if (row.state === 'owned') this.equipWeapon(row.id);
+        e.stopImmediatePropagation(); // the digit picks a weapon or a perk here, not under the panel
+        if (row?.state === 'owned') this.equipWeapon(row.id);
+        else if (perk) this.pickPerk(perk.id);
       } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'ArrowUp' || e.code === 'ArrowDown') {
         if (!this.feverKey(e.code === 'ArrowUp' ? 'up' : e.code === 'ArrowDown' ? 'down' : 'flip')) return;
         e.preventDefault();
@@ -220,12 +250,16 @@ export class PanelHost {
     else this.close();
   }
 
-  /** An arrow key or D-pad direction on the Heart panel: up/down move along the Fever rows, left/right flip the focused switch. False when this panel has no Fever rows. */
+  /** An arrow key or D-pad direction on the Heart or Gym panel: up/down move along the rows, left/right flip the focused Fever switch or pick the focused perk. False when this panel has no such rows. */
   private feverKey(key: 'up' | 'down' | 'flip'): boolean {
-    const rows = this.current && this.hooks.fever ? feverRows(this.town, this.current, this.hooks.fever()) : [];
+    const fever = this.current && this.hooks.fever ? feverRows(this.town, this.current, this.hooks.fever()) : [];
+    const rows = fever.length ? fever : this.current ? perkRows(this.town, this.current) : [];
     if (!rows.length) return false;
-    if (key === 'flip') this.toggleFever(rows[Math.min(this.feverFocus, rows.length - 1)]!.id);
-    else {
+    if (key === 'flip') {
+      const id = rows[Math.min(this.feverFocus, rows.length - 1)]!.id;
+      if (fever.length) this.toggleFever(id);
+      else this.pickPerk(id);
+    } else {
       this.feverFocus = Math.max(0, Math.min(rows.length - 1, this.feverFocus + (key === 'down' ? 1 : -1)));
       this.render();
     }
@@ -241,6 +275,16 @@ export class PanelHost {
     const before = this.town.feverOn(tune).includes(switchId);
     const now = this.town.setFever(tune, switchId, !before);
     if (now !== before) this.hooks.onFever?.(switchId, now);
+    this.render();
+  }
+
+  /** Picks a Gym perk for the next run (the town ignores a locked one); picking the picked one again clears it. */
+  pickPerk(perkId: string): void {
+    const i = perkRows(this.town, this.current ?? '').findIndex((r) => r.id === perkId);
+    if (i >= 0) this.feverFocus = i;
+    const was = this.town.perk()?.id;
+    const next = was === perkId ? null : perkId;
+    if (this.town.pickPerk(next)) this.hooks.onPerk?.(next);
     this.render();
   }
 
@@ -265,7 +309,7 @@ export class PanelHost {
   }
 
   private render(): void {
-    if (this.current) this.layer.replaceChildren(buildingPanel(this.town, this.current, () => this.buy(), this.hooks.device?.() ?? 'keyboard', (id) => this.equipWeapon(id), this.hooks.fever && { tune: this.hooks.fever(), toggle: (id) => this.toggleFever(id), focus: this.feverFocus }));
+    if (this.current) this.layer.replaceChildren(buildingPanel(this.town, this.current, () => this.buy(), this.hooks.device?.() ?? 'keyboard', (id) => this.equipWeapon(id), this.hooks.fever && { tune: this.hooks.fever(), toggle: (id) => this.toggleFever(id), focus: this.feverFocus }, { pick: (id) => this.pickPerk(id), focus: this.feverFocus }));
   }
 
   private poll = (now: number): void => {

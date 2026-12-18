@@ -3,7 +3,7 @@ import { readDataDir } from '../core/content/readDataDir';
 import { loadMeta, type MetaContent } from '../meta/loader';
 import { SAVE_KEY, SaveStore, type KeyValueStorage } from '../meta/save';
 import { Town } from '../meta/town';
-import { costText, upgradeView, weaponRows } from './buildingModel';
+import { costText, perkRows, upgradeView, weaponRows } from './buildingModel';
 
 const meta = (): MetaContent => {
   const { meta: m, errors } = loadMeta(readDataDir('data/meta'));
@@ -111,6 +111,7 @@ describe('buying L0 -> L3', () => {
   it('takes exactly the cost, one level per purchase, then stops', () => {
     const t = new Town(meta());
     t.debugSetAllResources(999);
+    t.debugSetBuilding('tree', 3); // each Gym level needs the same World Tree level
     for (let level = 0; level < 3; level++) {
       const v = view(t, 'marrow_gym');
       expect(v.verb).toBe(level === 0 ? 'Rebuild' : 'Upgrade');
@@ -138,9 +139,10 @@ describe('buying L0 -> L3', () => {
   it('one building at a time: the others stay ruined', () => {
     const t = new Town(meta());
     t.debugSetAllResources(999);
+    t.debugSetBuilding('tree', 1);
     t.upgradeBuilding('marrow_gym');
     expect(t.buildingLevel('marrow_gym')).toBe(1);
-    for (const id of t.meta.buildings.keys()) if (id !== 'marrow_gym') expect(t.buildingLevel(id)).toBe(0);
+    for (const id of t.meta.buildings.keys()) if (id !== 'marrow_gym' && id !== 'tree') expect(t.buildingLevel(id)).toBe(0);
   });
 
   it('writes the save on a purchase and reloads at the new level', () => {
@@ -163,6 +165,7 @@ describe('buying L0 -> L3', () => {
     t.upgradeBuilding('marrow_gym');
     expect(n).toBe(0);
     t.debugSetAllResources(999);
+    t.debugSetBuilding('tree', 1);
     n = 0;
     t.upgradeBuilding('marrow_gym');
     expect(n).toBe(1);
@@ -191,5 +194,30 @@ describe('the weapon list at the Armory', () => {
     expect(t.equip('weapon', 'bow')).toBe(true);
     expect(weaponRows(t, 'armory').map((w) => w.state)).toEqual(['owned', 'owned', 'equipped']);
     expect(new SaveStore(storage).load(m).town.weapon().id).toBe('bow');
+  });
+});
+
+describe('the perk list at the Gym', () => {
+  it('lists the six perks in order with their numbers keys; the ones the Gym level has not opened are locked with where they open', () => {
+    const t = new Town(meta());
+    expect(perkRows(t, 'marrow_gym').map((p) => [p.id, p.key, p.state, p.need])).toEqual([
+      ['vitality', 1, 'locked', 'Gym L1'], ['swift', 2, 'locked', 'Gym L1'],
+      ['cilia', 3, 'locked', 'Gym L2'], ['haste', 4, 'locked', 'Gym L2'],
+      ['metabolism', 5, 'locked', 'Gym L3'], ['thick_membrane', 6, 'locked', 'Gym L3'],
+    ]);
+    expect(perkRows(t, 'armory')).toEqual([]);
+    expect(perkRows(t, 'nope')).toEqual([]);
+  });
+
+  it('a built Gym level opens its two perks, one is picked at a time, and the pick is saved', () => {
+    const m = meta();
+    const storage = mem();
+    const t = new SaveStore(storage).load(m).town;
+    t.debugSetBuilding('marrow_gym', 2);
+    expect(perkRows(t, 'marrow_gym').map((p) => p.state)).toEqual(['owned', 'owned', 'owned', 'owned', 'locked', 'locked']);
+    expect(t.pickPerk('haste')).toBe(true);
+    expect(t.pickPerk('swift')).toBe(true);
+    expect(perkRows(t, 'marrow_gym').map((p) => p.state)).toEqual(['owned', 'picked', 'owned', 'owned', 'locked', 'locked']);
+    expect(new SaveStore(storage).load(m).town.perk()?.id).toBe('swift');
   });
 });

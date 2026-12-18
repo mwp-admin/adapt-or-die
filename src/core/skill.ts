@@ -104,14 +104,20 @@ export class SkillAction implements Action {
     if (this.state?.exitOn?.includes(kind as never)) this.exitNow = true;
   }
 
+  /** see Action.timeScale: the slot sets it when a press starts the action */
+  timeScale = 1;
+
   update(dt: number): void {
     if (this.done || this.ended) return;
     this.stateTime += dt;
     for (const t of this.activeTags) t.behaviour?.update?.(t.ctx, dt);
     this.spawnDue();
     if (this.exitNow || this.stateTime >= this.stateDuration - 1e-9) {
+      // a sped-up clock hands the part of this step that ran past the boundary to the next state (at normal speed it is dropped, as it always was)
+      const over = this.timeScale !== 1 && !this.exitNow ? Math.max(0, this.stateTime - this.stateDuration) : 0;
       this.exitState();
       this.enterState(this.stateIndex + 1);
+      if (over > 0 && !this.ended && !this.done) this.stateTime += over;
       // a state whose duration comes out 0 (an expression: a flurry thrust the charge did not earn) is passed through now, not a frame later
       while (!this.ended && !this.done && this.stateDuration <= 0 && !this.exitNow) {
         this.exitState();

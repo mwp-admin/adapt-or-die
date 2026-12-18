@@ -1,0 +1,9 @@
+{
+  "id": "vitality",
+  "name": "Vitality",
+  "text": "+30 max HP",
+  "order": 1,
+  "requires": "marrow_gym:1",
+  "stat": "maxHp",
+  "amount": 30
+}

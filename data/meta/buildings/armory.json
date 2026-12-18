@@ -1,7 +1,7 @@
 {
   "id": "armory",
   "name": "Armory",
-  "text": "Craft weapons and armor.",
+  "text": "Craft weapons.",
   "levels": [
     {
       "cost": {},
@@ -15,10 +15,9 @@
       },
       "requires": "tree:1",
       "unlocks": [
-        "weapon:spear",
-        "armor:chitin_plate"
+        "weapon:spear"
       ],
-      "text": "Craft the Spear and Chitin Plate."
+      "text": "Craft the Spear."
     },
     {
       "cost": {
@@ -28,10 +27,9 @@
       },
       "requires": "tree:2",
       "unlocks": [
-        "weapon:bow",
-        "armor:spiked_membrane"
+        "weapon:bow"
       ],
-      "text": "Craft the Bow and Spiked Membrane."
+      "text": "Craft the Bow."
     },
     {
       "cost": {

@@ -10,6 +10,8 @@ export interface Action {
   readonly interruptible: boolean;
   /** Set by the action when it has nothing left to do. */
   readonly done: boolean;
+  /** How fast its own clock runs (1 = normal; a Gym perk's attack speed makes a swing 1.15). Read every update. */
+  timeScale?: number;
   /** Optional: a higher-priority (or window-cutting) action takes over; runs just before `end('interrupted')`. */
   cut?(): void;
   start(): void;
@@ -70,7 +72,7 @@ export class ActionController extends Component {
       return;
     }
     try {
-      cur.update(dt);
+      cur.update(dt * (cur.timeScale ?? 1));
     } catch (e) {
       if (this._current === cur) this.endCurrent('error');
       throw e;

@@ -1,7 +1,7 @@
 {
   "id": "marrow_gym",
   "name": "Gym",
-  "text": "Permanent character upgrades.",
+  "text": "Pick one upgrade per run.",
   "levels": [
     {
       "cost": {},
@@ -14,7 +14,8 @@
         "calcium": 3
       },
       "unlocks": [],
-      "text": "Membrane and Enzymes training."
+      "text": "Vitality and Swift.",
+      "requires": "tree:1"
     },
     {
       "cost": {
@@ -22,7 +23,8 @@
         "calcium": 6
       },
       "unlocks": [],
-      "text": "Cilia training."
+      "text": "Cilia and Haste.",
+      "requires": "tree:2"
     },
     {
       "cost": {
@@ -31,7 +33,8 @@
         "amino_acid": 1
       },
       "unlocks": [],
-      "text": "Metabolism training."
+      "text": "Metabolism and Thick Membrane.",
+      "requires": "tree:3"
     }
   ]
 }

@@ -27,6 +27,7 @@ import { Shop } from './game/shop';
 import { shaperInReach } from './game/shaper';
 import { FixedLoop } from './game/FixedLoop';
 import { Run, resetPlayer } from './game/run';
+import { applyBonuses } from './game/perks';
 import { feverParam, feverScale, feverText, bossExtras, rollElite, type EliteSpec, type FeverScale } from './game/fever';
 import { Chain, depthScale } from './game/chain';
 import { AdaptMoment } from './game/adaptMoment';
@@ -94,7 +95,7 @@ import { type RunSetup, runSetup } from './meta/runSetup';
 import { createRunTag } from './ui/IncursionCard';
 import { BodyMap } from './ui/BodyMap';
 import { FixedLoop as HubLoop } from './game/FixedLoop';
-import { getMeta, getTown, resetSave, type Town } from './meta';
+import { getMeta, getTown, perkBonuses, resetSave, type PerkDef, type Town } from './meta';
 import { splitLoot } from './meta/town';
 import { OrePouch } from './game/ore/OrePouch';
 import { OreView } from './game/render/OreView';
@@ -843,8 +844,18 @@ pickWeapon(weaponIndex);
 store.onChange((c) => {
   playerBase = structuredClone(c.characters.get('player')!);
   equip(playerLive, playerBase, WEAPONS[weaponIndex]!);
+  applyPerk(started && !inTown()); // the reload put the plain movement numbers back
 });
 const playerSlots = player.ch.get(SlotController);
+// The Gym's perk (data/meta/perks): the one upgrade picked for the run, applied from the plain numbers when a run begins and taken off at home.
+const perkBase = { maxHp: player.ch.get(HealthComponent).maxHp, moveSpeed: player.rb.stats.moveSpeed };
+/** ?perk=<id> gives a run that skips the town (?autostart, ?debug) a perk without the Gym; a run from the town takes the saved pick */
+const bootPerk = bootQuery.get('perk');
+const perkOf = (): PerkDef | undefined => (bootPerk && !hub.on ? getMeta().perks.get(bootPerk) : save.perk());
+const applyPerk = (on: boolean): void => {
+  const b = perkBonuses(on ? perkOf() : undefined);
+  applyBonuses({ health: player.ch.get(HealthComponent), stats: player.rb.stats, slots: playerSlots, dna, base: perkBase }, b);
+};
 const abilitySource: AbilitySource = {
   slot: (n) => player.ad.slot(n),
   cooldownLeft: (id) => playerSlots.cooldownLeft(id),
@@ -1147,7 +1158,16 @@ const closeBloodstream = (): void => {
 const depthText = (tpl: string, depth: number): string => fill(tpl, { depth });
 /** "Lung Infection · Alveoli · boss: Colony Colossus", and the depth once the chain is past its first leg. */
 const feverTag = (): string => feverText(store.content.tuning.fever.tag, runFever.names, store.content.tuning.fever.sep);
-const runTagText = (): string | null => (runInfo ? `${runInfo.name} · boss: ${prettifyId(runInfo.boss)}${chain.depth > 1 ? ` · ${depthText(store.content.tuning.chain.depthTag, chain.depth)}` : ''}${runFever.on.length ? ` · ${feverTag()}` : ''}` : runFever.on.length ? feverTag() : null);
+/** the Gym perk this run was started with: "Vitality (+30 max HP)" */
+const perkTag = (): string => {
+  const p = perkOf();
+  return p ? `${p.name} (${p.text})` : '';
+};
+const runTagText = (): string | null => {
+  const site = runInfo ? `${runInfo.name} · boss: ${prettifyId(runInfo.boss)}${chain.depth > 1 ? ` · ${depthText(store.content.tuning.chain.depthTag, chain.depth)}` : ''}` : '';
+  const parts = [site, runFever.on.length ? feverTag() : '', perkTag()].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
+};
 
 /** The boss is down and the win beat has played: the bloodstream opens, and the player picks the next site or goes home. */
 function endLeg(): void {
@@ -1470,6 +1490,7 @@ const panels = new PanelHost(save, {
   onEquip: (id) => pickWeapon(WEAPONS.findIndex((w) => w.id === id), true),
   fever: () => store.content.tuning.fever,
   onFever: () => sfx.event('uiClick'),
+  onPerk: () => sfx.event('uiClick'),
 });
 const prompt = createPrompt();
 const townInput = new TownInput();
@@ -1604,6 +1625,7 @@ function beginRun(params: SceneParams = {}): void {
   setBiomeTint(runInfo?.tint ?? null);
   runFever = feverScale(store.content.tuning.fever, save.feverOn(store.content.tuning.fever));
   orePouch.yieldMul = runFever.ore;
+  applyPerk(true); // before the restart: it refills HP to the perk's max
   run.restart();
   runTag.set(runTagText());
   if (runFever.on.length) banner.show(store.content.tuning.fever.banner, '#ff6a3a', { sub: feverTag().toUpperCase(), flash: true });
@@ -1617,6 +1639,7 @@ function beginRun(params: SceneParams = {}): void {
 /** The one exit for "a run is over": back to the hub with the run HUD off. Every return from a run rolls new run sites (the boot into the town does not: a reload keeps the saved ones). */
 function goTown(rerollSites = true): void {
   if (rerollSites) save.rerollSites();
+  applyPerk(false);
   runTag.set(null);
   deathScreen.hide();
   banner.hide();
@@ -1692,6 +1715,11 @@ window.__hub = { scene: () => scenes.active?.id ?? '', town: save, townScene, ma
 if (hub.on) goTown(false);
 else if (started) {
   minimap.show(true); // ?autostart / ?debug: straight into a run
+  if (bootPerk) {
+    applyPerk(true);
+    player.ch.get(HealthComponent).revive();
+    runTag.set(runTagText());
+  }
   shop.restock();
   starterDue = starterWanted(); // (only with ?starter there)
 }

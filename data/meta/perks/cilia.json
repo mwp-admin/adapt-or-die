@@ -1,0 +1,9 @@
+{
+  "id": "cilia",
+  "name": "Cilia",
+  "text": "+1 dash charge",
+  "order": 3,
+  "requires": "marrow_gym:2",
+  "stat": "dashCharges",
+  "amount": 1
+}

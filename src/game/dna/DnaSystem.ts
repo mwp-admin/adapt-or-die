@@ -22,6 +22,9 @@ export class DnaSystem {
   balance = 0;
   /** total collected, for the HUD / retro */
   collected = 0;
+  /** what a pickup is worth (a Gym perk: 1.25 = +25%); the remainder carries over so small orbs still add up */
+  gainMul = 1;
+  private carry = 0;
 
   constructor(
     private tuning: () => DnaTuning,
@@ -32,6 +35,7 @@ export class DnaSystem {
   reset(): void {
     this.drops.length = 0;
     this.balance = this.collected = 0;
+    this.carry = 0;
   }
 
   drop(at: Vec3, value: number, color?: string): void {
@@ -57,6 +61,11 @@ export class DnaSystem {
         d.y += (dy / dist) * move;
         d.z += (dz / dist) * move;
       }
+    }
+    if (got > 0 && this.gainMul !== 1) {
+      const scaled = got * this.gainMul + this.carry;
+      got = Math.floor(scaled + 1e-9);
+      this.carry = scaled - got;
     }
     if (got > 0) this.add(got);
     return got;
