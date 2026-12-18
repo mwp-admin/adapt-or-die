@@ -20,6 +20,8 @@ export interface DeathCardRow {
 }
 
 export interface DeathCardModel {
+  /** the boss is down: the card plays its victory entrance */
+  won: boolean;
   title: string;
   titleColor: string;
   subtitle: string;
@@ -54,6 +56,7 @@ export function buildDeathCard(
     return { text: risky && cfg.riskyTag ? `${text}  ${cfg.riskyTag}` : text, color: risky ? cfg.riskyColor : cfg.safeColor, risky };
   });
   return {
+    won: run.won,
     title: title.text,
     titleColor: title.color,
     subtitle: title.subtitle,
