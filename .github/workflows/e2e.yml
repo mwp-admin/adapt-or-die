@@ -1,19 +1,19 @@
 name: E2E
 
-# Browser tests run beside CI, not in front of the deploy: main goes live after
-# typecheck + unit tests + build (~1 min), and a red E2E run flags a break to fix forward.
+# Browser tests never gate a PR or a deploy: main goes live after typecheck + unit tests + build (~1 min).
+# Every 15 min the suite runs once against the live Pages build; a red run is fixed forward.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  schedule:
+    - cron: '*/15 * * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}
+  # A run still going when the next tick fires finishes; the tick waits.
+  cancel-in-progress: false
 
 jobs:
   e2e:
@@ -27,6 +27,8 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+        env:
+          E2E_BASE_URL: https://mwp-admin.github.io/adapt-or-die/
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
