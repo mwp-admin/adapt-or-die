@@ -11,10 +11,11 @@ test('a suspended audio context comes back by itself, and the debug read-out sho
   await expect.poll(() => page.evaluate(() => window.__game!.sfx.diag().state)).toBe('running');
 
   // the context is suspended behind the game's back (what a device change or power saving does)
+  // (the game resumes it faster than a poll can catch "suspended", so assert on the resume count instead)
+  const resumesBefore = await page.evaluate(() => window.__game!.sfx.diag().resumes);
   await page.evaluate(() => (window.__game!.sfx as unknown as { backend: { ctx: AudioContext } }).backend.ctx.suspend());
-  await expect.poll(() => page.evaluate(() => window.__game!.sfx.diag().state)).toBe('suspended');
   await expect.poll(() => page.evaluate(() => window.__game!.sfx.diag().state), { timeout: 10_000 }).toBe('running');
-  expect(await page.evaluate(() => window.__game!.sfx.diag().resumes)).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => window.__game!.sfx.diag().resumes)).toBeGreaterThan(resumesBefore);
 
   // and a sound plays again
   const before = await page.evaluate(() => window.__game!.sfx.played.ui_click ?? 0);
