@@ -1,3 +1,4 @@
 { "id": "spear", "name": "Spear", "order": 2,
   "combo": ["spear_thrust_1", "spear_thrust_2", "spear_lunge"], "hold": "spear_charge_thrust",
-  "secondary": "harpoon" }
+  "secondary": "harpoon",
+  "held": {"file": "models/weapon_spear.glb", "pos": [0, 0.04, 0], "rot": [90, -45, 0]} }

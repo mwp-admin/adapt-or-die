@@ -32,6 +32,7 @@ import { Environment, wantsLowFx } from './game/render/Environment';
 import { CellLook, resolveLooks } from './game/render/CellLook';
 import { Animator } from './game/render/Animator';
 import { ClipPlayer } from './game/render/ClipPlayer';
+import { HeldWeapon } from './game/render/HeldWeapon';
 import { Fx } from './game/render/Fx';
 import { DnaOrbs } from './game/render/DnaOrbs';
 import { Particles } from './game/render/Particles';
@@ -73,7 +74,13 @@ if (!loaded.store) throw new Error(`data/ failed to load:\n${loaded.errors.map(f
 const store = loaded.store;
 const content = store.content;
 // Authored bodies (`model.glb`) load before anything spawns; a missing file leaves that character procedural.
-await loadGlbs(glbFiles(content.characters.values()));
+// `?oldknight` puts the previous knight (player.json `altModels.oldknight`) on the player, to compare the two; only that body's file is fetched.
+const oldKnight = content.characters.get('player')!.altModels.oldknight;
+if (oldKnight && new URLSearchParams(location.search).has('oldknight')) content.characters.get('player')!.model = oldKnight;
+await loadGlbs([
+  ...glbFiles(content.characters.values()),
+  ...WEAPONS.flatMap((w) => (w.held ? [w.held.file] : [])),
+]);
 const debug = installDebugPanel({ store, files: dataFiles, live: true });
 const cameraJson = content.tuning.camera;
 const configJson = content.config;
@@ -298,6 +305,8 @@ interface Actor extends Body {
   anim: Animator;
   /** skeletal clips, for a GLB that carries them (tuning/clips.json) */
   clips?: ClipPlayer;
+  /** the weapon in the hand, for a GLB with a `handBone` */
+  held?: HeldWeapon;
   moveSpeed: number;
   /** the body breathes (`model.pulse`): called every frame with the clock */
   breathe?: (t: number) => void;
@@ -332,7 +341,8 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   anim.bindNodes();
   anim.bindJelly(cell);
   const ud = cell.userData as { clips?: THREE.AnimationClip[]; clipRoot?: THREE.Object3D; clipNames?: Record<string, string> };
-  const clips = ud.clips && ud.clipRoot && new ClipPlayer(ud.clipRoot, ud.clips, () => store.content.tuning.clips, ud.clipNames);
+  const clips = ud.clips && ud.clipRoot && new ClipPlayer(ud.clipRoot, ud.clips, () => store.content.tuning.clips, ud.clipNames, def.model?.glb?.file);
+  const held = ud.clipRoot && def.model?.glb?.handBone ? new HeldWeapon(ud.clipRoot, def.model.glb.handBone) : undefined;
   scene.add(view);
   fx.bind(body.ch, view);
   if (input instanceof AIInput) attachBrain(input, body.ch, def, combat, { content: () => store.content });
@@ -352,6 +362,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
     shadow,
     anim,
     clips: clips || undefined,
+    held,
     moveSpeed: Math.max(0.5, def.stats.moveSpeed),
     color: def.model?.color ?? '#cccccc',
     gone: false,
@@ -490,6 +501,7 @@ const pickWeapon = (i: number) => {
   if (!WEAPONS[i]) return;
   weaponIndex = i;
   equip(playerLive, playerBase, WEAPONS[i]!);
+  player.held?.set(WEAPONS[i]!.held);
   weaponLabel.set(WEAPONS.map((w) => w.name), i);
 };
 pickWeapon(weaponIndex);
@@ -862,6 +874,8 @@ const townScene = new TownScene({
   camera: { ...cameraJson, distance: cameraJson.distance * 1.7 }, // pulled back: the town is wider than the arena
   lowfx: wantsLowFx(location.search, renderer),
   player: { model: playerDef.model ?? FALLBACK_MODEL, radius: playerDef.model?.radius ?? 0.6 },
+  clips: () => store.content.tuning.clips,
+  weapon: () => WEAPONS[weaponIndex]?.held,
   input: townInput,
   prompt: (text) => prompt.set(text),
   blocked: () => panels.open,

@@ -376,6 +376,8 @@ export function registerGlb(file: string, scene: THREE.Object3D, clips: THREE.An
   glbs.set(file, { scene, clips, size: box.getSize(new THREE.Vector3()), center: box.getCenter(new THREE.Vector3()) });
 }
 export const hasGlb = (file: string): boolean => glbs.has(file);
+/** the loaded scene of `file` (a weapon mesh: HeldWeapon clones it), or undefined while it has not loaded */
+export const glbScene = (file: string): THREE.Object3D | undefined => glbs.get(file)?.scene;
 export const clearGlbs = (): void => glbs.clear();
 
 /** One actor's copy of a loaded GLB: own materials (flashes and dimming change them), shared geometry (`userData.shared`: never dispose it). */
