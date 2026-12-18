@@ -520,6 +520,54 @@
       "status": "concept",
       "file": "art/concept/char/v2/s2_bow.png",
       "notes": "First try. Edit of the local S2 sword."
+    },
+    {
+      "id": "char_s1_sword_3d",
+      "type": "model",
+      "class": "hero",
+      "batch": "char-viewer-s1",
+      "model": "fal-ai/meshy/v6/image-to-3d",
+      "prompt": "image-to-3D of art/concept/char/v2/s1_sword.png, then art:ingest --class hero (15k tris, 161 KB, 1.7 m).",
+      "refs": [
+        "art/concept/char/v2/s1_sword.png"
+      ],
+      "falRequestId": "01a28a97-d86c-7163-81b9-2a942d3d86ba",
+      "owner": "ella",
+      "status": "approved",
+      "file": "public/models/charview/s1_sword.glb",
+      "notes": "Shown only on charview.html, not wired into the game. First try, no retries."
+    },
+    {
+      "id": "char_s1_spear_3d",
+      "type": "model",
+      "class": "hero",
+      "batch": "char-viewer-s1",
+      "model": "fal-ai/meshy/v6/image-to-3d",
+      "prompt": "image-to-3D of art/concept/char/v2/s1_spear.png, then art:ingest --class hero (15k tris, 165 KB, 1.7 m).",
+      "refs": [
+        "art/concept/char/v2/s1_spear.png"
+      ],
+      "falRequestId": "01a28a97-dc10-71a1-8d0f-f11412bbbd83",
+      "owner": "ella",
+      "status": "approved",
+      "file": "public/models/charview/s1_spear.glb",
+      "notes": "Shown only on charview.html, not wired into the game. First try, no retries."
+    },
+    {
+      "id": "char_s1_bow_3d",
+      "type": "model",
+      "class": "hero",
+      "batch": "char-viewer-s1",
+      "model": "fal-ai/meshy/v6/image-to-3d",
+      "prompt": "image-to-3D of art/concept/char/v2/s1_bow.png, then art:ingest --class hero (15k tris, 145 KB, 1.7 m).",
+      "refs": [
+        "art/concept/char/v2/s1_bow.png"
+      ],
+      "falRequestId": "01a28a97-e067-75c1-b845-ae16b7bad80e",
+      "owner": "ella",
+      "status": "approved",
+      "file": "public/models/charview/s1_bow.glb",
+      "notes": "Shown only on charview.html, not wired into the game. First try, no retries."
     }
   ]
 }

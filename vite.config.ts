@@ -58,6 +58,10 @@ function dataHotReload(): Plugin {
 export default defineConfig(({ command, isPreview }) => ({
   plugins: [dataHotReload()],
   base: command === 'build' || isPreview ? '/adapt-or-die/' : '/',
+  build: {
+    // charview.html is a second page (the S1 character on its own); it shares nothing with the game's entry.
+    rollupOptions: { input: { main: resolve('index.html'), charview: resolve('charview.html') } },
+  },
   define: {
     __BUILD_NUMBER__: JSON.stringify(process.env.GITHUB_RUN_NUMBER ?? 'dev'),
     __COMMIT__: JSON.stringify(gitSha()),

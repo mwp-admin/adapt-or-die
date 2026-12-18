@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>S1 character viewer</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #b9633a; }
+      canvas { display: block; }
+      #caption {
+        position: fixed; left: 0; right: 0; bottom: 14px; text-align: center; pointer-events: none;
+        font: 600 15px/1.2 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="caption">S1 · sword | spear | bow (left to right)</div>
+    <script type="module" src="/src/charview/main.ts"></script>
+  </body>
+</html>
