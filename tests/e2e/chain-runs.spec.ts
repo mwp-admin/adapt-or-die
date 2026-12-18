@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { goFromMap } from './mapFlow';
+import { goFromMap, standOnPad } from './mapFlow';
 
 const SLOW = process.env.CI ? 45_000 : 15_000;
 /** a chaser's max HP at depth 1 (data/characters/chaser.json) */
@@ -85,8 +85,7 @@ test('from the town: two legs, then death at depth 2 settles the whole chain onc
   await page.goto('./?town');
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   await page.evaluate(() => window.__hub!.town.debugReset());
-  await page.evaluate(() => window.__hub!.townScene.teleportToPad('gate'));
-  await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('gate');
+  await standOnPad(page, 'gate');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => window.__hub!.scene() === 'map');
   await goFromMap(page, 'lungs');

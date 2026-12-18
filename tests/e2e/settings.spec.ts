@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { goFromMap } from './mapFlow';
+import { goFromMap, standOnPad } from './mapFlow';
 
 const settings = (page: import('@playwright/test').Page) => page.evaluate(() => JSON.parse(localStorage.getItem('adapt-or-die/settings') ?? 'null'));
 
@@ -56,8 +56,7 @@ test('pause in a run: Restart run and Back to town ask twice, keyboard only', as
   page.on('pageerror', (err) => errors.push(err.message));
   await page.goto('./?town');
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
-  await page.evaluate(() => window.__hub!.townScene.teleportToPad('gate'));
-  await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('gate');
+  await standOnPad(page, 'gate');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => window.__hub!.scene() === 'map');
   await goFromMap(page);

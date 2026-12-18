@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { standOnPad } from './mapFlow';
 
 test('rebuild the Armory from the ruin: cost shows have/need with the short one red, E buys, the level and the save follow', async ({ page }) => {
   const errors: string[] = [];
@@ -11,8 +12,7 @@ test('rebuild the Armory from the ruin: cost shows have/need with the short one 
   const saved = () => page.evaluate(() => (JSON.parse(localStorage.getItem('adapt-or-die/save')!) as { buildings: Record<string, number> }).buildings.armory);
   expect(await level()).toBe(0);
 
-  await page.evaluate(() => window.__hub!.townScene.teleportToPad('armory'));
-  await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('armory');
+  await standOnPad(page, 'armory');
   await expect(page.locator('[data-role=prompt]')).toContainText('ruined');
   await page.keyboard.press('KeyE');
   const panel = page.locator('[data-panel=armory]');

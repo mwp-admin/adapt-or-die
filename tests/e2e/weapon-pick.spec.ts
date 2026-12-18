@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { goFromMap } from './mapFlow';
+import { goFromMap, standOnPad } from './mapFlow';
 
 const SLOW = process.env.CI ? 45_000 : 15_000;
 
@@ -17,8 +17,7 @@ test('the weapon is picked at the Armory before the run and stays through it', a
   await page.keyboard.press('Digit3');
   expect(await weapon()).toBe('sword');
 
-  await page.evaluate(() => window.__hub!.townScene.teleportToPad('armory'));
-  await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('armory');
+  await standOnPad(page, 'armory');
   await page.keyboard.press('KeyE');
   const panel = page.locator('[data-panel=armory]');
   await expect(panel).toBeVisible();

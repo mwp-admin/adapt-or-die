@@ -16,9 +16,14 @@ export async function hoverPart(page: Page, region: string): Promise<{ x: number
 
 /** On the open body map: click a body part to go into its picture, and wait for its sites. */
 export async function enterRegion(page: Page, region = 'lungs'): Promise<void> {
-  const at = await hoverPart(page, region);
-  await page.mouse.click(at.x, at.y);
-  await expect(page.locator('[data-site]').first()).toBeVisible();
+  // the map ignores clicks while a zoom runs (450 ms of wall time, but CI frames are slow): click again until the sites show
+  await expect(async () => {
+    if ((await page.locator('[data-site]').count()) === 0) {
+      const at = await hoverPart(page, region);
+      await page.mouse.click(at.x, at.y);
+    }
+    await expect(page.locator('[data-site]').first()).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
   // the sites take clicks once the transition has settled
   await expect(page.locator('[data-site]').first()).toHaveCSS('pointer-events', 'auto');
 }
@@ -27,4 +32,20 @@ export async function enterRegion(page: Page, region = 'lungs'): Promise<void> {
 export async function goFromMap(page: Page, region = 'lungs', site = 0): Promise<void> {
   await enterRegion(page, region);
   await page.locator('[data-site]').nth(site).click();
+}
+
+/**
+ * Stand on a town pad and wait until the town says it is the nearest spot. The teleport is repeated while it polls: a dash or
+ * a step still running when the knight is moved carries it off the pad (CI renders ~2 fps, so that tail lasts seconds).
+ */
+export async function standOnPad(page: Page, id: string): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        await page.evaluate((pad) => window.__hub!.townScene.teleportToPad(pad), id);
+        return page.evaluate(() => window.__hub!.townScene.near);
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(id);
 }
