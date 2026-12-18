@@ -1,4 +1,5 @@
 { "id": "player",
+  "name": "White Blood Cell",
   "tags": ["player"],
   "team": "player",
   "input": "player",

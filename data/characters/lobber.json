@@ -1,4 +1,5 @@
 { "id": "lobber",
+  "name": "Lobber",
   "tags": ["germ", "bacterium"],
   "team": "germ",
   "input": { "ai": "spitter", "minRange": 7, "maxRange": 12, "walkTime": 2.5, "leash": 15, "attackCooldown": 3.6 },

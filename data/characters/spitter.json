@@ -1,4 +1,5 @@
 { "id": "spitter",
+  "name": "Spitter",
   "tags": ["germ", "virus"],
   "team": "germ",
   "input": { "ai": "spitter", "minRange": 6, "maxRange": 11, "walkTime": 2.5, "leash": 15, "attackCooldown": 2.8, "burstEvery": 3 },

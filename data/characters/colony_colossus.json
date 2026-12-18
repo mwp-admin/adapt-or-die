@@ -1,4 +1,5 @@
 { "id": "colony_colossus",
+  "name": "Colony Colossus",
   "tags": ["germ", "boss", "bacterium"],
   "team": "germ",
   "input": { "ai": "boss", "boss": "colony_colossus" },

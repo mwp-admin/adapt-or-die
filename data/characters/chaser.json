@@ -1,4 +1,5 @@
 { "id": "chaser",
+  "name": "Chaser",
   "tags": ["germ", "bacterium"],
   "team": "germ",
   "input": { "ai": "chaser", "attackRange": 2.4, "attackCooldown": 2.2 },

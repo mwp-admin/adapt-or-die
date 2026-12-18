@@ -1,4 +1,5 @@
 { "id": "shelled",
+  "name": "Shelled Germ",
   "tags": ["germ", "bacterium", "armored"],
   "team": "germ",
   "input": { "ai": "chaser", "attackRange": 2.4, "attackCooldown": 2.4 },

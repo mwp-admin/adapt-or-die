@@ -54,6 +54,7 @@ export function installHud(cfg: HudTuning): void {
 .hud-full{animation:hud-full .7s ease-in-out infinite alternate}
 .hud-hit{animation:hud-hit .28s ease-out}
 .hud-float{animation:hud-float 5s ease-in-out infinite alternate}
+.hud-target{top:var(--tt,14px)}
 .hud-ab{--ab:56px}
 .hud-ab-tile{position:relative;width:var(--ab);height:var(--ab);box-sizing:border-box;border-radius:12px;background:linear-gradient(#2c1626,#170a14);border:2px solid var(--edge);color:var(--c);box-shadow:0 2px 8px #000a,inset 0 1px 0 #ffffff18;transition:border-color .12s,box-shadow .12s,transform .12s,color .12s}
 .hud-ab-tile[data-slot=dash]{margin-left:10px}
@@ -95,14 +96,16 @@ export function installHud(cfg: HudTuning): void {
 @media (max-width:960px){
 [data-role=run-tag]{top:42px!important;left:10px!important;max-width:calc(100vw - 134px);box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px!important;padding:4px 9px!important}
 .hud-boss-root{top:84px!important}
+.hud-target{top:var(--tt,8px)}
 }
 @media (max-width:720px){
 .hud-ab{--ab:46px;gap:7px;bottom:68px!important}
 .hud-ab-tile[data-slot=dash]{margin-left:6px}
-.hud-ws{--ws:36px;flex-direction:column-reverse;left:10px!important;bottom:100px!important;gap:6px!important}
+.hud-ws{--ws:36px;flex-direction:column-reverse;left:10px!important;bottom:158px!important;gap:6px!important}
+.hud-hp{left:10px!important;bottom:126px!important;width:min(190px,50vw)!important}
 .hud-ws-name{display:none!important}
 .hud-mini{transform:scale(.62);transform-origin:top right}
-.hud-hp,.hud-boss-root{left:calc(50vw - 57px)!important;width:calc(100vw - 134px)!important}
+.hud-target,.hud-boss-root{left:calc(50vw - 57px)!important;width:calc(100vw - 134px)!important}
 .hud-boss-name{font-size:14px;letter-spacing:.04em}
 .hud-boss-phase{font-size:10px!important;letter-spacing:.06em!important}
 .hud-boss-call{font-size:30px}

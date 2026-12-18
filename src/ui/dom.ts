@@ -15,6 +15,7 @@ function el(tag: string, css: string, parent: HTMLElement = document.body): HTML
 
 export function createMeter() {
   const root = el('div', 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(380px,calc(100vw - 24px));color:var(--text);pointer-events:none;font:600 13px var(--hud-body);letter-spacing:.04em');
+  root.className = 'hud-meter';
   const top = el('div', 'display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;text-shadow:0 1px 3px #000', root);
   const label = el('div', 'font-weight:800;color:var(--dna);letter-spacing:.1em;transform-origin:left center', top);
   const info = el('div', 'color:var(--dim);font-weight:600', top);
@@ -64,7 +65,7 @@ export function createMeter() {
 }
 
 export function createHpBar() {
-  const root = el('div', 'position:fixed;left:50%;top:14px;transform:translateX(-50%);width:min(360px,calc(100vw - 28px));display:flex;align-items:center;gap:8px;pointer-events:none;font:700 13px var(--hud-body);color:var(--text)');
+  const root = el('div', 'position:fixed;left:14px;bottom:16px;width:clamp(120px,calc(50vw - 218px),300px);display:flex;align-items:center;gap:8px;pointer-events:none;z-index:12;font:700 13px var(--hud-body);color:var(--text)');
   root.className = 'hud-hp';
   const heart = el('div', 'font-size:22px;line-height:1;color:var(--hp);text-shadow:0 0 8px var(--hp2),0 1px 2px #000', root);
   heart.textContent = '♥';
@@ -75,7 +76,7 @@ export function createHpBar() {
   const label = el('div', 'position:absolute;inset:0;line-height:20px;text-align:center;font-weight:800;letter-spacing:.06em;text-shadow:0 1px 3px #000,0 0 3px #000', track);
   let last = -1;
   return {
-    /** hidden while the title card is up */
+    /** bottom-left, under the weapon slots; hidden while the title card is up */
     show(v: boolean): void {
       root.style.display = v ? 'flex' : 'none'; // '' would drop the inline flex: the heart then sat above the bar after the first town visit
     },
@@ -92,6 +93,61 @@ export function createHpBar() {
       }
       heart.classList.toggle('hud-pulse', pct <= 30 && pct > 0);
       last = hp;
+    },
+  };
+}
+
+/**
+ * The last-hit enemy: its name over a health bar, top middle (in the player bar's old place). `set(view)` once a frame with the
+ * tracker's view (null = nothing to show); the bar drains with a pale trail like the others and fades out on its own.
+ * While a boss bar is up the game moves it below that bar with `setTop`.
+ */
+export function createTargetBar() {
+  const root = el('div', 'position:fixed;left:50%;transform:translateX(-50%);width:min(320px,calc(100vw - 28px));pointer-events:none;z-index:19;opacity:0;transition:opacity .25s,top .2s;color:var(--text);display:none');
+  root.className = 'hud-target';
+  const name = el('div', 'margin-bottom:3px;text-align:center;font:800 12px var(--hud-body);letter-spacing:.14em;text-transform:uppercase;text-shadow:0 1px 3px #000,0 0 4px #000', root);
+  const track = el('div', 'position:relative;height:12px;background:#12070e;border:1px solid var(--edge);border-radius:7px;overflow:hidden;box-shadow:inset 0 2px 4px #000a,0 2px 8px #0008', root);
+  const trail = el('div', 'position:absolute;left:0;top:0;height:100%;width:100%;background:var(--trail);opacity:.9;transition:width .4s ease-out .25s', track);
+  const bar = el('div', 'position:absolute;left:0;top:0;height:100%;width:100%;background:linear-gradient(90deg,var(--hp2),var(--hp));border-radius:7px;transition:width .08s;box-shadow:0 0 6px var(--hp)', track);
+  el('div', 'position:absolute;left:0;right:0;top:0;height:45%;background:linear-gradient(#ffffff40,#ffffff00)', track);
+  let enabled = true;
+  let up = false;
+  let hideTimer: ReturnType<typeof setTimeout> | undefined;
+  const fade = (on: boolean): void => {
+    if (on === up) return;
+    up = on;
+    clearTimeout(hideTimer);
+    if (on) {
+      root.style.display = 'block';
+      void root.offsetWidth;
+      root.style.opacity = '1';
+    } else {
+      root.style.opacity = '0';
+      hideTimer = setTimeout(() => !up && (root.style.display = 'none'), 300);
+    }
+  };
+  return {
+    /** off under the title card and the recap */
+    show(v: boolean): void {
+      enabled = v;
+      if (!v) {
+        clearTimeout(hideTimer);
+        up = false;
+        root.style.opacity = '0';
+        root.style.display = 'none';
+      }
+    },
+    /** `px` = top edge in pixels (below the boss bar), null = the default place */
+    setTop(px: number | null): void {
+      if (px === null) root.style.removeProperty('--tt');
+      else root.style.setProperty('--tt', `${Math.round(px)}px`);
+    },
+    set(v: { name: string; frac: number; dead: boolean } | null): void {
+      if (!v || !enabled) return fade(false);
+      if (name.textContent !== v.name) name.textContent = v.name;
+      const pct = `${(v.frac * 100).toFixed(1)}%`;
+      bar.style.width = trail.style.width = pct;
+      fade(true);
     },
   };
 }

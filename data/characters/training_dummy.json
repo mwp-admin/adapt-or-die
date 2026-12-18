@@ -1,4 +1,5 @@
 { "id": "training_dummy",
+  "name": "Training dummy",
   "tags": ["dummy"],
   "team": "dummy",
   "input": { "ai": "dummy" },
