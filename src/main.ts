@@ -13,6 +13,7 @@ import { attachBrain } from './game/ai/brains';
 import './game/ai/boss'; // registers the `boss` brain
 import { rollAdaptation } from './core/adapt/generate';
 import { registerCombatEffects } from './game/effects';
+import { Footsteps } from './audio/Footsteps';
 import { SfxEngine } from './audio/SfxEngine';
 import { Soundscape } from './audio/Soundscape';
 import { createWebAudioBackend } from './audio/WebAudioBackend';
@@ -372,7 +373,8 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   body.ch.events.on('death', (e) => {
     if (def.team === 'player') return void sfx.event('playerDeath');
     if (!endedWithBoss(e.source)) run.countKill();
-    sfx.event('kill');
+    if (def.voice.death) sfx.play(def.voice.death);
+    else sfx.event('kill');
   });
   // Every hit reads, whatever dealt it: flash, squash, sparks, number (skills add hitstop/shake on top).
   body.ch.events.on('damaged', (e) => {
@@ -381,6 +383,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
     fx.hit(body.ch, { amount: e.amount, dir: e.dir, onPlayer: def.team === 'player', quiet, mul: e.mul });
     if (!quiet) anim.hit(e.dir, body.mover.facingAngle, Math.min(1.6, 0.6 + e.amount / 25));
     if ((e.mul ?? 1) < 1) sfx.event('resist');
+    if (!quiet && def.voice.hurt && body.ch.get(HealthComponent).alive) sfx.play(def.voice.hurt);
     const hint = hints.onDamaged({ onPlayer: def.team === 'player', byPlayer: e.source === player.ch, mul: e.mul });
     if (hint) pendingHint = { ch: body.ch, hint };
   });
@@ -784,11 +787,14 @@ const buildEl = document.getElementById('build');
 if (buildEl) buildEl.textContent = buildLabel(BUILD);
 
 // --- Loop ---------------------------------------------------------------
+const runSteps = new Footsteps();
 const loop = new FixedLoop(configJson.fixedHz, (dt) => {
   for (const a of actors) stepCharacter(a.ch, dt);
   combat.step(dt);
   const at = player.rb.position;
   const php = player.ch.get(HealthComponent);
+  const steps = store.content.tuning.sfx.footsteps;
+  if (steps && php.alive && !run.over && runSteps.step(dt, at.x, at.z, player.rb.grounded, steps)) sfx.play(steps.sfx);
   if (lowHp.step(dt, php.hp, php.maxHp, php.alive)) sfx.event('heartbeat');
   const pendingBefore = dna.pending;
   const got = dna.step(dt, { x: at.x, y: at.y + 0.5, z: at.z });
@@ -860,7 +866,19 @@ const townScene = new TownScene({
   prompt: (text) => prompt.set(text),
   blocked: () => panels.open,
 });
-const townLoop = new HubLoop(configJson.fixedHz, (dt) => scenes.update(dt));
+const townSteps = new Footsteps();
+/** the pad the town player stood on last tick (a sound plays when it changes to a new one) */
+let lastPad: string | null = null;
+const townLoop = new HubLoop(configJson.fixedHz, (dt) => {
+  scenes.update(dt);
+  if (scenes.active?.id !== 'town') return void (lastPad = null, townSteps.reset());
+  const { sfx: cfg } = store.content.tuning;
+  const at = townScene.position;
+  if (cfg.footsteps && townSteps.step(dt, at.x, at.z, true, cfg.footsteps)) sfx.play(cfg.footsteps.sfx);
+  const pad = townScene.near;
+  if (pad && pad !== lastPad && cfg.town) sfx.play(cfg.town.pad);
+  lastPad = pad;
+});
 /** town or body map: anything but the run. The arena sim and its HUD stay frozen/hidden. */
 const inTown = (): boolean => hub.on && scenes.active !== null && scenes.active.id !== 'run';
 /** the incursion this run is in (null for a run that did not come from the map) */
@@ -873,6 +891,7 @@ function beginRun(params: SceneParams = {}): void {
   setBiomeTint(runInfo?.tint ?? null);
   runTag.set(runInfo ? `${runInfo.name} · boss: ${prettifyId(runInfo.boss)}` : null);
   run.restart();
+  runSteps.reset();
   meter.show(true);
   hpBar.show(true);
   weaponLabel.show(true);
@@ -905,7 +924,9 @@ const mapScene = new MapScene();
 scenes.register(mapScene);
 scenes.register(new RunScene({ start: beginRun }));
 townScene.interact.on('interact', (id) => {
-  sfx.event('uiClick');
+  const town = store.content.tuning.sfx.town;
+  if (id === 'gate' && town) sfx.play(town.door);
+  else sfx.event('uiClick');
   if (id === 'gate') scenes.go('map');
   else panels.show(id);
 });

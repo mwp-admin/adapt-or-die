@@ -183,6 +183,14 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
       if (name !== undefined && !(name in presets) && !(name in samples)) err(file, path, `unknown sfx "${name}" (data/tuning/sfx.json presets or samples)`);
     };
     for (const [ev, def] of Object.entries(tuning.sfx.events)) sfxRef('data/tuning/sfx.json', `events.${ev}.sfx`, def.sfx);
+    sfxRef('data/tuning/sfx.json', 'footsteps.sfx', tuning.sfx.footsteps?.sfx);
+    sfxRef('data/tuning/sfx.json', 'town.pad', tuning.sfx.town?.pad);
+    sfxRef('data/tuning/sfx.json', 'town.door', tuning.sfx.town?.door);
+    for (const [name, ch] of characters) {
+      const file = raw.characters.get(name)!.file;
+      sfxRef(file, 'voice.hurt', ch.voice.hurt);
+      sfxRef(file, 'voice.death', ch.voice.death);
+    }
     const walk = (file: string, path: string, e: EffectDef) => {
       sfxRef(file, `${path}.sfx`, e.sfx);
       sfxRef(file, `${path}.impactSfx`, e.impactSfx);
