@@ -71,7 +71,7 @@ function canPlayOgg(): boolean {
   return oggOk;
 }
 
-type LoopEngine = Pick<SfxEngine, 'play' | 'time' | 'live' | 'fetch' | 'buffer' | 'settled' | 'startLoop' | 'busGain' | 'duckGain'>;
+type LoopEngine = Pick<SfxEngine, 'play' | 'time' | 'live' | 'fetch' | 'buffer' | 'settled' | 'startLoop' | 'busGain' | 'duckGain' | 'generation'>;
 
 /** A ducking sound is a quick dip: the loops follow it fast instead of at their slow crossfade pace. */
 const DUCK_EASE = 0.15;
@@ -91,6 +91,8 @@ export class Soundscape {
   /** the room beds now running, and how long each has had nothing to play */
   private readonly beds = new Map<string, { handle: LoopHandle; quiet: number }>();
   private wasDucked = false;
+  /** the audio engine's generation these loops were started on */
+  private generation = 0;
 
   /** the recorded loops, once every one is loaded (until then, and if one fails, the synth tracks play) */
   get loopsPlaying(): boolean {
@@ -128,6 +130,15 @@ export class Soundscape {
       const sting = scene === 'won' || scene === 'dead' ? cfg.stings[scene] : undefined;
       if (sting && this.sfx.live) this.sfx.play(sting);
       this.scene = scene;
+    }
+    const gen = this.sfx.generation ?? 0;
+    if (gen !== this.generation) {
+      // the engine built a new audio context: the loops and beds belong to the old one and are silent. Start over, on the new one.
+      this.generation = gen;
+      this.loops.clear();
+      this.quiet.clear();
+      this.beds.clear();
+      this.next = this.nextBeat = this.nextFlow = -1;
     }
     const target = scene === 'run' || scene === 'boss' ? intensityFor(cfg, s.wave, s.combat) : 0;
     const d = cfg.smooth * dt;

@@ -9,6 +9,12 @@ export interface SfxBackend {
   setMaster(gain: number): void;
   play(plan: VoicePlan): { stop(): void };
   resume(): void;
+  /** The audio context's state ('running', 'suspended', 'interrupted', 'closed'); backends without a context omit it (always running). */
+  state?(): string;
+  /** `onChange` runs when the context changes state or the output device changes; returns the unsubscribe. */
+  watch?(onChange: (why: 'state' | 'device') => void): () => void;
+  /** Releases the audio device (the engine builds a fresh backend after a stall). */
+  close?(): void;
   /** Fetches and decodes a sound file (a path under the site root); null when it can't. Backends without files omit the three below. */
   load?(path: string): Promise<SampleBuffer | null>;
   /** One-shot: `rate` is the playback speed (= pitch), `gain` is linear. `seconds` is how long it lasts (at that rate). */
@@ -39,6 +45,36 @@ export interface PlayOptions {
 }
 
 export type Bus = 'sfx' | 'music' | 'ambient';
+
+/** Seconds the audio clock may stand still, with the context "running", before the engine builds a new one. */
+const STALL_SECONDS = 2;
+/** Seconds between two attempts to resume a context that is not running. */
+const RESUME_EVERY = 1;
+/** Least seconds between two rebuilds (a device that is truly gone must not make the engine thrash). */
+const REBUILD_EVERY = 5;
+
+/** What the debug panel shows of the audio: the context, the voices per bus, the ducks, the last sound, why sounds were refused. */
+export interface AudioDiag {
+  /** the context's state, or 'locked' before the first gesture, 'none' without audio */
+  state: string;
+  /** how many times the context was rebuilt (a stall or an output device change) */
+  rebuilds: number;
+  /** resume() calls made on a context that was not running */
+  resumes: number;
+  /** seconds the audio clock has stood still (0 while it moves) */
+  stalled: number;
+  voices: Record<Bus, number>;
+  /** ducks still holding the music and ambient bed down */
+  ducks: number;
+  /** the music and ambient gain the ducks give right now (1 = none) */
+  ducked: { music: number; ambient: number };
+  /** the last sound effect that started (music and the ambient bed don't count), and how many audio-clock seconds ago */
+  last: { name: string; ago: number } | null;
+  /** sounds refused or cut, by reason */
+  refused: { muted: number; locked: number; cooldown: number; stolen: number };
+  /** sample files decoded / failed */
+  samples: { ready: number; failed: number };
+}
 
 export interface SfxOptions {
   /** read on every play, so a hot-reloaded sfx.json applies at once */
@@ -88,6 +124,19 @@ export class SfxEngine {
   private readonly loading = new Set<string>();
   private readonly lastFile = new Map<string, number>();
   private readonly ducks: Duck[] = [];
+  /** bumped whenever the backend is replaced: whatever holds nodes of the old one (loops) must start over */
+  generation = 0;
+  private unwatch: (() => void) | null = null;
+  private resumes = 0;
+  private rebuilds = 0;
+  private lastTry = -Infinity;
+  private lastRebuild = -Infinity;
+  private lastWall = -Infinity;
+  private clock = -1;
+  private clockMoved = false;
+  private stalled = 0;
+  private last: { name: string; at: number } | null = null;
+  private readonly refused = { muted: 0, locked: 0, cooldown: 0, stolen: 0 };
 
   constructor(private readonly opts: SfxOptions) {
     this.muted = opts.muted ?? false;
@@ -96,10 +145,127 @@ export class SfxEngine {
 
   /** Call from a click / key / pad press. Safe to call again. */
   unlock(): void {
-    this.backend ??= this.opts.createBackend();
+    if (!this.backend) {
+      this.backend = this.opts.createBackend();
+      this.watch();
+    }
     this.backend?.setMaster(this.opts.volume());
     this.backend?.resume();
     this.preload();
+  }
+
+  /** The page came back (focus, visible): resume a context the browser suspended. Does nothing before the first gesture. */
+  wake(): void {
+    this.kick();
+  }
+
+  /** Asks a context that is not running to resume (and counts it, for the debug read-out). */
+  private kick(): void {
+    const backend = this.backend;
+    if (!backend) return;
+    if ((backend.state?.() ?? 'running') !== 'running') this.resumes++;
+    backend.resume();
+  }
+
+  private watch(): void {
+    this.unwatch?.();
+    this.unwatch =
+      this.backend?.watch?.((why) => {
+        // a context that left "running" comes back with the next resume; a new output device may leave a silent one behind
+        if (why === 'device') this.rebuild(true);
+        else this.kick();
+      }) ?? null;
+  }
+
+  /**
+   * Called every frame with the wall clock in seconds (`performance.now() / 1000`): keeps the audio alive.
+   * A context that is not running (the browser suspends it on a blur, a device change, power saving) is asked to resume
+   * every second, with no gesture needed once the page has had one. A context that says "running" while its clock stands
+   * still (the device went away) is replaced by a new one.
+   */
+  tick(wall: number): void {
+    const backend = this.backend;
+    if (!backend) return;
+    const gap = wall - this.lastWall;
+    this.lastWall = wall;
+    const state = backend.state?.() ?? 'running';
+    if (state !== 'running') {
+      this.stalled = 0;
+      if (wall - this.lastTry >= RESUME_EVERY) {
+        this.lastTry = wall;
+        this.kick();
+      }
+      return;
+    }
+    const clock = backend.now();
+    if (clock !== this.clock) {
+      this.clockMoved = this.clock >= 0; // the first reading is only a baseline
+      this.clock = clock;
+      this.stalled = 0;
+    } else if (gap < 0.5) {
+      // (a long gap between frames is a hidden tab or a hitch, not a verdict)
+      this.stalled += gap;
+      if (this.clockMoved && this.stalled >= STALL_SECONDS) this.rebuild(false, wall);
+    }
+  }
+
+  /** Throws the audio context away and builds a new one; the decoded files are kept. Rate-limited. */
+  rebuild(force = false, wall = this.lastWall): void {
+    const old = this.backend;
+    if (!old || wall - this.lastRebuild < (force ? 1 : REBUILD_EVERY)) return;
+    this.lastRebuild = wall;
+    this.rebuilds++;
+    this.stalled = 0;
+    this.clock = -1;
+    this.clockMoved = false;
+    this.unwatch?.();
+    for (const v of this.voices.splice(0)) {
+      try {
+        v.stop();
+      } catch {
+        /* the old context may already be gone */
+      }
+    }
+    try {
+      old.close?.();
+    } catch {
+      /* same */
+    }
+    // the new context's clock starts at 0: nothing timed on the old one means anything now
+    this.ducks.length = 0;
+    this.lastAt.clear();
+    this.chains.clear();
+    this.backend = this.opts.createBackend();
+    this.generation++;
+    this.watch();
+    this.backend?.setMaster(this.opts.volume());
+    this.backend?.resume();
+  }
+
+  private refuse(why: 'cooldown'): false {
+    this.refused[why]++;
+    return false;
+  }
+
+  /** What the audio is doing, for the debug panel and the tests. */
+  diag(): AudioDiag {
+    const backend = this.backend;
+    const now = backend?.now() ?? 0;
+    const voices = { sfx: 0, music: 0, ambient: 0 };
+    for (const v of this.voices) if (v.end > now) voices[v.bus]++;
+    const bufs = [...this.buffers.values()];
+    return {
+      state: backend ? (backend.state?.() ?? 'running') : 'locked',
+      rebuilds: this.rebuilds,
+      resumes: this.resumes,
+      stalled: this.stalled,
+      voices,
+      ducks: this.ducks.length,
+      ducked: { music: this.duckGain('music'), ambient: this.duckGain('ambient') },
+      last: this.last ? { name: this.last.name, ago: now - this.last.at } : null,
+      refused: { ...this.refused },
+      samples: { ready: bufs.filter(Boolean).length, failed: bufs.filter((b) => b === null).length },
+    };
   }
 
   /** Starts loading every sample the tuning names (cheap to repeat; a hot-reloaded sfx.json picks up new files). */
@@ -211,7 +377,10 @@ export class SfxEngine {
   /** Returns whether anything started (muted, locked, cooling down and unknown names are silent). */
   play(name: string, o: PlayOptions = {}): boolean {
     const backend = this.backend;
-    if (!backend || this.muted) return false;
+    if (!backend || this.muted) {
+      this.refused[this.muted ? 'muted' : 'locked']++;
+      return false;
+    }
     const t = this.opts.tuning();
     const sample = t.samples[name];
     if (sample && backend.playSample) {
@@ -222,7 +391,7 @@ export class SfxEngine {
     if (!preset) return false;
     const now = backend.now();
     const last = this.lastAt.get(name);
-    if (last !== undefined && now - last < preset.cooldown) return false;
+    if (last !== undefined && now - last < preset.cooldown) return this.refuse('cooldown');
     this.lastAt.set(name, now);
 
     let pitch = (o.pitch ?? 1) * preset.pitch * this.chainPitch(name, preset.chain, now);
@@ -233,11 +402,7 @@ export class SfxEngine {
     const bus = preset.bus;
     const cap = bus === 'sfx' ? t.maxVoices : t.busVoices[bus];
     this.voices.splice(0, this.voices.length, ...this.voices.filter((v) => v.end > now));
-    for (let own = this.voices.filter((v) => v.bus === bus); own.length >= cap; ) {
-      const old = own.shift()!;
-      old.stop();
-      this.voices.splice(this.voices.indexOf(old), 1);
-    }
+    for (let own = this.voices.filter((v) => v.bus === bus); own.length >= cap; ) this.steal(own.shift()!);
     backend.setMaster(this.opts.volume());
     const plan = planVoice(preset, pitch, volume);
     if (o.delay) {
@@ -246,6 +411,7 @@ export class SfxEngine {
     }
     const handle = backend.play(plan);
     this.voices.push({ bus, end: now + plan.duration, stop: () => handle.stop() });
+    if (bus === 'sfx') this.last = { name, at: now + (o.delay ?? 0) };
     this.played[name] = (this.played[name] ?? 0) + 1;
     return true;
   }
@@ -268,7 +434,7 @@ export class SfxEngine {
     if (ready.length === 0) return null;
     const now = backend.now();
     const last = this.lastAt.get(name);
-    if (last !== undefined && now - last < def.cooldown) return false;
+    if (last !== undefined && now - last < def.cooldown) return this.refuse('cooldown');
     this.lastAt.set(name, now);
     // never the same variant twice in a row
     const prev = this.lastFile.get(name);
@@ -282,21 +448,26 @@ export class SfxEngine {
     const key = `sample:${name}`;
     const cap = def.bus === 'sfx' ? t.maxVoices : t.busVoices[def.bus];
     this.voices.splice(0, this.voices.length, ...this.voices.filter((v) => v.end > now));
-    for (const [own, max] of [[this.voices.filter((v) => v.key === key), def.maxVoices], [this.voices.filter((v) => v.bus === def.bus), cap]] as const) {
-      while (own.length >= max) {
-        const old = own.shift()!;
-        old.stop();
-        const at = this.voices.indexOf(old);
-        if (at >= 0) this.voices.splice(at, 1);
-      }
+    for (const [match, max] of [[(v: Voice) => v.key === key, def.maxVoices], [(v: Voice) => v.bus === def.bus, cap]] as const) {
+      // (counted fresh for each limit: the first one's steal must not be stolen again by the second)
+      for (const own = this.voices.filter(match); own.length >= max; ) this.steal(own.shift()!);
     }
     backend.setMaster(this.opts.volume());
     const delay = o.delay ?? 0;
     if (def.duck) this.ducks.push({ at: now + delay, ...def.duck });
     const handle = backend.playSample!(pick.buf!, { rate, gain, delay });
     this.voices.push({ bus: def.bus, key, end: now + delay + pick.buf!.seconds / rate, stop: () => handle.stop() });
+    if (def.bus === 'sfx') this.last = { name, at: now + delay };
     this.played[name] = (this.played[name] ?? 0) + 1;
     return true;
+  }
+
+  /** Cuts the oldest voice of a full bus or sound to make room. */
+  private steal(old: Voice): void {
+    old.stop();
+    this.refused.stolen++;
+    const at = this.voices.indexOf(old);
+    if (at >= 0) this.voices.splice(at, 1);
   }
 
   /** How many voices are still sounding. */

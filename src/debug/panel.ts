@@ -1,6 +1,7 @@
 // The in-game debug panel (`~`). Thin DOM layer over inspect / EventFeed /
 // TagForcer / LiveData, which hold the logic and have the tests.
 import { Adaptations, formatError, type Character, type ContentError, type ContentStore } from '../core';
+import type { AudioDiag } from '../audio/SfxEngine';
 import type { Town } from '../meta/town';
 import { EventFeed } from './eventFeed';
 import { inspect } from './inspect';
@@ -36,6 +37,11 @@ export interface SaveHooks {
   reset(): void;
 }
 
+/** What the audio line of the Live section reads: the engine's diag and the soundscape's status. */
+export interface AudioReadout extends AudioDiag {
+  music: { scene: string; duck: number };
+}
+
 export interface DebugPanelOptions {
   store: ContentStore;
   /** the same files the store was loaded from (Vite glob of data/) */
@@ -62,6 +68,8 @@ export class DebugPanel {
   private feedPaused = false;
   private lastFeedTop: unknown = null;
 
+  private audio: (() => AudioReadout) | undefined;
+  private audioEl: HTMLElement;
   private liveEl: HTMLElement;
   private tagsEl: HTMLElement;
   private adaptEl: HTMLElement;
@@ -90,6 +98,7 @@ export class DebugPanel {
 
     const head = el('div', { class: 'dbg-head' }, 'DEBUG  ~ to close');
     this.liveEl = el('div', { class: 'dbg-live' });
+    this.audioEl = el('div', { class: 'dbg-live' });
     this.tagsEl = el('div', { class: 'dbg-chips' });
     this.adaptEl = el('div', { class: 'dbg-adapt' });
     this.sandboxEl = el('div', { class: 'dbg-sandbox' });
@@ -115,7 +124,7 @@ export class DebugPanel {
 
     this.root.append(
       head,
-      section('Live', true, this.liveEl),
+      section('Live', true, this.liveEl, this.audioEl),
       section('Tags (click to force)', true, this.tagsEl),
       section('Sandbox', true, this.sandboxEl),
       section('Adaptations', true, this.adaptEl),
@@ -162,6 +171,12 @@ export class DebugPanel {
     this.renderTags();
     this.renderAdapt();
     this.renderSandbox();
+  }
+
+  /** The audio read-out (state, voices, ducks, last sound): catches a dropout live. */
+  setAudio(read: (() => AudioReadout) | undefined): void {
+    this.audio = read;
+    this.renderAudio();
   }
 
   setSandbox(sandbox: SandboxHooks | undefined): void {
@@ -313,6 +328,7 @@ export class DebugPanel {
   private tick(): void {
     this.renderLive();
     if (this.sandbox) this.renderCount();
+    this.renderAudio();
     if (!this.feedPaused) this.renderFeed();
   }
 
@@ -321,6 +337,20 @@ export class DebugPanel {
     if (note?.classList.contains('dbg-dim') && this.sandbox) {
       note.textContent = `${this.sandbox.count()} in fight · hover the arena and press 1–9 to spawn`;
     }
+  }
+
+  private renderAudio(): void {
+    const a = this.audio?.();
+    if (!a) return this.audioEl.replaceChildren();
+    const bad = a.state !== 'running' && a.state !== 'locked';
+    const v = a.voices;
+    const r = a.refused;
+    this.audioEl.replaceChildren(
+      line('audio', `${a.state}${a.stalled > 0.3 ? `  clock stalled ${a.stalled.toFixed(1)}s` : ''}  rebuilt ${a.rebuilds}  resumed ${a.resumes}`, bad || a.stalled > 0.3 ? 'dbg-err' : undefined),
+      line('voices', `sfx ${v.sfx}  music ${v.music}  ambient ${v.ambient}  ·  ducks ${a.ducks} (music x${a.ducked.music.toFixed(2)}, ambient x${a.ducked.ambient.toFixed(2)})`),
+      line('last sfx', a.last ? `${a.last.name}  ${a.last.ago.toFixed(1)}s ago` : '—'),
+      line('refused', `muted ${r.muted}  locked ${r.locked}  cooldown ${r.cooldown}  cut ${r.stolen}  ·  files ${a.samples.ready} ok ${a.samples.failed} failed  ·  ${a.music.scene}`),
+    );
   }
 
   private renderLive(): void {

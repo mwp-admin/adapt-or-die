@@ -63,8 +63,29 @@ export class WebAudioBackend implements SfxBackend {
     this.master.gain.value = gain;
   }
 
+  /** Safari reports "interrupted" (a call, a lock screen) where Chrome says "suspended"; both want a resume. */
   resume(): void {
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => undefined);
+  }
+
+  state(): string {
+    return this.ctx.state;
+  }
+
+  watch(onChange: (why: 'state' | 'device') => void): () => void {
+    const state = () => onChange('state');
+    const device = () => onChange('device');
+    this.ctx.addEventListener('statechange', state);
+    const devices = typeof navigator === 'undefined' ? undefined : navigator.mediaDevices;
+    devices?.addEventListener?.('devicechange', device);
+    return () => {
+      this.ctx.removeEventListener('statechange', state);
+      devices?.removeEventListener?.('devicechange', device);
+    };
+  }
+
+  close(): void {
+    this.ctx.close().catch(() => undefined);
   }
 
   play(plan: VoicePlan): { stop(): void } {
