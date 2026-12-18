@@ -126,6 +126,20 @@ describe('spear', () => {
 });
 
 describe('bow', () => {
+  it.each(['bow_shot', 'bow_charged_arrow', 'volley', 'volley_wide'])('%s roots the player until its interruptible follow', (id) => {
+    const states = CONTENT.skills.get(id)!.states;
+    const follow = states.findIndex((st) => st.interruptible);
+    expect(follow).toBe(states.length - 1);
+    for (const st of states.slice(0, follow)) {
+      expect(st.steer).toBe(0);
+      expect(st.tags?.velocity).toEqual({ forward: 0, hold: true });
+    }
+  });
+  it('bow_shot cannot be fired faster than the sword swings', () => {
+    const states = CONTENT.skills.get('bow_shot')!.states;
+    const toFollow = states.filter((st) => !st.interruptible).reduce((t, st) => t + Number(st.duration), 0);
+    expect(toFollow).toBeGreaterThanOrEqual(0.5);
+  });
   it('bow_shot fires an arrow that hits a germ down range', () => {
     const a = arena([[0, 10]], 'bow');
     a.cast('bow_shot');
