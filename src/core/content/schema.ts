@@ -515,7 +515,7 @@ export const Config = z.strictObject({
     pointMin: z.number().min(0).default(2),
     pointMax: z.number().positive().default(8),
   }).default({ range: 14, pointMin: 2, pointMax: 8 }),
-  /** master volume, 0..1 (M mutes everything) */
+  /** master volume, 0..1 (N mutes everything) */
   volume: z.number().min(0).max(1).default(0.6),
   /** per-bus volume on top of the master: sound effects, the music loop, the ambient bed (heartbeat + blood flow) */
   sfxVolume: z.number().min(0).max(1).default(1),

@@ -70,7 +70,7 @@ import { alertPulse, blinkHidden, edgeMark, LowHpWarning } from './game/readabil
 import { Hints, type Hint } from './game/hints';
 import { PhysicsWorld, type AABB, type Cylinder } from './game/physics/World';
 import { inSector } from './game/combat/geometry';
-import { chamberAt, chamberRect, generateLevel, hash, sizedTune, levelFree, LevelRuntime, minimapRooms, rng, type Chamber, type LevelDef } from './world/level';
+import { chamberAt, chamberRect, generateLevel, hash, sizedTune, levelFree, LevelRuntime, minimapRooms, canTeleport, teleportTargets, rng, type Chamber, type LevelDef } from './world/level';
 import { floorLayout, LevelView, type LevelFx } from './world/level/LevelView';
 import type { DressingSpot } from './world/level/dressing';
 import { type Body, spawnCharacter } from './game/spawn';
@@ -91,6 +91,7 @@ import { TargetTracker } from './ui/targetModel';
 import { SystemsFeed } from './ui/systemsFeed';
 import { BossBar, type BossEventSource } from './ui/BossBar';
 import { Minimap } from './ui/Minimap';
+import { MapOverlay } from './ui/MapOverlay';
 import { SceneManager, type SceneParams } from './app/SceneManager';
 import { setBiomeTint, tinted } from './game/render/biomeTint';
 import { MapScene } from './scenes/MapScene';
@@ -369,6 +370,7 @@ const banner = createBanner();
 const offer = createOffer({ hover: () => void sfx.play('ui_click', { pitch: 1.5, volume: 0.35 }) });
 const bossBar = new BossBar();
 const minimap = new Minimap();
+const mapOverlay = new MapOverlay();
 const systemsHud = createSystemsHud();
 const adaptationName = (id: string) => store.content.adaptations.get(id)?.name ?? id;
 const feed = new SystemsFeed(adaptationName);
@@ -1782,14 +1784,51 @@ else if (started) {
 // Pause: Esc / P / gamepad Start, and on its own when the tab loses focus. Not during the title card or a pick.
 startOverlay?.setMuted(sfx.muted);
 pause.setMuted(sfx.muted);
-// M mutes (works on the cards and in a pause too).
+// N mutes (works on the cards and in a pause too).
 addEventListener('keydown', (e) => {
-  if (e.repeat || e.code !== 'KeyM' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.repeat || e.code !== 'KeyN' || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
   const muted = sfx.toggleMute();
   startOverlay?.setMuted(muted);
   pause.setMuted(muted);
 });
+const canMap = (): boolean => canPause() && !inTown() && !pause.open && bloodstream === null;
+const teleportBlocked = (): boolean =>
+  !canTeleport({ germsAlive: germCount(), fighting: fight.fighting, locked: !!runtime.chamber && runtime.isLocked(runtime.chamber.id), bossFight: !!bossActor?.ch.get(HealthComponent).alive });
+const closeMap = (): void => mapOverlay.hide();
+function openMap(): void {
+  const rooms = minimapRooms(level, runtime.minimapState(), params.has('debug'));
+  mapOverlay.show(level, rooms, teleportTargets(rooms), teleportBlocked());
+}
+mapOverlay.onClose = closeMap;
+mapOverlay.onPick = (id) => {
+  const c = level.chambers.find((ch) => ch.id === id);
+  if (!c || teleportBlocked()) return;
+  closeMap();
+  player.rb.teleport(new THREE.Vector3(c.cx, 0, c.cz));
+  player.rb.velocity.set(0, 0, 0);
+  iso.snapTo(player.rb.position);
+  void sfx.play('ui_click', { pitch: 0.6, volume: 0.6 });
+  const fadeEl = document.createElement('div');
+  fadeEl.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0.8;z-index:59;pointer-events:none;transition:opacity .35s';
+  document.body.appendChild(fadeEl);
+  requestAnimationFrame(() => (fadeEl.style.opacity = '0'));
+  setTimeout(() => fadeEl.remove(), 450);
+};
+// M opens the level map (a run only); M / Esc closes it. Esc is swallowed here so it does not open the pause too.
+addEventListener(
+  'keydown',
+  (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
+    if (mapOverlay.open && (e.code === 'KeyM' || e.code === 'Escape')) {
+      closeMap();
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    } else if (e.code === 'KeyM' && canMap()) openMap();
+  },
+  true,
+);
 const canPause = (): boolean => started && (!inTown() || scenes.active?.id === 'town') && !inventory.open && !offer.open && !run.over && !deathScreen.open;
 addEventListener('keydown', (e) => {
   if (e.repeat || (e.code !== 'Escape' && e.code !== 'KeyP')) return;
@@ -1991,7 +2030,7 @@ function frame(now: number) {
     requestAnimationFrame(frame);
     return;
   }
-  const frozen = pausePicks || !started || pause.open || inventory.open || bloodstream !== null;
+  const frozen = pausePicks || !started || pause.open || inventory.open || mapOverlay.open || bloodstream !== null;
   const slow = adapting.timeScale(); // the adapt moment's slow-mo (real time keeps the shake, camera and part animations going)
   if (!frozen) adapting.step(frameDt);
   const alpha = frozen ? 1 : loop.advance(frameDt * slow);

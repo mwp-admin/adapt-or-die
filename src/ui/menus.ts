@@ -253,18 +253,18 @@ export function createMenus(h: MenuHooks) {
   // the line is written when the card opens (and while it is open), so a closed card holds no text for the title card's own line to be confused with
   let muted = false;
   const showMuted = (): void => {
-    soundLine.textContent = pauseOpen ? (muted ? 'M: sound OFF (muted)' : 'M: sound ON') : '';
+    soundLine.textContent = pauseOpen ? (muted ? 'N: sound OFF (muted)' : 'N: sound ON') : '';
     soundLine.style.color = muted ? '#f96' : '#9c9';
   };
   const setMuted = (m: boolean): void => ((muted = m), showMuted());
   s.onChange(() => settings.shown && settings.refresh());
 
-  // One handler for every key: while a panel is up it owns the keyboard (the game never sees it). M still mutes.
+  // One handler for every key: while a panel is up it owns the keyboard (the game never sees it). N still mutes.
   addEventListener(
     'keydown',
     (e) => {
       const p = top();
-      if (!p || e.ctrlKey || e.metaKey || e.altKey || e.code === 'KeyM') return;
+      if (!p || e.ctrlKey || e.metaKey || e.altKey || e.code === 'KeyN') return;
       e.stopPropagation();
       e.preventDefault();
       if (e.repeat && keyNav(e.code) === 'confirm') return;
