@@ -30,7 +30,7 @@ describe('style scene overrides', () => {
 
 describe('style pass uniforms', () => {
   it('turns the data into shader numbers', () => {
-    const u = { thr: { value: new THREE.Vector3() }, lvl: { value: new THREE.Vector4() }, soften: { value: 0 }, pal: { value: Array.from({ length: 12 }, () => new THREE.Vector3()) }, palCount: { value: 0 }, pull: { value: 0 }, sat: { value: 0 }, inkPx: { value: 0 }, inkColor: { value: new THREE.Color() }, inkDepth: { value: 0 }, inkHue: { value: 0 }, inkStrength: { value: 0 }, htSize: { value: 0 }, htCos: { value: 0 }, htSin: { value: 0 }, htStrength: { value: 0 } };
+    const u = { thr: { value: new THREE.Vector3() }, lvl: { value: new THREE.Vector4() }, soften: { value: 0 }, keep: { value: 0 }, black: { value: 0 }, shade: { value: new THREE.Color() }, pal: { value: Array.from({ length: 12 }, () => new THREE.Vector3()) }, palCount: { value: 0 }, pull: { value: 0 }, sat: { value: 0 }, inkPx: { value: 0 }, inkColor: { value: new THREE.Color() }, inkDepth: { value: 0 }, inkHue: { value: 0 }, inkStrength: { value: 0 }, htSize: { value: 0 }, htCos: { value: 0 }, htSin: { value: 0 }, htStrength: { value: 0 } };
     applyLook(u as never, style.b1);
     expect(u.thr.value.z).toBeGreaterThan(1e8); // two thresholds: the third band edge is out of reach
     expect(u.lvl.value.w).toBe(u.lvl.value.z); // three levels: the fourth repeats the last

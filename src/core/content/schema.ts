@@ -1474,6 +1474,8 @@ export const Scene = z.strictObject({
     floorOpacity: z.number().min(0).max(1),
     wallColor: color,
     wallCore: color,
+    /** the ground the wall's vessels are drawn on (default a dark red) */
+    wallBase: color.optional(),
     /** emissive strength of the wall veins; 0 keeps the plain wall glow */
     wallGlow: z.number().min(0),
     pulseHz: z.number().min(0),
@@ -1634,8 +1636,9 @@ export type SceneTuning = z.infer<typeof Scene>;
 
 /** data/tuning/style.json: the look behind `?style=NAME` (src/game/render/StyleLook.ts). Each style is a post pass over the lit scene plus a few scene.json overrides. */
 export const StyleLook = z.strictObject({
-  /** the shading collapses to these tones: `thresholds` (linear luminance, ascending) split it, `levels` (one more than thresholds) are the brightness each band gets */
-  ramp: z.strictObject({ thresholds: z.array(z.number().min(0)).min(1).max(3), levels: z.array(z.number().min(0)).min(2).max(4), soften: z.number().min(0).max(0.3) }),
+  /** the shading collapses to these tones: `thresholds` (linear luminance, ascending) split it, `levels` (one more than thresholds) are the brightness each band gets;
+   * `keep` (0..1) lets the lit brightness show through the band (0 = flat bands, so dark and light parts of one band look alike); `shade` multiplies the lowest band (the cool shadow tone); under luminance `black` a colour fades to black (ink and dark details stay dark) */
+  ramp: z.strictObject({ thresholds: z.array(z.number().min(0)).min(1).max(3), levels: z.array(z.number().min(0)).min(2).max(4), soften: z.number().min(0).max(0.3), keep: z.number().min(0).max(1), shade: color, black: z.number().min(0).max(0.5) }),
   /** colour pulled toward the nearest palette colour (0 = as lit, 1 = snapped), then saturated */
   palette: z.strictObject({ colors: z.array(color).min(1).max(12), pull: z.number().min(0).max(1), saturation: z.number().min(0) }),
   /** ink lines: `px` thick; a line where the depth jumps by more than `depth` (fraction of the distance) or the hue changes by more than `hue`; `skip` lists GLBs (file name without .glb) that carry their own ink and get no line (skipInk) */
@@ -1650,9 +1653,17 @@ export const StyleLook = z.strictObject({
     key: z.strictObject({ color, intensity: z.number().min(0) }),
     rim: z.number().min(0),
     back: z.number().min(0),
-    /** `texture` false = the procedural cells in `cellColor`/`edgeColor` instead of the painted flesh texture (tinted `tint` when kept) */
-    floor: z.strictObject({ cellColor: color, edgeColor: color, tint: color, texture: z.boolean() }),
+    /** `texture` false = the procedural cells in `cellColor`/`edgeColor` instead of the painted flesh texture (tinted `tint` when kept); `variation` = how much each cell's shade differs, `normal` = the bumpiness */
+    floor: z.strictObject({ cellColor: color, edgeColor: color, tint: color, texture: z.boolean(), variation: z.number().min(0), normal: z.number().min(0), seam: z.number().min(0), outsideDim: z.number().min(0).max(1) }),
+    /** the veins painted on the floor (opacity) and glowing in the walls (glow) */
+    veins: z.strictObject({ floorColor: color, floorCore: color, floorOpacity: z.number().min(0).max(1), wallColor: color, wallCore: color, wallBase: color, wallGlow: z.number().min(0), trunks: z.number().int().min(0).max(80) }),
     wall: z.strictObject({ color, emissive: color, emissiveIntensity: z.number().min(0) }),
+    /** the wet clearcoat on floor and walls (0 = matte, as drawn) */
+    wet: z.strictObject({ floor: z.number().min(0), wall: z.number().min(0) }),
+    /** a room type (boss chamber, antechamber...) never lights below this share of the key and fill light: the style stays bright everywhere */
+    moodMin: z.number().min(0).max(1),
+    /** true = no drifting cells, bubbles, motes or far life: the room is as drawn, with nothing floating in it */
+    calm: z.boolean(),
   }),
 });
 export const Style = z.strictObject({ id: z.literal('style'), b1: StyleLook });
