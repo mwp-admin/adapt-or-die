@@ -19,8 +19,8 @@ test('boots into the town; a building panel shows name and level 0', async ({ pa
   const after = await page.evaluate(() => ({ ...window.__hub!.townScene.position }));
   expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(0.5);
 
-  // stand at the Armory door: prompt, E opens the panel, E closes it
-  await page.evaluate(() => window.__hub!.townScene.teleport(-9, -5.5));
+  // stand on the Armory pad: prompt, E opens the panel, E closes it
+  await page.evaluate(() => window.__hub!.townScene.teleportToPad('armory'));
   await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('armory');
   await expect(page.locator('[data-role=prompt]')).toContainText('Armory');
   await page.keyboard.press('KeyE');
@@ -30,6 +30,11 @@ test('boots into the town; a building panel shows name and level 0', async ({ pa
   await expect(panel.locator('[data-role=level]')).toHaveText('Level 0/3');
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
+
+  // next to the building but off the pad: no prompt
+  await page.evaluate(() => window.__hub!.townScene.teleport(-7.4, -2.7));
+  await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBeNull();
+  await expect(page.locator('[data-role=prompt]')).toBeHidden();
 
   expect(errors, errors.join('\n')).toEqual([]);
 });
@@ -44,7 +49,7 @@ test('the gate starts a run; dying returns to the town and the run count survive
   await page.evaluate(() => window.__hub!.town.debugReset());
   expect(await page.evaluate(() => window.__hub!.town.state.runs)).toBe(0);
 
-  await page.evaluate(() => window.__hub!.townScene.teleport(0, -12.5));
+  await page.evaluate(() => window.__hub!.townScene.teleportToPad('gate'));
   await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('gate');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => window.__hub!.scene() === 'map');
@@ -79,7 +84,7 @@ test('the gate opens the body map: three incursions with different cards; Go sta
   await page.goto('./?town');
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   await page.evaluate(() => window.__hub!.town.debugReset());
-  await page.evaluate(() => window.__hub!.townScene.teleport(0, -12.5));
+  await page.evaluate(() => window.__hub!.townScene.teleportToPad('gate'));
   await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('gate');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => window.__hub!.scene() === 'map');
@@ -109,7 +114,7 @@ test('the gate opens the body map: three incursions with different cards; Go sta
   await expect(page.locator('#map')).toHaveCount(0);
 
   // Gut: Go starts a run with Gut's settings and tint
-  await page.evaluate(() => window.__hub!.townScene.teleport(0, -12.5));
+  await page.evaluate(() => window.__hub!.townScene.teleportToPad('gate'));
   await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('gate');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => window.__hub!.scene() === 'map');

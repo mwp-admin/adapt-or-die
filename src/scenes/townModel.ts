@@ -5,7 +5,7 @@ import layout from './town.layout.json';
 export type TownLayout = typeof layout;
 export type BuildingSpec = TownLayout['buildings'][number];
 
-/** An E spot, before the scene attaches behaviour. `id` is 'gate' or a building id (the Tree included). */
+/** An E spot (a ground pad: stand inside its radius), before the scene attaches behaviour. `id` is 'gate' or a building id (the Tree included). */
 export type Spot = Omit<Interactable, 'onInteract'>;
 
 export interface TownModel {
@@ -28,9 +28,9 @@ export function buildTownModel(l: TownLayout = layout): TownModel {
   const boxes: Box[] = l.buildings.map((b) => ({ x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2 }));
   const circles: Circle[] = [{ x: l.tree.x, z: l.tree.z, r: l.tree.radius }];
   const spots: Spot[] = [
-    { id: l.tree.id, label: l.tree.name, x: l.tree.x, z: l.tree.z, radius: l.tree.radius + 2 },
-    { id: l.gate.id, label: l.gate.name, x: l.gate.x, z: l.gate.z, radius: l.gate.interactRadius },
-    ...l.buildings.map((b) => ({ id: b.id, label: b.name, x: b.door.x, z: b.door.z, radius: b.interactRadius })),
+    { id: l.tree.id, label: l.tree.name, x: l.tree.pad.x, z: l.tree.pad.z, radius: l.tree.pad.r },
+    { id: l.gate.id, label: l.gate.name, x: l.gate.pad.x, z: l.gate.pad.z, radius: l.gate.pad.r },
+    ...l.buildings.map((b) => ({ id: b.id, label: b.name, x: b.pad.x, z: b.pad.z, radius: b.pad.r })),
   ];
   return { boxes, circles, spots };
 }
