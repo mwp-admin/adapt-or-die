@@ -88,11 +88,18 @@ describe('spear', () => {
     expect(damage(a.targets[0]!)).toBe(13);
     expect(damage(a.targets[1]!)).toBe(0);
   });
-  it('lunge closes the gap to a germ 5 m away and hits it', () => {
-    const a = arena([[0, 5]], 'spear');
+  it('finisher strikes in place: never moves the owner, reaches 4.8 m, misses beyond it', () => {
+    const a = arena([[0, 4.5], [0, 6]], 'spear');
+    const z0 = a.p.ch.get(RigidbodyComponent).position.z;
+    let maxMove = 0;
     a.cast('spear_lunge');
-    a.run(0.6);
-    expect(damage(a.targets[0]!)).toBeGreaterThan(0);
+    for (let i = 0; i < 60; i++) {
+      a.run(0.02);
+      maxMove = Math.max(maxMove, Math.abs(a.p.ch.get(RigidbodyComponent).position.z - z0));
+    }
+    expect(maxMove).toBeLessThan(0.01);
+    expect(damage(a.targets[0]!)).toBe(24);
+    expect(damage(a.targets[1]!)).toBe(0);
   });
   it('charge thrust hits harder the longer it is held, and a quick release cancels it', () => {
     const dmg = (hold: number) => {

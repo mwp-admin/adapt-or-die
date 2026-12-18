@@ -4,6 +4,7 @@
   "styles": {
     "arc_right": { "dir": 1, "life": 0.18, "hot": "#ffffff" },
     "arc_left": { "dir": -1, "life": 0.18, "hot": "#ffffff" },
-    "arc_big": { "dir": 1, "life": 0.34, "sweep": 0.13, "tail": 0.8, "inner": 0.15, "peak": 1.7, "hot": "#fff2c0" }
+    "arc_big": { "dir": 1, "life": 0.34, "sweep": 0.13, "tail": 0.8, "inner": 0.15, "peak": 1.7, "hot": "#fff2c0" },
+    "thrust_finisher": { "dir": 1, "life": 0.36, "sweep": 0.1, "tail": 0.85, "inner": 0.1, "peak": 2, "hot": "#ffffff" }
   }
 }
