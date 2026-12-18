@@ -99,6 +99,13 @@ describe('Fx kill pop', () => {
     expect(sprites.calls.find((c) => c.recipe === 'shockwave')!.opts!.scale!).toBeGreaterThan(smallR * 1.5);
   });
 
+  it('exposes the kill light (the warm-up puts it in the scene it draws), none with ?lowfx', () => {
+    const scene = new THREE.Scene();
+    const fx = new Fx(scene, { killPop: () => killpop, light: true });
+    expect(fx.killLight).toBe(scene.children.find((c) => c instanceof THREE.PointLight));
+    expect(new Fx(new THREE.Scene(), { killPop: () => killpop }).killLight).toBeNull();
+  });
+
   it('without the look, or without the light (?lowfx), it does nothing extra', () => {
     const scene = new THREE.Scene();
     const none = new Fx(scene);
