@@ -1,5 +1,5 @@
 {
   "id": "aim",
   "arrowScale": 2,
-  "reticle": { "size": 56, "stroke": 3, "outline": 2, "gap": 0.28, "opacity": 0.95 }
+  "reticle": { "size": 56, "stroke": 6, "outline": 2, "dotRadius": 4, "opacity": 0.95 }
 }
