@@ -11,21 +11,32 @@ test('the cursor is hidden while playing and comes back with the pause menu', as
   await page.waitForFunction(() => window.__game !== undefined);
   await page.mouse.move(300, 200);
   await expect.poll(() => cursor(page)).toBe('none');
+  // the big crosshair stands in for the hidden cursor, centred on the pointer
+  const reticle = page.locator('#aim-reticle');
+  await expect(reticle).toBeVisible();
+  const box = (await reticle.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(48);
+  expect(Math.abs(box.x + box.width / 2 - 300)).toBeLessThan(1.5);
+  expect(Math.abs(box.y + box.height / 2 - 200)).toBeLessThan(1.5);
 
   await page.keyboard.press('Escape');
   await expect(page.locator('.hud-menu-title', { hasText: 'PAUSED' })).toBeVisible();
   await expect.poll(() => cursor(page)).not.toBe('none');
+  await expect(reticle).toBeHidden();
 
   await page.keyboard.press('Escape');
   await expect(page.locator('.hud-menu-title', { hasText: 'PAUSED' })).toBeHidden();
   await expect.poll(() => cursor(page)).toBe('none');
+  await expect(reticle).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('the title card shows the cursor', async ({ page }) => {
+test('the title card shows the cursor, not the crosshair', async ({ page }) => {
   await page.goto('./');
   await page.waitForFunction(() => window.__game !== undefined);
+  await page.mouse.move(300, 200);
   await expect.poll(() => cursor(page)).not.toBe('none');
+  await expect(page.locator('#aim-reticle')).toBeHidden();
 });
 
 test('holding the bow shows the aim line, which grows with the charge and goes on release', async ({ page }) => {
@@ -47,63 +58,5 @@ test('holding the bow shows the aim line, which grows with the charge and goes o
   await expect.poll(len, { timeout: 20_000 }).toBeGreaterThan(early);
   await page.mouse.up();
   await expect.poll(() => page.evaluate(() => window.__aim!.preview.visible), { timeout: 20_000 }).toBe(false);
-  expect(errors).toEqual([]);
-});
-
-test('the pointer is locked while playing and given back with the pause open; a move swings the aim at once', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (err) => errors.push(err.message));
-  // Headless Chromium refuses a real pointer lock, so the browser's lock is stood in for: the game must ask, read the motion, and give it back.
-  await page.addInitScript(() => {
-    const w = window as unknown as { __lock: { requests: number; exits: number } };
-    w.__lock = { requests: 0, exits: 0 };
-    let locked: Element | null = null;
-    Object.defineProperty(Document.prototype, 'pointerLockElement', { get: () => locked, configurable: true });
-    HTMLElement.prototype.requestPointerLock = async function () {
-      w.__lock.requests++;
-      locked = this;
-      document.dispatchEvent(new Event('pointerlockchange'));
-    };
-    Document.prototype.exitPointerLock = function () {
-      w.__lock.exits++;
-      locked = null;
-      document.dispatchEvent(new Event('pointerlockchange'));
-    };
-  });
-  await page.goto('./?autostart');
-  await page.waitForFunction(() => window.__game !== undefined);
-  const lock = () => page.evaluate(() => (window as unknown as { __lock: { requests: number; exits: number } }).__lock);
-  await page.mouse.move(640, 360);
-  await page.mouse.down(); // swallowed as an attack (it may be the click that focused the page), but it is the click that takes the lock
-  await page.mouse.up();
-  await expect.poll(async () => (await lock()).requests).toBe(1);
-  expect(await page.evaluate(() => document.pointerLockElement?.tagName)).toBe('CANVAS');
-
-  // the mouse moves, the aim follows the move: down first, then one small push up swings it up (no cursor to cross first)
-  const move = (dy: number) => page.evaluate((m) => document.querySelector('canvas')!.dispatchEvent(new MouseEvent('mousemove', { movementX: 0, movementY: m })), dy);
-  const dot = () =>
-    page.evaluate(() => {
-      const away = { x: -window.__game!.iso.towardCamera.x, z: -window.__game!.iso.towardCamera.z };
-      const a = window.__aim!.ring.pointing;
-      return Math.cos(a) * away.x + Math.sin(a) * away.z;
-    });
-  await move(300);
-  await expect.poll(dot).toBeLessThan(-0.99);
-  await move(-15);
-  await expect.poll(dot).toBeGreaterThan(0.99);
-
-  const before = (await lock()).exits;
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.hud-menu-title', { hasText: 'PAUSED' })).toBeVisible();
-  await expect.poll(async () => (await lock()).exits).toBeGreaterThan(before);
-  expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
-
-  // closing the menu and clicking again takes the lock back
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.hud-menu-title', { hasText: 'PAUSED' })).toBeHidden();
-  await expect.poll(() => cursor(page)).toBe('none'); // the rule has seen the menu close
-  await page.mouse.down();
-  await page.mouse.up();
-  await expect.poll(async () => (await lock()).requests).toBe(2);
   expect(errors).toEqual([]);
 });

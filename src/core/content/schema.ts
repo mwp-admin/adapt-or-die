@@ -2111,21 +2111,24 @@ export const Chain = z.strictObject({
 export type ChainTuning = z.infer<typeof Chain>;
 
 /**
- * data/tuning/aim.json: how the mouse aims. While playing the pointer is locked and the mouse moves a virtual cursor round the knight
- * (src/game/input/virtualAim.ts): any move swings the aim toward the move at once. Also the size of the aim ring's arrow.
+ * data/tuning/aim.json: the aim ring's arrow size, and the big crosshair that stands in for the mouse cursor while you play
+ * (src/ui/reticle.ts). Menus get the normal OS cursor back.
  */
 export const Aim = z.strictObject({
   id: z.literal('aim'),
-  virtual: z.strictObject({
-    /** the virtual cursor stays within this many screen px of the knight, so a turn never has far to travel */
-    radius: z.number().positive(),
-    /** inside this many px the aim is not updated (hand jitter does not flip it) */
-    deadzone: z.number().min(0),
-    /** a move of at least this many px in one frame turns the cursor round: what points against it is dropped */
-    turnMin: z.number().min(0),
-  }),
   /** the aim ring's chevron is this many times the base size (AIM_RING in render/AimRing.ts) in length and width */
   arrowScale: z.number().positive(),
+  reticle: z.strictObject({
+    /** the crosshair's width and height in screen px (a stock cursor is ~16-20) */
+    size: z.number().positive(),
+    /** white stroke width, px */
+    stroke: z.number().positive(),
+    /** dark outline added on each side of the stroke, px, so it reads on any floor */
+    outline: z.number().min(0),
+    /** the empty middle, as a fraction of the size: the point you aim at stays clear */
+    gap: z.number().min(0).max(0.9),
+    opacity: z.number().min(0).max(1),
+  }),
 });
 export type AimTuning = z.infer<typeof Aim>;
 
