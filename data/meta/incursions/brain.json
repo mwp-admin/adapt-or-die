@@ -61,12 +61,14 @@
     ],
     "sizeSpread": 1,
     "names": [
-      "Frontal Lobe",
-      "Hippocampus",
+      "Frontal lobe",
+      "Parietal lobe",
+      "Temporal lobe",
+      "Occipital lobe",
       "Cerebellum",
-      "Optic Nerve",
-      "Brain Stem",
-      "Cortex Fold"
+      "Prefrontal cortex",
+      "Motor strip",
+      "Brain stem"
     ]
   },
   "tint": {

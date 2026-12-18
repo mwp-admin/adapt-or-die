@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import layout from '../scenes/body_map.layout.json';
+import shapes from '../scenes/body_map.shapes.json';
 import { readDataDir } from '../core/content/readDataDir';
 import { loadMeta } from './loader';
 import { readSave } from './save';
@@ -33,6 +34,19 @@ describe('run sites', () => {
   it('the zoomed map has a spot for every site', () => {
     expect(layout.siteSlots.length).toBeGreaterThanOrEqual(MAX_SITES);
     for (const inc of town().meta.incursions.values()) expect(inc.sites.count[1]).toBeLessThanOrEqual(layout.siteSlots.length);
+  });
+
+  it('a site is named after the map spot it sits on, and every spot name is the picture\'s', () => {
+    const t = town();
+    const regions = shapes.regions as Record<string, { sites: { area: string }[] }>;
+    for (const inc of t.meta.incursions.values()) {
+      const spots = regions[inc.id]?.sites.map((x) => x.area);
+      if (!spots) continue;
+      expect(inc.sites.names, `${inc.id}: names must follow the spots of body_map.shapes.json`).toEqual(spots);
+      for (let seed = 1; seed <= 20; seed++) {
+        for (const site of rollSites(inc, inc.bosses, MAX_SITES, seeded(seed))) expect(site.name).toBe(spots[site.slot]);
+      }
+    }
   });
 
   it('the same seed rolls the same sites; another seed rolls others', () => {

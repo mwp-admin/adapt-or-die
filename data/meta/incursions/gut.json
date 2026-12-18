@@ -56,12 +56,15 @@
     ],
     "sizeSpread": 1,
     "names": [
-      "Stomach Wall",
-      "Duodenum",
-      "Villi Field",
-      "Bile Duct",
-      "Colon Bend",
-      "Appendix"
+      "Liver",
+      "Stomach",
+      "Small intestine",
+      "Ascending colon",
+      "Descending colon",
+      "Pancreas",
+      "Transverse colon",
+      "Appendix",
+      "Rectum"
     ]
   },
   "tint": {

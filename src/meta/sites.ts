@@ -42,22 +42,28 @@ export function resourcePool(inc: IncursionDef): string[] {
 /**
  * Roll the sites of one body part. `bosses` is the part's unlocked boss pool. On the part's first visit the first site
  * fights `firstBoss`, whatever the roll. At most `slots` sites come back (the zoomed map has that many spots).
+ * `sites.names[i]` is the name of the map spot `i` (body_map.shapes.json, same order), so a site takes the name of the
+ * spot it sits on: the roll picks distinct spots and each site's `slot` is its spot.
  */
 export function rollSites(inc: IncursionDef, bosses: readonly string[], slots: number, rng: Rng, firstVisit = false): SiteDef[] {
   const cfg = inc.sites;
   const pool = resourcePool(inc);
   const count = Math.min(slots, between(cfg.count, rng));
   const per: [number, number] = [Math.min(cfg.perSite[0], pool.length), Math.min(cfg.perSite[1], pool.length)];
-  const names = shuffled(cfg.names, rng);
+  const spots = shuffled(
+    cfg.names.map((_, i) => i),
+    rng,
+  );
   const out: SiteDef[] = [];
   for (let i = 0; i < count; i++) {
     const boss = (firstVisit && i === 0 ? inc.firstBoss : undefined) ?? bosses[Math.min(bosses.length - 1, Math.floor(rng() * bosses.length))];
     if (!boss) break;
+    const slot = spots[i] ?? i;
     out.push({
       id: `${inc.id}_${i + 1}`,
       region: inc.id,
-      name: names[i] ?? `Site ${String.fromCharCode(65 + (i % 26))}`,
-      slot: i,
+      name: cfg.names[slot] ?? `Site ${String.fromCharCode(65 + (i % 26))}`,
+      slot,
       resources: shuffled(pool, rng).slice(0, between(per, rng)),
       boss,
       size: cfg.sizeSpread ? between([-cfg.sizeSpread, cfg.sizeSpread], rng) : 0,
