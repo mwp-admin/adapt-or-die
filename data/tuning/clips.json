@@ -21,7 +21,8 @@
     "spit_burst": { "fit": true, "fade": 0.1 },
     "lob_acid": { "fit": true, "fade": 0.1 },
     "brute_smash": { "fit": true, "fade": 0.1 },
-    "brute_hurl": { "fit": true, "fade": 0.1 }
+    "brute_hurl": { "fit": true, "fade": 0.1 },
+    "bloater_pop": { "fit": true, "hold": true, "fade": 0.1 }
   },
   "files": {
     "models/knight_3d.glb": {
@@ -35,6 +36,7 @@
     "models/chaser.glb": { "bite_lunge": { "hit": 0.8 } },
     "models/spitter.glb": { "spit": { "hit": 0.9 }, "spit_burst": { "hit": 0.7 } },
     "models/lobber.glb": { "lob_acid": { "hit": 0.8 } },
-    "models/brute.glb": { "brute_smash": { "hit": 1.1 }, "brute_hurl": { "hit": 1.0 } }
+    "models/brute.glb": { "brute_smash": { "hit": 1.1 }, "brute_hurl": { "hit": 1.0 } },
+    "models/shelled.glb": { "bite_lunge": { "hit": 0.8 } }
   }
 }
