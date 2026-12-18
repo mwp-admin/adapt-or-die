@@ -2,5 +2,9 @@
   "id": "stem_crystal",
   "name": "Stem Crystal",
   "rarity": "scarce",
-  "color": "#c45cff"
+  "color": "#c45cff",
+  "drop": [
+    1,
+    1
+  ]
 }

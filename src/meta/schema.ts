@@ -26,6 +26,10 @@ export const Resource = z.strictObject({
   rarity: z.enum(RARITIES),
   /** crystal tint in the world and on the HUD */
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color is #rrggbb'),
+  /** pickups one broken ore node gives: [min, max] */
+  drop: z.tuple([count.min(1), count.min(1)]).refine(([a, b]) => a <= b, 'drop must be [min, max]').default([1, 3]),
+  /** the ore's 3D model, a .glb under public/ (none = a crystal tinted by `color`) */
+  model: z.string().regex(/^[\w./-]+\.glb$/, 'a .glb path under public/').optional(),
 });
 export type ResourceDef = z.infer<typeof Resource>;
 
@@ -76,8 +80,6 @@ export const Incursion = z.strictObject({
   firstBoss: id.optional(),
   /** per run: resource -> [min, max] before the boss drop */
   loot: z.record(id, z.tuple([count, count]).refine(([a, b]) => a <= b, 'loot range must be [min, max]')),
-  /** boss drops on a win, added on top of the run's loot */
-  bossLoot: Cost.default({}),
   requires: requirement.optional(),
   /** the biome's look in a run: the arena's fog, lights, floor and walls lean toward `color` by `mix` (0..1) */
   tint: z.strictObject({ color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color is #rrggbb'), mix: z.number().min(0).max(1) }).optional(),
@@ -207,7 +209,7 @@ export const Loadout = z.strictObject({ weapon: id, armor: id.optional() });
 
 export const MetaConfig = z.strictObject({
   id: z.literal('config'),
-  /** fraction of run loot kept on death (win keeps all) */
+  /** fraction of a run's ore kept on death, rounded up per resource (a win keeps all) */
   keepOnDeath: z.number().min(0).max(1),
   /** stash at a fresh save: enough for the first building after the first run */
   startResources: Cost.default({}),
