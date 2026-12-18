@@ -2,7 +2,6 @@ import { Vector2, type Vector3 } from 'three';
 import { RigidbodyComponent } from '../RigidbodyComponent';
 import { cameraRelative } from '../camera/IsoCamera';
 import { type Button, InputComponent } from './Input';
-import { VirtualAim, type VirtualAimCfg } from './virtualAim';
 
 const STICK_DEADZONE = 0.2;
 
@@ -24,13 +23,6 @@ export interface PlayerInputSources {
   cameraYaw: () => number;
   /** Cursor projected onto the ground at the character's height, or null. */
   cursorGround: () => Vector3 | null;
-  /**
-   * Mouse-centred aim, while the pointer is locked: `locked` says it is, `aimFromScreen` turns a screen offset from the character
-   * (px, y down) into a ground direction, `virtual` is the clamp / deadzone tuning. Without them the cursor aims, as before.
-   */
-  locked?: () => boolean;
-  aimFromScreen?: (dx: number, dy: number) => { x: number; z: number } | null;
-  virtual?: () => VirtualAimCfg;
 }
 
 /** KB+M (aim at cursor) and gamepad (right stick aims; else aim follows move). */
@@ -42,13 +34,9 @@ export class PlayerInput extends InputComponent {
   /** The click that focuses the page (load, or back from another window) is not an attack. */
   private swallowClick = true;
   private disposers: (() => void)[] = [];
-  /** the virtual cursor and the mouse motion not yet fed to it (px since the last update) */
-  readonly virtualAim: VirtualAim;
-  private motion = { x: 0, y: 0 };
 
   constructor(private src: PlayerInputSources) {
     super();
-    this.virtualAim = new VirtualAim(src.virtual ?? (() => ({ radius: 48, deadzone: 6, turnMin: 2 })));
   }
 
   /** The start overlay ate the click or key that dismissed it: drop that press, and let the next click attack. */
@@ -90,13 +78,7 @@ export class PlayerInput extends InputComponent {
       this.usingPad = false;
     });
     on(window, 'mouseup', (e) => this.mouse.delete(e.button));
-    on(this.src.element, 'mousemove', (e) => {
-      this.usingPad = false;
-      if (this.src.locked?.()) {
-        this.motion.x += e.movementX;
-        this.motion.y += e.movementY;
-      }
-    });
+    on(this.src.element, 'mousemove', () => (this.usingPad = false));
     on(this.src.element, 'contextmenu', (e) => e.preventDefault());
   }
 
@@ -158,16 +140,7 @@ export class PlayerInput extends InputComponent {
       aim.normalize();
     } else if (this.usingPad) {
       if (move.lengthSq() > 1e-4) aim.copy(move).normalize();
-    } else if (this.src.locked?.() && this.src.aimFromScreen) {
-      this.virtualAim.push(this.motion.x, this.motion.y);
-      this.motion.x = this.motion.y = 0;
-      const d = this.virtualAim.direction();
-      // a long reach along the same screen line: only the direction matters. Idle (or inside the deadzone) keeps the last aim.
-      const g = d ? this.src.aimFromScreen(d.x * 100, d.y * 100) : null;
-      if (g) aim.set(g.x, g.z);
     } else {
-      this.motion.x = this.motion.y = 0;
-      this.virtualAim.reset();
       const cursor = this.src.cursorGround();
       const p = this.ch.get(RigidbodyComponent).position;
       if (cursor) {
