@@ -1995,6 +1995,8 @@ export const Interact = z.strictObject({
   }),
   /** the gate: the swirling membrane in the arch (size in metres, the arch's centre height) and the motes drawn into it */
   gate: z.strictObject({ width: z.number().positive(), height: z.number().positive(), y: z.number(), inner: color, outer: color, rim: color, speed: z.number(), opacity: z.number().min(0).max(1), moteFx: z.string(), moteRate: z.number().min(0) }),
+  /** a town building bought up a level: `fx` bursts at it and `dustFx` puffs off the rubble, `sfx` plays (`denySfx` when it can't be afforded); the new look pops in over `popTime` s from `popFrom` x its size, springing `overshoot` x past it */
+  build: z.strictObject({ fx: z.string(), dustFx: z.string(), sfx: id, denySfx: id, popTime: z.number().positive(), popFrom: z.number().min(0).max(1), overshoot: z.number().min(0) }),
   /** extra particle recipes, merged into the particles.json ones */
   recipes: z.record(z.string(), z.strictObject({ layers: z.array(ParticleLayer).min(1) })),
 });

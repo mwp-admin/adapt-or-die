@@ -192,6 +192,8 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
     fxRef('pad.enterFx', it.pad.enterFx);
     fxRef('pad.moteFx', it.pad.moteFx);
     fxRef('gate.moteFx', it.gate.moteFx);
+    fxRef('build.fx', it.build.fx);
+    fxRef('build.dustFx', it.build.dustFx);
   }
 
   // Ore nodes: the recipes they play must exist.
@@ -216,6 +218,8 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
       sfxRef('data/tuning/interact.json', 'door.closeSfx', door.closeSfx);
       sfxRef('data/tuning/interact.json', 'chest.hitSfx', chest.hitSfx);
       sfxRef('data/tuning/interact.json', 'chest.burstSfx', chest.burstSfx);
+      sfxRef('data/tuning/interact.json', 'build.sfx', tuning.interact.build.sfx);
+      sfxRef('data/tuning/interact.json', 'build.denySfx', tuning.interact.build.denySfx);
     }
     if (tuning.ore) {
       sfxRef('data/tuning/ore.json', 'hitSfx', tuning.ore.hitSfx);

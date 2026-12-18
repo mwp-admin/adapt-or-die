@@ -110,6 +110,16 @@
       { "wave": "sine", "freq": [1100, 1650], "decay": 0.09, "gain": 0.35 },
       { "wave": "triangle", "freq": [2200, 3300], "decay": 0.06, "gain": 0.12 }
     ] },
+    "rebuild": { "cooldown": 0.2, "jitter": 0.03, "layers": [
+      { "wave": "noise", "filter": { "type": "bandpass", "freq": [900, 200], "q": 0.8 }, "decay": 0.3, "gain": 0.8 },
+      { "wave": "sine", "freq": [120, 45], "decay": 0.3, "gain": 0.9 },
+      { "wave": "sine", "freq": 523, "attack": 0.01, "decay": 0.35, "gain": 0.3, "delay": 0.12 },
+      { "wave": "sine", "freq": 659, "attack": 0.01, "decay": 0.35, "gain": 0.3, "delay": 0.2 },
+      { "wave": "sine", "freq": 784, "attack": 0.01, "decay": 0.6, "gain": 0.34, "delay": 0.28 },
+      { "wave": "triangle", "freq": 1568, "attack": 0.01, "decay": 0.5, "gain": 0.1, "delay": 0.28 } ] },
+    "rebuild_deny": { "cooldown": 0.15, "jitter": 0.02, "layers": [
+      { "wave": "square", "freq": [220, 150], "decay": 0.12, "gain": 0.25 },
+      { "wave": "sine", "freq": [110, 70], "decay": 0.16, "gain": 0.5 } ] },
     "heartbeat": { "cooldown": 0.2, "jitter": 0.02, "layers": [
       { "wave": "sine", "freq": [78, 46], "attack": 0.01, "decay": 0.13, "gain": 0.55 },
       { "wave": "sine", "freq": [66, 40], "attack": 0.01, "decay": 0.15, "gain": 0.4, "delay": 0.17 } ] },

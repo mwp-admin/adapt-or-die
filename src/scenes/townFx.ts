@@ -182,3 +182,15 @@ export function buildPortal(tune: InteractTuning['gate']): Portal {
     },
   };
 }
+
+/**
+ * The size multiplier of a building's new look `s` (0..1) of the way through its pop: it starts at `from`, springs past 1 by about
+ * `overshoot` x the gap it started with, and settles on exactly 1.
+ */
+export function popScale(s: number, from: number, overshoot: number): number {
+  const t = Math.min(1, Math.max(0, s));
+  const c1 = overshoot;
+  const c3 = c1 + 1;
+  const ease = 1 + c3 * (t - 1) ** 3 + c1 * (t - 1) ** 2;
+  return from + (1 - from) * ease;
+}
