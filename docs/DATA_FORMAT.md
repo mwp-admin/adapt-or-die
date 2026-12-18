@@ -302,7 +302,7 @@ A run is one generated level (`src/world/level`), made fresh from a seed (`?seed
 
 
 ## 12. Resources (`data/meta/resources/<id>.json`)
-One file per resource; the file name is the id. **A new resource = one new file and its icon, no code.** Costs (`buildings`, `upgrades`, `blueprints`), run loot and `config.startResources` name resources by id, and the load fails (`unknown resource "x"`) when an id has no file.
+One file per resource; the file name is the id. **A new resource = one new file and its icon, no code.** Costs (`buildings`, `blueprints`), run loot and `config.startResources` name resources by id, and the load fails (`unknown resource "x"`) when an id has no file.
 
 ```json
 { "id": "iron", "name": "Iron", "order": 4, "description": "…", "foundIn": "Liver and Lungs, in rust-red ore veins.",
@@ -314,3 +314,14 @@ One file per resource; the file name is the id. **A new resource = one new file 
 - `drop`: `[min, max]` pickups one ore node of this resource drops when broken (inclusive, min >= 1).
 - `order`: optional place in the inventory grid, low first; otherwise by id.
 - Save (v5): `resources` holds the counts and `discovered` lists the ids ever held. The inventory shows only discovered resources; a spent-down one stays at 0. `Town.discover(id)` marks a run pickup, `Town.discoveredResources()` lists them in order.
+
+## 13. Gym perks (`data/meta/perks/<id>.json`)
+The Gym offers one upgrade per run, picked in its panel (key, click, arrows / D-pad) and saved in the loadout (`loadout.perk`, like `loadout.weapon`). There are no per-upgrade purchases and no armor.
+
+```json
+{ "id": "vitality", "name": "Vitality", "text": "+30 max HP", "order": 1, "requires": "marrow_gym:1", "stat": "maxHp", "amount": 30 }
+```
+- `requires`: the Gym level that opens it (`building:level`). Each Gym level needs the same World Tree level (`requires` in `marrow_gym.json`).
+- `stat`: `maxHp` (flat), `moveSpeed`, `attackSpeed`, `dnaGain` (fractions, 0.15 = +15%), `dashCharges` (flat, +1 = a second dash use; spent charges come back one cooldown each), `damageTaken` (a fraction, -0.2 = -20%, self damage is not cut).
+- The run applies the pick when it begins (`src/game/perks.ts`) and takes it off at home; the HUD tag in the corner names it. `?perk=<id>` gives an `?autostart` / `?debug` run one.
+- Save v6: `upgrades` and `loadout.armor` are gone (older saves drop them quietly).

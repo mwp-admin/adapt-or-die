@@ -68,10 +68,10 @@ describe('meta data', () => {
   it('adding a resource is one file: it loads, and a cost can name it at once', () => {
     const f = files() as Record<string, any>;
     f['resources/zinc.json'] = { id: 'zinc', name: 'Zinc', foundIn: 'Anywhere.', icon: 'icons/resources/iron.png', color: '#8899aa', drop: [1, 2] };
-    f['upgrades/cilia.json'].levels[0].cost = { zinc: 2 };
+    f['buildings/armory.json'].levels[1].cost = { zinc: 2 };
     const meta = load(f);
     expect(meta.resources.get('zinc')!.drop).toEqual([1, 2]);
-    expect(meta.upgrades.get('cilia')!.levels[0]!.cost).toEqual({ zinc: 2 });
+    expect(meta.buildings.get('armory')!.levels[1]!.cost).toEqual({ zinc: 2 });
   });
 
   it('costs, loot and building output that name an unknown resource fail the load', () => {
@@ -92,7 +92,6 @@ describe('meta data', () => {
     expect(errorsOf((f) => (f['bosses/gut_worm.json'].blueprintTier = 2))).toContain('data/meta/bosses/gut_worm.json: set exactly one of "blueprint" or "blueprintTier"');
     expect(errorsOf((f) => (f['bosses/spore_queen.json'] = { id: 'spore_queen', blueprintTier: 2 }))).toEqual([]); // a tier with no blueprint yet is fine, the drop falls back
     expect(errorsOf((f) => (f['bosses/spore_queen.json'].requires = 'tree:9'))).toContain('data/meta/bosses/spore_queen.json › requires: tree only has levels 0-3');
-    expect(errorsOf((f) => (f['buildings/armory.json'].levels[2].unlocks = ['weapon:bow']))).toContain('data/meta/armor/spiked_membrane.json: armor is not unlocked by any building level (unobtainable)');
     expect(errorsOf((f) => delete f['weapons/bow.json'].secondary)[0]).toMatch(/weapons\/bow.json › secondary/);
     expect(errorsOf((f) => (f['buildings/tree.json'].levels[1].cost.oxigen = 5))).toContain('data/meta/buildings/tree.json › levels.1.cost: unknown resource "oxigen"');
     expect(errorsOf((f) => (f['incursions/lungs.json'].colour = 'x'))[0]).toMatch(/incursions\/lungs.json/);
@@ -214,36 +213,62 @@ describe('town economy', () => {
     expect(t.upgradeBuilding('marrow_gym')).toEqual({ ok: true });
   });
 
-  it('upgrades need their Gym level, stack, and sum into bonuses', () => {
+  it('a Gym perk needs its Gym level, one is picked at a time, and the pick sums into bonuses', () => {
     const t = new Town(load());
     t.debugGive(500);
-    expect(t.buyUpgrade('membrane')).toEqual({ ok: false, reason: 'locked' });
+    expect(t.bonuses()).toEqual({ maxHp: 0, moveSpeed: 0, dashCharges: 0, attackSpeed: 0, dnaGain: 0, damageTaken: 0 });
+    expect(t.pickPerk('vitality')).toBe(false); // the Gym is a ruin
+    expect(t.perk()).toBeUndefined();
+    t.debugSetBuilding('tree', 1);
     t.upgradeBuilding('marrow_gym');
-    expect(t.buyUpgrade('membrane').ok).toBe(true);
-    expect(t.buyUpgrade('membrane').ok).toBe(true);
-    expect(t.buyUpgrade('enzymes').ok).toBe(true);
-    expect(t.buyUpgrade('cilia')).toEqual({ ok: false, reason: 'locked' });
-    expect(t.bonuses()).toEqual({ maxHp: 40, damage: 0.1, dashCharges: 0, dnaGain: 0, moveSpeed: 0 });
-    t.buyUpgrade('membrane');
-    expect(t.buyUpgrade('membrane')).toEqual({ ok: false, reason: 'maxed' });
+    expect(t.pickPerk('vitality')).toBe(true);
+    expect(t.bonuses().maxHp).toBe(30);
+    expect(t.pickPerk('swift')).toBe(true); // replaces the first
+    expect(t.perk()?.id).toBe('swift');
+    expect(t.bonuses()).toEqual({ maxHp: 0, moveSpeed: 0.15, dashCharges: 0, attackSpeed: 0, dnaGain: 0, damageTaken: 0 });
+    expect(t.pickPerk('cilia')).toBe(false); // Gym L2
+    expect(t.pickPerk('ghost')).toBe(false);
+    expect(t.perk()?.id).toBe('swift'); // a refused pick changes nothing
+    expect(t.pickPerk(null)).toBe(true);
+    expect(t.perk()).toBeUndefined();
+  });
+
+  it('each Gym perk changes the one stat it names, by the number in its data', () => {
+    const t = new Town(load());
+    t.debugUnlockAll();
+    const want: Record<string, [string, number]> = {
+      vitality: ['maxHp', 30], swift: ['moveSpeed', 0.15], cilia: ['dashCharges', 1], haste: ['attackSpeed', 0.15], metabolism: ['dnaGain', 0.25], thick_membrane: ['damageTaken', -0.2],
+    };
+    expect(t.perks().map((p) => p.id)).toEqual(Object.keys(want));
+    for (const [id, [stat, amount]] of Object.entries(want)) {
+      expect(t.pickPerk(id)).toBe(true);
+      const b = t.bonuses();
+      expect(b[stat as keyof typeof b], id).toBe(amount);
+      expect(Object.entries(b).filter(([, v]) => v !== 0), id).toHaveLength(1);
+    }
+  });
+
+  it('Gym L1/L2/L3 each offer two perks and need World Tree L1/L2/L3', () => {
+    const m = load();
+    const gym = m.buildings.get('marrow_gym')!;
+    expect(gym.levels.slice(1).map((l) => l.requires)).toEqual(['tree:1', 'tree:2', 'tree:3']);
+    for (const lv of [1, 2, 3]) expect(m.perks.size && [...m.perks.values()].filter((p) => p.requires === `marrow_gym:${lv}`)).toHaveLength(2);
+    const t = new Town(m);
+    t.debugGive(500);
+    expect(t.upgradeBuilding('marrow_gym')).toEqual({ ok: false, reason: 'locked' }); // needs World Tree L1
+    expect(t.buildingRequirement('marrow_gym')?.text).toBe('World Tree L1');
   });
 
   it('equip only unlocked things; the weapon owns its secondary', () => {
     const t = new Town(load());
     expect(t.equip('weapon', 'spear')).toBe(false);
-    expect(t.equip('armor', 'chitin_plate')).toBe(false);
     expect(t.weapon().secondary).toBe('heavy_slam');
     t.debugGive(100);
     t.debugSetBuilding('tree', 1);
     t.upgradeBuilding('armory');
     expect(t.equip('weapon', 'spear')).toBe(true);
     expect(t.weapon().secondary).toBe('harpoon');
-    expect(t.equip('armor', 'chitin_plate')).toBe(true);
-    expect(t.armor()?.damageTaken).toBe(0.85);
-    expect(t.equip('armor', 'spiked_membrane')).toBe(false); // armory L2
-    expect(t.equip('armor', null)).toBe(true);
-    expect(t.armor()).toBeUndefined();
-    expect(t.equip('weapon', null)).toBe(false); // always a weapon
+    expect(t.equip('weapon', 'bow')).toBe(false); // armory L2
   });
 
   it('finishRun: win keeps all ore + boss blueprint, death keeps half (rounded up); bosses drop no resources', () => {
@@ -367,7 +392,7 @@ describe('town economy', () => {
   });
 });
 
-describe('adaptation lab and armor', () => {
+describe('adaptation lab', () => {
   const real = () => new Town(load());
 
   it('starter blueprints are built from the start and make the DNA pool (~6)', () => {
@@ -491,14 +516,6 @@ describe('adaptation lab and armor', () => {
   it('boosts add up over the buildings at their current level (none today)', () => {
     expect(real().boost('nothing')).toBe(0);
   });
-
-  it('the Gym sells Flagellum move speed', () => {
-    const t = real();
-    t.debugGive(100);
-    t.state.buildings.marrow_gym = 2;
-    expect(t.buyUpgrade('flagellum').ok).toBe(true);
-    expect(t.bonuses().moveSpeed).toBeCloseTo(0.05);
-  });
 });
 
 describe('save', () => {
@@ -561,7 +578,7 @@ describe('save', () => {
     st.resources = { oxygen: 5, unobtainium: 9 };
     st.buildings = { tree: 99, ghost_hut: 2 };
     st.wins = { lungs: 1, atlantis: 3 };
-    st.loadout = { weapon: 'spear', armor: 'chitin_plate' }; // nothing built, so not unlocked
+    st.loadout = { weapon: 'spear', perk: 'haste' }; // nothing built, so not unlocked
     st.blueprints = { acid_grenade: 'found', spore_shot: 'built', ghost_bp: 'built' };
     const out = readSave(meta, JSON.stringify(st))!;
     expect(out.resources).toEqual({ oxygen: 5 });
@@ -570,6 +587,35 @@ describe('save', () => {
     expect(out.wins).toEqual({ lungs: 1 });
     expect(out.loadout).toEqual({ weapon: 'sword' });
     expect(out.blueprints).toEqual({ acid_grenade: 'found' }); // starters are never stored, unknown ids dropped
+  });
+
+  it('migrates a v5 save quietly: worn armor and bought Gym levels go, the weapon stays', () => {
+    const meta = load();
+    const v5 = { ...Town.freshState(meta), version: 5, upgrades: { membrane: 2, cilia: 1 }, loadout: { weapon: 'sword', armor: 'chitin_plate' } } as Record<string, unknown>;
+    const out = readSave(meta, JSON.stringify(v5))!;
+    expect(out.version).toBe(SAVE_VERSION);
+    expect(out).not.toHaveProperty('upgrades');
+    expect(out.loadout).toEqual({ weapon: 'sword' });
+  });
+
+  it('the picked perk survives a reload; one the Gym no longer offers is dropped', () => {
+    const meta = load();
+    const s = mem();
+    const a = new SaveStore(s).load(meta);
+    a.town.debugSetBuilding('marrow_gym', 2);
+    a.town.pickPerk('haste');
+    const b = new SaveStore(s).load(meta);
+    expect(b.town.perk()?.id).toBe('haste');
+    expect(b.town.state.loadout).toEqual({ weapon: 'sword', perk: 'haste' });
+    b.town.debugSetBuilding('marrow_gym', 0);
+    expect(new SaveStore(s).load(meta).town.state.loadout).toEqual({ weapon: 'sword' });
+  });
+
+  it('there is no armor anywhere in the data', () => {
+    const meta = load();
+    expect(JSON.stringify([...meta.buildings.values()]).toLowerCase()).not.toMatch(/\barmor\b|chitin|spiked/);
+    expect(meta).not.toHaveProperty('armor');
+    expect(meta).not.toHaveProperty('upgrades');
   });
 
   it('migrates a v1 save: secondary/special leave the loadout, blueprints start empty', () => {

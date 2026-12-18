@@ -15,7 +15,7 @@ export const SAVE_KEY = 'adapt-or-die/save';
 
 /** Upgrades old saves one version at a time. Add `n: (raw) => ...` that returns version n+1 when SAVE_VERSION grows. */
 const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string, unknown>> = {
-  // v1 -> v2 (GDD 0.2): the weapon owns its secondary and specials come from DNA picks, so the loadout keeps only weapon + armor; blueprints start empty.
+  // v1 -> v2 (GDD 0.2): the weapon owns its secondary and specials come from DNA picks, so the loadout keeps only weapon + armor (armor left in v6); blueprints start empty.
   1: (raw) => {
     const { secondary: _s, special: _p, ...loadout } = (raw.loadout ?? {}) as Record<string, unknown>;
     return { ...raw, version: 2, loadout, blueprints: {} };
@@ -28,6 +28,12 @@ const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string
   4: (raw) => {
     const held = Object.entries((raw.resources ?? {}) as Record<string, unknown>).filter(([, n]) => typeof n === 'number' && n > 0).map(([r]) => r);
     return { ...raw, version: 5, discovered: held };
+  },
+  // v5 -> v6: armor is gone and the Gym's per-upgrade purchases became one perk picked per run. The old levels and the worn armor are dropped quietly.
+  5: (raw) => {
+    const { upgrades: _u, ...rest } = raw;
+    const { armor: _a, ...loadout } = (raw.loadout ?? {}) as Record<string, unknown>;
+    return { ...rest, version: 6, loadout };
   },
 };
 
@@ -60,8 +66,6 @@ function sanitise(meta: MetaContent, s: SaveDataT): SaveDataT {
   const discovered = [...new Set([...s.discovered, ...Object.keys(resources).filter((r) => resources[r]! > 0)])].filter((r) => meta.resources.has(r));
   const buildings = { ...fresh.buildings };
   for (const b of meta.buildings.values()) buildings[b.id] = Math.min(s.buildings[b.id] ?? 0, b.levels.length - 1);
-  const upgrades: Record<string, number> = {};
-  for (const u of meta.upgrades.values()) if (s.upgrades[u.id]) upgrades[u.id] = Math.min(s.upgrades[u.id]!, u.levels.length);
   const blueprints: SaveDataT['blueprints'] = {};
   for (const b of meta.blueprints.values()) if (!b.starter && s.blueprints[b.id]) blueprints[b.id] = s.blueprints[b.id]!;
   const wins: Record<string, number> = {};
@@ -77,12 +81,12 @@ function sanitise(meta: MetaContent, s: SaveDataT): SaveDataT {
     if (inc && list.every((x) => x.region === id && inc.bosses.includes(x.boss) && x.resources.every((r) => meta.resources.has(r)))) sites[id] = list;
   }
   const fever = Object.fromEntries(Object.entries(s.fever).filter(([, on]) => on));
-  const out: SaveDataT = { ...s, fever, resources, discovered, buildings, upgrades, blueprints, wins, visits, nextBoss, sites, loadout: { ...s.loadout } };
+  const out: SaveDataT = { ...s, fever, resources, discovered, buildings, blueprints, wins, visits, nextBoss, sites, loadout: { ...s.loadout } };
   // Loadout must be unlocked under the sanitised levels; otherwise fall back to the fresh-save loadout.
   const town = new Town(meta, out);
   const l = out.loadout;
   if (!town.isUnlocked('weapon', l.weapon)) l.weapon = fresh.loadout.weapon;
-  if (l.armor && !town.isUnlocked('armor', l.armor)) delete l.armor;
+  if (l.perk && !town.perkOpen(l.perk)) delete l.perk;
   return out;
 }
 

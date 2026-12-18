@@ -73,6 +73,31 @@ export function weaponRows(town: Town, buildingId: string): WeaponRow[] {
   });
 }
 
+export interface PerkRow {
+  id: string;
+  name: string;
+  /** the one-line effect */
+  text: string;
+  /** its number key in the panel (1-based, the panel order) */
+  key: number;
+  state: 'picked' | 'owned' | 'locked';
+  /** "Gym L2" for a locked one */
+  need?: string;
+}
+
+/** The perks a building offers (their `requires` names it: the Gym), in panel order: the picked one, the ones its levels have opened, and the rest locked with where they open. Empty for other buildings. */
+export function perkRows(town: Town, buildingId: string): PerkRow[] {
+  const b = town.meta.buildings.get(buildingId);
+  if (!b) return [];
+  const picked = town.perk()?.id;
+  return town.perks()
+    .filter((p) => p.requires.startsWith(`${buildingId}:`))
+    .map((p, i): PerkRow => {
+      const open = town.perkOpen(p.id);
+      return { id: p.id, name: p.name, text: p.text, key: i + 1, state: p.id === picked ? 'picked' : open ? 'owned' : 'locked', ...(open ? {} : { need: `${b.name} L${p.requires.split(':')[1]}` }) };
+    });
+}
+
 export interface FeverRow {
   id: string;
   name: string;

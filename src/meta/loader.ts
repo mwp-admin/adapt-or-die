@@ -2,8 +2,8 @@
 // Bad data never half-loads: loadMeta returns meta only when there are no errors.
 import type { z } from 'zod';
 import {
-  Armor, Blueprint, BossMeta, Building, Incursion, MetaConfig, Resource, Upgrade, Weapon,
-  type ArmorDef, type BlueprintDef, type BossMetaDef, type BuildingDef, type IncursionDef, type MetaConfigDef, type ResourceDef, type UpgradeDef, type WeaponDef,
+  Blueprint, BossMeta, Building, Incursion, MetaConfig, Perk, Resource, Weapon,
+  type BlueprintDef, type BossMetaDef, type BuildingDef, type IncursionDef, type MetaConfigDef, type PerkDef, type ResourceDef, type WeaponDef,
 } from './schema';
 import { MAX_SITES, resourcePool } from './sites';
 
@@ -19,8 +19,7 @@ export interface MetaContent {
   buildings: Map<string, BuildingDef>;
   incursions: Map<string, IncursionDef>;
   weapons: Map<string, WeaponDef>;
-  upgrades: Map<string, UpgradeDef>;
-  armor: Map<string, ArmorDef>;
+  perks: Map<string, PerkDef>;
   blueprints: Map<string, BlueprintDef>;
   /** data/meta/bosses: the blueprint each boss drops and what puts it in the roll */
   bossMeta: Map<string, BossMetaDef>;
@@ -35,7 +34,7 @@ export interface MetaLoadOptions {
   characterIds?: Iterable<string>;
 }
 
-const FOLDERS = { resources: Resource, buildings: Building, incursions: Incursion, weapons: Weapon, upgrades: Upgrade, armor: Armor, blueprints: Blueprint, bosses: BossMeta } as const;
+const FOLDERS = { resources: Resource, buildings: Building, incursions: Incursion, weapons: Weapon, perks: Perk, blueprints: Blueprint, bosses: BossMeta } as const;
 type Folder = keyof typeof FOLDERS;
 
 export function formatMetaError(e: MetaError): string {
@@ -55,7 +54,7 @@ export function loadMeta(files: Record<string, unknown>, opts: MetaLoadOptions =
 
   const maps = {
     resources: new Map<string, ResourceDef>(), buildings: new Map<string, BuildingDef>(), incursions: new Map<string, IncursionDef>(), weapons: new Map<string, WeaponDef>(),
-    upgrades: new Map<string, UpgradeDef>(), armor: new Map<string, ArmorDef>(), blueprints: new Map<string, BlueprintDef>(),
+    perks: new Map<string, PerkDef>(), blueprints: new Map<string, BlueprintDef>(),
     bosses: new Map<string, BossMetaDef>(),
   };
   const fileOf = new Map<string, string>(); // "folder/id" -> file, for cross-ref errors
@@ -64,9 +63,9 @@ export function loadMeta(files: Record<string, unknown>, opts: MetaLoadOptions =
   for (const [fullPath, data] of Object.entries(files)) {
     const rel = fullPath.replace(/^.*?data\/meta\//, '');
     const file = `data/meta/${rel}`;
-    const m = /^(?:(resources|buildings|incursions|weapons|upgrades|armor|blueprints|bosses)\/)?([^/]+)\.json$/.exec(rel);
+    const m = /^(?:(resources|buildings|incursions|weapons|perks|blueprints|bosses)\/)?([^/]+)\.json$/.exec(rel);
     if (!m || (!m[1] && m[2] !== 'config')) {
-      err(file, '', 'unexpected file: use resources/, buildings/, incursions/, weapons/, upgrades/, armor/, blueprints/, bosses/ or config.json');
+      err(file, '', 'unexpected file: use resources/, buildings/, incursions/, weapons/, perks/, blueprints/, bosses/ or config.json');
       continue;
     }
     const name = m[2]!;
@@ -103,7 +102,6 @@ export function loadMeta(files: Record<string, unknown>, opts: MetaLoadOptions =
   function checkUnlock(u: string, file: string, path: string) {
     const [kind, uid] = u.split(':') as [string, string];
     if (kind === 'weapon' && !maps.weapons.has(uid)) err(file, path, `unknown weapon "${uid}"`);
-    else if (kind === 'armor' && !maps.armor.has(uid)) err(file, path, `unknown armor "${uid}"`);
     else if (kind === 'incursion' && !maps.incursions.has(uid)) err(file, path, `unknown incursion "${uid}"`);
   }
   const checkReq = (req: string, file: string, path: string) => {
@@ -136,11 +134,7 @@ export function loadMeta(files: Record<string, unknown>, opts: MetaLoadOptions =
     if (b.blueprint && !maps.blueprints.has(b.blueprint)) err(f, 'blueprint', `unknown blueprint "${b.blueprint}"`);
     if (chars && !chars.has(b.id)) err(f, '', `unknown character "${b.id}"`);
   }
-  for (const u of maps.upgrades.values()) {
-    const f = at('upgrades', u.id);
-    checkReq(u.requires, f, 'requires');
-    u.levels.forEach((l, i) => checkCost('upgrades', u.id, `levels.${i}.cost`, l.cost));
-  }
+  for (const p of maps.perks.values()) checkReq(p.requires, at('perks', p.id), 'requires');
   for (const w of maps.weapons.values()) {
     const f = at('weapons', w.id);
     if (skills) for (const s of [...w.combo, ...(w.hold ? [w.hold] : []), w.secondary, ...(w.secondaryHold ? [w.secondaryHold] : [])]) if (!skills.has(s)) err(f, 'combo', `unknown skill "${s}"`);
@@ -153,10 +147,6 @@ export function loadMeta(files: Record<string, unknown>, opts: MetaLoadOptions =
     } else if (!w.starter && ![...maps.buildings.values()].some((b) => b.levels.some((l) => l.unlocks.includes(`weapon:${w.id}`)))) {
       err(f, '', `weapon is neither a starter nor unlocked by any building level (unobtainable)`);
     }
-  }
-  for (const a of maps.armor.values()) {
-    const f = at('armor', a.id);
-    if (!isUnlockable(`armor:${a.id}`)) err(f, '', 'armor is not unlocked by any building level (unobtainable)');
   }
   function isUnlockable(token: string) {
     return [...maps.buildings.values()].some((b) => b.levels.some((l) => l.unlocks.includes(token)));
@@ -175,8 +165,7 @@ export function loadMeta(files: Record<string, unknown>, opts: MetaLoadOptions =
     const l = config.startLoadout;
     if (!maps.weapons.has(l.weapon)) err(cf, 'startLoadout.weapon', `unknown weapon "${l.weapon}"`);
     else if (!maps.weapons.get(l.weapon)!.starter && !config.startUnlocks.includes(`weapon:${l.weapon}`)) err(cf, 'startLoadout.weapon', `"${l.weapon}" is not unlocked at start`);
-    if (l.armor && !maps.armor.has(l.armor)) err(cf, 'startLoadout.armor', `unknown armor "${l.armor}"`);
-    else if (l.armor && !config.startUnlocks.includes(`armor:${l.armor}`)) err(cf, 'startLoadout.armor', `"${l.armor}" is not in startUnlocks`);
+    if (l.perk && !maps.perks.has(l.perk)) err(cf, 'startLoadout.perk', `unknown perk "${l.perk}"`);
   }
 
   if (errors.length || !config) return { meta: null, errors };

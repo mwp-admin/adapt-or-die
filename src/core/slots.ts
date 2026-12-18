@@ -93,6 +93,11 @@ const newSlot = (): SlotState => ({
 export class SlotController extends Component {
   private slots = new Map<SlotName, SlotState>();
   private cooldownAt = new Map<string, number>();
+  /** skills with more than one charge: when each spent charge is back, oldest first (a Gym perk gives the dash a second one) */
+  private rechargeAt = new Map<string, number[]>();
+  private charges = new Map<string, number>();
+  /** speed of the `primary` / `secondary` skills a press starts (1 = normal): a Gym perk's attack speed */
+  attackSpeed = 1;
   private time = 0;
   private starting = false;
   private off: (() => void) | null = null;
@@ -124,7 +129,25 @@ export class SlotController extends Component {
 
   /** Seconds until `skillId` can start again (0 = ready). */
   cooldownLeft(skillId: string): number {
+    const back = this.rechargeAt.get(skillId);
+    if (back) {
+      const pending = back.filter((t) => t > this.time);
+      // a charge is ready: no wait; all spent: until the first comes back
+      return pending.length < (this.charges.get(skillId) ?? 1) ? 0 : pending[0]! - this.time;
+    }
     return Math.max(0, (this.cooldownAt.get(skillId) ?? 0) - this.time);
+  }
+
+  /** How many uses of `skillId` its cooldown holds (default 1: the plain cooldown). Spent charges come back one after another, one cooldown each. */
+  setCharges(skillId: string, n: number): void {
+    const count = Math.max(1, Math.floor(n));
+    if (count <= 1) {
+      this.charges.delete(skillId);
+      this.rechargeAt.delete(skillId);
+    } else {
+      this.charges.set(skillId, count);
+      if (!this.rechargeAt.has(skillId)) this.rechargeAt.set(skillId, []);
+    }
   }
 
   /** For the debug panel. */
@@ -253,8 +276,16 @@ export class SlotController extends Component {
     } finally {
       this.starting = false;
     }
+    if (def.tags.includes('primary') || def.tags.includes('secondary')) action.timeScale = this.attackSpeed;
     const cd = num(def.cooldown, {});
-    if (cd > 0) this.cooldownAt.set(def.id, this.time + cd);
+    if (cd > 0) {
+      const back = this.rechargeAt.get(def.id);
+      if (back) {
+        const pending = back.filter((t) => t > this.time);
+        pending.push(Math.max(this.time, pending[pending.length - 1] ?? 0) + cd);
+        this.rechargeAt.set(def.id, pending);
+      } else this.cooldownAt.set(def.id, this.time + cd);
+    }
     return action;
   }
 }

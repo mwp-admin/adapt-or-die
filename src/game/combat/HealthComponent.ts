@@ -39,6 +39,8 @@ export class HealthComponent extends Component {
   resist: Readonly<Record<string, number>> = {};
   /** Multiplies the damage this character's hits deal (a deeper leg of a chained run: tougher germs hit harder). */
   damageMul = 1;
+  /** Multiplies the damage this character takes (a Gym perk: 0.8 = -20%); self damage ignores it. */
+  takenMul = 1;
 
   constructor(
     readonly team: string,
@@ -73,7 +75,7 @@ export class HealthComponent extends Component {
     const mul = info.tags.includes('self') ? 1 : resistMul(this.resist, info.tags);
     if (mul <= 0) return 0;
     // a training dummy (tag `dummy`) can never die: it keeps 1 HP however hard it is hit, and its keeper refills it
-    const dealt = Math.min(amount * mul, this.ch.tags.has('dummy') ? Math.max(0, this.hp - 1) : this.hp);
+    const dealt = Math.min(amount * mul * (info.tags.includes('self') ? 1 : this.takenMul), this.ch.tags.has('dummy') ? Math.max(0, this.hp - 1) : this.hp);
     this.hp -= dealt;
     this.ch.events.emit('damaged', { amount: dealt, hp: this.hp, mul, ...info });
     if (!this.alive) this.ch.events.emit('death', { source: info.source });

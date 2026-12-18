@@ -1,4 +1,4 @@
-// Zod schemas for data/meta/**: resources, buildings, incursions, weapons, armor, upgrades, blueprints, meta config.
+// Zod schemas for data/meta/**: resources, buildings, incursions, weapons, perks, blueprints, meta config.
 // Strict like core: unknown fields are errors. docs/META_FORMAT.md explains them.
 import { z } from 'zod';
 import { Rule } from '../core/content/schema';
@@ -14,7 +14,7 @@ export type CostDef = z.infer<typeof Cost>;
 const requirement = z.string().regex(/^[a-z][a-z0-9_]*:\d+$/, 'requirements read "building_id:level", e.g. "tree:1"');
 
 /** "kind:id": what a building level unlocks. Kinds are the ones the game knows how to equip or offer. */
-export const UNLOCK_KINDS = ['weapon', 'armor', 'incursion'] as const;
+export const UNLOCK_KINDS = ['weapon', 'incursion'] as const;
 export type UnlockKind = (typeof UNLOCK_KINDS)[number];
 const unlock = z.string().regex(new RegExp(`^(${UNLOCK_KINDS.join('|')}):[a-z][a-z0-9_]*$`), `unlocks read "kind:id", kind is one of ${UNLOCK_KINDS.join(', ')}`);
 
@@ -175,19 +175,6 @@ export const Weapon = z.strictObject({
 });
 export type WeaponDef = z.infer<typeof Weapon>;
 
-/** Armor: one slot, crafted at the Armory (a building level lists `armor:<id>` in its unlocks). The game applies the numbers. */
-export const Armor = z.strictObject({
-  id,
-  name: z.string().min(1),
-  tier: z.number().int().min(1).max(3),
-  /** multiplier on damage taken: 0.85 = -15% */
-  damageTaken: z.number().min(0).max(1),
-  /** attackers take this much damage when they hit you (Spiked Membrane) */
-  thorns: z.number().min(0).default(0),
-  text: z.string().optional(),
-});
-export type ArmorDef = z.infer<typeof Armor>;
-
 /**
  * A blueprint is an adaptation (or a special skill) you don't own yet. Found in runs (boss drop, elites, nodes),
  * built at home for `cost`, then it joins the DNA pick pool of every run. Kept on death. `starter` ones are built from the start.
@@ -211,24 +198,28 @@ export const Blueprint = z
   .refine((b) => b.starter || Object.keys(b.cost).length > 0, { message: 'a blueprint you build needs a cost (or set "starter": true)', path: ['cost'] });
 export type BlueprintDef = z.infer<typeof Blueprint>;
 
-/** Player stats upgrades can change; src/meta/bonuses.ts sums them. The game applies them. */
-export const BONUS_STATS = ['maxHp', 'damage', 'dashCharges', 'dnaGain', 'moveSpeed'] as const;
+/** The stats a Gym perk can change; `Town.bonuses()` sums the picked one, the game applies it at run start. */
+export const BONUS_STATS = ['maxHp', 'moveSpeed', 'dashCharges', 'attackSpeed', 'dnaGain', 'damageTaken'] as const;
 export type BonusStat = (typeof BONUS_STATS)[number];
 
-export const Upgrade = z.strictObject({
+/** A Gym perk (data/meta/perks): one is picked for the next run, once the Gym level in `requires` is built. */
+export const Perk = z.strictObject({
   id,
   name: z.string().min(1),
-  /** building whose level gates buying it, e.g. "marrow_gym:1" */
+  /** the one-line effect shown in the Gym panel and on the run HUD */
+  text: z.string().min(1),
+  /** place in the Gym panel (low first) and its number key */
+  order: z.number().int().min(1),
+  /** the Gym level that offers it, e.g. "marrow_gym:2" */
   requires: requirement,
   stat: z.enum(BONUS_STATS),
-  /** added to the stat per level bought: maxHp +20, damage +0.1 (= +10%), dashCharges +1, dnaGain +0.15 */
-  perLevel: z.number(),
-  /** levels[i].cost buys level i+1; length is the max level */
-  levels: z.array(z.strictObject({ cost: Cost })).min(1),
+  /** maxHp +30 and dashCharges +1 are flat; the rest are fractions: moveSpeed +0.15 = +15%, damageTaken -0.2 = -20% */
+  amount: z.number(),
 });
-export type UpgradeDef = z.infer<typeof Upgrade>;
+export type PerkDef = z.infer<typeof Perk>;
 
-export const Loadout = z.strictObject({ weapon: id, armor: id.optional() });
+/** What the next run takes: the Armory's weapon and the Gym's perk (none until one is picked). */
+export const Loadout = z.strictObject({ weapon: id, perk: id.optional() });
 
 export const MetaConfig = z.strictObject({
   id: z.literal('config'),
@@ -267,14 +258,13 @@ function legacyFever(v: unknown): unknown {
 }
 
 /** What a save file holds. Bump SAVE_VERSION and add a migration in save.ts when this changes. */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 export const SaveData = z.strictObject({
   version: z.number().int(),
   resources: z.record(id, count),
   /** resource ids the player has ever held. The inventory lists only these; a spent-down resource stays listed at 0. */
   discovered: z.array(id),
   buildings: z.record(id, count),
-  upgrades: z.record(id, count),
   loadout: Loadout,
   /** blueprint id -> 'found' (in the lab's list, not built) or 'built' (in the DNA pool). Starter blueprints are not stored. */
   blueprints: z.record(id, z.enum(['found', 'built'])),

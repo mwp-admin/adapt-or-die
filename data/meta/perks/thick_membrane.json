@@ -1,0 +1,9 @@
+{
+  "id": "thick_membrane",
+  "name": "Thick Membrane",
+  "text": "-20% damage taken",
+  "order": 6,
+  "requires": "marrow_gym:3",
+  "stat": "damageTaken",
+  "amount": -0.2
+}

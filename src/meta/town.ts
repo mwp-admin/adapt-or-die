@@ -1,14 +1,21 @@
-// The town's rules: stash, buildings, upgrades, blueprints, unlocks, loadout, run results.
+// The town's rules: stash, buildings, Gym perk, blueprints, unlocks, loadout, run results.
 // Pure state + methods (no DOM, no Three). Everything it decides comes from MetaContent (data/meta).
 // UI and scenes call these methods and subscribe to `onChange`; they never edit `state` themselves.
 import { Emitter } from '../core/events';
 import type { MetaContent } from './loader';
-import type { ArmorDef, BlueprintDef, BonusStat, CostDef, ResourceDef, SaveDataT, SiteDef, UnlockKind, WeaponDef } from './schema';
+import type { BlueprintDef, BonusStat, CostDef, PerkDef, ResourceDef, SaveDataT, SiteDef, UnlockKind, WeaponDef } from './schema';
 import { SAVE_VERSION } from './schema';
 import { MAX_SITES, rollSites, seededRng, seedOf } from './sites';
 
 export type Loadout = SaveDataT['loadout'];
 export type Bonuses = Record<BonusStat, number>;
+
+/** What one perk adds to the stats (all 0 with none). */
+export function perkBonuses(perk?: PerkDef): Bonuses {
+  const out: Bonuses = { maxHp: 0, moveSpeed: 0, dashCharges: 0, attackSpeed: 0, dnaGain: 0, damageTaken: 0 };
+  if (perk) out[perk.stat] += perk.amount;
+  return out;
+}
 
 export type BuyResult =
   | { ok: true }
@@ -91,7 +98,6 @@ export class Town {
       resources: { ...c.startResources },
       discovered: Object.keys(c.startResources),
       buildings: Object.fromEntries([...meta.buildings.keys()].map((id) => [id, 0])),
-      upgrades: {},
       blueprints: {},
       loadout: { ...c.startLoadout },
       flags: {},
@@ -230,28 +236,32 @@ export class Town {
     return [...this.unlocks()].filter((u) => u.startsWith(p)).map((u) => u.slice(p.length));
   }
 
-  // ---- upgrades (Gym) ---------------------------------------------------------------------------------
-  upgradeLevel(id: string): number {
-    return this.state.upgrades[id] ?? 0;
+  // ---- perks (Gym) -------------------------------------------------------------------------------------
+  /** Every Gym perk in panel order. */
+  perks(): PerkDef[] {
+    return [...this.meta.perks.values()].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
   }
-  buyUpgrade(id: string): BuyResult {
-    const u = this.meta.upgrades.get(id);
-    if (!u) return { ok: false, reason: 'unknown' };
-    if (!this.meets(u.requires)) return { ok: false, reason: 'locked' };
-    const next = u.levels[this.upgradeLevel(id)];
-    if (!next) return { ok: false, reason: 'maxed' };
-    const missing = this.missing(next.cost);
-    if (Object.keys(missing).length) return { ok: false, reason: 'cantAfford', missing };
-    this.spend(next.cost);
-    this.state.upgrades[id] = this.upgradeLevel(id) + 1;
+  /** A perk can be picked once the Gym level that offers it is built (and the World Tree level that Gym level needs, which is why it could be built). */
+  perkOpen(id: string): boolean {
+    const p = this.meta.perks.get(id);
+    return !!p && this.meets(p.requires);
+  }
+  /** The perk the next run takes: the saved pick, as long as the Gym still offers it. */
+  perk(): PerkDef | undefined {
+    const id = this.state.loadout.perk;
+    return id && this.perkOpen(id) ? this.meta.perks.get(id) : undefined;
+  }
+  /** Picks the perk for the next run (one at a time: it replaces the last pick); `null` clears it. False for an unknown or still locked perk. */
+  pickPerk(id: string | null): boolean {
+    if (id === null) delete this.state.loadout.perk;
+    else if (this.perkOpen(id)) this.state.loadout.perk = id;
+    else return false;
     this.touch();
-    return { ok: true };
+    return true;
   }
-  /** Sum of every bought upgrade level per stat. The player adds these to base stats: maxHp +60, damage +0.3, ... */
+  /** The picked perk as per-stat numbers (all 0 with none picked). The run adds these to the base stats. */
   bonuses(): Bonuses {
-    const out: Bonuses = { maxHp: 0, damage: 0, dashCharges: 0, dnaGain: 0, moveSpeed: 0 };
-    for (const u of this.meta.upgrades.values()) out[u.stat] += u.perLevel * this.upgradeLevel(u.id);
-    return out;
+    return perkBonuses(this.perk());
   }
 
   // ---- blueprints (Lab) ---------------------------------------------------------------------------
@@ -419,19 +429,10 @@ export class Town {
   weapon(): WeaponDef {
     return this.meta.weapons.get(this.state.loadout.weapon)!;
   }
-  armor(): ArmorDef | undefined {
-    const id = this.state.loadout.armor;
-    return id ? this.meta.armor.get(id) : undefined;
-  }
-  /** Equip only what's unlocked. Armor can be cleared with `null`; a weapon is always equipped. */
-  equip(slot: 'weapon' | 'armor', id: string | null): boolean {
-    if (id === null) {
-      if (slot === 'weapon') return false;
-      delete this.state.loadout[slot];
-    } else {
-      if (!this.isUnlocked(slot, id)) return false;
-      this.state.loadout[slot] = id;
-    }
+  /** Equip a weapon you have unlocked (a weapon is always equipped). */
+  equip(slot: 'weapon', id: string): boolean {
+    if (!this.isUnlocked(slot, id)) return false;
+    this.state.loadout[slot] = id;
     this.touch();
     return true;
   }
@@ -503,7 +504,6 @@ export class Town {
   }
   debugUnlockAll() {
     for (const b of this.meta.buildings.values()) this.state.buildings[b.id] = b.levels.length - 1;
-    for (const u of this.meta.upgrades.values()) this.state.upgrades[u.id] = u.levels.length;
     for (const b of this.meta.blueprints.values()) this.state.blueprints[b.id] = 'built';
     this.touch();
   }

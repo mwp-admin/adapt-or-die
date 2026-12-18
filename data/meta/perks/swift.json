@@ -1,0 +1,9 @@
+{
+  "id": "swift",
+  "name": "Swift",
+  "text": "+15% move speed",
+  "order": 2,
+  "requires": "marrow_gym:1",
+  "stat": "moveSpeed",
+  "amount": 0.15
+}

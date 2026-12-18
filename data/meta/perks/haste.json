@@ -1,0 +1,9 @@
+{
+  "id": "haste",
+  "name": "Haste",
+  "text": "+15% attack speed",
+  "order": 4,
+  "requires": "marrow_gym:2",
+  "stat": "attackSpeed",
+  "amount": 0.15
+}
