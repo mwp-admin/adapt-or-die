@@ -19,6 +19,12 @@ export interface FxInfo extends ShapeSpec {
   count?: number;
   spread?: number;
   yaw?: number;
+  /** telegraph (circle): the radius now, read every frame (a charge that grows the hit area grows the ring); `radius` is its size at the start */
+  radiusOf?: () => number;
+  /** telegraph with `radiusOf`: the fill 0..1 (the charge) in place of the clock */
+  progressOf?: () => number;
+  /** telegraph with `radiusOf`: true once the strike lands, which ends the mark with its white flash */
+  ended?: () => boolean;
 }
 
 /** A timed visual with its own cleanup. `t` runs 0..1 over `life`. */
@@ -365,8 +371,10 @@ export class Fx {
     });
   }
 
-  private add(life: number, tick: Timed['tick'], end: Timed['end']): void {
-    this.timed.push({ age: 0, life: Math.max(0.01, life), tick, end });
+  private add(life: number, tick: Timed['tick'], end: Timed['end']): Timed {
+    const t: Timed = { age: 0, life: Math.max(0.01, life), tick, end };
+    this.timed.push(t);
+    return t;
   }
 
   /** Emissive tint on the body: fades out after a hit (`ramp` false), builds up for a telegraph (`ramp` true). `bodyTint` also lerps the base colour toward `color` (0 = off). `core` makes the glow start in that colour and settle into `color` over the first `coreTime` of the flash (white snap, then red). */
@@ -767,12 +775,15 @@ export class Fx {
     const tele = new TelegraphMark(telegraphShape(info), look, this.tierColor(info.tier) ?? info.color ?? '#ffb020');
     const holder = tele.holder;
     this.scene.add(holder);
+    // a live mark stays on the floor where the body took off: the slam's hit area is on the ground
+    const floor = b.view.position.y + 0.06;
     const follow = () => {
-      holder.position.set(b.view.position.x, b.view.position.y + 0.06, b.view.position.z);
+      holder.position.set(b.view.position.x, info.radiusOf ? floor : b.view.position.y + 0.06, b.view.position.z);
       holder.rotation.y = b.view.rotation.y + yaw;
+      if (info.radiusOf) holder.scale.setScalar(Math.max(0.01, info.radiusOf() / (info.radius ?? 1)));
     };
     follow();
-    this.add(
+    const timed = this.add(
       duration,
       (t, dt) => {
         if (ac && ac.current !== action) {
@@ -780,7 +791,8 @@ export class Fx {
           mark.live = false;
         }
         follow();
-        tele.update(t, dt);
+        tele.update(info.progressOf ? Math.min(1, info.progressOf()) : t, dt);
+        if (info.ended?.()) timed.age = timed.life;
       },
       () => {
         this.telegraphs.delete(mark);

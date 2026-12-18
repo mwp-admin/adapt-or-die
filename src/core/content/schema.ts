@@ -90,6 +90,9 @@ function effectSchema(n: NumSchema): z.ZodType<EffectDef> {
       /** rect strikes and telegraphs: a lane `width` m wide and `length` m long in front of the owner */
       width: n.optional(),
       length: n.optional(),
+      /** telegraph vfx (circle): the radius is re-read every frame, so a ring tied to a charge grows with it; `until` names the state whose start ends it (the strike) */
+      live: z.boolean().optional(),
+      until: id.optional(),
       /** telegraph vfx: a ring's danger band from `inner` to `outer` (m) */
       inner: n.optional(),
       outer: n.optional(),
