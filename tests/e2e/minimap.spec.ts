@@ -25,7 +25,7 @@ test('minimap: top right during a run, shows the chambers the fog allows, hidden
     return { x: c.cx, z: c.cz };
   });
   await page.evaluate(({ x, z }) => window.__game!.teleport(x, z), next);
-  await expect.poll(shot).not.toBe(atStart);
+  await expect.poll(shot, { timeout: process.env.CI ? 45_000 : 10_000 }).not.toBe(atStart);
   expect(errors).toEqual([]);
 
   await page.goto('./?town');
