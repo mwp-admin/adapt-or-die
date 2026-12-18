@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 
 // The Armory's pick (sword / spear / bow) is the run's weapon; LMB and RMB (tap and hold) fire each one without errors and hurt a germ in front.
 test('weapons: each Armory weapon, LMB and RMB, tap and hold', async ({ page }) => {
+  // 3 weapons x 2 buttons x 2 holds, ~15 s of fixed waits alone: it ran at 29.9 s against the 30 s local limit
+  test.slow();
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
