@@ -32,6 +32,7 @@ export function validateLevel(level: LevelDef): string[] {
   for (const wall of level.walls) block(wall.box.x, wall.box.z, wall.box.hx, wall.box.hz);
   for (const o of level.obstacles) block(o.x, o.z, o.w / 2, o.d / 2);
   for (const c of level.chests) block(c.x, c.z, c.size / 2, c.size / 2);
+  for (const o of level.ore) block(o.x, o.z, o.size / 2, o.size / 2);
 
   const reached = new Uint8Array(w * h);
   const s = toCell(level.playerSpawn.x, level.playerSpawn.z);
@@ -67,6 +68,12 @@ export function validateLevel(level: LevelDef): string[] {
     const d = c.size / 2 + PLAYER_R + CELL;
     const sides = [[d, 0], [-d, 0], [0, d], [0, -d]] as const;
     if (!sides.some(([dx, dz]) => { const q = toCell(c.x + dx, c.z + dz); return reached[q.j * w + q.i]; })) errors.push(`chest ${c.id} at (${c.x.toFixed(1)}, ${c.z.toFixed(1)}) cannot be reached`);
+  }
+  // an ore node blocks its own footprint too: one of its sides must be reachable
+  for (const o of level.ore) {
+    const d = o.size / 2 + PLAYER_R + CELL;
+    const sides = [[d, 0], [-d, 0], [0, d], [0, -d]] as const;
+    if (!sides.some(([dx, dz]) => { const q = toCell(o.x + dx, o.z + dz); return reached[q.j * w + q.i]; })) errors.push(`ore ${o.id} at (${o.x.toFixed(1)}, ${o.z.toFixed(1)}) cannot be reached`);
   }
   return errors;
 }

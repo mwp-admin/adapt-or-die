@@ -2,6 +2,7 @@ import { Emitter } from '../../core/events';
 import type { PhysicsWorld } from '../../game/physics/World';
 import { box as aabb, type AABB } from '../../game/physics/World';
 import { ChestSet, HazardField, type ChestBroken, type HazardHit, type Target } from './extras';
+import { OreField, type OreBroken } from './oreField';
 import { chamberAt, chamberRect, type Chamber, type LevelDef } from './generate';
 import { type MinimapState } from './minimap';
 import { type Box, inRect } from './walls';
@@ -13,6 +14,8 @@ export type LevelEvents = {
   sealed: null;
   hazard: HazardHit;
   chest: ChestBroken;
+  /** the last swing broke an ore node */
+  ore: OreBroken;
 };
 
 /** Collision height of a wall: far above any jump, so nobody leaves the level over it. */
@@ -26,6 +29,7 @@ export class LevelRuntime {
   readonly events = new Emitter<LevelEvents>();
   readonly hazards: HazardField;
   readonly chests: ChestSet;
+  readonly ore: OreField;
   private current: string | null = null;
   /** the minimap's own record: the start chamber counts as visited from the first tick, and the last chamber stays while in a corridor */
   private seen: Set<string>;
@@ -45,6 +49,7 @@ export class LevelRuntime {
     this.seen = new Set(this.last ? [this.last] : []);
     this.hazards = new HazardField(level.hazards);
     this.chests = new ChestSet(level.chests);
+    this.ore = new OreField(level.ore);
   }
 
   get sealed(): boolean {
@@ -124,12 +129,20 @@ export class LevelRuntime {
     return r;
   }
 
-  /** Everything solid right now: walls, obstacles, standing cysts, and the doors of locked chambers. */
+  /** A swing reached the ore nodes `inReach` says: chip them. */
+  hitOre(inReach: (n: { x: number; z: number; size: number }) => boolean, damage = 1): { hit: number[]; broken: OreBroken[] } {
+    const r = this.ore.hit(inReach, damage);
+    for (const b of r.broken) this.events.emit('ore', b);
+    return r;
+  }
+
+  /** Everything solid right now: walls, obstacles, standing cysts and ore nodes, and the doors of locked chambers. */
   solids(): { box: Box; h: number }[] {
     const lv = this.level;
     const out = lv.walls.map((w) => ({ box: w.box, h: WALL_REACH }));
     for (const o of lv.obstacles) out.push({ box: { x: o.x, z: o.z, hx: o.w / 2, hz: o.d / 2 }, h: o.h });
     for (const c of this.chests.solids()) out.push({ box: c.box, h: c.h });
+    for (const o of this.ore.solids()) out.push({ box: o.box, h: o.h });
     for (const d of lv.doors) if (this.locked.has(d.chamber)) out.push({ box: d.box, h: WALL_REACH });
     return out;
   }

@@ -3,7 +3,8 @@
 // entrance to the boss chamber, and a few dead-end branches. Everything is in world metres, the start chamber at (0, 0).
 // Ported from the jam build; the biomes, crystal nodes, gust/mucus floors and the exit pad are not part of this game.
 import type { ChestDef, HazardDef, LevelTuning, ObstacleDef, RoomDef } from '../../core/content/schema';
-import { between, shuffle, rng } from './rng';
+import { between, hash, shuffle, rng } from './rng';
+import { type OreNodeDef, type OreSpec, placeOre } from './oreNodes';
 import { validateLevel } from './validate';
 import { type Box, buildWalls, inRect, type Rect, type Wall } from './walls';
 
@@ -59,6 +60,8 @@ export interface LevelDef {
   obstacles: (ObstacleDef & { chamber: string })[];
   hazards: HazardDef[];
   chests: (ChestDef & { chamber: string })[];
+  /** ore nodes: breakable, solid, each holds one of the run's resources */
+  ore: OreNodeDef[];
   slots: Slot[];
   playerSpawn: { x: number; z: number };
   bossChamber: string;
@@ -125,11 +128,11 @@ interface Placed {
  * Generate the level of one run. Same seed, same level. Walks up to ATTEMPTS derived seeds until one passes
  * `validateLevel` (everything reachable), so a bad roll is never played.
  */
-export function generateLevel(rooms: ReadonlyMap<string, RoomDef>, tune: LevelTuning, seed: number): LevelDef {
+export function generateLevel(rooms: ReadonlyMap<string, RoomDef>, tune: LevelTuning, seed: number, ore?: OreSpec): LevelDef {
   let lastErrors: string[] = [];
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const used = (seed + attempt * 7919) >>> 0;
-    const level = build(rooms, tune, used);
+    const level = build(rooms, tune, used, ore);
     if (!level) continue;
     lastErrors = validateLevel(level);
     if (lastErrors.length === 0) return level;
@@ -137,7 +140,7 @@ export function generateLevel(rooms: ReadonlyMap<string, RoomDef>, tune: LevelTu
   throw new Error(`generateLevel: no valid level for seed ${seed}: ${lastErrors.join('; ') || 'no path fits'}`);
 }
 
-function build(roomsById: ReadonlyMap<string, RoomDef>, tune: LevelTuning, seed: number): LevelDef | null {
+function build(roomsById: ReadonlyMap<string, RoomDef>, tune: LevelTuning, seed: number, oreSpec?: OreSpec): LevelDef | null {
   const rand = rng(seed);
   const templates = tune.rooms.map((id) => roomsById.get(id)!);
   const bossTemplate = roomsById.get(tune.bossRoom)!;
@@ -266,6 +269,22 @@ function build(roomsById: ReadonlyMap<string, RoomDef>, tune: LevelTuning, seed:
     if (c.kind !== 'start') for (const s of room.spawns.enemies) slots.push({ x: mx(s.x), z: mz(s.z), chamber: c.id });
   });
 
+  // ore: its own random stream, so a level's chambers and fights do not change with the run's resources
+  const playerSpawn = { x: placed[0]!.chamber.cx + placed[0]!.room.spawns.player.x, z: placed[0]!.chamber.cz + placed[0]!.room.spawns.player.z };
+  const ore = oreSpec
+    ? placeOre(
+        placed.map((p) => p.chamber),
+        oreSpec,
+        rng(seed ^ hash('ore')),
+        (x, z, pad) =>
+          lanes.some((l) => touches(l, x, z, pad, pad)) ||
+          obstacles.some((o) => Math.abs(x - o.x) < o.w / 2 + pad && Math.abs(z - o.z) < o.d / 2 + pad) ||
+          hazards.some((h) => Math.abs(x - h.x) < h.w / 2 + pad && Math.abs(z - h.z) < h.d / 2 + pad) ||
+          chests.some((c) => Math.abs(x - c.x) < c.size / 2 + pad && Math.abs(z - c.z) < c.size / 2 + pad),
+        [{ ...playerSpawn, r: 3 }, ...slots.map((s) => ({ x: s.x, z: s.z, r: 1.2 }))],
+      )
+    : [];
+
   // 5. floors, walls, overall bounds
   const floors: Rect[] = [
     ...placed.map(({ chamber: c }) => ({ x0: c.cx - c.halfX, x1: c.cx + c.halfX, z0: c.cz - c.halfZ, z1: c.cz + c.halfZ })),
@@ -293,8 +312,9 @@ function build(roomsById: ReadonlyMap<string, RoomDef>, tune: LevelTuning, seed:
     obstacles,
     hazards,
     chests,
+    ore,
     slots,
-    playerSpawn: { x: start.chamber.cx + start.room.spawns.player.x, z: start.chamber.cz + start.room.spawns.player.z },
+    playerSpawn,
     bossChamber: boss.id,
     bossSpawn: { x: boss.cx + (bossPlaced.mirror ? -bs.x : bs.x), z: boss.cz + bs.z },
     sealRect: { x0: boss.cx - boss.halfX + inset, x1: boss.cx + boss.halfX - inset, z0: boss.cz - boss.halfZ + inset, z1: boss.cz + boss.halfZ - inset },
@@ -317,5 +337,6 @@ export function levelFree(level: LevelDef, x: number, z: number, pad: number): b
   const hits = (b: Box) => Math.abs(x - b.x) < b.hx + pad && Math.abs(z - b.z) < b.hz + pad;
   if (level.walls.some((w) => hits(w.box))) return false;
   if (level.obstacles.some((o) => hits({ x: o.x, z: o.z, hx: o.w / 2, hz: o.d / 2 }))) return false;
+  if (level.ore.some((o) => hits({ x: o.x, z: o.z, hx: o.size / 2, hz: o.size / 2 }))) return false;
   return !level.chests.some((c) => hits({ x: c.x, z: c.z, hx: c.size / 2, hz: c.size / 2 }));
 }

@@ -1,0 +1,28 @@
+{
+  "id": "ore",
+  "place": {
+    "perChamber": { "start": [0, 1], "combat": [1, 2], "branch": [2, 3], "boss": [0, 0] },
+    "size": 1.3,
+    "hp": 3,
+    "edge": 2.5,
+    "gap": 3.5,
+    "tries": 30
+  },
+  "look": { "spikes": [5, 7], "glow": 0.9, "pulseHz": 0.35, "flash": "#ffffff", "base": "#2b3040" },
+  "hitFx": "ore_hit",
+  "breakFx": "ore_break",
+  "hitSfx": "ore_hit",
+  "breakSfx": "ore_break",
+  "pickup": {
+    "size": 0.34,
+    "bobAmp": 0.1,
+    "bobHz": 0.7,
+    "spin": 0.6,
+    "launch": { "time": 0.4, "height": 1.6, "spread": 1.6 },
+    "magnetRadius": 3.2,
+    "pickupRadius": 0.9,
+    "magnetSpeed": 14,
+    "collectFx": "ore_collect",
+    "collectSfx": "ore_pickup"
+  }
+}
