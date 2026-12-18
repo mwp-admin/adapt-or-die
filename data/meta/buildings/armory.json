@@ -37,7 +37,7 @@
         "calcium": 15,
         "amino_acid": 2
       },
-      "requires": "tree:3",
+      "requires": "tree:2",
       "unlocks": [],
       "text": "Weapon tier 2."
     }

@@ -170,7 +170,7 @@ describe('the Heart', () => {
     const t = new Town(meta());
     t.debugSetAllResources(999);
     const heart = t.meta.buildings.get('heart')!;
-    expect(heart.levels.map((l) => l.requires)).toEqual([undefined, 'tree:1', 'tree:2', 'tree:3']);
+    expect(heart.levels.map((l) => l.requires)).toEqual([undefined, 'tree:1', 'tree:2', 'tree:2']); // the World Tree stops at L2, so Heart L3 waits for L2
     expect(t.buildingLevel('heart')).toBe(0);
     expect(t.upgradeBuilding('heart')).toMatchObject({ ok: false, reason: 'locked' });
     expect(t.buildingRequirement('heart')?.text).toBe('World Tree L1');

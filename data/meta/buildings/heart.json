@@ -32,7 +32,7 @@
         "calcium": 12,
         "amino_acid": 1
       },
-      "requires": "tree:3",
+      "requires": "tree:2",
       "unlocks": [],
       "text": "Switch: Boss rage (the Colossus gains a ranged spray, ore +50%)."
     }

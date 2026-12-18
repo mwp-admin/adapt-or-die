@@ -55,7 +55,7 @@ test('rebuild the Armory from the ruin: cost shows have/need with the short one 
 
   // the button works with a click too, up to the top; then E closes
   await page.evaluate(() => {
-    window.__hub!.town.debugSetBuilding('tree', 3);
+    window.__hub!.town.debugSetBuilding('tree', 2);
     window.__hub!.town.debugSetAllResources(999);
   });
   await btn.click();
