@@ -15,6 +15,7 @@ import layout from './town.layout.json';
 import { TownInput } from './townInput';
 import { type BuildingSpec, buildTownModel, clampLevel } from './townModel';
 import { loadTownModel, type TownModel } from './townGlb';
+import { Sign, SignBoard, type SignTuning } from './townSigns';
 import { buildPadExtras, buildPortal, columnTexture, Rate, stepPad, type PadView, type Portal } from './townFx';
 
 /** The town's one floor rectangle, in the shape the level floors use. */
@@ -50,6 +51,8 @@ export interface TownDeps {
 const PLAYER_SPEED = 7;
 const PLAYER_RADIUS = 0.6;
 const PAD_IDLE = 0.32;
+const cam = layout.camera;
+const signs: SignTuning = layout.signs;
 
 /**
  * The hub: a block-out town on the prototype's floor and lights (its own Environment, same tuning).
@@ -77,9 +80,12 @@ export class TownScene implements Scene {
   private shadow!: THREE.Mesh;
   private facing = 0;
   private focus = new THREE.Vector3();
-  private buildingViews = new Map<string, { mesh: THREE.Mesh; label: THREE.Sprite; trim: THREE.Mesh; spec: BuildingSpec; glb?: TownModel }>();
+  private buildingViews = new Map<string, { mesh: THREE.Mesh; label: Sign; trim: THREE.Mesh; spec: BuildingSpec; glb?: TownModel }>();
   private gateGroup: THREE.Group | null = null;
-  private gateLabel: THREE.Sprite | null = null;
+  private gateLabel: Sign | null = null;
+  private board = new SignBoard();
+  private vw = innerWidth;
+  private vh = innerHeight;
   private treeView: THREE.Group | null = null;
   private unsubscribe: (() => void) | null = null;
   private nearId: string | null = null;
@@ -93,7 +99,8 @@ export class TownScene implements Scene {
   private disposed = false;
 
   constructor(private deps: TownDeps) {
-    this.iso = new IsoCamera(innerWidth / innerHeight, deps.camera);
+    this.iso = new IsoCamera(innerWidth / innerHeight, { ...deps.camera, ...cam });
+    this.fitDistance();
   }
 
   enter(ctx: AppContext, _params: SceneParams): void {
@@ -119,9 +126,21 @@ export class TownScene implements Scene {
 
   /** Window resize: the camera aspect and the post chain. */
   resize(w: number, h: number): void {
+    this.vw = w;
+    this.vh = h;
+    this.fitDistance();
     this.iso.camera.aspect = w / h;
     this.iso.camera.updateProjectionMatrix();
     this.env?.resize(w, h);
+  }
+
+  /** The town view is as close as the layout says; a narrow window pulls back until `portraitMinWidth` metres of ground fit across. */
+  private fitDistance(): void {
+    const aspect = this.vw / this.vh;
+    const fov = THREE.MathUtils.degToRad(this.deps.camera.fov);
+    const across = 2 * Math.tan(fov / 2) * aspect; // ground metres across per metre of distance
+    const d = Math.min(cam.maxDistance, Math.max(cam.distance, cam.portraitMinWidth / across));
+    this.iso.zoom = d / cam.distance;
   }
 
   /** Test/debug: where the player stands, the id of the spot in reach, the visual level of a building. */
@@ -162,9 +181,10 @@ export class TownScene implements Scene {
     crown.position.y = tr.height + tr.radius * 0.6;
     tree.add(trunk, crown);
     tree.position.set(tr.x, 0, tr.z);
-    const treeLabel = label(tr.name);
-    treeLabel.position.set(tr.x, tr.height + tr.radius * 2.6, tr.z);
-    t.add(tree, treeLabel);
+    const treeLabel = new Sign(tr.name, tr.accent);
+    treeLabel.place(tr.x, tr.z, tr.height + tr.radius * 2.6);
+    t.add(tree, treeLabel.sprite);
+    this.board.add(treeLabel);
     this.addPad(tr.id, tr.pad, tr.accent);
     this.treeView = tree;
     this.buildingViews.set(tr.id, { mesh: trunk, label: treeLabel, trim: crown, spec: undefined as never });
@@ -176,11 +196,12 @@ export class TownScene implements Scene {
       // a roof slab in the building's accent colour: the block-out sign of what it is
       const trim = new THREE.Mesh(new THREE.BoxGeometry(b.w * 0.8, 0.5, b.d * 0.8), new THREE.MeshStandardMaterial({ color: b.accent, emissive: b.accent, emissiveIntensity: 0.5, roughness: 0.5 }));
       trim.position.set(b.x, b.h + 0.25, b.z);
-      const sprite = label(b.name);
-      sprite.position.set(b.x, b.h + 1.8, b.z);
-      t.add(mesh, trim, sprite);
+      const sign = new Sign(b.name, b.accent);
+      sign.place(b.x, b.z, b.h + 1.8);
+      t.add(mesh, trim, sign.sprite);
+      this.board.add(sign);
       this.addPad(b.id, b.pad, b.accent);
-      this.buildingViews.set(b.id, { mesh, label: sprite, trim, spec: b });
+      this.buildingViews.set(b.id, { mesh, label: sign, trim, spec: b });
     });
 
     // the gate: two posts and a glowing arch at the north edge, walk-through; E starts the run
@@ -196,9 +217,10 @@ export class TownScene implements Scene {
     arch.position.y = 4.9;
     gate.add(arch);
     gate.position.set(g.x, 0, g.z);
-    const gateLabel = label(g.name);
-    gateLabel.position.set(g.x, 6.6, g.z);
-    t.add(gate, gateLabel);
+    const gateLabel = new Sign(g.name, g.color);
+    gateLabel.place(g.x, g.z, 6.6);
+    t.add(gate, gateLabel.sprite);
+    this.board.add(gateLabel);
     this.addPad(g.id, g.pad, g.color);
     // the membrane in the arch stands apart from the block-out gate, so it stays when the GLB arch replaces it
     this.portal = buildPortal(this.deps.interact().gate);
@@ -251,14 +273,14 @@ export class TownScene implements Scene {
       }
       if (id === layout.tree.id) {
         this.treeView?.scale.setY(k);
-        v.label.position.y = layout.tree.height * k + layout.tree.radius * 2.6;
+        v.label.setHeight(layout.tree.height * k + layout.tree.radius * 2.6);
         continue;
       }
       const b = v.spec;
       v.mesh.scale.y = k;
       v.mesh.position.y = (b.h * k) / 2;
       v.trim.position.y = b.h * k + 0.25;
-      v.label.position.y = b.h * k + 1.8;
+      v.label.setHeight(b.h * k + 1.8);
       (v.trim.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.15 + 0.2 * level;
     }
   }
@@ -301,7 +323,7 @@ export class TownScene implements Scene {
         m.root.position.set(g.x, 0, g.z);
         t.add(m.root);
         this.env.markShadows(m.root);
-        this.gateLabel!.position.y = m.height * m.fit + 1.4;
+        this.gateLabel!.setHeight(m.height * m.fit + 1.4);
       }),
     );
     await Promise.all(jobs);
@@ -322,15 +344,16 @@ export class TownScene implements Scene {
   dispose(): void {
     this.disposed = true;
     for (const v of this.buildingViews.values()) if (v.glb) this.free(v.glb.root);
+    this.board.dispose();
     this.portal?.dispose();
     this.columnTex?.dispose();
   }
 
   /** A GLB building grows uniformly with its level (never squashed) and its clay warms with an accent glow. */
-  private applyGlbLevel(id: string, m: TownModel, label: THREE.Sprite, k: number, level: number): void {
+  private applyGlbLevel(id: string, m: TownModel, label: Sign, k: number, level: number): void {
     const grow = 0.78 + 0.22 * ((k - layout.heightByLevel[0]!) / (1 - layout.heightByLevel[0]!));
     m.root.scale.setScalar(m.fit * grow);
-    label.position.y = m.height * m.fit * grow + 1.4;
+    label.setHeight(m.height * m.fit * grow + 1.4);
     const accent = new THREE.Color(id === layout.tree.id ? layout.tree.accent : layout.buildings.find((b) => b.id === id)?.accent ?? '#ffffff');
     for (const mat of m.materials) {
       mat.emissive.copy(accent);
@@ -378,6 +401,7 @@ export class TownScene implements Scene {
     this.view.rotation.y = this.facing;
     this.shadow.position.set(p.x, 0.02, p.z);
     this.iso.update(Math.min(0.1, dt), this.focus.set(p.x, 0, p.z));
+    this.board.update(this.iso.camera, this.vw, this.vh, signs, this.focus, dt);
     this.env.update(dt, this.focus);
     this.env.render();
   }
@@ -387,25 +411,4 @@ export class TownScene implements Scene {
 function levelOfScale(k: number): number {
   const i = layout.heightByLevel.indexOf(k);
   return i < 0 ? 0 : i;
-}
-
-/** A text sign that always faces the camera. */
-function label(text: string): THREE.Sprite {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 96;
-  const g = c.getContext('2d')!;
-  g.font = '700 44px ui-monospace, monospace';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.lineWidth = 8;
-  g.strokeStyle = '#000c';
-  g.strokeText(text, 256, 48);
-  g.fillStyle = '#fff';
-  g.fillText(text, 256, 48);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
-  s.scale.set(6, 1.125, 1);
-  return s;
 }
