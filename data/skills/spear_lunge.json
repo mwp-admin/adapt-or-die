@@ -1,7 +1,7 @@
 { "id": "spear_lunge", "tags": ["primary", "melee", "spear", "thrust"], "priority": 0, "cooldown": 0,
   "states": [
-    {"name": "windup", "duration": 0.24, "steer": 0, "face": "aim", "tags": {"velocity": {"forward": 0, "hold": true}}, "effects": [{"type": "vfx", "vfx": "swell", "duration": 0.24}, {"type": "sfx", "sfx": "spear_charge", "pitch": 1.6, "volume": 0.7}]},
-    {"name": "strike", "duration": 0.12, "steer": 0, "face": "lock", "tags": {"velocity": {"forward": 0, "hold": true}}, "effects": [{"type": "swing", "damage": 24, "shape": "rect", "length": 4.8, "width": 2, "knockback": 12, "vfx": "thrust_finisher", "color": "#ffffff", "onHit": [{"type": "hitstop", "time": 0.15}, {"type": "shake", "amount": 0.36}, {"type": "sfx", "sfx": "hit_heavy"}]}, {"type": "shake", "amount": 0.14}, {"type": "vfx", "vfx": "dust_puff"}, {"type": "sfx", "sfx": "spear_finisher"}]},
+    {"name": "windup", "duration": 0.24, "steer": 0, "face": "aim", "tags": {"velocity": {"forward": 0, "hold": true}}, "effects": [{"type": "sfx", "sfx": "spear_charge", "pitch": 1.6, "volume": 0.7}]},
+    {"name": "strike", "duration": 0.12, "steer": 0, "face": "lock", "tags": {"velocity": {"forward": 0, "hold": true}}, "effects": [{"type": "swing", "damage": 24, "shape": "rect", "length": 4.8, "width": 2, "knockback": 12, "vfx": "none", "color": "#ffffff", "onHit": [{"type": "hitstop", "time": 0.15}, {"type": "shake", "amount": 0.36}, {"type": "sfx", "sfx": "hit_heavy"}]}, {"type": "shake", "amount": 0.14}, {"type": "vfx", "vfx": "dust_puff"}, {"type": "sfx", "sfx": "spear_finisher"}]},
     {"name": "extend", "anim": "strike", "duration": 0.12, "steer": 0, "face": "lock", "tags": {"velocity": {"forward": 0, "hold": true}}},
     {"name": "recover", "duration": 0.3, "steer": 0, "tags": {"velocity": {"forward": 0, "hold": true}}},
     {"name": "follow", "duration": 0.15, "steer": 1, "interruptible": true} ] }

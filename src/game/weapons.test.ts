@@ -145,6 +145,33 @@ describe('spear', () => {
     expect(8 - z).toBeGreaterThan(3);
     expect(z).toBeGreaterThan(1);
   });
+  it('no spear attack leaves a hit-area decal (the weapon trail and the impact sparks stay)', () => {
+    const a = arena([[0, 3]], 'spear');
+    for (const id of ['spear_thrust_1', 'spear_thrust_2', 'spear_lunge', 'harpoon']) {
+      a.cast(id);
+      a.run(1);
+    }
+    a.cast('spear_charge_thrust');
+    a.run(1.3);
+    a.release();
+    a.run(0.8);
+    expect([...a.fx.vfx, ...a.fx.fx].filter((v) => /thrust|swell|swing/.test(v))).toEqual([]);
+    expect(a.fx.fx).toContain('dust_puff'); // the finisher's dust stays
+  });
+  it('the spear skills name no decal look, in the skills or the Skewer mastery', () => {
+    const decal = /"vfx":\s*"(thrust\w*|swell)"/;
+    for (const id of ['spear_thrust_1', 'spear_thrust_2', 'spear_lunge', 'spear_charge_thrust', 'harpoon']) {
+      expect(JSON.stringify(CONTENT.skills.get(id)), id).not.toMatch(decal);
+    }
+    expect(JSON.stringify(weapon('spear').mastery), 'skewer').not.toMatch(decal);
+  });
+  it('the harpoon plays the combo finisher clip, its throw on that clip\'s strike frame', () => {
+    const clips = CONTENT.tuning.clips;
+    expect(clips.states.harpoon).toMatchObject({ clip: 'thrust_3', fit: true });
+    expect(clips.states.harpoon!.clip).toBe(clips.states.spear_lunge!.clip);
+    const file = clips.files['models/knight_3d.glb']!;
+    expect(file.harpoon!.hit).toBe(file.spear_lunge!.hit);
+  });
   it('harpoon cannot pull a germ with poise', () => {
     const a = arena([[0, 8]], 'spear');
     a.targets[0]!.ch.get(HealthComponent).poise = 99;
