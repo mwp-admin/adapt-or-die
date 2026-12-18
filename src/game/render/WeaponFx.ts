@@ -10,6 +10,8 @@ export interface WeaponFrame {
   held: HeldWeapon | undefined;
   /** the facing on the ground (unit) */
   facing: { x: number; z: number };
+  /** the body's spot on the ground: a trail with `reach` is sized from it */
+  origin?: { x: number; z: number };
   /** the direction from the scene toward the camera: ribbons widen across it */
   toCamera: THREE.Vector3;
   skill: {
@@ -28,6 +30,32 @@ export interface WeaponFrame {
 /** Is a trail recording in `state` at `progress`? Windows are [state, from, to] in shares of the state's duration. */
 export function inWindow(windows: WeaponSkillFx['windows'], state: string, progress: number): boolean {
   return !!windows?.some(([s, from, to]) => s === state && progress >= from && progress <= to);
+}
+
+/** The hit radius of the first `swing` effect with a plain number in it (a trail with `reach` is as big as this), null if none. */
+export function swingRadius(def: SkillDef): number | null {
+  for (const st of def.states) for (const e of st.effects ?? []) if (e.type === 'swing' && typeof e.radius === 'number') return e.radius;
+  return null;
+}
+
+/** the ribbon of a `reach` trail floats this high above the floor (m): the blade's height, kept where the camera can read it */
+const REACH_LIFT: [number, number] = [0.3, 1.2];
+
+/**
+ * The point `dist` metres from `origin` on the ground, in the direction the blade points (origin -> tip), at the tip's height.
+ * A blade is a fixed length, a swing's hit radius is not: this lays the ribbon's edges on the hit area, swept by the real clip's angle.
+ * A tip right over the body (no direction) keeps the last one, `fallback`.
+ */
+export function pointAtReach(tip: THREE.Vector3, origin: { x: number; z: number }, dist: number, fallback: { x: number; z: number }, out: THREE.Vector3): THREE.Vector3 {
+  let dx = tip.x - origin.x;
+  let dz = tip.z - origin.z;
+  let len = Math.hypot(dx, dz);
+  if (len < 0.05) {
+    dx = fallback.x;
+    dz = fallback.z;
+    len = Math.hypot(dx, dz) || 1;
+  }
+  return out.set(origin.x + (dx / len) * dist, THREE.MathUtils.clamp(tip.y, REACH_LIFT[0], REACH_LIFT[1]), origin.z + (dz / len) * dist);
 }
 
 /** a damped spring toward `target`, semi-implicit and sub-stepped so a slow frame cannot blow it up */
@@ -69,6 +97,7 @@ export class WeaponFx {
   /** seconds into the switch flourish, null when it is not playing */
   private flourishAt: number | null = null;
   private readonly tmpA = new THREE.Vector3();
+  private readonly tmpB = new THREE.Vector3();
   private readonly hotColor = new THREE.Color();
 
   constructor(
@@ -127,8 +156,14 @@ export class WeaponFx {
     if (look && held) this.trail.setLook(look);
     let edge: { inner: THREE.Vector3; outer: THREE.Vector3 } | null = null;
     if (look && held && fx && inWindow(fx.windows, state, progress)) {
-      const inner = held.point(look.mode === 'tip' ? 1 : look.inner);
-      const outer = held.point(look.mode === 'tip' ? 1 : look.outer);
+      let inner = held.point(look.mode === 'tip' ? 1 : look.inner);
+      let outer = held.point(look.mode === 'tip' ? 1 : look.outer);
+      const radius = fx.reach && look.mode === 'edge' && f.origin && s ? swingRadius(s.def) : null;
+      const tip = radius ? held.point(1, this.tmpB) : null;
+      if (radius && tip && inner && outer && f.origin) {
+        pointAtReach(tip, f.origin, radius * fx.reach!.inner, f.facing, inner);
+        pointAtReach(tip, f.origin, radius * fx.reach!.outer, f.facing, outer);
+      }
       if (inner && outer) edge = { inner, outer };
     }
     this.trail.update(dt, edge, f.toCamera);

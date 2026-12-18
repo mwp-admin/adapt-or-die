@@ -77,7 +77,8 @@ describe('the new knight timings (tuning/clips.json files)', () => {
 
   it.each(['swing_1', 'swing_2', 'swing_3'])('%s: the blow of the clip lands when the skill swings, and the clip ends with the skill', (id) => {
     const def = CONTENT.skills.get(id)!;
-    const { root, clips } = rig(['idle', id], clipSeconds[id]!);
+    const clip = tuning().states[id]!.clip ?? id;
+    const { root, clips } = rig(['idle', clip], clipSeconds[clip]!);
     const p = new ClipPlayer(root, clips, tuning, {}, KNIGHT);
     const dt = 1 / 240;
     const hitAt = skillHitTime(def)!;
@@ -94,11 +95,22 @@ describe('the new knight timings (tuning/clips.json files)', () => {
   });
 
   it('a clip freezes at its trim point instead of running on', () => {
-    const { root, clips } = rig(['idle', 'swing_3'], 3.03);
+    const { root, clips } = rig(['idle', 'swing_2'], 3.03); // the finisher plays the second swing's clip
     const p = new ClipPlayer(root, clips, tuning, {}, KNIGHT);
     p.update(0, casting('swing_3'));
     for (let i = 0; i < 400; i++) p.update(0.01, casting('swing_3'));
     expect(p.clipTime!).toBeLessThan(timing('swing_3').end! + 0.1);
+  });
+
+  it('the finisher has no clip of its own: swing_3 plays the swing_2 clip, with the same cut and a blow at the same place', () => {
+    expect(tuning().states.swing_3!.clip).toBe('swing_2');
+    expect(tuning().states.swing_3!.start).toBe(tuning().states.swing_2!.start);
+    expect(timing('swing_3')).toEqual(timing('swing_2'));
+    const { root, clips } = rig(['idle', 'swing_2'], clipSeconds.swing_2!);
+    const p = new ClipPlayer(root, clips, tuning, {}, KNIGHT);
+    p.update(0, casting('swing_3'));
+    expect(p.has('swing_3')).toBe(true); // found, though the rig has no clip of that name
+    expect(p.clipTime).toBeCloseTo(timing('swing_2').start!, 5);
   });
 
   it('another file keeps the clip entries of `states` (the old knight)', () => {

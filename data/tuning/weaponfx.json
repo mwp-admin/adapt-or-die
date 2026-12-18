@@ -21,7 +21,7 @@
    "life": 0.2,
    "color": "#4fcfff",
    "hot": "#c8f4ff",
-   "opacity": 1.0
+   "opacity": 0.8
   },
   "blade_big": {
    "mode": "edge",
@@ -76,6 +76,7 @@
  "skills": {
   "swing_1": {
    "trail": "blade",
+   "reach": { "inner": 0.62, "outer": 0.97 },
    "windows": [
     [
      "windup",
@@ -96,6 +97,7 @@
   },
   "swing_2": {
    "trail": "blade",
+   "reach": { "inner": 0.62, "outer": 0.97 },
    "windows": [
     [
      "windup",
@@ -116,6 +118,7 @@
   },
   "swing_3": {
    "trail": "blade_big",
+   "reach": { "inner": 0.5, "outer": 1.0 },
    "windows": [
     [
      "windup",

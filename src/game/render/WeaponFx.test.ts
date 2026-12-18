@@ -9,7 +9,7 @@ import smearJson from '../../../data/tuning/smear.json';
 import sfxJson from '../../../data/tuning/sfx.json';
 import { clearGlbs, registerGlb } from './Model';
 import { HeldWeapon } from './HeldWeapon';
-import { inWindow, Spring, WeaponFx, type WeaponFrame } from './WeaponFx';
+import { inWindow, pointAtReach, Spring, swingRadius, WeaponFx, type WeaponFrame } from './WeaponFx';
 import { WeaponTrail } from './WeaponTrail';
 
 const tuning = TUNING.weaponfx.parse(weaponfxJson);
@@ -156,6 +156,26 @@ describe('WeaponTrail', () => {
   });
 });
 
+describe('pointAtReach', () => {
+  it('lays a point `dist` from the body in the direction the tip points, at the tip height (kept between 0.3 and 1.2)', () => {
+    const out = new THREE.Vector3();
+    pointAtReach(new THREE.Vector3(1, 2, 0), { x: 0, z: 0 }, 3, { x: 0, z: 1 }, out);
+    expect(out.x).toBeCloseTo(3, 6);
+    expect(out.z).toBeCloseTo(0, 6);
+    expect(out.y).toBe(1.2);
+    pointAtReach(new THREE.Vector3(1, 0, 1), { x: 0, z: 0 }, Math.SQRT2, { x: 0, z: 1 }, out);
+    expect(out.x).toBeCloseTo(1, 6);
+    expect(out.z).toBeCloseTo(1, 6);
+    expect(out.y).toBe(0.3);
+  });
+  it('a tip over the body takes the fallback direction', () => {
+    const out = new THREE.Vector3();
+    pointAtReach(new THREE.Vector3(0.01, 1, 0), { x: 0, z: 0 }, 2, { x: 0, z: 1 }, out);
+    expect(out.z).toBeCloseTo(2, 6);
+    expect(out.x).toBeCloseTo(0, 6);
+  });
+});
+
 describe('WeaponFx', () => {
   function setup() {
     const scene = new THREE.Scene();
@@ -229,6 +249,26 @@ describe('WeaponFx', () => {
     fx.update(1 / 60, frame(w, 'swing_1', 'strike', 0.1, t));
     fx.update(1 / 60, frame(w, 'swing_1', 'strike', 0.5, t));
     expect(fx.trailMesh.points).toBe(2);
+    clearGlbs();
+  });
+
+  it('a swing trail is as big as the hit: its edges sit on the swing radius, along the blade', () => {
+    const w = held();
+    const { fx } = setup();
+    const t = {};
+    for (const id of ['swing_1', 'swing_3']) {
+      const def = CONTENT.skills.get(id)!;
+      const reach = tuning.skills[id]!.reach!;
+      const f = (progress: number): WeaponFrame => ({ ...frame(w, id, 'strike', progress, t), origin: { x: 0, z: 0 }, skill: { token: t, id, def, state: 'strike', progress, charge: 0 } });
+      fx.update(1 / 60, f(0.1));
+      fx.update(1 / 60, f(0.5));
+      const pos = fx.trailMesh.mesh.geometry.attributes.position!;
+      const r = swingRadius(def)!;
+      // the last vertex pair is the freshest recorded edge (full width): inner then outer
+      const head = (fx.trailMesh.drawn - 1) * 2;
+      expect(Math.hypot(pos.getX(head), pos.getZ(head)), id).toBeCloseTo(r * reach.inner, 4);
+      expect(Math.hypot(pos.getX(head + 1), pos.getZ(head + 1)), id).toBeCloseTo(r * reach.outer, 4);
+    }
     clearGlbs();
   });
 

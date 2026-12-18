@@ -2056,6 +2056,7 @@ function playerFx(dt: number, frozen: boolean, cam: THREE.Camera): void {
   weaponFx.update(frozen ? 0 : dt, {
     held: player.held,
     facing: { x: face.x, z: face.y },
+    origin: { x: player.rb.position.x, z: player.rb.position.z },
     toCamera: viewDir.subVectors(cam.position, player.view.position).normalize(),
     skill: held?.state ? { token: held, id: held.id, def: held.def, state: held.state.name, progress: held.stateProgress, charge: typeof held.vars.charge === 'number' ? held.vars.charge : 0 } : null,
   });

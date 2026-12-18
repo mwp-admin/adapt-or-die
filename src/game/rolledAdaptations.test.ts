@@ -46,9 +46,9 @@ function damageDealt(grant: string | null, drive: (a: ReturnType<typeof arena>) 
 }
 
 /** Procs: one germ in swing range with low HP (so swings kill it), the rest spread around. */
-const PROCS = { low: true, at: [[0, 1.6], [2.2, 2.2], [-2.2, 2.2], [0, 5], [3, -1]] };
+const PROCS = { low: true, at: [[0, 1.6], [1.2, -2.4], [-1.2, -2.4], [0, 5], [3, -1]] }; // behind the player: the swings (140-180 degrees, 2.8-3.2 m) never reach them, a 3 m blast does
 /** Boosts: tough germs, one ahead, one just outside the swing's arc, one just outside its reach, one just outside a ring. */
-const BOOSTS = { low: false, at: [[0, 1.6], [1.87, 0.33], [0, 2.75], [0, 7.3]] };
+const BOOSTS = { low: false, at: [[0, 1.6], [1.87, -0.33], [0, 3.7], [0, 7.3]] };
 
 function arena(layout = PROCS) {
   const world = new PhysicsWorld();

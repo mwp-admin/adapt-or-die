@@ -17,7 +17,7 @@ describe('the 3D knight', () => {
     expect(statSync(`public/${glb.file}`).size).toBeLessThan(1.5 * 1024 * 1024);
     const j = gltfJson(glb.file);
     const clips = (j.animations ?? []).map((a) => a.name);
-    for (const k of ['idle', 'run', 'swing_1', 'swing_2', 'swing_3', 'dash', 'hurt', 'die']) expect(clips, k).toContain(k);
+    for (const k of ['idle', 'run', 'swing_1', 'swing_2', 'dash', 'hurt', 'die']) expect(clips, k).toContain(k); // the finisher plays swing_2
     expect(j.nodes.map((n) => n.name)).toContain(glb.handBone);
   });
 
