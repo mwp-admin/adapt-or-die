@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { PhysicsWorld } from '../../game/physics/World';
 import { CONTENT } from '../../game/testkit';
-import { chamberAt, generateLevel, levelFree, LevelRuntime, validateLevel, type LevelDef } from '.';
+import { chamberAt, generateLevel, levelFree, LevelRuntime, sizedTune, validateLevel, type LevelDef } from '.';
+import { readDataDir } from '../../core/content/readDataDir';
+import { loadMeta } from '../../meta/loader';
+import { runSetup } from '../../meta/runSetup';
+import { seededRng } from '../../meta/sites';
+import { Town } from '../../meta/town';
 import { buildWalls, inRect } from './walls';
 
 const TUNE = CONTENT.tuning.level;
@@ -208,5 +213,42 @@ describe('LevelRuntime', () => {
     expect(rt.hitChests(near).hit).toEqual([]); // already broken
     rt.syncPhysics(world);
     expect(world.boxes.length).toBe(standing - 1);
+  });
+});
+
+describe('sizedTune (the site card picks the level size)', () => {
+  const sized = (chambers: [number, number], branches: [number, number]) => sizedTune(TUNE, { chambers, branches });
+
+  it('without a size the data defaults stand; with one only chambers and branches change', () => {
+    expect(sizedTune(TUNE, null)).toBe(TUNE);
+    expect(sizedTune(TUNE, undefined)).toBe(TUNE);
+    expect({ ...sized([2, 2], [0, 0]), chambers: TUNE.chambers, branches: TUNE.branches }).toEqual(TUNE);
+  });
+
+  it('a run site card ("N chambers, M side branches") matches the generated level, for every site of every incursion', () => {
+    const town = new Town(loadMeta(readDataDir('data/meta')).meta!);
+    let cards = 0;
+    for (const inc of town.meta.incursions.values()) {
+      for (const site of town.sitesFor(inc.id, seededRng(11))) {
+        const card = runSetup(town, inc.id, site.id).level;
+        if (!card) continue;
+        cards++;
+        for (const seed of SEEDS.slice(0, 25)) {
+          const lv = generateLevel(CONTENT.rooms, sizedTune(TUNE, card), seed);
+          const main = lv.chambers.filter((c) => c.onPath && c.kind !== 'boss').length; // the card counts the start and the fights, not the boss room
+          const side = lv.chambers.filter((c) => !c.onPath).length;
+          expect(main).toBeGreaterThanOrEqual(card.chambers[0]);
+          expect(main).toBeLessThanOrEqual(card.chambers[1]);
+          expect(side).toBeLessThanOrEqual(card.branches[1]);
+        }
+      }
+    }
+    expect(cards).toBeGreaterThan(5);
+  });
+
+  it('a bigger site makes a bigger level', () => {
+    const count = (chambers: [number, number]) => SEEDS.slice(0, 30).reduce((n, seed) => n + generateLevel(CONTENT.rooms, sized(chambers, [1, 1]), seed).chambers.length, 0);
+    expect(count([6, 6])).toBeGreaterThan(count([2, 2]));
+    expect(generateLevel(CONTENT.rooms, sized([2, 2], [0, 0]), 5).chambers.map((c) => c.kind)).toEqual(['start', 'combat', 'boss']);
   });
 });

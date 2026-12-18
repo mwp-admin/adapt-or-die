@@ -59,7 +59,7 @@ import { alertPulse, blinkHidden, edgeMark, LowHpWarning } from './game/readabil
 import { Hints, type Hint } from './game/hints';
 import { PhysicsWorld, type AABB, type Cylinder } from './game/physics/World';
 import { inSector } from './game/combat/geometry';
-import { chamberAt, chamberRect, generateLevel, hash, levelFree, LevelRuntime, minimapRooms, rng, type Chamber, type LevelDef } from './world/level';
+import { chamberAt, chamberRect, generateLevel, hash, sizedTune, levelFree, LevelRuntime, minimapRooms, rng, type Chamber, type LevelDef } from './world/level';
 import { floorLayout, LevelView, type LevelFx } from './world/level/LevelView';
 import type { DressingSpot } from './world/level/dressing';
 import { type Body, spawnCharacter } from './game/spawn';
@@ -934,7 +934,7 @@ const resetWorld = () => {
   pendingHint = null;
   weaponUses.clear();
   dropLevel();
-  level = generateLevel(content.rooms, store.content.tuning.level, newSeed(), oreSpec());
+  level = generateLevel(content.rooms, sizedTune(store.content.tuning.level, runInfo?.level), newSeed(), oreSpec());
   buildLevel();
   player.revive();
   player.rb.teleport(new THREE.Vector3(level.playerSpawn.x, 0, level.playerSpawn.z));
@@ -964,7 +964,7 @@ const resetLeg = () => {
   hints.reset();
   pendingHint = null;
   dropLevel();
-  level = generateLevel(content.rooms, store.content.tuning.level, newSeed(), oreSpec());
+  level = generateLevel(content.rooms, sizedTune(store.content.tuning.level, runInfo?.level), newSeed(), oreSpec());
   buildLevel(true);
   player.ch.get(ActionController).forceEnd('interrupted');
   player.ch.find(StatusComponent)?.clear();
