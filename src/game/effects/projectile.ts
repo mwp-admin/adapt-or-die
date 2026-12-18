@@ -18,13 +18,13 @@ export function originOf(ctx: EffectContext) {
 
 /**
  * `projectile`: `count` shots fanned `spread` degrees apart, each flying `speed` m/s for `range` m.
- * Hits each germ once; `chain` jumps it on to the nearest germ it has not hit. Mods add to `count`, `chain`, `spread`, `homing`.
+ * Hits each germ once; `chain` jumps it on to the nearest germ it has not hit; `pierce` lets it fly through that many germs (99 = all). Mods add to `count`, `chain`, `spread`, `homing`.
  * Looks and flight are data: `path: "sine"` swings it `wobble` m sideways `wobbleHz` times a second, `homing` (deg/s) bends it
  * toward the nearest enemy, `trailLife`/`trailWidth` scale its tail.
  */
 export function registerProjectile(reg: Registry, combat: CombatWorld): void {
   reg.registerEffect('projectile', {
-    defaults: { count: 1, chain: 0, pull: 0 },
+    defaults: { count: 1, chain: 0, pierce: 0, pull: 0 },
     spawn: (ctx, def) => {
       const { pos, dir } = originOf(ctx);
       const count = Math.max(1, Math.round(stat(def, ctx, 'count', 1)));
@@ -44,6 +44,7 @@ export function registerProjectile(reg: Registry, combat: CombatWorld): void {
           size: stat(def, ctx, 'size', 0.3),
           range: stat(def, ctx, 'range', 12),
           chain: Math.round(stat(def, ctx, 'chain', 0)),
+          pierce: Math.round(stat(def, ctx, 'pierce', 0)),
           wobble: def.path === 'sine' ? stat(def, ctx, 'wobble', 0.6) : 0,
           wobbleHz: stat(def, ctx, 'wobbleHz', 1.5),
           homing: stat(def, ctx, 'homing', 0) * (Math.PI / 180),
