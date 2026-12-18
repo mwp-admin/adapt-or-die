@@ -12,14 +12,17 @@ test('title card pauses the sim until the first click; ?autostart skips it', asy
 
   await page.mouse.click(200, 200);
   await expect(page.getByText('ADAPT OR DIE')).toBeHidden();
-  await expect.poll(() => page.evaluate(() => window.__game!.run.time)).toBeGreaterThan(0);
+  // the first click lands in the town; the arena sim stays frozen until the gate starts a run
+  await page.waitForFunction(() => window.__hub!.scene() === 'town');
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.__game!.run.time)).toBe(0);
 
   await page.goto('./?autostart');
   await expect(page.getByText('ADAPT OR DIE')).toBeHidden();
   expect(errors).toEqual([]);
 });
 
-test('any key starts the run', async ({ page }) => {
+test('any key dismisses the title card', async ({ page }) => {
   await page.goto('./');
   await page.waitForFunction(() => window.__game !== undefined); // models load before the game starts, so input listeners come later than `load`
   await page.keyboard.press('KeyW');

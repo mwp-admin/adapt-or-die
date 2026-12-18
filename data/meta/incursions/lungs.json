@@ -1,0 +1,50 @@
+{
+  "id": "lungs",
+  "name": "Lung Infection",
+  "biome": "lungs",
+  "rooms": 3,
+  "level": {
+    "chambers": [
+      3,
+      4
+    ],
+    "branches": [
+      1,
+      2
+    ],
+    "packs": 6
+  },
+  "threat": 1,
+  "features": [
+    "air_gust",
+    "alveoli_pillar"
+  ],
+  "enemies": [
+    "coccus",
+    "capsid",
+    "toxin_bloater"
+  ],
+  "bosses": [
+    "colony_colossus",
+    "capsid_prime",
+    "spore_queen",
+    "gut_worm"
+  ],
+  "firstBoss": "colony_colossus",
+  "loot": {
+    "oxygen": [
+      10,
+      14
+    ],
+    "iron": [
+      2,
+      4
+    ]
+  },
+  "bossLoot": {
+    "oxygen": 4,
+    "iron": 2,
+    "stem_crystal": 1
+  },
+  "text": "Airy, pale blue. Pays Oxygen and Iron."
+}

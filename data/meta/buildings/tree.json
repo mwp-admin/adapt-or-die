@@ -1,0 +1,44 @@
+{
+  "id": "tree",
+  "name": "Bloodstream Tree",
+  "text": "Opens the body map. Each level opens a new incursion.",
+  "levels": [
+    {
+      "cost": {},
+      "unlocks": [],
+      "text": "Lung Infection is open."
+    },
+    {
+      "cost": {
+        "oxygen": 10,
+        "iron": 2
+      },
+      "unlocks": [
+        "incursion:gut"
+      ],
+      "text": "Opens Gut Outbreak."
+    },
+    {
+      "cost": {
+        "glucose": 16,
+        "calcium": 8,
+        "stem_crystal": 1
+      },
+      "unlocks": [
+        "incursion:brain"
+      ],
+      "text": "Opens Brain Siege."
+    },
+    {
+      "cost": {
+        "oxygen": 40,
+        "iron": 20,
+        "glucose": 40,
+        "calcium": 20,
+        "stem_crystal": 3
+      },
+      "unlocks": [],
+      "text": "Harder incursion tiers."
+    }
+  ]
+}
