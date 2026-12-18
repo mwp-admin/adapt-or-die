@@ -2,6 +2,7 @@ import type { Object3D } from 'three';
 import { box, type AABB, type Cylinder } from '../game/physics/World';
 import type { IsoCamera } from '../game/camera/IsoCamera';
 import { buildTownModel } from './townModel';
+import { islandRim } from './townIsland';
 import layout from './town.layout.json';
 
 /**
@@ -27,27 +28,16 @@ export interface TownCombat {
 
 /** Walls reach well above any dash or jump. */
 const WALL_H = 12;
-const EDGE_T = 2;
 
-/** The town's solids for the physics world: every building footprint, and four walls just outside the bounds. Pads and the gate are walk-through. */
+/** The town's solids for the physics world: every building footprint. The edge is not a box any more (see `townPillars`). Pads and the gate are walk-through. */
 export function townSolids(l: typeof layout = layout): AABB[] {
   const m = buildTownModel(l);
-  const out: AABB[] = m.boxes.map((b) => box(b.x, WALL_H / 2, b.z, b.hx * 2, WALL_H, b.hz * 2));
-  const { halfX, halfZ } = l.bounds;
-  const w = halfX * 2 + EDGE_T * 2;
-  const d = halfZ * 2 + EDGE_T * 2;
-  out.push(
-    box(0, WALL_H / 2, -halfZ - EDGE_T / 2, w, WALL_H, EDGE_T),
-    box(0, WALL_H / 2, halfZ + EDGE_T / 2, w, WALL_H, EDGE_T),
-    box(-halfX - EDGE_T / 2, WALL_H / 2, 0, EDGE_T, WALL_H, d),
-    box(halfX + EDGE_T / 2, WALL_H / 2, 0, EDGE_T, WALL_H, d),
-  );
-  return out;
+  return m.boxes.map((b) => box(b.x, WALL_H / 2, b.z, b.hx * 2, WALL_H, b.hz * 2));
 }
 
-/** The town's round solids: the Tree's trunk is a cylinder, so the knight slides round it. */
+/** The town's round solids: the Tree's trunk is a cylinder, so the knight slides round it; then the rim, a chain of cylinders just outside the island's outline (shots stop at it too). */
 export function townPillars(l: typeof layout = layout): Cylinder[] {
-  return buildTownModel(l).circles.map((c) => ({ x: c.x, z: c.z, r: c.r, minY: 0, maxY: WALL_H }));
+  return [...buildTownModel(l).circles.map((c) => ({ x: c.x, z: c.z, r: c.r, minY: 0, maxY: WALL_H })), ...islandRim(l)];
 }
 
 /**
