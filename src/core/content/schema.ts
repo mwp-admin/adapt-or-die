@@ -490,20 +490,14 @@ export const Config = z.strictObject({
   inputBuffer: z.number().min(0).default(0.12),
   /** a proc's chance is x this per proc depth: 0.5 = half at the second hop, a quarter at the third (1 = chains are as likely as the first proc) */
   procScale: z.number().min(0).max(1).default(0.5),
-  /** procs stop at this depth: an event emitted by a proc's own effect is depth + 1 */
-  maxProcDepth: z.number().int().min(0).default(3),
+  /** the one guard against a hung tab: at most this many procs fire per frame; the rest wait in a queue for the next frame (none are dropped) */
+  procBudget: z.number().int().min(1).default(300),
   /** `at` / `to` / `dir: randomEnemy`: enemies within `range` m of the player are candidates; with none, a random point `pointMin`..`pointMax` m away */
   randomTarget: z.strictObject({
     range: z.number().positive().default(14),
     pointMin: z.number().min(0).default(2),
     pointMax: z.number().positive().default(8),
   }).default({ range: 14, pointMin: 2, pointMax: 8 }),
-  /** most projectiles / rings / lobs alive at once; past it the oldest go (chains must not fan out into a wall of shots) */
-  liveCaps: z.strictObject({
-    projectiles: z.number().int().min(1).default(200),
-    rings: z.number().int().min(1).default(64),
-    lobs: z.number().int().min(1).default(100),
-  }).default({ projectiles: 200, rings: 64, lobs: 100 }),
   /** master volume, 0..1 (M mutes everything) */
   volume: z.number().min(0).max(1).default(0.6),
   /** per-bus volume on top of the master: sound effects, the music loop, the ambient bed (heartbeat + blood flow) */

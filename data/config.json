@@ -1,1 +1,1 @@
-{ "id": "config", "inputBuffer": 0.18, "procScale": 0.5, "maxProcDepth": 2, "randomTarget": { "range": 14, "pointMin": 2, "pointMax": 8 }, "liveCaps": { "projectiles": 200, "rings": 64, "lobs": 100 }, "fixedHz": 60, "volume": 0.6, "sfxVolume": 1, "musicVolume": 0.5, "ambientVolume": 0.6 }
+{ "id": "config", "inputBuffer": 0.18, "procScale": 0.5, "procBudget": 300, "randomTarget": { "range": 14, "pointMin": 2, "pointMax": 8 }, "fixedHz": 60, "volume": 0.6, "sfxVolume": 1, "musicVolume": 0.5, "ambientVolume": 0.6 }

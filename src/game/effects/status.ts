@@ -7,11 +7,10 @@ import { RigidbodyComponent } from '../RigidbodyComponent';
 export const STATUS_TICK = 0.5;
 const EPS = 1e-6;
 
-/** Where a status came from: the applying effect's tags, depth and ancestry, so what it does later (`apply`, a DoT kill) can be chained on. */
+/** Where a status came from: the applying effect's tags, and depth, so what it does later (`apply`, a DoT kill) can be chained on. */
 export interface StatusSource {
   tags: readonly string[];
   depth?: number;
-  chain?: readonly string[];
 }
 
 interface Active {
@@ -56,7 +55,7 @@ export class StatusComponent extends Component {
     if (from) {
       const rb = this.ch.find(RigidbodyComponent);
       const pos = rb ? { x: rb.position.x, y: rb.position.y, z: rb.position.z } : undefined;
-      source?.events.emit('apply', { tags: [...new Set([...tags, status])], depth: from.depth, chain: from.chain, target: this.ch, pos });
+      source?.events.emit('apply', { tags: [...new Set([...tags, status])], depth: from.depth, target: this.ch, pos });
     }
   }
 

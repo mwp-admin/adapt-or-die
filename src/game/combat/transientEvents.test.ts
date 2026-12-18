@@ -24,10 +24,10 @@ function arena(germs: [number, number][]) {
       fx.combat.step(DT);
     }
   };
-  /** Spawn an effect as a proc would: tagged `proc` + `test`, depth 1, ancestry [test]. */
+  /** Spawn an effect as a proc would: tagged `proc` + `test`, depth 1. */
   const fire = (def: EffectDef, origin?: { pos?: { x: number; y: number; z: number }; dir?: { x: number; y: number; z: number }; target?: Character }) => {
     const spawn: SpawnEffect = (d, c) => p.registry.effects.get(d.type)!.spawn(c, d);
-    const init = { ch: p.ch, action: null, vars: {}, baseTags: ['proc', 'test'], depth: 1, chain: ['test'], origin };
+    const init = { ch: p.ch, action: null, vars: {}, baseTags: ['proc', 'test'], depth: 1, origin };
     spawn(def, makeEffectContext(init, def, spawn));
   };
   fx.combat.walls = () => world.boxes;
@@ -35,7 +35,7 @@ function arena(germs: [number, number][]) {
 }
 
 describe('impact', () => {
-  it('a lob landing emits impact with the effect tags, depth, chain and the landing point, before its onGround children', () => {
+  it('a lob landing emits impact with the effect tags, depth and the landing point, before its onGround children', () => {
     const { fire, run, of, events } = arena([[0, 8]]);
     fire({ type: 'lob', tags: ['acid'], time: 0.5, range: 12, onGround: [{ type: 'zone', duration: 1 }] });
     run(0.3);
@@ -45,7 +45,6 @@ describe('impact', () => {
     expect(of('impact')).toHaveLength(1);
     expect(ev!.tags).toEqual(expect.arrayContaining(['lob', 'acid', 'proc', 'test']));
     expect(ev!.depth).toBe(1);
-    expect(ev!.chain).toEqual(['test']);
     expect(ev!.pos).toMatchObject({ x: 0, z: 8 });
     expect(events.map((e) => e.type)).toContain('impact');
   });
@@ -98,7 +97,7 @@ describe('expire', () => {
     expect(of('expire')).toHaveLength(1);
   });
 
-  it('a zone emits expire when it closes and runs onExpire at its centre; a shot dropped by the live cap does not', () => {
+  it('a zone emits expire when it closes and runs onExpire at its centre; a shot still in flight does not', () => {
     const { fire, run, of, fx } = arena([]);
     fire({ type: 'zone', tags: ['pool'], duration: 0.5, radius: 2, onExpire: [{ type: 'ring', radius: 2 }] }, { pos: { x: 3, y: 0, z: 2 } });
     run(0.3);
@@ -110,7 +109,6 @@ describe('expire', () => {
     expect(fx.combat.transients.rings).toHaveLength(1);
     expect(fx.combat.transients.rings[0]).toMatchObject({ x: 3, z: 2 });
 
-    fx.combat.transients.limits = () => ({ projectiles: 1, rings: 9, lobs: 9 });
     fire({ type: 'projectile', speed: 1, range: 50 });
     fire({ type: 'projectile', speed: 1, range: 50 });
     run(0.1);
@@ -151,7 +149,6 @@ describe('apply + status source tags', () => {
     expect(evs[0]!.tags).toEqual(expect.arrayContaining(['status', 'venom', 'proc', 'test', 'poison']));
     expect(evs[0]!.target).toBe(germ.ch);
     expect(evs[0]!.depth).toBe(1);
-    expect(evs[0]!.chain).toEqual(['test']);
   });
 
   it('a zone applies its status once to whoever walks in, not every tick', () => {
@@ -172,7 +169,6 @@ describe('apply + status source tags', () => {
     const [kill] = of('kill');
     expect(kill!.tags).toEqual(expect.arrayContaining(['status', 'dot', 'poison', 'venom', 'proc', 'test']));
     expect(kill!.depth).toBeUndefined();
-    expect(kill!.chain).toBeUndefined();
   });
 
   it('a status applied with no source (old call) emits nothing and keeps the old kill tags', () => {
