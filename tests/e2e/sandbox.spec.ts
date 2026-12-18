@@ -34,7 +34,7 @@ test('sandbox: spawn at cursor, god mode, restart', async ({ page }) => {
 
   await panel.getByRole('button', { name: /god mode/ }).click();
   await expect(panel.getByRole('button', { name: 'god mode ON' })).toBeVisible();
-  await expect(panel.locator('.dbg-live')).toContainText('god');
+  await expect(panel.locator('.dbg-live').first()).toContainText('god');
 
   await panel.getByRole('button', { name: 'clear germs' }).click();
   expect(await count()).toBe(1);

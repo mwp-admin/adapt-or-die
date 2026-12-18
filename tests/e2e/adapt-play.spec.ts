@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test';
 test('grant every adaptation via the panel and fight: no errors, state coherent', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  // a failed resource load (e.g. a 503 from Pages) is network noise, not a game error
+  page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
   await page.goto('./?autostart');
   await page.locator('canvas').click();
   await page.keyboard.press('Backquote');
