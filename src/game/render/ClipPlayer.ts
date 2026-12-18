@@ -24,11 +24,11 @@ export function skillTime(def: SkillDef): number | null {
   return t > 0 ? t : null;
 }
 
-/** When the skill's blow lands: the start of the first state that has a `swing` or `projectile` effect. Null if it has none or an earlier state's duration is an expression. */
+/** When the skill's blow lands: the start of the first state that has a `swing`, `projectile` or `lob` effect. Null if it has none or an earlier state's duration is an expression. */
 export function skillHitTime(def: SkillDef): number | null {
   let t = 0;
   for (const s of def.states) {
-    if (s.effects?.some((e) => e.type === 'swing' || e.type === 'projectile')) return t;
+    if (s.effects?.some((e) => e.type === 'swing' || e.type === 'projectile' || e.type === 'lob')) return t;
     if (typeof s.duration !== 'number') return null;
     t += s.duration;
   }

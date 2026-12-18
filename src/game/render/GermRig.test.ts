@@ -4,7 +4,7 @@ import { CONTENT } from '../testkit';
 import { skillHitTime, skillTime } from './ClipPlayer';
 import { rigBody, rigBoneNames } from './GermRig';
 
-const RIGGED = ['chaser', 'spitter'];
+const RIGGED = ['chaser', 'spitter', 'lobber', 'brute'];
 
 /** a stand-in for a Tripo germ: one lumpy blob with a lobe each side, longest side along file +X (`yaw: -90` turns it to +Z) */
 function fakeGlb() {
@@ -113,5 +113,48 @@ describe('the chaser rig', () => {
     // jaw 0 is the right-hand one: wider apart is a larger yaw
     expect(spread(0.75)).toBeGreaterThan(spread(0) + 0.5);
     expect(spread(1.0)).toBeLessThan(spread(0.75) - 0.5);
+  });
+});
+
+describe('the lobber rig', () => {
+  it('rocks its mortar back for the wind-up and kicks it forward at the throw, with the mortar vertices on the piece bone', () => {
+    const { inner, clips } = build('lobber');
+    const mixer = new THREE.AnimationMixer(inner);
+    mixer.clipAction(clips.find((c) => c.name === 'lob_acid')!).play();
+    const piece = inner.getObjectByName('rig_piece')!;
+    const pitch = (t: number) => {
+      mixer.setTime(t);
+      return new THREE.Euler().setFromQuaternion(piece.quaternion, 'YXZ').x;
+    };
+    expect(pitch(0.78)).toBeLessThan(-0.15); // nose-up, back
+    expect(pitch(0.85)).toBeGreaterThan(0.15); // the kick, on the skill's throw (clips.json hit 0.8)
+    let onPiece = 0;
+    let total = 0;
+    inner.traverse((o) => {
+      if (!(o instanceof THREE.SkinnedMesh) || o.name === 'rig_flesh') return;
+      const idx = o.geometry.getAttribute('skinIndex');
+      const w = o.geometry.getAttribute('skinWeight');
+      const bone = o.skeleton.bones.indexOf(piece as THREE.Bone);
+      for (let i = 0; i < w.count; i++) {
+        total++;
+        for (const k of [0, 1, 2, 3]) if (idx.getComponent(i, k) === bone && w.getComponent(i, k) > 0.5) onPiece++;
+      }
+    });
+    expect(onPiece).toBeGreaterThan(0);
+    expect(onPiece).toBeLessThan(total); // the body is not on it
+  });
+});
+
+describe('the brute rig', () => {
+  it('raises both arms together for the smash and flares them to opposite sides', () => {
+    const { inner, clips } = build('brute');
+    const mixer = new THREE.AnimationMixer(inner);
+    mixer.clipAction(clips.find((c) => c.name === 'brute_smash')!).play();
+    mixer.setTime(0.95);
+    const [a, b] = ['rig_lobe_0', 'rig_lobe_1'].map((n) => new THREE.Euler().setFromQuaternion(inner.getObjectByName(n)!.quaternion, 'YXZ'));
+    expect(a!.x).toBeGreaterThan(0.5);
+    expect(b!.x).toBeCloseTo(a!.x, 3);
+    expect(a!.z).toBeCloseTo(-b!.z, 3);
+    expect(Math.abs(a!.z)).toBeGreaterThan(0.3);
   });
 });
