@@ -39,6 +39,11 @@ describe('deathCard', () => {
     expect(m.rows[1]!.text).toContain(cfg.riskyTag);
   });
 
+  it('the card says whether the run was won, for its entrance', () => {
+    expect(buildDeathCard(cfg, run, [], CONTENT.adaptations).won).toBe(false);
+    expect(buildDeathCard(cfg, { ...run, won: true }, [], CONTENT.adaptations).won).toBe(true);
+  });
+
   it('a won run gets the win headline whatever it owns', () => {
     expect(buildDeathCard(cfg, { ...run, won: true }, [], CONTENT.adaptations).title).toBe(cfg.win.text);
     expect(buildDeathCard(cfg, { ...run, won: true }, [{ id: ids[0]!.id, rank: 1 }], CONTENT.adaptations).title).toBe(cfg.win.text);

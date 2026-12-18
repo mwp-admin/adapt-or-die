@@ -53,7 +53,7 @@ import { equip, WEAPONS } from './game/weapons';
 import { registerCharge } from './game/tags/charge';
 import { registerMovementTags } from './game/tags/movement';
 import { installHud } from './ui/theme';
-import { createWeaponLabel, createBanner, createDeathScreen, createEdgeArrows, createHpBar, createHurtFlash, createVignette, createMeter, createOffer, createPauseOverlay, createStartOverlay, createSystemsHud } from './ui/dom';
+import { createWeaponLabel, createBanner, createDeathScreen, createEdgeArrows, createHpBar, createHurtFlash, createVignette, createMeter, createOffer, createPauseOverlay, createStartOverlay, createSystemsHud, createVeil } from './ui/dom';
 import { SystemsFeed } from './ui/systemsFeed';
 import { BossBar, type BossEventSource } from './ui/BossBar';
 import { Minimap } from './ui/Minimap';
@@ -219,7 +219,7 @@ const playerDef = store.content.characters.get('player')!;
 const turntable = new Turntable(playerDef.model?.radius ?? 0.6, playerDef.model ?? FALLBACK_MODEL, () => store.content.tuning.deathcard.turntable);
 const deathScreen = createDeathScreen(turntable);
 const banner = createBanner();
-const offer = createOffer();
+const offer = createOffer({ hover: () => void sfx.play('ui_click', { pitch: 1.5, volume: 0.35 }) });
 const bossBar = new BossBar();
 const minimap = new Minimap();
 const systemsHud = createSystemsHud();
@@ -606,7 +606,7 @@ function startBoss(): void {
   const at = level.bossSpawn;
   const boss = (bossActor = spawn(def, new AIInput(), new THREE.Vector3(at.x, 0.5, at.z)));
   bossBar.track(boss.ch.events as BossEventSource); // Character events are loosely typed (an index signature); the boss ones are declared in game/ai/boss.ts
-  banner.show(content.bosses.get(id)!.name.toUpperCase(), '#ff5566');
+  banner.show(content.bosses.get(id)!.name.toUpperCase(), '#ff5566', { sub: 'BOSS', flash: true });
   boss.ch.events.on('death', () => {
     if (run.over) return;
     run.win();
@@ -683,8 +683,10 @@ const fight = new ChamberFight(() => store.content.tuning.packs.spawnTell, {
     runtime.syncPhysics(world);
     view.setLocked((c) => runtime.isLocked(c));
     run.chambers++;
-    if (!offer.open) banner.show('CLEARED', '#6fd');
+    if (!offer.open) banner.show('CLEARED', '#6fd', { sub: 'DOORS OPEN', flash: true });
     sfx.event('waveClear');
+    const door = store.content.tuning.sfx.town?.door; // the sting, then the doors
+    if (door) sfx.play(door, { delay: 0.3, volume: 0.7 });
     player.ch.events.emit('cleared', { wave: fightNo });
   },
 });
@@ -878,7 +880,7 @@ startOverlay?.show(() => {
 // ?autostart and ?debug skip the town and drop straight into a run, as before (e2e, sandbox, tuning).
 const hub = { on: !params.has('autostart') && !params.has('debug') };
 const save = getTown();
-const scenes = new SceneManager({ town: save });
+const scenes = new SceneManager({ town: save }, createVeil());
 const panels = new PanelHost(save);
 const prompt = createPrompt();
 const townInput = new TownInput();

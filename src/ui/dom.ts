@@ -109,26 +109,56 @@ export function createHpBar() {
   };
 }
 
-/** Big centre text that fades out: WAVE N on waveStart, CLEARED on cleared. */
+export interface BannerOptions {
+  /** a smaller line under the text (DOORS OPEN) */
+  sub?: string;
+  /** a soft wash of the banner's colour over the screen */
+  flash?: boolean;
+}
+
+/** Big centre text that slams in, holds, and lifts away: CHAMBER N on waveStart, CLEARED on cleared. */
 export function createBanner(holdMs = 1000) {
-  const root = el('div', 'position:fixed;left:0;right:0;top:28%;text-align:center;font:64px var(--hud-display);letter-spacing:.14em;color:#fff;text-shadow:0 3px 0 #0006,0 0 14px #000,0 0 30px #e24;pointer-events:none;opacity:0;transition:opacity .35s');
+  const root = el('div', 'position:fixed;left:0;right:0;top:28%;text-align:center;font:64px var(--hud-display);letter-spacing:.14em;color:#fff;text-shadow:0 3px 0 #0006,0 0 14px #000,0 0 30px #e24;pointer-events:none;opacity:0');
+  const text = el('div', '', root);
+  const line = el('div', 'height:3px;width:min(46vw,420px);margin:6px auto 0;border-radius:2px;opacity:0', root);
+  const sub = el('div', 'font:700 15px var(--hud-body);letter-spacing:.4em;margin-top:12px;text-shadow:0 2px 0 #0008,0 0 10px #000;opacity:0', root);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let up = false;
+  /** restarts a CSS animation that is already on the element */
+  const replay = (e: HTMLElement, cls: string): void => {
+    e.classList.remove(cls);
+    void e.offsetWidth;
+    e.classList.add(cls);
+  };
   const hide = (): void => {
     clearTimeout(timer);
+    if (!up) return;
     up = false;
-    root.style.opacity = '0';
+    root.classList.remove('hud-banner-in');
+    root.classList.add('hud-banner-out');
   };
   return {
     /** the banner is on screen (other overlays wait for it) */
     get visible(): boolean {
       return up;
     },
-    show(text: string, color = '#fff'): void {
+    show(msg: string, color = '#fff', o: BannerOptions = {}): void {
       clearTimeout(timer);
-      root.textContent = text;
+      text.textContent = msg;
       root.style.color = color;
-      root.style.opacity = '1';
+      line.style.background = `linear-gradient(90deg,transparent,${color},transparent)`;
+      line.style.boxShadow = `0 0 12px ${color}`;
+      sub.textContent = o.sub ?? '';
+      sub.style.display = o.sub ? 'block' : 'none';
+      root.classList.remove('hud-banner-out');
+      replay(root, 'hud-banner-in');
+      replay(line, 'hud-banner-line');
+      if (o.sub) replay(sub, 'hud-banner-sub');
+      if (o.flash) {
+        const wash = el('div', `background:radial-gradient(ellipse at 50% 32%,${color}55 0%,${color}18 45%,transparent 75%)`);
+        wash.className = 'hud-wash';
+        setTimeout(() => wash.remove(), 1000);
+      }
       up = true;
       timer = setTimeout(hide, holdMs);
     },
@@ -139,14 +169,17 @@ export function createBanner(holdMs = 1000) {
 /** The death card: headline, run stats and the adaptations next to a turntable of the final cell. Text and layout come from the model (data/tuning/deathcard.json). */
 export function createDeathScreen(turntable?: { canvas: HTMLCanvasElement }) {
   const root = el('div', `position:fixed;inset:0;z-index:30;background:#200c;display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px;cursor:pointer;${FONT}color:#eee;text-align:center`);
+  root.className = 'hud-end';
   const title = el('div', 'font:bold 56px ui-monospace,monospace;letter-spacing:8px;text-shadow:0 0 14px #000', root);
   const subtitle = el('div', 'font-size:16px;color:#bbb;margin-top:-8px', root);
   const body = el('div', 'display:flex;align-items:center;justify-content:center;gap:36px;flex-wrap:wrap', root);
   const side = el('div', 'display:flex;flex-direction:column;gap:14px;text-align:left;min-width:220px', body);
   const stats = el('div', 'white-space:pre;line-height:1.8;font-size:16px', side);
+  stats.className = 'hud-end-line';
   const heading = el('div', 'font-weight:bold;font-size:14px;color:#6fd;letter-spacing:2px;text-transform:uppercase', side);
   const list = el('div', 'display:flex;flex-direction:column;gap:3px;font-size:15px', side);
   const button = el('div', 'margin-top:6px;padding:10px 22px;border:2px solid #6fd;border-radius:8px;color:#6fd;font-weight:bold', root);
+  button.className = 'hud-end-btn';
   let onRestart: (() => void) | null = null;
   let readyAt = 0;
   let padWas = true;
@@ -175,20 +208,42 @@ export function createDeathScreen(turntable?: { canvas: HTMLCanvasElement }) {
     show(m: DeathCardModel, restartText: string, inputDelay: number, restart: () => void): void {
       title.textContent = m.title;
       title.style.color = m.titleColor;
+      title.className = m.won ? 'hud-win-title' : 'hud-end-title';
       subtitle.textContent = m.subtitle;
+      subtitle.className = 'hud-end-sub';
+      // each piece comes in on its own beat (theme.ts hud-end-*); the card restarting from display:none replays them
       stats.textContent = m.stats.join('\n');
       heading.textContent = m.heading;
+      heading.className = 'hud-end-line';
+      heading.style.setProperty('--i', '1');
       list.replaceChildren();
-      if (!m.rows.length) el('div', 'color:#999', list).textContent = m.empty;
-      for (const r of m.rows) {
-        const row = el('div', `color:${r.color};${r.risky ? 'font-weight:bold;text-shadow:0 0 8px #f024' : ''}`, list);
-        row.textContent = r.text;
+      if (!m.rows.length) {
+        const none = el('div', 'color:#999;--i:0', list);
+        none.className = 'hud-end-row';
+        none.textContent = m.empty;
       }
+      m.rows.forEach((r, i) => {
+        const row = el('div', `--i:${i};color:${r.color};${r.risky ? 'font-weight:bold;text-shadow:0 0 8px #f024' : ''}`, list);
+        row.className = 'hud-end-row';
+        row.textContent = r.text;
+      });
       button.textContent = restartText;
+      button.style.setProperty('--ready', `${Math.max(0.5, inputDelay)}s`);
+      root.style.background = m.won ? 'radial-gradient(ellipse at 50% 38%,#0c3a2acc 0%,#04140ed9 100%)' : '#200c';
+      root.querySelectorAll('.hud-win-ring').forEach((r) => r.remove());
+      if (m.won) {
+        for (const d of [0.15, 0.4]) {
+          const ring = el('div', `--c:${m.titleColor};animation-delay:${d}s`, root);
+          ring.className = 'hud-win-ring';
+        }
+      }
       onRestart = restart;
       readyAt = performance.now() + inputDelay * 1000;
       padWas = true; // a button held down when the card opens doesn't count
-      if (turntable) body.prepend(turntable.canvas);
+      if (turntable) {
+        turntable.canvas.classList.add('hud-end-cell');
+        body.prepend(turntable.canvas);
+      }
       root.style.display = 'flex';
     },
     /** Call every frame while open: gamepad A restarts, on a fresh press. */
@@ -319,14 +374,43 @@ export interface OfferChoice {
   fed?: string | null;
 }
 
-export function createOffer() {
+export interface OfferHooks {
+  /** the pointer moved onto a card (a sound hook) */
+  hover?: (index: number) => void;
+}
+
+export function createOffer(hooks: OfferHooks = {}) {
   const root = el('div', 'position:fixed;inset:0;background:radial-gradient(ellipse at 50% 50%,#2a0c1acc 0%,#0a0308ee 100%);display:none;align-items:center;justify-content:center;flex-direction:column;gap:22px;font:13px var(--hud-body);color:var(--text)');
+  root.className = 'hud-offer';
   const title = el('div', 'font:48px var(--hud-display);letter-spacing:.2em;color:var(--accent);text-shadow:0 0 22px #7ff0d466,0 3px 0 #0008', root);
   title.textContent = 'ADAPT';
+  title.className = 'hud-offer-title';
   const row = el('div', 'display:flex;gap:22px;align-items:stretch', root);
   const hint = el('div', 'color:var(--dim);letter-spacing:.06em', root);
+  hint.className = 'hud-offer-hint';
   hint.textContent = 'click a card, or press 1 / 2 / 3';
   let current: { choices: OfferChoice[]; pick: (i: number) => void } | null = null;
+
+  /** The pick beat: a copy of the open screen stays for a moment over the resumed game. The picked card flashes and flies up, the others drop away, the backdrop fades. */
+  function flashOut(picked: number): void {
+    const ghost = root.cloneNode(true) as HTMLElement;
+    ghost.classList.add('hud-ghost');
+    // the copy is only to look at: its text moves into CSS (theme.ts), so it is never found as page text
+    ghost.querySelectorAll<HTMLElement>('*').forEach((n) => {
+      if (n.childElementCount || !n.textContent) return;
+      n.dataset.text = n.textContent;
+      n.textContent = '';
+    });
+    [...ghost.children[1]!.children].forEach((c, i) => {
+      if (i !== picked) return void c.classList.add('hud-spurned');
+      c.classList.add('hud-picked');
+      const f = document.createElement('div');
+      f.className = 'hud-flash';
+      c.appendChild(f);
+    });
+    document.body.appendChild(ghost);
+    setTimeout(() => ghost.remove(), 600);
+  }
 
   addEventListener('keydown', (e) => {
     if (!current) return;
@@ -352,7 +436,12 @@ export function createOffer() {
           row,
         );
         card.className = 'hud-card';
-        card.addEventListener('mouseenter', () => (card.style.boxShadow = `0 12px 34px #000c,0 0 30px ${c}88,inset 0 0 36px ${c}28`));
+        card.style.setProperty('--tilt', `${((i - (choices.length - 1) / 2) * 3).toFixed(1)}deg`);
+        card.style.setProperty('--c', c);
+        card.addEventListener('mouseenter', () => {
+          card.style.boxShadow = `0 12px 34px #000c,0 0 30px ${c}88,inset 0 0 36px ${c}28`;
+          hooks.hover?.(i);
+        });
         card.addEventListener('mouseleave', () => (card.style.boxShadow = `0 8px 28px #000a,0 0 18px ${c}44,inset 0 0 30px ${c}14`));
         const head = el('div', 'display:flex;align-items:center;gap:10px', card);
         const badge = el('div', `width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;color:${c};background:radial-gradient(circle at 35% 30%,${c}44,#0006);border:2px solid ${c};text-shadow:0 0 10px ${c}`, head);
@@ -371,6 +460,7 @@ export function createOffer() {
         choices,
         pick: (i) => {
           current = null;
+          flashOut(i);
           root.style.display = 'none';
           onPick(choices[i]!.def);
         },
@@ -492,6 +582,28 @@ export function createEdgeArrows() {
     },
     end(): void {
       for (let i = used; i < pool.length; i++) pool[i]!.style.display = 'none';
+    },
+  };
+}
+
+/** A dark layer for scene changes: `cover` fades to dark and calls `done` when it is dark, `reveal` fades back out. */
+export function createVeil() {
+  const root = el('div', 'position:fixed;inset:0;z-index:40;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 50%,#1a0610 0%,#050106 100%)');
+  root.className = 'hud-veil';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return {
+    cover(done: () => void, ms = 260): void {
+      clearTimeout(timer);
+      root.style.setProperty('--ms', `${ms}ms`);
+      root.style.pointerEvents = 'auto'; // clicks during the fade don't reach the scene
+      root.style.opacity = '1';
+      timer = setTimeout(done, ms);
+    },
+    reveal(ms = 420): void {
+      clearTimeout(timer);
+      root.style.setProperty('--ms', `${ms}ms`);
+      root.style.pointerEvents = 'none';
+      root.style.opacity = '0';
     },
   };
 }

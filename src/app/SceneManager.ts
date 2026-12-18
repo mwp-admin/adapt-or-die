@@ -25,13 +25,26 @@ export interface Scene {
   exit(): void;
 }
 
+/** A screen fade the manager runs a switch through: `cover` calls `done` once the screen is dark, `reveal` fades back in. */
+export interface Veil {
+  cover(done: () => void): void;
+  reveal(): void;
+}
+
 /** Owns the active scene. Switching is deferred to the frame boundary, so a scene can call go() from update(). */
 export class SceneManager {
   private scenes = new Map<SceneId, Scene>();
   private current: Scene | null = null;
   private pending: { id: SceneId; params: SceneParams } | null = null;
+  /** the switch waiting for the veil to go dark (the last go() wins) */
+  private waiting: { id: SceneId; params: SceneParams } | null = null;
+  private covered = false;
 
-  constructor(private ctx: Omit<AppContext, 'go'>) {}
+  /** With a `veil`, every switch after the first fades to dark, swaps while dark, and fades back in. */
+  constructor(
+    private ctx: Omit<AppContext, 'go'>,
+    private veil?: Veil,
+  ) {}
 
   register(scene: Scene): void {
     this.scenes.set(scene.id, scene);
@@ -43,7 +56,18 @@ export class SceneManager {
 
   go(id: SceneId, params: SceneParams = {}): void {
     if (!this.scenes.has(id)) throw new Error(`unknown scene "${id}"`);
-    this.pending = { id, params };
+    if (!this.veil || !this.current) {
+      this.pending = { id, params };
+      return;
+    }
+    const fading = this.waiting !== null;
+    this.waiting = { id, params };
+    if (fading) return;
+    this.covered = true;
+    this.veil.cover(() => {
+      this.pending = this.waiting;
+      this.waiting = null;
+    });
   }
 
   /** Apply a queued switch. Call once per frame, before update. */
@@ -55,6 +79,10 @@ export class SceneManager {
     this.current?.exit();
     this.current = next;
     next.enter({ ...this.ctx, go: (sid, p) => this.go(sid, p) }, params);
+    if (this.covered) {
+      this.covered = false;
+      this.veil?.reveal();
+    }
   }
 
   update(dt: number): void {
