@@ -105,6 +105,7 @@ export class BossBar {
   private show(s: BossStatusLike): void {
     this.clearTimers();
     this.root.style.display = 'block';
+    document.body.classList.add('boss-on');
     this.plate.classList.remove('hud-boss-out', 'hud-boss-shake');
     this.replay(this.plate, 'hud-boss-in');
     this.replay(this.nameEl, 'hud-boss-name-in');
@@ -167,5 +168,6 @@ export class BossBar {
   private hide(): void {
     this.clearTimers();
     this.root.style.display = 'none';
+    document.body.classList.remove('boss-on');
   }
 }
