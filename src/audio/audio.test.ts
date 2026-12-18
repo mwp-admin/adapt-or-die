@@ -567,14 +567,179 @@ describe('recorded sounds', () => {
     expect(missing).toEqual([]);
   });
   it('frequent sounds have at least three variants', () => {
-    for (const name of ['swing', 'sword_swing', 'hit', 'hit_heavy', 'kill', 'dash', 'bow_shot', 'germ_hurt', 'step', 'pickup', 'spit', 'armor_clank']) {
+    for (const name of [
+      'swing', 'sword_swing', 'hit', 'hit_heavy', 'kill', 'dash', 'bow_shot', 'germ_hurt', 'step', 'pickup', 'spit', 'armor_clank',
+      'spear_stab', 'bow_nock', 'bow_draw', 'spin', 'jump', 'land', 'weapon_switch', 'spawn', 'windup_spit', 'windup_lob', 'windup_boss',
+      'windup_bite', 'windup_slam', 'windup_inflate', 'windup_charge', 'die_chaser', 'die_spitter', 'die_shell', 'clink', 'proj_impact',
+      'lob', 'glob_splat', 'slam', 'kill_big', 'ui_click', 'bloater_pop',
+    ]) {
       expect(t.samples[name]?.files.length, name).toBeGreaterThanOrEqual(3);
     }
   });
   it('germ voices, footsteps and town sounds name real sounds', () => {
-    for (const ch of CONTENT.characters.values()) for (const v of [ch.voice.hurt, ch.voice.death]) if (v) expect(t.samples[v] ?? t.presets[v], v).toBeDefined();
+    for (const ch of CONTENT.characters.values()) for (const v of [ch.voice.spawn, ch.voice.hurt, ch.voice.death]) if (v) expect(t.samples[v] ?? t.presets[v], v).toBeDefined();
     expect(t.samples[t.footsteps!.sfx]).toBeDefined();
     expect(t.samples[t.town!.pad]).toBeDefined();
     expect(t.samples[t.town!.door]).toBeDefined();
+  });
+});
+
+describe('skill sounds', () => {
+  const t = CONTENT.tuning.sfx;
+  const sfxNames = (o: unknown, out: string[] = []): string[] => {
+    if (Array.isArray(o)) for (const v of o) sfxNames(v, out);
+    else if (o && typeof o === 'object') {
+      const r = o as Record<string, unknown>;
+      if (r.type === 'sfx' && typeof r.sfx === 'string') out.push(r.sfx);
+      for (const v of Object.values(r)) sfxNames(v, out);
+    }
+    return out;
+  };
+  it('every sfx a skill names is a recording or a preset', () => {
+    for (const [id, def] of CONTENT.skills) for (const n of sfxNames(def)) expect(t.samples[n] ?? t.presets[n], `${id}: ${n}`).toBeDefined();
+  });
+  it('the new knight clips and germ tells have their own sounds', () => {
+    const used = (id: string) => sfxNames(CONTENT.skills.get(id));
+    expect(used('spear_thrust_1')).toContain('spear_stab');
+    expect(used('spear_lunge')).toContain('spear_finisher');
+    expect(used('spear_charge_thrust')).toContain('spear_charge');
+    expect(used('bow_shot')).toContain('bow_nock');
+    expect(used('bow_charged_arrow')).toEqual(expect.arrayContaining(['bow_draw', 'bow_release']));
+    expect(used('harpoon')).toContain('harpoon');
+    expect(used('volley')).toContain('volley');
+    expect(used('spin')).toContain('spin');
+    expect(used('heavy_slam')).toEqual(expect.arrayContaining(['slam_charge', 'plunge', 'slam']));
+    expect(used('air_slam')).toContain('plunge');
+    for (const id of ['spit', 'spit_burst']) expect(used(id)).toContain('windup_spit');
+    for (const id of ['lob_acid', 'brute_hurl']) expect(used(id)).toContain('windup_lob');
+    for (const id of ['colossus_ram', 'colossus_smash', 'colossus_spray', 'colossus_stomp']) expect(used(id)).toContain('windup_boss');
+  });
+  it('every germ rises with a voice, and each kind dies in its own', () => {
+    for (const [id, ch] of CONTENT.characters) if (ch.team === 'germ' && !ch.tags.includes('boss')) expect(ch.voice.spawn, id).toBeDefined();
+    expect(CONTENT.characters.get('brute')!.voice.spawn).toBe('spawn_big');
+    expect(new Set(['chaser', 'spitter', 'shelled', 'brute'].map((id) => CONTENT.characters.get(id)!.voice.death)).size).toBe(4);
+    expect(CONTENT.characters.get('colony_colossus')!.voice.death).toBe('boss_die');
+  });
+});
+
+describe('ducking and room beds', () => {
+  const beds = music.beds!;
+  type Room = { type: 'start' | 'combat' | 'chest' | 'antechamber' | 'boss'; palette: string };
+  const state = (room: Room | null, scene: MusicScene = 'run') => ({ wave: 3, combat: true, playing: true, scene, room });
+  const warm = async (sc: Soundscape, s: ReturnType<typeof state>) => {
+    sc.update(0.016, s);
+    await new Promise((r) => setTimeout(r, 0));
+    sc.update(0.016, s);
+  };
+  const bed = (rec: SampleRecorder, name: string) => rec.loops.filter((l) => l.path.includes(`${name}.`)).at(-1);
+
+  it('ships every bed as ogg and mp3 under 200 KB', () => {
+    for (const t of beds.tracks) for (const f of [t.file, t.file.replace(/\.mp3$/, '.ogg')]) expect(fs.statSync(`public/${beds.base}${f}`).size, f).toBeLessThan(200 * 1024);
+  });
+  it('names real palettes (data/tuning/dressing.json) and covers the room types that need a tint', () => {
+    const palettes = CONTENT.tuning.dressing.palettes.map((p) => p.id);
+    const named = beds.tracks.flatMap((t) => (t.palette ? [t.palette] : []));
+    expect(named.sort()).toEqual([...palettes].sort());
+    expect(beds.tracks.flatMap((t) => (t.room ? [t.room] : [])).sort()).toEqual(['antechamber', 'boss', 'chest', 'start']);
+  });
+  it('plays the bed of the room and of its palette together, and nothing else', async () => {
+    const { rec, sfx } = await makeSampled();
+    const sc = new Soundscape(sfx, () => music);
+    await warm(sc, state({ type: 'chest', palette: 'liver' }));
+    const running = rec.loops.filter((l) => l.path.includes('ambient/')).map((l) => l.path.split('/').pop());
+    expect(running.sort()).toEqual(['bed_chest.mp3', 'bed_liver.mp3']);
+    expect(Object.keys(sc.status().beds).sort()).toEqual(['bed_chest', 'bed_liver']);
+    expect(bed(rec, 'bed_liver')!.gain.at(-1)).toBeGreaterThan(0);
+  });
+  it('walking into the next room fades the old beds out and stops them, and brings the new ones in', async () => {
+    const { rec, sfx } = await makeSampled();
+    const sc = new Soundscape(sfx, () => music);
+    await warm(sc, state({ type: 'start', palette: 'flesh' }));
+    const next = state({ type: 'combat', palette: 'flesh' });
+    sc.update(0.016, next);
+    expect(bed(rec, 'bed_start')!.gain.at(-1)).toBe(0); // eases to nothing
+    expect(bed(rec, 'bed_flesh')!.gain.at(-1)).toBeGreaterThan(0); // the palette's bed carries on
+    for (let i = 0; i < 80; i++) sc.update(0.1, next);
+    expect(bed(rec, 'bed_start')!.stopped).toBe(true);
+    expect(bed(rec, 'bed_flesh')!.stopped).toBe(false);
+    expect(rec.loops.filter((l) => l.path.includes('bed_flesh.'))).toHaveLength(1); // it was never restarted
+  });
+  it('has no bed in the town, with no room, or once the run is over', async () => {
+    const { rec, sfx } = await makeSampled();
+    const sc = new Soundscape(sfx, () => music);
+    await warm(sc, state(null));
+    await warm(sc, state({ type: 'combat', palette: 'flesh' }, 'town'));
+    expect(rec.loops.filter((l) => l.path.includes('ambient/'))).toHaveLength(0);
+    await warm(sc, state({ type: 'combat', palette: 'flesh' }));
+    expect(sc.bedsPlaying).toBe(true);
+    sc.update(0.016, state({ type: 'combat', palette: 'flesh' }, 'dead'));
+    expect(bed(rec, 'bed_flesh')!.gain.at(-1)).toBe(0);
+  });
+  it('the recorded bed takes over the blood flow from the synth, the heartbeat stays', async () => {
+    const { rec, sfx } = await makeSampled();
+    const sc = new Soundscape(sfx, () => music);
+    for (let i = 0; i < 3; i++) {
+      await warm(sc, state({ type: 'combat', palette: 'flesh' }));
+      rec.t += 0.5;
+    }
+    for (const k of Object.keys(sfx.played)) delete sfx.played[k];
+    for (let i = 0; i < 100; i++) {
+      rec.t += 0.1;
+      sc.update(0.1, state({ type: 'combat', palette: 'flesh' }));
+    }
+    expect(sfx.played.bed_flow ?? 0).toBe(0);
+    expect(sfx.played.bed_beat ?? 0).toBeGreaterThan(0);
+  });
+  it('the boss roar ducks the music and the beds, then lets them back', async () => {
+    const { rec, sfx } = await makeSampled();
+    const sc = new Soundscape(sfx, () => music);
+    const s = state({ type: 'combat', palette: 'flesh' });
+    await warm(sc, s);
+    sc.update(0.016, s);
+    const run = () => rec.loops.filter((l) => l.path.includes('music_run.')).at(-1)!.gain.at(-1)!;
+    const before = run();
+    const bedBefore = bed(rec, 'bed_flesh')!.gain.at(-1)!;
+    expect(sfx.duckGain('music')).toBe(1);
+    sfx.play('boss_roar');
+    rec.t += 0.3; // past the attack
+    sc.update(0.016, s);
+    const d = sfxCfg.samples.boss_roar!.duck!;
+    expect(sfx.duckGain('music')).toBeCloseTo(d.music, 2);
+    expect(run()).toBeCloseTo(before * d.music, 3);
+    expect(bed(rec, 'bed_flesh')!.gain.at(-1)!).toBeCloseTo(bedBefore * d.ambient, 3);
+    expect(sfx.duckGain('sfx')).toBe(1); // effects are never ducked
+    rec.t += d.hold + d.release + 1;
+    sc.update(0.016, s);
+    expect(sfx.duckGain('music')).toBe(1);
+    expect(run()).toBeCloseTo(before, 3);
+  });
+  it('a duck sinks over its attack, holds, and comes back over its release', async () => {
+    const { rec, sfx } = await makeSampled();
+    sfx.play('boss_die');
+    const d = sfxCfg.samples.boss_die!.duck!;
+    expect(sfx.duckGain('music')).toBe(1); // starts at 1
+    rec.t = d.attack / 2;
+    expect(sfx.duckGain('music')).toBeCloseTo(1 - (1 - d.music) / 2, 2);
+    rec.t = d.attack + d.hold / 2;
+    expect(sfx.duckGain('music')).toBeCloseTo(d.music, 3);
+    rec.t = d.attack + d.hold + d.release / 2;
+    expect(sfx.duckGain('music')).toBeCloseTo((1 + d.music) / 2, 2);
+  });
+  it('only the loud events duck: roar, boss death, big kill, adapt and wave stings', () => {
+    const ducking = Object.entries(sfxCfg.samples).filter(([, v]) => v.duck).map(([k]) => k).sort();
+    expect(ducking).toEqual(['adapt', 'adapt_risky', 'boss_die', 'boss_roar', 'kill_big', 'wave_clear', 'wave_start']);
+  });
+});
+
+describe('the output limiter', () => {
+  it('soft clip curve leaves quiet sound alone and never goes past its ceiling', async () => {
+    const { softClipCurve } = await import('./WebAudioBackend');
+    const c = softClipCurve(4097);
+    const at = (x: number) => c[Math.round(((x + 1) / 2) * 4096)]!;
+    expect(at(0.5)).toBeCloseTo(0.5, 2);
+    expect(at(-0.7)).toBeCloseTo(-0.7, 2);
+    expect(Math.max(...c)).toBeLessThanOrEqual(0.97);
+    expect(Math.min(...c)).toBeGreaterThanOrEqual(-0.97);
+    expect(at(1)).toBeGreaterThan(at(0.9)); // still rises: loud stays louder than medium
   });
 });

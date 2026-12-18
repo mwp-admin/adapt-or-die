@@ -4,7 +4,7 @@
       "tags": { "velocity": { "forward": 0, "hold": true } },
       "effects": [ { "type": "vfx", "vfx": "swell", "duration": 0.8 },
                    { "type": "vfx", "vfx": "telegraph", "duration": 0.8, "shape": "rect", "length": 12, "width": 1.1, "tier": "light" },
-                   { "type": "vfx", "vfx": "tell_glow", "duration": 0.8, "part": "piece|head", "tier": "light", "size": 0.7 }, { "type": "sfx", "sfx": "windup", "pitch": 0.8 } ] },
+                   { "type": "vfx", "vfx": "tell_glow", "duration": 0.8, "part": "piece|head", "tier": "light", "size": 0.7 }, { "type": "sfx", "sfx": "windup_lob", "pitch": 0.8 } ] },
     { "name": "throw", "duration": 0.45, "steer": 0, "face": "lock",
       "tags": { "velocity": { "forward": 0, "hold": true } },
       "effects": [ { "type": "lob", "time": 1.1, "arc": 3.2, "range": 14, "size": 0.45, "color": "#b6ff3a", "impactSfx": "glob_splat", "vfx": "lob_trail",

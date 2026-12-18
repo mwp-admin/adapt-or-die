@@ -22,13 +22,13 @@ test('every recorded sound decodes; walking plays footsteps; big germs die with 
   await expect.poll(() => page.evaluate(() => window.__game!.sfx.played.step ?? 0), { timeout: 8_000 }).toBeGreaterThan(2);
   await page.keyboard.up('KeyD');
 
-  // germs die with their own voice: a small one with `kill`, a brute with `kill_big`
+  // germs die with their own voice: a chaser with `die_chaser`, a brute with `kill_big`
   await page.evaluate(() => {
     window.__game!.spawnGerm('chaser');
     window.__game!.spawnGerm('brute');
   });
   await page.evaluate(() => window.__game!.killGerms());
-  await expect.poll(() => page.evaluate(() => window.__game!.sfx.played.kill ?? 0)).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => window.__game!.sfx.played.die_chaser ?? 0)).toBeGreaterThan(0);
   await expect.poll(() => page.evaluate(() => window.__game!.sfx.played.kill_big ?? 0)).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });

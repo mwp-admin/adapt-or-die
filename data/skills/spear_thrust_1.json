@@ -1,6 +1,6 @@
 { "id": "spear_thrust_1", "tags": ["primary", "melee", "spear", "thrust"], "priority": 0, "cooldown": 0,
   "states": [
     {"name": "windup", "duration": 0.1, "steer": 0, "face": "aim", "tags": {"velocity": {"forward": 0, "hold": true}}},
-    {"name": "strike", "duration": 0.08, "steer": 0, "face": "lock", "tags": {"velocity": {"forward": 3, "hold": true}}, "effects": [{"type": "swing", "damage": 13, "shape": "rect", "length": 3.4, "width": 1.4, "knockback": 6, "vfx": "thrust", "color": "#ffe27a", "onHit": [{"type": "hitstop", "time": 0.05}, {"type": "shake", "amount": 0.06}, {"type": "sfx", "sfx": "hit"}]}, {"type": "sfx", "sfx": "swing"}]},
+    {"name": "strike", "duration": 0.08, "steer": 0, "face": "lock", "tags": {"velocity": {"forward": 3, "hold": true}}, "effects": [{"type": "swing", "damage": 13, "shape": "rect", "length": 3.4, "width": 1.4, "knockback": 6, "vfx": "thrust", "color": "#ffe27a", "onHit": [{"type": "hitstop", "time": 0.05}, {"type": "shake", "amount": 0.06}, {"type": "sfx", "sfx": "hit"}]}, {"type": "sfx", "sfx": "spear_stab"}]},
     {"name": "recover", "duration": 0.16, "steer": 0, "tags": {"velocity": {"forward": 0, "hold": true}}},
     {"name": "follow", "duration": 0.2, "steer": 1, "interruptible": true} ] }

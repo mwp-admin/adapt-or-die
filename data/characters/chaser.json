@@ -40,6 +40,6 @@
   "stats": { "maxHp": 30, "moveSpeed": 3.8, "accel": 20, "gravity": 30, "size": 1 },
   "slots": { "primary": { "tap": ["bite_lunge"] } },
   "reactions": { "damaged": "stagger", "death": "die" },
-  "voice": { "hurt": "germ_hurt" },
+  "voice": { "spawn": "spawn", "hurt": "germ_hurt", "death": "die_chaser" },
   "dna": 1,
   "adaptations": [] }

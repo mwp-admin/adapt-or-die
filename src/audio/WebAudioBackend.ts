@@ -3,20 +3,45 @@ import type { LoopHandle, SampleBuffer, SfxBackend } from './SfxEngine';
 
 const FLOOR = 0.0001; // exponential ramps cannot reach 0
 const TAIL = 0.03;
+/** the output is levelled so peaks stay under this, however many voices play */
+const CEILING = 0.97;
+/** where the soft clipper starts to round peaks off (of full scale) */
+const KNEE = 0.78;
+
+/** Transfer curve of the last stage: untouched below the knee, then rounded off toward the ceiling (never above it). */
+export function softClipCurve(samples = 2048): Float32Array<ArrayBuffer> {
+  const curve = new Float32Array(samples);
+  for (let i = 0; i < samples; i++) {
+    const x = (i / (samples - 1)) * 2 - 1;
+    const a = Math.abs(x);
+    curve[i] = Math.sign(x) * (a <= KNEE ? a : KNEE + (CEILING - KNEE) * Math.tanh((a - KNEE) / (CEILING - KNEE)));
+  }
+  return curve;
+}
 
 /** Renders plans with WebAudio: oscillators and filtered noise through one master gain and a limiter. */
 export class WebAudioBackend implements SfxBackend {
   private readonly master: GainNode;
   private readonly noise: AudioBuffer;
+  private readonly meter: AnalyserNode;
+  private readonly block: Float32Array<ArrayBuffer>;
 
   /** `base` is the site root that sample paths are relative to (Vite's BASE_URL) */
   constructor(private readonly ctx: AudioContext, private readonly base = '/') {
     this.master = ctx.createGain();
-    // Many voices at once (a spin on a crowd) must not clip.
+    // Many voices at once (a spin on a crowd) must not clip: a fast compressor takes the bulk off, a soft clipper rounds what is left.
     const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -10;
-    limiter.ratio.value = 12;
-    this.master.connect(limiter).connect(ctx.destination);
+    limiter.threshold.value = -12;
+    limiter.knee.value = 6;
+    limiter.ratio.value = 16;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.16;
+    const clip = ctx.createWaveShaper();
+    clip.curve = softClipCurve();
+    this.meter = ctx.createAnalyser();
+    this.meter.fftSize = 2048;
+    this.block = new Float32Array(this.meter.fftSize);
+    this.master.connect(limiter).connect(clip).connect(this.meter).connect(ctx.destination);
     this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -24,6 +49,14 @@ export class WebAudioBackend implements SfxBackend {
 
   now(): number {
     return this.ctx.currentTime;
+  }
+
+  /** The loudest sample of the last ~46 ms of output (0..1): a debug read, polled by the e2e and the debug panel. */
+  level(): number {
+    this.meter.getFloatTimeDomainData(this.block);
+    let peak = 0;
+    for (const v of this.block) peak = Math.max(peak, Math.abs(v));
+    return peak;
   }
 
   setMaster(gain: number): void {

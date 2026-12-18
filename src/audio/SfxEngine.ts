@@ -13,6 +13,8 @@ export interface SfxBackend {
   load?(path: string): Promise<SampleBuffer | null>;
   /** One-shot: `rate` is the playback speed (= pitch), `gain` is linear. `seconds` is how long it lasts (at that rate). */
   playSample?(buf: SampleBuffer, o: { rate: number; gain: number; delay: number }): { stop(): void };
+  /** The loudest sample of the latest block of output, 0..1 (the debug read of how close the mix is to clipping). */
+  level?(): number;
   /** A looping sample whose gain can be eased. */
   loop?(buf: SampleBuffer, gain: number, region?: { start?: number; end?: number }): LoopHandle;
 }
@@ -51,6 +53,16 @@ export interface SfxOptions {
   onMuteChange?: (muted: boolean) => void;
 }
 
+/** One sound holding the music and the ambient bed down: sinks over `attack`, stays `hold`, comes back over `release`. */
+interface Duck {
+  at: number;
+  attack: number;
+  hold: number;
+  release: number;
+  music: number;
+  ambient: number;
+}
+
 interface Voice {
   bus: Bus;
   key?: string;
@@ -75,6 +87,7 @@ export class SfxEngine {
   private readonly buffers = new Map<string, SampleBuffer | null>();
   private readonly loading = new Set<string>();
   private readonly lastFile = new Map<string, number>();
+  private readonly ducks: Duck[] = [];
 
   constructor(private readonly opts: SfxOptions) {
     this.muted = opts.muted ?? false;
@@ -135,6 +148,32 @@ export class SfxEngine {
   busGain(bus: Bus): number {
     this.backend?.setMaster(this.opts.volume());
     return this.opts.busVolume?.(bus) ?? 1;
+  }
+
+  /**
+   * The gain the sounds that duck (`duck` in a sample def: the boss's roar, a sting) hold a bus to right now, 1 when none does.
+   * Loops and music notes multiply by it; sound effects are never ducked.
+   */
+  duckGain(bus: Bus): number {
+    if (bus === 'sfx' || !this.backend || this.ducks.length === 0) return 1;
+    const now = this.backend.now();
+    let gain = 1;
+    for (let i = this.ducks.length - 1; i >= 0; i--) {
+      const d = this.ducks[i]!;
+      const t = now - d.at;
+      if (t > d.attack + d.hold + d.release) {
+        this.ducks.splice(i, 1);
+        continue;
+      }
+      const k = t < 0 ? 0 : t < d.attack ? t / d.attack : t < d.attack + d.hold ? 1 : 1 - (t - d.attack - d.hold) / d.release;
+      gain = Math.min(gain, 1 - (1 - d[bus]) * k);
+    }
+    return gain;
+  }
+
+  /** How hot the output is right now (peak, 0..1; 0 without a backend that meters). For tests and the debug panel. */
+  level(): number {
+    return this.backend?.level?.() ?? 0;
   }
 
   /** the audio clock in seconds (0 until unlocked) */
@@ -253,6 +292,7 @@ export class SfxEngine {
     }
     backend.setMaster(this.opts.volume());
     const delay = o.delay ?? 0;
+    if (def.duck) this.ducks.push({ at: now + delay, ...def.duck });
     const handle = backend.playSample!(pick.buf!, { rate, gain, delay });
     this.voices.push({ bus: def.bus, key, end: now + delay + pick.buf!.seconds / rate, stop: () => handle.stop() });
     this.played[name] = (this.played[name] ?? 0) + 1;

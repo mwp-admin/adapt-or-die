@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BUILD, buildLabel } from './build';
 import { type AdaptationDef, type Character, type CharacterDef, ContentStore, formatError, missingBehaviours, registry, type SkillAction, SlotController } from './core';
 import { dataFiles } from './core/content/dataFiles';
+import type { RoomType } from './core/content/schema';
 import { installDebugPanel } from './debug';
 import { CameraDirector } from './game/camera/CameraDirector';
 import { CameraShake } from './game/camera/CameraShake';
@@ -424,7 +425,10 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   const held = ud.clipRoot && def.model?.glb?.handBone ? new HeldWeapon(ud.clipRoot, def.model.glb.handBone) : undefined;
   scene.add(view);
   fx.bind(body.ch, view);
-  if (def.team !== 'player' && !def.tags.includes('boss')) fx.play('emerge', body.ch, {});
+  if (def.team !== 'player' && !def.tags.includes('boss')) {
+    fx.play('emerge', body.ch, {});
+    sfx.play(def.voice.spawn ?? 'spawn'); // the voice is data: a brute rises heavier than a chaser
+  }
   if (input instanceof AIInput) attachBrain(input, body.ch, def, combat, { content: () => store.content });
 
   const shadow = env.contactShadow(r);
@@ -479,6 +483,12 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
     const hint = hints.onDamaged({ onPlayer: def.team === 'player', byPlayer: e.source === player.ch, mul: e.mul });
     if (hint) pendingHint = { ch: body.ch, hint };
   });
+  if (def.team === 'player')
+    // a jump or a fall ends in a thud (a slam has its own impact sound)
+    body.ch.events.on('landed', (e) => {
+      const slamming = (player.ac.current as SkillAction | null)?.def.tags.includes('slam');
+      if (e.fallHeight >= 0.5 && !slamming) sfx.play('land', { volume: Math.min(1, 0.55 + e.fallHeight * 0.15) });
+    });
   if (def.team === 'player')
     body.ch.events.on('damaged', (e) => {
       if (e.tags.includes('dot')) return;
@@ -668,6 +678,8 @@ let view: LevelView;
 let runtime: LevelRuntime;
 let packs = new Map<string, PackSpec>();
 let fightNo = 0;
+/** the chamber the player stands in, as the room beds hear it (null before the first chamber is entered: no bed) */
+let soundRoom: { type: RoomType; palette: string } | null = null;
 /** the boss a run fights when it did not come from the body map (?autostart, ?debug) */
 const DEFAULT_BOSS = 'colony_colossus';
 
@@ -687,7 +699,7 @@ function buildLevel(): void {
   iso.setRect(level.bounds);
   runtime.events.on('enter', ({ chamber, first }) => first && !run.over && startFight(chamber));
   // each room type leans the light (the boss chamber is darker and lit hot at the rim: scene.json atmosphere.moods), each tissue palette the fog
-  runtime.events.on('enter', ({ chamber }) => view.enter(chamber));
+  runtime.events.on('enter', ({ chamber }) => (view.enter(chamber), (soundRoom = view.roomOf(chamber))));
   runtime.events.on('sealed', () => {
     // the boss chamber closes behind the player and the boss wakes: killing it is the win
     runtime.syncPhysics(world);
@@ -738,6 +750,7 @@ function levelFx(e: LevelFx): void {
 
 /** Takes the old level's meshes, walls and collision out of the world. */
 function dropLevel(): void {
+  soundRoom = null;
   runtime.removePhysics(world);
   view.dispose();
   env.disposeBoxes();
@@ -938,7 +951,7 @@ debug.setSandbox({
 declare global {
   interface Window {
     __perf?: PerfProbe;
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec>; dressing: readonly DressingSpot[] }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number> }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; nextSeed(seed: number): void };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec>; dressing: readonly DressingSpot[] }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number>; beds: Record<string, number>; duck: number }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; nextSeed(seed: number): void };
   }
 }
 window.__game = {
@@ -1346,6 +1359,7 @@ function frame(now: number) {
     playing: started && !run.over && !deathScreen.open,
     scene: musicScene(),
     bossPhase,
+    room: soundRoom,
   });
   cellLook.update(frameDt);
   shake.update(frameDt, iso.shakeOffset); // real time: shake plays through hitstop
