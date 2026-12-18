@@ -41,13 +41,12 @@ for (const [name, size] of [['desktop', { width: 1920, height: 1080 }], ['phone'
     const ab = await box(page, '.hud-ab');
     const meter = await box(page, '.hud-meter');
     const hp = await box(page, '.hud-hp');
-    const ws = await box(page, '.hud-ws');
     expect(ab.y + ab.h).toBeLessThanOrEqual(meter.y + 1); // above the DNA bar
     expect(meter.y - (ab.y + ab.h)).toBeLessThan(40); // directly above it
     expect(Math.abs(ab.x + ab.w / 2 - (meter.x + meter.w / 2))).toBeLessThan(2); // centred on it
     expect(hp.x).toBeLessThan(size.width * 0.1); // bottom-left
     expect(hp.y).toBeGreaterThan(size.height * 0.75);
-    for (const [a, b] of [[hp, ab], [hp, meter], [ws, ab], [ws, meter], [ws, hp]] as const) expect(overlaps(a, b)).toBe(false);
+    for (const [a, b] of [[hp, ab], [hp, meter]] as const) expect(overlaps(a, b)).toBe(false);
   });
 }
 

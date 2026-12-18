@@ -13,6 +13,7 @@
         "oxygen": 6,
         "iron": 1
       },
+      "requires": "tree:1",
       "unlocks": [
         "weapon:spear",
         "armor:chitin_plate"
@@ -25,6 +26,7 @@
         "calcium": 6,
         "amino_acid": 1
       },
+      "requires": "tree:2",
       "unlocks": [
         "weapon:bow",
         "armor:spiked_membrane"
@@ -37,6 +39,7 @@
         "calcium": 15,
         "amino_acid": 2
       },
+      "requires": "tree:3",
       "unlocks": [],
       "text": "Weapon tier 2."
     }

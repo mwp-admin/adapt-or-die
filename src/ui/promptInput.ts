@@ -7,7 +7,6 @@ export function keyActions(code: string): PromptAction[] {
   if (/^(KeyW|KeyA|KeyS|KeyD|Arrow(Up|Down|Left|Right))$/.test(code)) return ['move'];
   if (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight') return ['dash'];
   if (code === 'KeyE') return ['special', 'interact'];
-  if (/^Digit[1-9]$/.test(code)) return ['weapon'];
   return [];
 }
 

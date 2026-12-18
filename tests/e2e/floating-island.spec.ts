@@ -27,6 +27,7 @@ test('the town floats: the knight is stopped at the rim in every direction, noth
   await page.waitForTimeout(300);
   await page.keyboard.down('KeyD');
   await expect.poll(async () => (await pos()).x, { timeout: SLOW }).toBeGreaterThan(17);
+  await expect(page.locator('.hud-ab-cool')).toHaveCount(0, { timeout: SLOW }); // the first dash's 3 s cooldown is over
   await page.keyboard.press('Space');
   await page.waitForTimeout(1500);
   const east = await pos();

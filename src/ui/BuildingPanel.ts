@@ -99,13 +99,15 @@ export function buildingPanel(town: Town, buildingId: string, buy?: () => void, 
       const costs = div('display:flex;flex-wrap:wrap;justify-content:center;gap:6px', undefined, box);
       costs.dataset.role = 'cost';
       for (const r of up.rows) costChip(r, costs);
+      if (up.needs) div('text-align:center;color:#f88;font-weight:800', `Needs ${up.needs}`, box).dataset.role = 'needs';
       const key = pad ? 'A' : 'E';
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.dataset.role = 'upgrade';
       btn.dataset.canBuy = String(up.canBuy);
+      btn.disabled = !!up.needs;
       btn.textContent = `${up.verb} (${key})`;
-      btn.style.cssText = `padding:10px 16px;border-radius:9px;border:2px solid ${up.canBuy ? 'var(--gold,#ffd23f)' : '#6a4a54'};background:${up.canBuy ? '#3a2a0c' : '#241218'};color:${up.canBuy ? 'var(--gold,#ffd23f)' : '#a88'};font:800 16px var(--hud-body,ui-monospace,monospace);letter-spacing:.06em;cursor:pointer`;
+      btn.style.cssText = `padding:10px 16px;border-radius:9px;border:2px solid ${up.canBuy ? 'var(--gold,#ffd23f)' : '#6a4a54'};background:${up.canBuy ? '#3a2a0c' : '#241218'};color:${up.canBuy ? 'var(--gold,#ffd23f)' : '#a88'};font:800 16px var(--hud-body,ui-monospace,monospace);letter-spacing:.06em;cursor:${up.needs ? 'not-allowed' : 'pointer'}`;
       btn.addEventListener('click', () => buy?.());
       box.appendChild(btn);
       hint = `${key}: ${up.verb.toLowerCase()} · ${hint}`;

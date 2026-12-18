@@ -110,23 +110,24 @@ describe('Prompts', () => {
     for (const id of ['move', 'attack', 'dash', 'secondary']) p.did(tuning.list[id]!.done);
     for (const id of ['attack', 'dash', 'secondary']) expect(p.hasSeen(id)).toBe(true);
     run(p, 7, ctx({ flags: { fighting: true } }));
-    expect(p.current?.id).toBe('weapon'); // special is skipped while there is none
-    p.did('weapon');
+    expect(p.current).toBeNull(); // special is skipped while there is none (and no weapon tip: the weapon is picked in the Armory)
     run(p, DONE_LINGER + 2.2, ctx({ flags: { fighting: true, hasSpecial: true } }));
     expect(p.current?.id).toBe('special');
+    expect(tuning.list.weapon).toBeUndefined();
   });
 
   it('a prompt with no glyphs for the device waits for another device', () => {
     let dev: 'kb' | 'pad' = 'pad';
-    const p = new Prompts(() => tuning, null, () => dev);
+    const keysOnly = { ...tuning, list: { ...tuning.list, special: { ...tuning.list.special!, pad: [] } } };
+    const p = new Prompts(() => keysOnly, null, () => dev);
     p.update(0, ctx());
     for (const id of ['move', 'attack', 'dash', 'secondary']) p.did(tuning.list[id]!.done);
-    const fight = ctx({ flags: { fighting: true } });
+    const fight = ctx({ flags: { fighting: true, hasSpecial: true } });
     run(p, 10, fight);
-    expect(p.current).toBeNull(); // weapon switching has no pad button
+    expect(p.current).toBeNull(); // a keyboard-only tip has no pad glyph
     dev = 'kb';
     run(p, 7, fight);
-    expect(p.current?.id).toBe('weapon');
+    expect(p.current?.id).toBe('special');
   });
 
   it('reset brings every prompt back and clears the saved ones', () => {

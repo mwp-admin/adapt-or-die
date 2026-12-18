@@ -66,8 +66,9 @@ test('the town has a training dummy that takes hits, dash works, and pads still 
     .toBeGreaterThan(1.5);
   await page.keyboard.up('KeyS');
 
-  // weapon keys work in town
+  // the digits do nothing in town: the weapon is the Armory's pick
   for (const k of ['Digit2', 'Digit3', 'Digit1']) await page.keyboard.press(k);
+  expect(await page.evaluate(() => window.__game!.weapon())).toBe('sword');
 
   // left alone it is back to full
   await expect.poll(() => page.evaluate(() => window.__game!.dummy()?.hp), { timeout: SLOW }).toBe(50000);
@@ -143,17 +144,16 @@ test('after a run the sandbox is back: the knight is alive and the dummy stands 
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('the town shows the weapon slots and the ability bar with live cooldowns; the run HUD stays off', async ({ page }) => {
+test('the town shows the ability bar with live cooldowns; the run HUD stays off', async ({ page }) => {
   await page.goto('./?town');
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
-  await expect(page.locator('.hud-ws')).toBeVisible();
   await expect(page.locator('.hud-ab')).toBeVisible();
   await expect(page.locator('.hud-hp')).toBeHidden();
   // back from hidden, the skills are still one horizontal row (display must come back as flex, not block)
   const ys = await page.evaluate(() => [...document.querySelectorAll('.hud-ab-tile')].filter((t) => (t as HTMLElement).style.display !== 'none').map((t) => Math.round(t.getBoundingClientRect().y)));
   expect(ys.length).toBeGreaterThanOrEqual(3);
   expect(new Set(ys).size).toBe(1);
-  await expect(page.locator('.hud-ab-cool')).toHaveCount(0);
+  await expect(page.locator('.hud-ab-cool')).toHaveCount(0, { timeout: SLOW }); // the first dash's 3 s cooldown runs out first
 
   // a dash starts the dash cooldown, and the bar shows it
   await page.keyboard.down('KeyS');
@@ -165,6 +165,5 @@ test('the town shows the weapon slots and the ability bar with live cooldowns; t
   await standOnPad(page, 'gate');
   await page.keyboard.press('KeyE');
   await expect.poll(() => page.evaluate(() => window.__hub!.scene())).toBe('map');
-  await expect(page.locator('.hud-ws')).toBeHidden();
   await expect(page.locator('.hud-ab')).toBeHidden();
 });

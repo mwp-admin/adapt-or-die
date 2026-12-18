@@ -7,7 +7,7 @@ describe('promptInput', () => {
     expect(keyActions('ArrowLeft')).toEqual(['move']);
     expect(keyActions('Space')).toEqual(['dash']);
     expect(keyActions('KeyE')).toEqual(['special', 'interact']);
-    expect(keyActions('Digit2')).toEqual(['weapon']);
+    expect(keyActions('Digit2')).toEqual([]); // the weapon is picked in the Armory, no key switches it
     expect(keyActions('KeyQ')).toEqual([]);
     expect(mouseActions(0)).toEqual(['primary']);
     expect(mouseActions(2)).toEqual(['secondary']);

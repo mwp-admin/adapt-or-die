@@ -375,7 +375,7 @@ describe('SlotController: cooldown and requires', () => {
     tick(0.1);
     expect(ids()).toEqual(['dash']);
     expect(slots.cooldownLeft('dash')).toBeGreaterThan(0);
-    tick(0.5);
+    tick(3.0);
     input.tap('dash');
     tick();
     expect(ids()).toEqual(['dash', 'dash']);

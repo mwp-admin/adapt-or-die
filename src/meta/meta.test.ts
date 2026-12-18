@@ -152,6 +152,7 @@ describe('town economy', () => {
 
   it('upgradeBuilding spends the cost, reports what is missing, and stops at max', () => {
     const t = new Town(load());
+    t.debugSetBuilding('tree', 3); // the Armory's levels wait for the World Tree's (below)
     expect(t.upgradeBuilding('armory')).toEqual({ ok: false, reason: 'cantAfford', missing: { oxygen: 6, iron: 1 } });
     t.add({ oxygen: 8, iron: 1 });
     expect(t.upgradeBuilding('armory')).toEqual({ ok: true });
@@ -183,6 +184,38 @@ describe('town economy', () => {
     expect(t.openIncursions()).toEqual(['lungs', 'gut', 'brain']);
   });
 
+  it('a level with `requires` waits for that building: Armory Ln needs World Tree Ln', () => {
+    const t = new Town(load());
+    t.debugGive(1000);
+    expect(t.buildingRequirement('armory')).toEqual({ building: 'tree', level: 1, text: 'World Tree L1' });
+    // rich enough, still refused, nothing spent
+    const before = JSON.stringify(t.state);
+    expect(t.upgradeBuilding('armory')).toEqual({ ok: false, reason: 'locked' });
+    expect(JSON.stringify(t.state)).toBe(before);
+    expect(t.buildingLevel('armory')).toBe(0);
+    for (const n of [1, 2, 3]) {
+      expect(t.upgradeBuilding('tree')).toEqual({ ok: true });
+      expect(t.buildingRequirement('armory')).toBeNull();
+      expect(t.upgradeBuilding('armory')).toEqual({ ok: true });
+      expect(t.buildingLevel('armory')).toBe(n);
+      // the next Armory level needs the next Tree level (until maxed)
+      expect(t.buildingRequirement('armory')?.text).toBe(n < 3 ? `World Tree L${n + 1}` : undefined);
+    }
+    expect(t.upgradeBuilding('armory')).toEqual({ ok: false, reason: 'maxed' });
+  });
+
+  it('the requirement field is generic: any building level can name any building', () => {
+    const m = load();
+    m.buildings.get('marrow_gym')!.levels[1]!.requires = 'armory:1';
+    const t = new Town(m);
+    t.debugGive(1000);
+    expect(t.buildingRequirement('marrow_gym')?.text).toBe('Armory L1');
+    expect(t.upgradeBuilding('marrow_gym')).toEqual({ ok: false, reason: 'locked' });
+    t.debugSetBuilding('tree', 1);
+    t.upgradeBuilding('armory');
+    expect(t.upgradeBuilding('marrow_gym')).toEqual({ ok: true });
+  });
+
   it('upgrades need their Gym level, stack, and sum into bonuses', () => {
     const t = new Town(load());
     t.debugGive(500);
@@ -203,6 +236,7 @@ describe('town economy', () => {
     expect(t.equip('armor', 'chitin_plate')).toBe(false);
     expect(t.weapon().secondary).toBe('heavy_slam');
     t.debugGive(100);
+    t.debugSetBuilding('tree', 1);
     t.upgradeBuilding('armory');
     expect(t.equip('weapon', 'spear')).toBe(true);
     expect(t.weapon().secondary).toBe('harpoon');
@@ -261,12 +295,13 @@ describe('town economy', () => {
     const meta = load();
     const t = new Town(meta);
     t.finishRun({ incursion: 'lungs', won: true, loot: rollRunLoot(meta, 'lungs', mid) });
+    t.debugSetBuilding('tree', 1); // the Armory waits for the World Tree
     expect(t.upgradeBuilding('armory')).toEqual({ ok: true });
     expect(t.equip('weapon', 'spear')).toBe(true);
   });
 
   // Gale's pacing targets: run 1 buys the Forge win or die; all five L1s in <= 5 runs (every 2nd run a death); first L2 at run 6-8.
-  const order = ['armory', 'tree', 'adaptation_lab', 'medicine_lab', 'marrow_gym'];
+  const order = ['tree', 'armory', 'adaptation_lab', 'medicine_lab', 'marrow_gym'];
   /** Greedy player: farm the open incursion that pays what the next unbuilt building lacks; every 2nd run is a death. */
   const play = (t: Town, meta: MetaContent, runs: number, goal: () => string | undefined, buy: () => void) => {
     let n = 0;
@@ -287,6 +322,7 @@ describe('town economy', () => {
     for (const won of [true, false]) {
       const t = new Town(meta);
       t.finishRun({ incursion: 'lungs', won, loot: rollRunLoot(meta, 'lungs', mid) });
+      t.debugSetBuilding('tree', 1); // the Armory waits for the World Tree
       expect(t.upgradeBuilding('armory')).toEqual({ ok: true });
     }
   });

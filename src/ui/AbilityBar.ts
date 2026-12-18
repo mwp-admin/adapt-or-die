@@ -1,5 +1,5 @@
 // The combat HUD under the cell: the ability bar (LMB / RMB / special / dash, each with an icon, a cooldown sweep, a ready flash
-// and a charge fill) and the weapon slots 1/2/3. UI only: it reads cooldowns and button state, it never changes them.
+// and a charge fill). UI only: it reads cooldowns and button state, it never changes them.
 // Numbers come from abilityModel.ts; the CSS (sizes at phone widths, the animations) is in theme.ts.
 import { chargeFraction, comboStep, CooldownGauge, cooldownText, slotCooldown } from './abilityModel';
 import { icon } from './icons';
@@ -153,44 +153,6 @@ export function createAbilityBar() {
           p.classList.toggle('hud-ab-pip-on', i === lit);
         });
       }
-    },
-  };
-}
-
-export interface WeaponSlotLook {
-  name: string;
-  icon: string;
-}
-
-/** The 1/2/3 weapon pick, bottom-left above the cell's health bar: the one in hand is lit and named. */
-export function createWeaponSlots() {
-  const root = el('div', 'position:fixed;left:14px;bottom:56px;display:flex;gap:8px;align-items:flex-end;pointer-events:none;z-index:12', document.body);
-  root.className = 'hud-ws';
-  let tiles: HTMLElement[] = [];
-  let shown = -1;
-  return {
-    show(v: boolean): void {
-      root.style.display = v ? 'flex' : 'none';
-    },
-    set(weapons: readonly WeaponSlotLook[], current: number): void {
-      if (tiles.length !== weapons.length) {
-        root.replaceChildren();
-        tiles = weapons.map((w, i) => {
-          const t = el('div', '', root);
-          t.className = 'hud-ws-tile';
-          el('div', 'position:absolute;inset:18% 18% 26% 18%', t).innerHTML = icon(w.icon);
-          const n = el('div', '', t);
-          n.className = 'hud-ws-num';
-          n.textContent = String(i + 1);
-          const label = el('div', '', t);
-          label.className = 'hud-ws-name';
-          label.textContent = w.name;
-          return t;
-        });
-      }
-      tiles.forEach((t, i) => t.classList.toggle('hud-ws-on', i === current));
-      if (current !== shown && shown >= 0) replay(tiles[current]!, 'hud-ws-pop');
-      shown = current;
     },
   };
 }

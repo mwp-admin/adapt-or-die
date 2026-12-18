@@ -21,6 +21,8 @@ export type UpgradeView =
       verb: 'Rebuild' | 'Upgrade';
       toLevel: number;
       rows: CostRow[];
+      /** "World Tree L1" while another building's level is still missing: the button is off until then */
+      needs?: string;
       canBuy: boolean;
     };
 
@@ -38,7 +40,8 @@ export function upgradeView(town: Town, id: string): UpgradeView | null {
     })
     .sort((a, b) => (town.meta.resources.get(a.id)?.order ?? 1e9) - (town.meta.resources.get(b.id)?.order ?? 1e9) || a.id.localeCompare(b.id));
   const level = town.buildingLevel(id);
-  return { kind: 'upgrade', verb: level === 0 ? 'Rebuild' : 'Upgrade', toLevel: level + 1, rows, canBuy: rows.every((r) => !r.short) };
+  const needs = town.buildingRequirement(id)?.text;
+  return { kind: 'upgrade', verb: level === 0 ? 'Rebuild' : 'Upgrade', toLevel: level + 1, rows, ...(needs ? { needs } : {}), canBuy: !needs && rows.every((r) => !r.short) };
 }
 
 /** "have/need" as the panel shows it. */

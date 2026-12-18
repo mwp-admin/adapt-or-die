@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 // Playtest: "lost control, only dashing works, keeps sliding in the dash direction".
 // Spam dash + attack while germs hit us, then let go of everything: the cell must stop, and WASD must steer again.
 test('dash spam + attacks, then idle: no sliding, control comes back', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 60_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -12,6 +13,7 @@ test('dash spam + attacks, then idle: no sliding, control comes back', async ({ 
 
   const dirs = ['KeyD', 'KeyW', 'KeyA', 'KeyS'];
   for (let i = 0; i < 40; i++) {
+    if (i > 0 && i % 10 === 0) await page.waitForTimeout(3100); // the dash cools down for 3 s: four bursts of spam, each starting with a ready dash
     const k = dirs[i % 4]!;
     await page.keyboard.down(k);
     await page.keyboard.press('Space');

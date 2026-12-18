@@ -78,7 +78,7 @@ import { Prompts } from './ui/promptModel';
 import { createTips } from './ui/Tips';
 import { attachPromptInput } from './ui/promptInput';
 import { padReader } from './ui/menuModel';
-import { type AbilitySource, createAbilityBar, createWeaponSlots } from './ui/AbilityBar';
+import { type AbilitySource, createAbilityBar } from './ui/AbilityBar';
 import { TargetTracker } from './ui/targetModel';
 import { SystemsFeed } from './ui/systemsFeed';
 import { BossBar, type BossEventSource } from './ui/BossBar';
@@ -715,19 +715,17 @@ const player = spawn(content.characters.get('player')!, playerInput, new THREE.V
 iso.snapTo(player.rb.position);
 debug.setPlayer(player.ch);
 
-// Weapons (data/meta/weapons): keys 1/2/3 pick one (temporary, until the Armory in town owns it) and the debug panel can too.
+// Weapons (data/meta/weapons): one per run, picked only in the Armory (the save's loadout); the debug panel can swap it for testing.
 // A pick rewrites the player's primary/secondary slots; DNA adaptations read the slots through the same def, so they apply to every weapon.
 const playerLive = content.characters.get('player')!;
 let playerBase = structuredClone(playerLive);
 let weaponIndex = Math.max(0, WEAPONS.findIndex((w) => w.starter));
 /** strikes landed per weapon this run: the recap names the one the run was fought with */
 const weaponUses = new Map<string, number>();
-const weaponSlots = createWeaponSlots();
 const abilityBar = createAbilityBar();
 /** the weapon slots and the ability bar are one piece of HUD: in a run, not in town or under a card */
 const combatHud = {
   show: (v: boolean) => {
-    weaponSlots.show(v);
     abilityBar.show(v);
     targetBar.show(v);
     if (!v) target.clear();
@@ -749,7 +747,6 @@ const pickWeapon = (i: number, flourish = false) => {
     weaponFx.flourish(player.held, player.rb.position);
     player.clips?.cue('weapon_switch'); // the arm flicks with the weapon's own flourish
   }
-  weaponSlots.set(WEAPONS.map((w) => ({ name: w.name, icon: w.hud?.primary.icon ?? 'sword' })), i);
   abilityBar.setWeapon(WEAPONS[i]!.hud);
 };
 pickWeapon(weaponIndex);
@@ -757,16 +754,6 @@ pickWeapon(weaponIndex);
 store.onChange((c) => {
   playerBase = structuredClone(c.characters.get('player')!);
   equip(playerLive, playerBase, WEAPONS[weaponIndex]!);
-});
-addEventListener('keydown', (e) => {
-  const n = /^Digit([1-9])$/.exec(e.code)?.[1];
-  // With the debug panel open the digits spawn germs instead.
-  if (!n || e.repeat || e.ctrlKey || e.metaKey || e.altKey || debug.visible) return;
-  // The weapon is picked before the run (the Armory panel, or the digits in town); a run keeps it. ?autostart / ?debug have no town: the digits still switch.
-  if (inTown()) {
-    const w = WEAPONS[Number(n) - 1];
-    if (w && save.equip('weapon', w.id)) pickWeapon(Number(n) - 1, true);
-  } else if (!hub.on && !offer.open) pickWeapon(Number(n) - 1, true);
 });
 const playerSlots = player.ch.get(SlotController);
 const abilitySource: AbilitySource = {
@@ -1204,7 +1191,7 @@ declare global {
     __perf?: PerfProbe;
     /** the aim ring and the bow's aim line (e2e and the debug read-out) */
     __aim?: { ring: AimRing; preview: AimPreview };
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; chain: Chain; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec>; dressing: readonly DressingSpot[] }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number>; beds: Record<string, number>; duck: number }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; germ(index: number): { hp: number; max: number; damageMul: number } | null; owned(): string[]; nextSeed(seed: number): void; ore(): { nodes: LevelDef['ore']; intact(index: number): boolean; carried: Record<string, number>; onFloor: number; shown: number; bank(won: boolean): Record<string, number> }; dummy(): { x: number; z: number; hp: number; max: number } | null; weapon(): string };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; chain: Chain; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec>; dressing: readonly DressingSpot[] }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number>; beds: Record<string, number>; duck: number }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; germ(index: number): { hp: number; max: number; damageMul: number } | null; owned(): string[]; nextSeed(seed: number): void; ore(): { nodes: LevelDef['ore']; intact(index: number): boolean; carried: Record<string, number>; onFloor: number; shown: number; bank(won: boolean): Record<string, number> }; dummy(): { x: number; z: number; hp: number; max: number } | null; weapon(): string; equipWeapon(id: string): boolean };
   }
 }
 window.__game = {
@@ -1249,6 +1236,13 @@ window.__game = {
   ore: () => ({ nodes: level.ore, intact: (i) => runtime.ore.intact(i), carried: orePouch.carried, onFloor: orePouch.drops.length, shown: oreDrops.count, bank: (won) => splitLoot(orePouch.carried, won, getMeta().config.keepOnDeath).kept }),
   /** the town's training dummy: where it stands and its health, null outside the town */
   weapon: () => WEAPONS[weaponIndex]!.id,
+  /** what the Armory panel does: puts an unlocked weapon in the save's loadout and in the hands (tests start a run with one) */
+  equipWeapon: (id) => {
+    const i = WEAPONS.findIndex((w) => w.id === id);
+    if (i < 0 || !save.equip('weapon', id)) return false;
+    pickWeapon(i);
+    return true;
+  },
   dummy: () => {
     if (!dummy) return null;
     const h = dummy.actor.ch.get(HealthComponent);
@@ -1352,7 +1346,7 @@ startOverlay?.show(() => {
   started = true;
   meter.show(!inTown());
   hpBar.show(!inTown());
-  combatHud.show(!inTown() || scenes.active?.id === 'town'); // the town shows the weapon slots and cooldowns too (you fight the dummy there)
+  combatHud.show(!inTown() || scenes.active?.id === 'town'); // the town shows the cooldowns too (you fight the dummy there)
   minimap.show(!inTown());
   sfx.unlock();
   sfx.event('uiClick');
@@ -1424,7 +1418,7 @@ const townCombat: TownCombat = {
     oreDrops.clear();
     if (player.gone) player.revive();
     resetPlayer(player.ch); // the town plays the plain weapon: no adaptations or statuses left from a run
-    if (started) combatHud.show(true); // weapon slots + cooldowns; the meter, minimap and HP bar stay hidden here
+    if (started) combatHud.show(true); // cooldowns; the meter, minimap and HP bar stay hidden here
     player.rb.teleport(new THREE.Vector3(at.x, 0, at.z));
     player.rb.velocity.set(0, 0, 0);
     spawnDummy();

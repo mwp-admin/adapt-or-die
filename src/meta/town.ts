@@ -162,10 +162,18 @@ export class Town {
     const lvl = b?.levels[this.buildingLevel(id) + 1];
     return lvl ?? null;
   }
+  /** What the next level of a building still waits for (another building's level), or null when nothing does. `text` is "World Tree L1". */
+  buildingRequirement(id: string): { building: string; level: number; text: string } | null {
+    const req = this.nextBuildingLevel(id)?.requires;
+    if (!req || this.meets(req)) return null;
+    const [building, lvl] = req.split(':') as [string, string];
+    return { building, level: Number(lvl), text: `${this.meta.buildings.get(building)?.name ?? building} L${lvl}` };
+  }
   upgradeBuilding(id: string): BuyResult {
     const next = this.nextBuildingLevel(id);
     if (!this.meta.buildings.has(id)) return { ok: false, reason: 'unknown' };
     if (!next) return { ok: false, reason: 'maxed' };
+    if (!this.meets(next.requires)) return { ok: false, reason: 'locked' };
     const missing = this.missing(next.cost);
     if (Object.keys(missing).length) return { ok: false, reason: 'cantAfford', missing };
     this.spend(next.cost);
@@ -198,7 +206,7 @@ export class Town {
     return [...this.unlocks()].filter((u) => u.startsWith(p)).map((u) => u.slice(p.length));
   }
 
-  // ---- upgrades (Marrow Gym) ---------------------------------------------------------------------------------
+  // ---- upgrades (Gym) ---------------------------------------------------------------------------------
   upgradeLevel(id: string): number {
     return this.state.upgrades[id] ?? 0;
   }
@@ -222,7 +230,7 @@ export class Town {
     return out;
   }
 
-  // ---- blueprints (Adaptation Lab) ---------------------------------------------------------------------------
+  // ---- blueprints (Lab) ---------------------------------------------------------------------------
   blueprintStatus(id: string): BlueprintStatus {
     const b = this.meta.blueprints.get(id);
     if (!b) return 'hidden';
