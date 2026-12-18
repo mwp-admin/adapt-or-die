@@ -52,7 +52,7 @@ describe('meta data', () => {
     for (const r of meta.resources.values()) expect(r.drop[0]).toBeLessThanOrEqual(r.drop[1]);
   });
 
-  it('a resource file needs description, foundIn, icon and a drop range; typos fail', () => {
+  it('a resource file needs foundIn, icon and a drop range; typos fail', () => {
     const bad = (patch: Record<string, unknown>) => errorsOf((f) => { f['resources/iron.json'] = { ...f['resources/iron.json'], ...patch }; });
     expect(bad({ icon: '/icons/iron.png' }).join('\n')).toContain('resources/iron.json › icon');
     expect(bad({ icon: 'icons/iron.jpg' }).join('\n')).toContain('› icon');
@@ -61,12 +61,13 @@ describe('meta data', () => {
     expect(bad({ drop: [0, 1] }).join('\n')).toContain('› drop');
     expect(bad({ foundIn: '' }).join('\n')).toContain('› foundIn');
     expect(bad({ colour: '#fff' }).join('\n')).toContain('colour');
-    expect(errorsOf((f) => { const { description: _d, ...rest } = f['resources/iron.json']; f['resources/iron.json'] = rest; }).join('\n')).toContain('› description');
+    expect(errorsOf((f) => { const { foundIn: _w, ...rest } = f['resources/iron.json']; f['resources/iron.json'] = rest; }).join('\n')).toContain('› foundIn');
+    expect(bad({ description: 'Flavour text.' }).join('\n')).toContain('description');
   });
 
   it('adding a resource is one file: it loads, and a cost can name it at once', () => {
     const f = files() as Record<string, any>;
-    f['resources/zinc.json'] = { id: 'zinc', name: 'Zinc', description: 'A trace metal.', foundIn: 'Anywhere.', icon: 'icons/resources/iron.png', color: '#8899aa', drop: [1, 2] };
+    f['resources/zinc.json'] = { id: 'zinc', name: 'Zinc', foundIn: 'Anywhere.', icon: 'icons/resources/iron.png', color: '#8899aa', drop: [1, 2] };
     f['upgrades/cilia.json'].levels[0].cost = { zinc: 2 };
     const meta = load(f);
     expect(meta.resources.get('zinc')!.drop).toEqual([1, 2]);

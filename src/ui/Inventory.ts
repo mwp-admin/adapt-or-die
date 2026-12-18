@@ -74,7 +74,6 @@ export function createInventory(town: Town, hooks: InventoryHooks) {
     const l = slotLines(s);
     tip.style.setProperty('--c', s.color);
     el('div', 'hud-inv-tip-name', tip, l.title);
-    el('div', '', tip, l.what);
     el('div', 'hud-inv-dim', tip, l.where);
     el('div', '', tip, l.counts).dataset.role = 'counts';
   }

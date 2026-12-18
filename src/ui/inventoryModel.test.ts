@@ -36,7 +36,6 @@ describe('inventorySlots', () => {
     const s = inventorySlots(t).find((x) => x.id === 'oxygen')!;
     const l = slotLines(s);
     expect(l.title).toBe('Oxygen');
-    expect(l.what.length).toBeGreaterThan(0);
     expect(l.where).toMatch(/^Found in: /);
     expect(l.counts).toBe(`Banked ${t.resource('oxygen')}`);
     expect(slotLines({ ...s, run: 3 }).counts).toContain('this run +3');

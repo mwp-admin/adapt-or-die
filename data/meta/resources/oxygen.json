@@ -2,8 +2,7 @@
   "id": "oxygen",
   "order": 2,
   "name": "Oxygen",
-  "description": "Carried by the blood. Powers the town and every new build.",
-  "foundIn": "Rich in the Lungs and along the blood vessels.",
+  "foundIn": "Ore crystals at Lungs and Brain sites.",
   "icon": "icons/resources/oxygen.png",
   "color": "#6fc3ff",
   "drop": [
