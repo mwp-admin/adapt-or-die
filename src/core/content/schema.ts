@@ -1632,6 +1632,33 @@ export const Scene = z.strictObject({
 });
 export type SceneTuning = z.infer<typeof Scene>;
 
+/** data/tuning/style.json: the look behind `?style=NAME` (src/game/render/StyleLook.ts). Each style is a post pass over the lit scene plus a few scene.json overrides. */
+export const StyleLook = z.strictObject({
+  /** the shading collapses to these tones: `thresholds` (linear luminance, ascending) split it, `levels` (one more than thresholds) are the brightness each band gets */
+  ramp: z.strictObject({ thresholds: z.array(z.number().min(0)).min(1).max(3), levels: z.array(z.number().min(0)).min(2).max(4), soften: z.number().min(0).max(0.3) }),
+  /** colour pulled toward the nearest palette colour (0 = as lit, 1 = snapped), then saturated */
+  palette: z.strictObject({ colors: z.array(color).min(1).max(12), pull: z.number().min(0).max(1), saturation: z.number().min(0) }),
+  /** ink lines: `px` thick; a line where the depth jumps by more than `depth` (fraction of the distance) or the hue changes by more than `hue` */
+  outline: z.strictObject({ px: z.number().min(0).max(6), color, depth: z.number().min(0), hue: z.number().min(0), strength: z.number().min(0).max(1) }),
+  /** dots in the darkest band: `size` px cells at `angleDeg`, `strength` = how dark a dot gets (0 = none) */
+  halftone: z.strictObject({ size: z.number().positive(), angleDeg: z.number(), strength: z.number().min(0).max(1) }),
+  /** replaces these scene.json numbers while the style is on */
+  scene: z.strictObject({
+    exposure: z.number().positive(),
+    fog: z.strictObject({ color, near: z.number().min(0), far: z.number().positive() }),
+    hemi: z.strictObject({ sky: color, ground: color, intensity: z.number().min(0) }),
+    key: z.strictObject({ color, intensity: z.number().min(0) }),
+    rim: z.number().min(0),
+    back: z.number().min(0),
+    /** `texture` false = the procedural cells in `cellColor`/`edgeColor` instead of the painted flesh texture (tinted `tint` when kept) */
+    floor: z.strictObject({ cellColor: color, edgeColor: color, tint: color, texture: z.boolean() }),
+    wall: z.strictObject({ color, emissive: color, emissiveIntensity: z.number().min(0) }),
+  }),
+});
+export const Style = z.strictObject({ id: z.literal('style'), b1: StyleLook });
+export type StyleTuning = z.infer<typeof Style>;
+export type StyleLookTuning = z.infer<typeof StyleLook>;
+
 /** data/tuning/hud.json: fonts, palette and the per-tag icon/colour of the pick cards (src/ui/theme.ts, src/ui/dom.ts). */
 export const Hud = z.strictObject({
   id: z.literal('hud'),
@@ -2297,5 +2324,5 @@ export const Statuses = z.strictObject({
 });
 export type StatusesTuning = z.infer<typeof Statuses>;
 
-export const TUNING = { statuses: Statuses, aim: Aim, arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, tells: Tells, particles: Particles, dressing: Dressing, weaponfx: WeaponFx, interact: Interact, ore: Ore, chain: Chain, arc: Arc, fever: Fever, prompts: Prompts } as const;
+export const TUNING = { statuses: Statuses, aim: Aim, arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, style: Style, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, tells: Tells, particles: Particles, dressing: Dressing, weaponfx: WeaponFx, interact: Interact, ore: Ore, chain: Chain, arc: Arc, fever: Fever, prompts: Prompts } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };

@@ -1,0 +1,72 @@
+{
+  "id": "style",
+  "b1": {
+    "ramp": {
+      "thresholds": [
+        0.12,
+        0.7
+      ],
+      "levels": [
+        0.55,
+        0.85,
+        1.1
+      ],
+      "soften": 0.025
+    },
+    "palette": {
+      "colors": [
+        "#ff2fa8",
+        "#ffe800",
+        "#18b6f0",
+        "#7dd930",
+        "#f4f1ec",
+        "#3a2a8c",
+        "#ff7a1a"
+      ],
+      "pull": 0.45,
+      "saturation": 1.3
+    },
+    "outline": {
+      "px": 2.6,
+      "color": "#0b0612",
+      "depth": 0.05,
+      "hue": 0.6,
+      "strength": 1
+    },
+    "halftone": {
+      "size": 4.5,
+      "angleDeg": 35,
+      "strength": 0.35
+    },
+    "scene": {
+      "exposure": 1.1,
+      "fog": {
+        "color": "#1d1050",
+        "near": 30,
+        "far": 90
+      },
+      "hemi": {
+        "sky": "#e8e0ff",
+        "ground": "#5a4a9a",
+        "intensity": 1.2
+      },
+      "key": {
+        "color": "#fff1d6",
+        "intensity": 2.4
+      },
+      "rim": 0.25,
+      "back": 0.3,
+      "floor": {
+        "cellColor": "#5b6ad0",
+        "edgeColor": "#3a3f9a",
+        "tint": "#8fa6ff",
+        "texture": false
+      },
+      "wall": {
+        "color": "#c8359a",
+        "emissive": "#5a1560",
+        "emissiveIntensity": 0.25
+      }
+    }
+  }
+}

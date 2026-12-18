@@ -94,6 +94,7 @@ import { Minimap } from './ui/Minimap';
 import { MapOverlay } from './ui/MapOverlay';
 import { SceneManager, type SceneParams } from './app/SceneManager';
 import { setBiomeTint, tinted } from './game/render/biomeTint';
+import { initStyle } from './game/render/StyleLook';
 import { MapScene } from './scenes/MapScene';
 import { prettifyId } from './meta';
 import { oreResources, type RunSetup, runSetup } from './meta/runSetup';
@@ -256,6 +257,7 @@ const director = new CameraDirector(
   () => store.content.tuning.camera.aimLead,
 );
 const buttonsHeld = new Set<string>();
+initStyle(() => store.content.tuning.style, location.search); // ?style=b1: the flat cel look (data/tuning/style.json)
 // Lights, shadows, post, tissue floor and drifting life (data/tuning/scene.json). ?lowfx turns the heavy parts off (automatic
 // on a software renderer, like headless CI); ?fx keeps them on.
 const env = new Environment({
