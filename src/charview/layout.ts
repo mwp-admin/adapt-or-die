@@ -12,6 +12,8 @@ export interface ViewModel {
   turn: number;
   /** Caption under the model (sets with labels only). */
   label?: string;
+  /** Animation clip to loop (rigged sets only). */
+  clip?: string;
 }
 
 export const MODELS: readonly ViewModel[] = [
@@ -26,4 +28,10 @@ export const MODELS_V3: readonly ViewModel[] = [
   { file: 'models/style/v3/weapon_sword.glb', height: 1.5, turn: 0, label: 'sword' },
   { file: 'models/style/v3/weapon_spear.glb', height: 3, turn: 0, label: 'spear' },
   { file: 'models/style/v3/weapon_bow.glb', height: 1.4, turn: 0, label: 'bow' },
+];
+
+/** ?set=v4: the rigged bean, the same GLB twice, each looping one clip. */
+export const MODELS_V4: readonly ViewModel[] = [
+  { file: 'models/style/v4/bean_s1_rigged.glb', height: 2, turn: 0, label: 'IDLE', clip: 'idle' },
+  { file: 'models/style/v4/bean_s1_rigged.glb', height: 2, turn: 0, label: 'RUN', clip: 'run' },
 ];

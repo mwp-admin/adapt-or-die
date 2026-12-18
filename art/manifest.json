@@ -632,6 +632,22 @@
       "status": "approved",
       "file": "public/models/style/v3/weapon_bow.glb",
       "notes": "Static mesh, no rig, shown only in charview.html?set=v3, not in the game. ~$0.80 per Meshy v6 call. Ingested with the building class because the prop budget (2k tris) is below the 5k polycount asked for."
+    },
+    {
+      "id": "char_bean_s1_rigged",
+      "type": "model",
+      "class": "hero",
+      "batch": "char-rig-v4",
+      "model": "fal-ai/meshy/rigging/multi-animation",
+      "prompt": "Auto-rig + 2 clips on the v3 bean (art/ public/models/style/v3/bean_s1.glb, decoded to a plain GLB with a PNG texture because Meshy does not read meshopt/webp): Meshy action ids idle 0, run 658. Clips merged onto one skeleton, then art:ingest --class hero --height 2.",
+      "refs": [
+        "public/models/style/v3/bean_s1.glb"
+      ],
+      "falRequestId": "01a28ac2-3076-7082-8251-6bdbc52dde45",
+      "owner": "hugo",
+      "status": "approved",
+      "file": "public/models/style/v4/bean_s1_rigged.glb",
+      "notes": "Not wired into the game; shown by charview.html?set=v4. 24 joints (same names as knight_meshy_rigged), clips idle + run, 15k tris, 211 KB. 1 rig call (idle+run in the same call), fal inference ~32 s, no retries."
     }
   ]
 }

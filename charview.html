@@ -20,8 +20,9 @@
   <body>
     <div id="caption"></div>
     <script>
+      const set = new URLSearchParams(location.search).get('set');
       document.getElementById('caption').textContent =
-        new URLSearchParams(location.search).get('set') === 'v3' ? 'v3 · S1 unarmed | sword | spear | bow (left to right)' : 'S1 · sword | spear | bow (left to right)';
+        set === 'v4' ? 'v4 · rigged S1 bean, idle | run' : set === 'v3' ? 'v3 · S1 unarmed | sword | spear | bow (left to right)' : 'S1 · sword | spear | bow (left to right)';
     </script>
     <script type="module" src="/src/charview/main.ts"></script>
   </body>
