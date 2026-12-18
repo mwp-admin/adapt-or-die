@@ -48,6 +48,20 @@ test('the town has a training dummy that takes hits, dash works, and pads still 
 
   // dash (Space) while walking carries the knight a good way
   const before = await page.evaluate(() => ({ ...window.__hub!.townScene.position }));
+  // Prove it is the dash and not just walking: watch the speed of every fixed sim step (not wall time, CI renders ~2 fps).
+  // Walking tops out at moveSpeed 8 m/s, the dash is 19 m/s, so a peak well above walk speed can only be the dash.
+  await page.evaluate(() => {
+    const ts = window.__hub!.townScene as unknown as { update(dt: number): void };
+    const w = window as unknown as { __peakStep: number };
+    w.__peakStep = 0;
+    const orig = ts.update.bind(ts);
+    ts.update = (dt: number) => {
+      const a = { ...window.__hub!.townScene.position };
+      orig(dt);
+      const b = window.__hub!.townScene.position;
+      if (dt > 0) w.__peakStep = Math.max(w.__peakStep, Math.hypot(b.x - a.x, b.z - a.z) / dt);
+    };
+  });
   // Hold S until the sim has actually stepped: a fixed wait is wrong on a slow runner (CI renders ~2 fps, so 0.3 s can hold no frame at all).
   await page.keyboard.down('KeyS');
   await page.keyboard.press('Space');
@@ -65,6 +79,8 @@ test('the town has a training dummy that takes hits, dash works, and pads still 
     )
     .toBeGreaterThan(1.5);
   await page.keyboard.up('KeyS');
+  const peak = await page.evaluate(() => (window as unknown as { __peakStep: number }).__peakStep);
+  expect(peak, 'the knight never moved faster than walking: no dash').toBeGreaterThan(8 * 1.5);
 
   // weapon keys work in town
   for (const k of ['Digit2', 'Digit3', 'Digit1']) await page.keyboard.press(k);
