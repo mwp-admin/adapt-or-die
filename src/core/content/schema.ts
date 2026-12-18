@@ -2062,5 +2062,30 @@ export const Ore = z.strictObject({
 });
 export type OreTuning = z.infer<typeof Ore>;
 
-export const TUNING = { arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, tells: Tells, particles: Particles, dressing: Dressing, weaponfx: WeaponFx, interact: Interact, ore: Ore, prompts: Prompts } as const;
+/**
+ * data/tuning/chain.json: a chained run. After a boss falls the player may enter the bloodstream and pick another site, and each leg
+ * is harder than the last (src/game/chain.ts). Leg 1 is the plain numbers; every leg after it adds these per leg, in a straight line.
+ */
+export const Chain = z.strictObject({
+  id: z.literal('chain'),
+  /** germ max HP and the damage germs deal: +this per extra leg (0.25 = +25%) */
+  germHp: z.number().min(0),
+  germDamage: z.number().min(0),
+  /** extra germ packs (a full roll each) in every fighting chamber per extra leg, up to `extraPacksCap` in all */
+  extraPacks: z.number().min(0),
+  extraPacksCap: z.number().int().min(0),
+  /** the boss's max HP and damage: +this per extra leg */
+  bossHp: z.number().min(0),
+  bossDamage: z.number().min(0),
+  /** the bloodstream card between legs: {depth} is the leg it leads to */
+  mapTitle: z.string(),
+  mapSub: z.string(),
+  homeLabel: z.string(),
+  /** the banner when a leg starts, the HUD tag and the recap row */
+  depthBanner: z.string(),
+  depthTag: z.string(),
+});
+export type ChainTuning = z.infer<typeof Chain>;
+
+export const TUNING = { arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, tells: Tells, particles: Particles, dressing: Dressing, weaponfx: WeaponFx, interact: Interact, ore: Ore, chain: Chain, prompts: Prompts } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };

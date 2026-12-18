@@ -57,11 +57,22 @@ export function rollPack(tune: PacksTuning, chamber: string, section: number, br
   return { chamber, germs, cost, hpMul: lerp(1, tune.hpMulAtBoss, section) };
 }
 
-/** A pack for every chamber that holds a fight (not the start, not the boss). */
-export function rollPacks(tune: PacksTuning, level: LevelDef, rand: () => number): Map<string, PackSpec> {
+/**
+ * A pack for every chamber that holds a fight (not the start, not the boss). `extra` more packs (a full roll each) stand in
+ * the same chamber on top: the deeper legs of a chained run. Extra rolls come after the first, so depth 1 rolls what it always did.
+ */
+export function rollPacks(tune: PacksTuning, level: LevelDef, rand: () => number, extra = 0): Map<string, PackSpec> {
   const out = new Map<string, PackSpec>();
-  for (const c of level.chambers) {
-    if (c.kind === 'combat' || c.kind === 'branch') out.set(c.id, rollPack(tune, c.id, c.section, c.kind === 'branch', rand));
+  const fights = level.chambers.filter((c) => c.kind === 'combat' || c.kind === 'branch');
+  for (const c of fights) out.set(c.id, rollPack(tune, c.id, c.section, c.kind === 'branch', rand));
+  // the extra packs are rolled after every first pack, so the first ones are the same at any depth
+  for (let i = 0; i < extra; i++) {
+    for (const c of fights) {
+      const more = rollPack(tune, c.id, c.section, c.kind === 'branch', rand);
+      const pack = out.get(c.id)!;
+      pack.germs.push(...more.germs);
+      pack.cost += more.cost;
+    }
   }
   return out;
 }

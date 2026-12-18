@@ -29,6 +29,15 @@ export interface RunReport {
   blueprints?: string[];
   /** the boss that was fought; default is the one `bossFor(incursion)` rolled for this visit */
   boss?: string;
+  /**
+   * A chained run (the bloodstream): every boss beaten along the way, whatever the ending. They each drop their blueprint, and each
+   * counts as a win of its body part. Without it a won run beat `boss` and a lost one beat nothing.
+   */
+  beaten?: { incursion: string; boss: string }[];
+  /** the body part of every leg visited, in order (default: `incursion` once); each is a visit */
+  visited?: string[];
+  /** how deep the chain went (1 = a single leg) */
+  depth?: number;
 }
 
 export interface RunReward {
@@ -85,7 +94,7 @@ export class Town {
       nextBoss: {},
       sites: {},
       siteSeed: 0,
-      best: { kills: 0, seconds: 0 },
+      best: { kills: 0, seconds: 0, depth: 0 },
     };
   }
 
@@ -416,7 +425,8 @@ export class Town {
     const { kept, lost } = splitLoot(report.loot, report.won, this.meta.config.keepOnDeath);
     const produced = this.production();
     const bossId = report.boss ?? this.bossFor(inc.id, rng);
-    const drop = report.won && bossId ? this.bossDrop(bossId, rng) : null;
+    const beaten = report.beaten ?? (report.won && bossId ? [{ incursion: inc.id, boss: bossId }] : []);
+    const drops = beaten.flatMap((b) => this.bossDrop(b.boss, rng) ?? []);
     const total: CostDef = {};
     for (const part of [kept, produced]) for (const [r, n] of Object.entries(part)) total[r] = (total[r] ?? 0) + n;
     for (const [r, n] of Object.entries(total)) {
@@ -425,23 +435,26 @@ export class Town {
     }
     // everything picked up in the run was seen, kept or not
     for (const r of Object.keys(report.loot)) if (this.meta.resources.has(r)) this.markDiscovered(r);
-    const blueprints = [...(report.blueprints ?? []), ...(drop ? [drop] : [])].filter((b, i, all) => all.indexOf(b) === i && this.findBlueprint(b));
+    const blueprints = [...(report.blueprints ?? []), ...drops].filter((b, i, all) => all.indexOf(b) === i && this.findBlueprint(b));
     this.state.runs += 1;
     this.noteBest(report);
-    this.state.visits[inc.id] = (this.state.visits[inc.id] ?? 0) + 1;
-    delete this.state.nextBoss[inc.id];
-    if (report.won) this.state.wins[inc.id] = (this.state.wins[inc.id] ?? 0) + 1;
+    for (const id of (report.visited ?? [inc.id]).filter((v) => this.meta.incursions.has(v))) {
+      this.state.visits[id] = (this.state.visits[id] ?? 0) + 1;
+      delete this.state.nextBoss[id];
+    }
+    for (const b of beaten.filter((x) => this.meta.incursions.has(x.incursion))) this.state.wins[b.incursion] = (this.state.wins[b.incursion] ?? 0) + 1;
     this.touch();
     return { kept, lost, produced, blueprints, total };
   }
   /** A run with no incursion (the prototype's open arena): counts the run and keeps the best result. No loot. */
-  recordRun(result: { kills: number; seconds: number }) {
+  recordRun(result: { kills: number; seconds: number; depth?: number }) {
     this.state.runs += 1;
     this.noteBest(result);
     this.touch();
   }
-  private noteBest(r: { kills?: number; seconds?: number }) {
+  private noteBest(r: { kills?: number; seconds?: number; depth?: number }) {
     const best = this.state.best;
+    best.depth = Math.max(best.depth, Math.floor(r.depth ?? 1));
     best.kills = Math.max(best.kills, Math.floor(r.kills ?? 0));
     best.seconds = Math.max(best.seconds, Math.floor(r.seconds ?? 0));
   }

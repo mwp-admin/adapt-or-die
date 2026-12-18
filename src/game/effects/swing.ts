@@ -31,8 +31,9 @@ export function landHit(ctx: EffectContext, def: EffectDef, target: Character, d
   // Poise: a hit must out-knock it to stagger or push at all.
   const stagger = health.poise <= 0 || knockback > health.poise;
   const push = stagger ? knockback : 0;
-  health.damage(damage, { source: owner, dir, tags: ctx.tags, stagger });
-  const weight = hitWeight(hitFeel, damage, !health.alive);
+  const dealt = damage * (owner.find(HealthComponent)?.damageMul ?? 1); // a deep leg's germs hit harder
+  health.damage(dealt, { source: owner, dir, tags: ctx.tags, stagger });
+  const weight = hitWeight(hitFeel, dealt, !health.alive);
   trb.shove(dir, push * trb.stats.knockScale);
   owner.events.emit('hitTarget', { target });
   const at = { x: trb.position.x, y: trb.position.y, z: trb.position.z };

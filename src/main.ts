@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BUILD, buildLabel } from './build';
-import { type AdaptationDef, type Character, type CharacterDef, ContentStore, formatError, missingBehaviours, registry, type SkillAction, SlotController } from './core';
+import { ActionController, type AdaptationDef, type Character, type CharacterDef, ContentStore, formatError, missingBehaviours, registry, type SkillAction, SlotController } from './core';
 import { dataFiles } from './core/content/dataFiles';
 import type { RoomType } from './core/content/schema';
 import { installDebugPanel } from './debug';
@@ -16,6 +16,7 @@ import { attachBrain } from './game/ai/brains';
 import './game/ai/boss'; // registers the `boss` brain
 import { rollAdaptation } from './core/adapt/generate';
 import { registerCombatEffects } from './game/effects';
+import { StatusComponent } from './game/effects/status';
 import { Footsteps } from './audio/Footsteps';
 import { SfxEngine } from './audio/SfxEngine';
 import { Soundscape, type MusicScene } from './audio/Soundscape';
@@ -23,6 +24,7 @@ import { createWebAudioBackend } from './audio/WebAudioBackend';
 import { DnaSystem, dropOnDeath } from './game/dna/DnaSystem';
 import { FixedLoop } from './game/FixedLoop';
 import { Run, resetPlayer } from './game/run';
+import { Chain, depthScale } from './game/chain';
 import { AdaptMoment } from './game/adaptMoment';
 import { ChamberFight } from './game/encounter/ChamberFight';
 import { placePack, rollPacks, type PackSpec } from './game/encounter/packs';
@@ -47,7 +49,7 @@ import { Smear } from './game/render/Smear';
 import { aimProjectile, buildProjectile, disposeProjectile } from './game/render/ProjectileLook';
 import { WeaponFx } from './game/render/WeaponFx';
 import { Turntable } from './game/render/Turntable';
-import { buildDeathCard } from './game/deathCard';
+import { buildDeathCard, fill } from './game/deathCard';
 import { alertPulse, blinkHidden, edgeMark, LowHpWarning } from './game/readability';
 import { Hints, type Hint } from './game/hints';
 import { PhysicsWorld, type AABB, type Cylinder } from './game/physics/World';
@@ -78,8 +80,9 @@ import { MapScene } from './scenes/MapScene';
 import { prettifyId } from './meta';
 import { type RunSetup, runSetup } from './meta/runSetup';
 import { createRunTag } from './ui/IncursionCard';
+import { BodyMap } from './ui/BodyMap';
 import { FixedLoop as HubLoop } from './game/FixedLoop';
-import { getMeta, getTown, resetSave } from './meta';
+import { getMeta, getTown, resetSave, type Town } from './meta';
 import { splitLoot } from './meta/town';
 import { OrePouch } from './game/ore/OrePouch';
 import { OreView } from './game/render/OreView';
@@ -145,6 +148,9 @@ const newSeed = (): number => {
 };
 /** the incursion this run is in (null for a run that did not come from the map) */
 let runInfo: RunSetup | null = null;
+/** where the run is in its chain of legs (a boss kill may lead on to another site): the depth scales the germs and the boss */
+const chain = new Chain();
+const depthNow = () => depthScale(store.content.tuning.chain, chain.depth);
 /** where ore goes in a level: the run's resources (every resource in the sandbox, which has no incursion) */
 const oreSpec = () => ({ tune: store.content.tuning.ore, resources: runInfo?.resources ?? [...getMeta().resources.keys()] });
 let level: LevelDef = generateLevel(content.rooms, content.tuning.level, seedParam !== null ? Number(seedParam) >>> 0 : newSeed(), { tune: content.tuning.ore, resources: [...getMeta().resources.keys()] });
@@ -444,6 +450,15 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   const held = ud.clipRoot && def.model?.glb?.handBone ? new HeldWeapon(ud.clipRoot, def.model.glb.handBone) : undefined;
   combatRoot.add(view);
   fx.bind(body.ch, view);
+  if (def.team !== 'player' && !def.tags.includes('dummy')) {
+    // deeper legs of a chained run: tougher germs that hit harder, a tougher boss
+    const boss = def.tags.includes('boss');
+    const d = depthNow();
+    const [hpMul, dmgMul] = boss ? [d.bossHp, d.bossDamage] : [d.germHp, d.germDamage];
+    const hp = body.ch.get(HealthComponent);
+    if (hpMul !== 1) hp.scaleMax(hpMul);
+    hp.damageMul = dmgMul;
+  }
   if (def.team !== 'player' && !def.tags.includes('boss') && !def.tags.includes('dummy')) {
     fx.play('emerge', body.ch, {});
     sfx.play(def.voice.spawn ?? 'spawn'); // the voice is data: a brute rises heavier than a chaser
@@ -719,7 +734,7 @@ let soundRoom: { type: RoomType; palette: string } | null = null;
 const DEFAULT_BOSS = 'colony_colossus';
 
 /** Builds everything of `level`: the meshes, the collision, the packs. Call `dropLevel` first when there is a level already. */
-function buildLevel(): void {
+function buildLevel(keepPouch = false): void {
   const tune = store.content.tuning.level;
   env.setFloor(floorLayout(level, store.content.tuning.dressing));
   env.setMood(null, true);
@@ -729,13 +744,16 @@ function buildLevel(): void {
   scene.add(view.group);
   oreView = new OreView(level.ore, () => store.content.tuning.ore, resourceDef);
   scene.add(oreView.group);
-  orePouch.reset();
+  // the next leg of a chain keeps the pouch (banked only at home); only what lay on the floor of the last level stays behind
+  if (keepPouch) orePouch.clearFloor();
+  else orePouch.reset();
   oreDrops.clear();
   orePouchHud.reset();
+  if (keepPouch) orePouchHud.set(orePouch.carried, oreInfo);
   orePouchHud.show(true);
   runtime = new LevelRuntime(level, tune.door.lockInset);
   runtime.syncPhysics(world);
-  packs = rollPacks(store.content.tuning.packs, level, rng(level.seed ^ hash('packs')));
+  packs = rollPacks(store.content.tuning.packs, level, rng(level.seed ^ hash('packs')), depthNow().extraPacks);
   fightNo = 0;
   iso.setRect(level.bounds);
   runtime.events.on('enter', ({ chamber, first }) => first && !run.over && startFight(chamber));
@@ -826,6 +844,7 @@ function startBoss(): void {
     director.punch('boss', settings.value.shake);
     if (run.over) return;
     run.win();
+    chain.beat(runInfo?.incursion ?? null, runInfo?.boss ?? id);
     winAt = store.content.tuning.deathcard.winDelay;
   });
 }
@@ -845,6 +864,7 @@ function startFight(chamber: Chamber): void {
 
 /** The world half of a restart (the player's own reset is `resetPlayer`, called by `Run`): a new level, new fights. */
 const resetWorld = () => {
+  chain.reset(runInfo?.incursion ?? null);
   clearGerms();
   combat.transients.clear();
   hazards.clear();
@@ -870,9 +890,42 @@ const resetWorld = () => {
   deathScreen.hide();
   banner.hide();
 };
-const run = new Run(player.ch, resetWorld);
+/**
+ * The world half of the next leg of a chained run (`Run.nextLeg`): a new level, new fights, a deeper depth. The player is NOT reset:
+ * HP, adaptations, DNA progress, the weapon and the ore pouch all come along; only the floor of the last level stays behind.
+ */
+const resetLeg = () => {
+  chain.next(runInfo?.incursion ?? chain.visited[chain.visited.length - 1] ?? '', runtime.fightCount);
+  clearGerms();
+  combat.transients.clear();
+  hazards.clear();
+  dna.drops.length = 0;
+  feed.lines.length = 0;
+  fight.reset();
+  director.reset();
+  winAt = -1;
+  bossActor = null;
+  bossPhase = 0;
+  bossBar.detach();
+  hints.reset();
+  pendingHint = null;
+  dropLevel();
+  level = generateLevel(content.rooms, store.content.tuning.level, newSeed(), oreSpec());
+  buildLevel(true);
+  player.ch.get(ActionController).forceEnd('interrupted');
+  player.ch.find(StatusComponent)?.clear();
+  player.rb.teleport(new THREE.Vector3(level.playerSpawn.x, 0, level.playerSpawn.z));
+  player.rb.velocity.set(0, 0, 0);
+  iso.snapTo(player.rb.position);
+  banner.hide();
+};
+const run = new Run(player.ch, resetWorld, resetLeg);
 const adapting = new AdaptMoment(player.ch, () => store.content.tuning.adapt);
 run.onRestarted(() => {
+  adapting.end();
+  soundscape.reset();
+});
+run.onLeg(() => {
   adapting.end();
   soundscape.reset();
 });
@@ -939,6 +992,51 @@ function syncTells(): void {
 /** The run HUD (bars, minimap, weapon slots, ability bar) as one piece: on in a run, off under the recap card. */
 const runHud = (v: boolean): void => (meter.show(v), hpBar.show(v), combatHud.show(v), minimap.show(v));
 
+/** The bloodstream card between two legs of a chained run is up (the sim waits under it). */
+let bloodstream: BodyMap | null = null;
+const closeBloodstream = (): void => {
+  bloodstream?.destroy();
+  bloodstream = null;
+};
+const depthText = (tpl: string, depth: number): string => fill(tpl, { depth });
+/** "Lung Infection · Alveoli · boss: Colony Colossus", and the depth once the chain is past its first leg. */
+const runTagText = (): string | null => (runInfo ? `${runInfo.name} · boss: ${prettifyId(runInfo.boss)}${chain.depth > 1 ? ` · ${depthText(store.content.tuning.chain.depthTag, chain.depth)}` : ''}` : null);
+
+/** The boss is down and the win beat has played: the bloodstream opens, and the player picks the next site or goes home. */
+function endLeg(): void {
+  if (!player.ch.get(HealthComponent).alive) return showSummary(true); // died in the win beat: nothing to carry on with
+  const t = store.content.tuning.chain;
+  runHud(false);
+  orePouchHud.show(false);
+  banner.hide();
+  save.rerollSites(); // every body part offers new sites for this leg
+  // the same map as the town's, every body part open; its way out is "Return home" and its title says how deep the next leg goes
+  const town = Object.create(save, { incursionOpen: { value: () => true } }) as Town;
+  bloodstream = new BodyMap(town, startNextLeg, goHome, { title: t.mapTitle, sub: depthText(t.mapSub, chain.depth + 1), homeLabel: t.homeLabel });
+  document.body.appendChild(bloodstream.root);
+  sfx.event('uiClick');
+}
+
+/** A site was picked on the bloodstream card: the next leg starts there, one depth down. HP, build and the pouch come along. */
+function startNextLeg(incursion: string, siteId: string): void {
+  closeBloodstream();
+  runInfo = runSetup(save, incursion, siteId);
+  setBiomeTint(runInfo.tint);
+  run.nextLeg(); // resetLeg: a new level in the site, depth + 1
+  runTag.set(runTagText());
+  runHud(true);
+  orePouchHud.show(true);
+  playerInput.clearStartPress(); // the click that picked the site is not an attack
+  banner.show(depthText(store.content.tuning.chain.depthBanner, chain.depth), '#6fd', { sub: runInfo.name.toUpperCase(), flash: true });
+  sfx.event('waveClear');
+}
+
+/** "Return home" on the bloodstream card: the run ends as a win, the recap shows the whole chain and the town banks the pouch. */
+function goHome(): void {
+  closeBloodstream();
+  showSummary(true);
+}
+
 /** The run summary: the death card, or the win card when the boss chamber was reached. */
 function showSummary(won: boolean): void {
   dna.dropPending();
@@ -953,7 +1051,7 @@ function showSummary(won: boolean): void {
   const mostUsed = [...weaponUses].reduce<[string, number] | null>((a, b) => (!a || b[1] > a[1] ? b : a), null);
   runHud(false); // the recap owns the screen; Retry brings the run HUD back
   deathScreen.show(
-    buildDeathCard(cfg, { time: run.time, won, chambers: run.chambers, totalChambers: runtime.fightCount, kills: run.kills, dna: dna.collected, weapon: mostUsed?.[0] ?? WEAPONS[weaponIndex]?.name ?? null, ore }, owned, store.content.adaptations),
+    buildDeathCard(cfg, { time: run.time, won, chambers: run.chambers, totalChambers: chain.chambersBefore + runtime.fightCount, depth: chain.depth, kills: run.kills, dna: dna.collected, weapon: mostUsed?.[0] ?? WEAPONS[weaponIndex]?.name ?? null, ore }, owned, store.content.adaptations),
     {
       retryLabel: cfg.retryLabel,
       townLabel: cfg.townLabel,
@@ -1037,7 +1135,7 @@ debug.setSandbox({
 declare global {
   interface Window {
     __perf?: PerfProbe;
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec>; dressing: readonly DressingSpot[] }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number>; beds: Record<string, number>; duck: number }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; nextSeed(seed: number): void; ore(): { nodes: LevelDef['ore']; intact(index: number): boolean; carried: Record<string, number>; onFloor: number; shown: number; bank(won: boolean): Record<string, number> }; dummy(): { x: number; z: number; hp: number; max: number } | null };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; chain: Chain; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec>; dressing: readonly DressingSpot[] }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number>; beds: Record<string, number>; duck: number }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; germ(index: number): { hp: number; max: number; damageMul: number } | null; owned(): string[]; nextSeed(seed: number): void; ore(): { nodes: LevelDef['ore']; intact(index: number): boolean; carried: Record<string, number>; onFloor: number; shown: number; bank(won: boolean): Record<string, number> }; dummy(): { x: number; z: number; hp: number; max: number } | null };
   }
 }
 window.__game = {
@@ -1045,6 +1143,7 @@ window.__game = {
   actors,
   dna,
   run,
+  chain,
   killPlayer: () => void player.ch.get(HealthComponent).damage(1e6, { source: null, dir: { x: 0, z: 0 }, tags: [] }),
   hurtPlayer: (amount, self = false) => void player.ch.get(HealthComponent).damage(amount, { source: null, dir: { x: 1, z: 0 }, tags: self ? ['self'] : [] }),
   hp: () => player.ch.get(HealthComponent).hp,
@@ -1067,6 +1166,11 @@ window.__game = {
   music: () => soundscape.status(),
   hurtBoss: (amount) => void bossActor?.ch.get(HealthComponent).damage(amount, { source: player.ch, dir: { x: 0, z: 1 }, tags: [] }),
   /** hits the germ at `actors[index]` (shots and tests) */
+  owned: () => player.ad.owned().map((o) => o.id),
+  germ: (index) => {
+    const h = actors[index]?.ch.get(HealthComponent);
+    return h ? { hp: h.hp, max: h.maxHp, damageMul: h.damageMul } : null;
+  },
   hurtGerm: (index, amount) => void actors[index]?.ch.get(HealthComponent).damage(amount, { source: player.ch, dir: { x: 0, z: 1 }, tags: [] }),
   /** every germ dies at once (tests walk a run without fighting it) */
   killGerms: () => actors.filter((a) => a !== player).forEach((a) => void a.ch.get(HealthComponent).damage(1e6, { source: player.ch, dir: { x: 0, z: 1 }, tags: [] })),
@@ -1134,7 +1238,7 @@ const loop = new FixedLoop(configJson.fixedHz, (dt) => {
     if (php.alive && at.y < store.content.tuning.level.hazard.reach) runtime.stepHazards(dt, [{ id: 'player', x: at.x, z: at.z, radius: player.rb.radius * 0.7 }]);
   }
   fight.update(dt);
-  if (winAt >= 0 && (winAt -= dt) < 0) showSummary(true);
+  if (winAt >= 0 && (winAt -= dt) < 0) endLeg();
   for (const a of actors.filter((x) => x.gone && x !== player)) removeActor(a);
 });
 
@@ -1325,8 +1429,8 @@ const runTag = createRunTag();
 function beginRun(params: SceneParams = {}): void {
   runInfo = typeof params.incursion === 'string' ? runSetup(save, params.incursion, typeof params.site === 'string' ? params.site : undefined) : null;
   setBiomeTint(runInfo?.tint ?? null);
-  runTag.set(runInfo ? `${runInfo.name} · boss: ${prettifyId(runInfo.boss)}` : null);
   run.restart();
+  runTag.set(runTagText());
   runSteps.reset();
   meter.show(true);
   hpBar.show(true);
@@ -1354,8 +1458,9 @@ function goTown(rerollSites = true): void {
 }
 /** A run ended: the town keeps the count and the best result (saved at once, so a reload on the death card loses nothing). */
 function recordRun(won: boolean): void {
-  const result = { kills: run.kills, seconds: run.time };
-  if (runInfo) save.finishRun({ incursion: runInfo.incursion, won, loot: orePouch.carried, boss: runInfo.boss, ...result });
+  const result = { kills: run.kills, seconds: run.time, depth: chain.depth };
+  // a chain settles as one run: every leg's visit and boss, the whole pouch (a win keeps it all, a death half)
+  if (runInfo) save.finishRun({ incursion: runInfo.incursion, won, loot: orePouch.carried, boss: runInfo.boss, beaten: chain.beaten, visited: chain.visited, ...result });
   else save.recordRun(result);
 }
 // While the town is up, each character is drawn once off screen (render/Warmup.ts), so the first room's germs don't compile shaders mid-fight.
@@ -1586,7 +1691,7 @@ function frame(now: number) {
     requestAnimationFrame(frame);
     return;
   }
-  const frozen = pausePicks || !started || pause.open || inventory.open;
+  const frozen = pausePicks || !started || pause.open || inventory.open || bloodstream !== null;
   const slow = adapting.timeScale(); // the adapt moment's slow-mo (real time keeps the shake, camera and part animations going)
   if (!frozen) adapting.step(frameDt);
   const alpha = frozen ? 1 : loop.advance(frameDt * slow);

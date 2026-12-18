@@ -296,7 +296,7 @@ export const SaveData = z.strictObject({
   sites: z.record(id, z.array(Site)).default({}),
   /** seed of the current sites (0 = none rolled yet); a new one on every return to town */
   siteSeed: count.default(0),
-  /** best single run so far: most kills, longest time alive (seconds) */
-  best: z.strictObject({ kills: count, seconds: count }),
+  /** best single run so far: most kills, longest time alive (seconds), deepest chain (legs) */
+  best: z.strictObject({ kills: count, seconds: count, depth: count.default(0) }),
 });
 export type SaveDataT = z.infer<typeof SaveData>;

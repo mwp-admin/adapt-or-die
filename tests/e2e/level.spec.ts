@@ -74,7 +74,10 @@ test('a run is a level: calm start, locked fights that open when cleared, killin
     .toBe(false);
   await expect(page.locator('#boss-bar')).toBeHidden();
   await settle(page); // a pick card from the DNA on the floor pauses the win until it is taken
-  await expect(page.getByText('VICTORY', { exact: true })).toBeVisible({ timeout: SLOW * 2 });
+  // the boss is down: the bloodstream opens (chain-runs.spec.ts walks on from it); going home is the win card
+  await expect(page.locator('#map')).toBeVisible({ timeout: SLOW * 2 });
+  await page.locator('#map [data-action=back]').click();
+  await expect(page.getByText('VICTORY', { exact: true })).toBeVisible({ timeout: SLOW });
   expect(await page.evaluate(() => window.__game!.run.state)).toBe('won');
   await expect(page.locator('[data-stat=chambers]')).toContainText(`Chambers cleared ${fights.length}/${fights.length}`);
   await expect(page.locator('[data-stat=kills]')).toContainText('Germs killed');

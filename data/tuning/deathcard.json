@@ -8,6 +8,7 @@
   "winDelay": 1.4,
   "stats": [
     { "id": "time", "label": "Time", "value": "{time}" },
+    { "id": "depth", "label": "Depth", "value": "{depth}" },
     { "id": "chambers", "label": "Chambers cleared", "value": "{chambers}/{total}" },
     { "id": "kills", "label": "Germs killed", "value": "{kills}" },
     { "id": "dna", "label": "DNA eaten", "value": "{dna}" },

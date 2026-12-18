@@ -37,6 +37,8 @@ export class HealthComponent extends Component {
   poise = 0;
   /** Damage multiplier per attacking tag (character `resist`); self damage ignores it. */
   resist: Readonly<Record<string, number>> = {};
+  /** Multiplies the damage this character's hits deal (a deeper leg of a chained run: tougher germs hit harder). */
+  damageMul = 1;
 
   constructor(
     readonly team: string,

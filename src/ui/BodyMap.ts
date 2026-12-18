@@ -127,7 +127,13 @@ export class BodyMap {
     }
   };
 
-  constructor(private town: Town, private onGo: (incursionId: string, siteId: string) => void, private onBack: () => void) {
+  constructor(
+    private town: Town,
+    private onGo: (incursionId: string, siteId: string) => void,
+    private onBack: () => void,
+    /** the bloodstream between legs of a chained run: its own title and line, and the way out says "go home" */
+    private opts: { title?: string; sub?: string; homeLabel?: string } = {},
+  ) {
     installOnboardingCss(); // the pad glyph styles
     this.parts = placeParts([...town.meta.incursions.values()].sort((a, b) => a.threat - b.threat || a.id.localeCompare(b.id)));
     const stage = div(`position:relative;height:min(70vh,92vw);aspect-ratio:1;border-radius:8px;flex:none;overflow:hidden;background:${layout.background}`);
@@ -167,7 +173,8 @@ export class BodyMap {
     back.style.cssText = 'padding:8px 16px;border-radius:8px;border:2px solid #888;background:#222;color:#eee;font:700 14px var(--hud-body,ui-monospace,monospace);cursor:pointer';
     back.addEventListener('click', () => this.back());
     this.backBtn = back;
-    const title = div('font:800 22px var(--hud-body,ui-monospace,monospace);letter-spacing:.08em', 'Body map');
+    const title = div('font:800 22px var(--hud-body,ui-monospace,monospace);letter-spacing:.08em', opts.title ?? 'Body map');
+    title.dataset.role = 'map-title';
     const hint = div('color:var(--dim,#999);font:600 13px var(--hud-body,ui-monospace,monospace)', HINT_KB);
     this.hint = hint;
     this.paintDevice();
@@ -179,7 +186,9 @@ export class BodyMap {
     main.append(stage, this.panelHost);
     const foot = div('display:flex;gap:14px;align-items:center');
     foot.append(back, hint);
-    col.append(title, main, foot);
+    col.append(title);
+    if (opts.sub) col.append(div('max-width:min(92vw,720px);text-align:center;color:var(--dim,#999);font:600 13px var(--hud-body,ui-monospace,monospace)', opts.sub));
+    col.append(main, foot);
     this.root.append(col);
     // right-click anywhere on the screen goes back out of a region (the overview keeps the browser's menu away too)
     this.root.addEventListener('contextmenu', (e) => {
@@ -448,7 +457,7 @@ export class BodyMap {
   private paintDevice(): void {
     const pad = this.device === 'pad';
     const zoomed = this.zoomed !== null;
-    const label = zoomed ? 'Back to the body' : 'Back to town';
+    const label = zoomed ? 'Back to the body' : (this.opts.homeLabel ?? 'Back to town');
     this.backBtn.replaceChildren(document.createTextNode(pad ? `${label} ` : `${label} (Esc)`));
     if (pad) this.backBtn.appendChild(glyph('pad', 'B'));
     this.hint.textContent = pad ? (zoomed ? HINT_ZOOM_PAD : HINT_PAD) : zoomed ? HINT_ZOOM_KB : HINT_KB;

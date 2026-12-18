@@ -26,11 +26,14 @@ export class Run {
   private onWon: (() => void)[] = [];
   private onDead: (() => void)[] = [];
   private onRestart: (() => void)[] = [];
+  private onNextLeg: (() => void)[] = [];
 
   /** `reset` puts the world back (clear germs and gems, move the player to the room start). It runs after `resetPlayer`. */
   constructor(
     private player: Character,
     private reset: () => void,
+    /** the world half of the next leg of a chained run: a new level, the player (HP, build, ore) carried over */
+    private nextWorld: () => void = reset,
   ) {
     // The run is over the moment the player dies (fights stop); the screen waits for the die skill to finish.
     player.events.on('death', () => {
@@ -77,6 +80,21 @@ export class Run {
   /** The run was reset: a new level starts. */
   onRestarted(f: () => void): void {
     this.onRestart.push(f);
+  }
+
+  /**
+   * The boss is down and the player goes on: a new level, the same run. The clock, kills and chambers keep counting, the player
+   * keeps their HP and build (no `resetPlayer`), and `onLeg` listeners hear of it. Only after a win.
+   */
+  nextLeg(): void {
+    if (this.state !== 'won') return;
+    this.nextWorld();
+    this.state = 'playing';
+    this.onNextLeg.forEach((f) => f());
+  }
+
+  onLeg(f: () => void): void {
+    this.onNextLeg.push(f);
   }
 
   restart(): void {
