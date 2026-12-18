@@ -48,6 +48,10 @@ export type Bus = 'sfx' | 'music' | 'ambient';
 
 /** Seconds the audio clock may stand still, with the context "running", before the engine builds a new one. */
 const STALL_SECONDS = 2;
+/** Seconds the clock may stand still when an output device change was just reported (the shorter verdict for a silent new device). */
+const DEVICE_STALL_SECONDS = 0.5;
+/** Seconds after a device-change event in which the short verdict applies. */
+const DEVICE_WINDOW = 5;
 /** Seconds between two attempts to resume a context that is not running. */
 const RESUME_EVERY = 1;
 /** Least seconds between two rebuilds (a device that is truly gone must not make the engine thrash). */
@@ -57,8 +61,10 @@ const REBUILD_EVERY = 5;
 export interface AudioDiag {
   /** the context's state, or 'locked' before the first gesture, 'none' without audio */
   state: string;
-  /** how many times the context was rebuilt (a stall or an output device change) */
+  /** how many times the context was rebuilt (only ever because its clock stood still) */
   rebuilds: number;
+  /** 'devicechange' events seen (browsers fire them for no reason; they never rebuild on their own) */
+  deviceEvents: number;
   /** resume() calls made on a context that was not running */
   resumes: number;
   /** seconds the audio clock has stood still (0 while it moves) */
@@ -129,6 +135,8 @@ export class SfxEngine {
   private unwatch: (() => void) | null = null;
   private resumes = 0;
   private rebuilds = 0;
+  private deviceEvents = 0;
+  private deviceAt = -Infinity;
   private lastTry = -Infinity;
   private lastRebuild = -Infinity;
   private lastWall = -Infinity;
@@ -171,9 +179,14 @@ export class SfxEngine {
     this.unwatch?.();
     this.unwatch =
       this.backend?.watch?.((why) => {
-        // a context that left "running" comes back with the next resume; a new output device may leave a silent one behind
-        if (why === 'device') this.rebuild(true);
-        else this.kick();
+        // A context that left "running" comes back with the next resume. A device event proves nothing by itself (macOS and
+        // Bluetooth fire it all the time, and the browser moves a live context to the new output on its own): it only makes
+        // `tick` judge the clock faster for a few seconds, and a context whose clock keeps moving is never replaced.
+        if (why === 'device') {
+          this.deviceEvents++;
+          this.deviceAt = this.lastWall;
+        }
+        this.kick();
       }) ?? null;
   }
 
@@ -205,19 +218,21 @@ export class SfxEngine {
     } else if (gap < 0.5) {
       // (a long gap between frames is a hidden tab or a hitch, not a verdict)
       this.stalled += gap;
-      if (this.clockMoved && this.stalled >= STALL_SECONDS) this.rebuild(false, wall);
+      const limit = wall - this.deviceAt <= DEVICE_WINDOW ? DEVICE_STALL_SECONDS : STALL_SECONDS;
+      if (this.clockMoved && this.stalled >= limit) this.rebuild(wall);
     }
   }
 
-  /** Throws the audio context away and builds a new one; the decoded files are kept. Rate-limited. */
-  rebuild(force = false, wall = this.lastWall): void {
+  /** Throws the audio context away and builds a new one; the decoded files are kept. Rate-limited; `tick` calls it only for a stalled clock. */
+  rebuild(wall = this.lastWall): void {
     const old = this.backend;
-    if (!old || wall - this.lastRebuild < (force ? 1 : REBUILD_EVERY)) return;
+    if (!old || wall - this.lastRebuild < REBUILD_EVERY) return;
     this.lastRebuild = wall;
     this.rebuilds++;
     this.stalled = 0;
     this.clock = -1;
     this.clockMoved = false;
+    this.deviceAt = -Infinity;
     this.unwatch?.();
     for (const v of this.voices.splice(0)) {
       try {
@@ -257,6 +272,7 @@ export class SfxEngine {
     return {
       state: backend ? (backend.state?.() ?? 'running') : 'locked',
       rebuilds: this.rebuilds,
+      deviceEvents: this.deviceEvents,
       resumes: this.resumes,
       stalled: this.stalled,
       voices,

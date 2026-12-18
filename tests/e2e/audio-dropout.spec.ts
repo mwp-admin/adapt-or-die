@@ -21,8 +21,16 @@ test('a suspended audio context comes back by itself, and the debug read-out sho
   await page.evaluate(() => window.__game!.sfx.play('ui_click'));
   expect(await page.evaluate(() => window.__game!.sfx.played.ui_click ?? 0)).toBe(before + 1);
 
-  // an output device change builds a new context: it runs, and the music and sounds go on
-  await page.evaluate(() => window.__game!.sfx.rebuild(true));
+  // a device-change event while the clock moves (macOS and Bluetooth fire them at will) replaces nothing
+  await page.evaluate(() => navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
+  await page.waitForTimeout(2500);
+  const quiet = await page.evaluate(() => ({ ...window.__game!.sfx.diag(), gen: window.__game!.sfx.generation }));
+  expect(quiet.deviceEvents).toBe(1);
+  expect(quiet.rebuilds).toBe(0);
+  expect(quiet.gen).toBe(0);
+
+  // a stalled context is replaced by a new one: it runs, and the music and sounds go on
+  await page.evaluate(() => window.__game!.sfx.rebuild());
   await expect.poll(() => page.evaluate(() => window.__game!.sfx.diag().state)).toBe('running');
   expect(await page.evaluate(() => window.__game!.sfx.generation)).toBe(1);
   await expect.poll(() => page.evaluate(() => window.__game!.sfx.time)).toBeGreaterThan(0.2);
