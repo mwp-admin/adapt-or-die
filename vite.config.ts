@@ -50,5 +50,6 @@ export default defineConfig(({ command, isPreview }) => ({
   test: {
     include: ['src/**/*.test.ts', 'tests/unit/**/*.test.ts'],
     environment: 'node',
+    testTimeout: 30_000, // the level tests generate 120 seeds; a shared CI runner is several times slower than a laptop
   },
 }));
