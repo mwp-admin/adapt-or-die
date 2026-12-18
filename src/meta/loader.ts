@@ -2,8 +2,8 @@
 // Bad data never half-loads: loadMeta returns meta only when there are no errors.
 import type { z } from 'zod';
 import {
-  Armor, Blueprint, BossMeta, Building, Incursion, Medicine, MetaConfig, Resource, Upgrade, Weapon,
-  type ArmorDef, type BlueprintDef, type BossMetaDef, type BuildingDef, type IncursionDef, type MedicineDef, type MetaConfigDef, type ResourceDef, type UpgradeDef, type WeaponDef,
+  Armor, Blueprint, BossMeta, Building, Incursion, MetaConfig, Resource, Upgrade, Weapon,
+  type ArmorDef, type BlueprintDef, type BossMetaDef, type BuildingDef, type IncursionDef, type MetaConfigDef, type ResourceDef, type UpgradeDef, type WeaponDef,
 } from './schema';
 import { MAX_SITES, resourcePool } from './sites';
 
@@ -22,7 +22,6 @@ export interface MetaContent {
   upgrades: Map<string, UpgradeDef>;
   armor: Map<string, ArmorDef>;
   blueprints: Map<string, BlueprintDef>;
-  medicines: Map<string, MedicineDef>;
   /** data/meta/bosses: the blueprint each boss drops and what puts it in the roll */
   bossMeta: Map<string, BossMetaDef>;
 }
@@ -36,7 +35,7 @@ export interface MetaLoadOptions {
   characterIds?: Iterable<string>;
 }
 
-const FOLDERS = { resources: Resource, buildings: Building, incursions: Incursion, weapons: Weapon, upgrades: Upgrade, armor: Armor, blueprints: Blueprint, medicines: Medicine, bosses: BossMeta } as const;
+const FOLDERS = { resources: Resource, buildings: Building, incursions: Incursion, weapons: Weapon, upgrades: Upgrade, armor: Armor, blueprints: Blueprint, bosses: BossMeta } as const;
 type Folder = keyof typeof FOLDERS;
 
 export function formatMetaError(e: MetaError): string {
@@ -56,7 +55,7 @@ export function loadMeta(files: Record<string, unknown>, opts: MetaLoadOptions =
 
   const maps = {
     resources: new Map<string, ResourceDef>(), buildings: new Map<string, BuildingDef>(), incursions: new Map<string, IncursionDef>(), weapons: new Map<string, WeaponDef>(),
-    upgrades: new Map<string, UpgradeDef>(), armor: new Map<string, ArmorDef>(), blueprints: new Map<string, BlueprintDef>(), medicines: new Map<string, MedicineDef>(),
+    upgrades: new Map<string, UpgradeDef>(), armor: new Map<string, ArmorDef>(), blueprints: new Map<string, BlueprintDef>(),
     bosses: new Map<string, BossMetaDef>(),
   };
   const fileOf = new Map<string, string>(); // "folder/id" -> file, for cross-ref errors
@@ -65,9 +64,9 @@ export function loadMeta(files: Record<string, unknown>, opts: MetaLoadOptions =
   for (const [fullPath, data] of Object.entries(files)) {
     const rel = fullPath.replace(/^.*?data\/meta\//, '');
     const file = `data/meta/${rel}`;
-    const m = /^(?:(resources|buildings|incursions|weapons|upgrades|armor|blueprints|medicines|bosses)\/)?([^/]+)\.json$/.exec(rel);
+    const m = /^(?:(resources|buildings|incursions|weapons|upgrades|armor|blueprints|bosses)\/)?([^/]+)\.json$/.exec(rel);
     if (!m || (!m[1] && m[2] !== 'config')) {
-      err(file, '', 'unexpected file: use resources/, buildings/, incursions/, weapons/, upgrades/, armor/, blueprints/, medicines/, bosses/ or config.json');
+      err(file, '', 'unexpected file: use resources/, buildings/, incursions/, weapons/, upgrades/, armor/, blueprints/, bosses/ or config.json');
       continue;
     }
     const name = m[2]!;
@@ -105,7 +104,6 @@ export function loadMeta(files: Record<string, unknown>, opts: MetaLoadOptions =
     const [kind, uid] = u.split(':') as [string, string];
     if (kind === 'weapon' && !maps.weapons.has(uid)) err(file, path, `unknown weapon "${uid}"`);
     else if (kind === 'armor' && !maps.armor.has(uid)) err(file, path, `unknown armor "${uid}"`);
-    else if (kind === 'medicine' && !maps.medicines.has(uid)) err(file, path, `unknown medicine "${uid}"`);
     else if (kind === 'incursion' && !maps.incursions.has(uid)) err(file, path, `unknown incursion "${uid}"`);
   }
   const checkReq = (req: string, file: string, path: string) => {
@@ -162,9 +160,6 @@ export function loadMeta(files: Record<string, unknown>, opts: MetaLoadOptions =
   }
   function isUnlockable(token: string) {
     return [...maps.buildings.values()].some((b) => b.levels.some((l) => l.unlocks.includes(token)));
-  }
-  for (const m of maps.medicines.values()) {
-    if (!isUnlockable(`medicine:${m.id}`)) err(at('medicines', m.id), '', 'medicine is not unlocked by any building level (unobtainable)');
   }
   for (const b of maps.blueprints.values()) {
     const f = at('blueprints', b.id);

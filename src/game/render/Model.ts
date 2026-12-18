@@ -444,6 +444,20 @@ export function primaryMaterial(body: THREE.Object3D): THREE.MeshStandardMateria
   return found ?? new THREE.MeshStandardMaterial();
 }
 
+/** Leans every material of a body toward `color` by `mix` (0..1): a Fever elite. Bodies own their materials, so the germ next to it is not touched. */
+export function tintBody(root: THREE.Object3D, color: string, mix: number): void {
+  const to = new THREE.Color(color);
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (m instanceof THREE.MeshStandardMaterial) {
+        m.color.lerp(to, mix);
+        m.emissive.lerp(to, mix);
+      }
+    }
+  });
+}
+
 /** Frees what `root` owns: its materials and any geometry that isn't a GLB's shared one. */
 export function disposeBody(root: THREE.Object3D): void {
   root.traverse((o) => {

@@ -25,6 +25,7 @@ import { createWebAudioBackend } from './audio/WebAudioBackend';
 import { DnaSystem, dropOnDeath } from './game/dna/DnaSystem';
 import { FixedLoop } from './game/FixedLoop';
 import { Run, resetPlayer } from './game/run';
+import { feverScale, feverText, bossExtras, rollElite, type EliteSpec, type FeverScale } from './game/fever';
 import { Chain, depthScale } from './game/chain';
 import { AdaptMoment } from './game/adaptMoment';
 import { ChamberFight } from './game/encounter/ChamberFight';
@@ -32,7 +33,7 @@ import { placePack, rollPacks, type PackSpec } from './game/encounter/packs';
 import { AIInput } from './game/input/AIInput';
 import { BUTTONS, type InputComponent } from './game/input/Input';
 import { PlayerInput } from './game/input/PlayerInput';
-import { buildBody, disposeBody, FALLBACK_MODEL, primaryMaterial } from './game/render/Model';
+import { buildBody, disposeBody, FALLBACK_MODEL, primaryMaterial, tintBody } from './game/render/Model';
 import { PerfProbe } from './debug/perf';
 import { CharacterWarmup } from './game/render/Warmup';
 import { glbFiles, loadGlbs } from './game/render/GlbLoader';
@@ -161,6 +162,8 @@ let runInfo: RunSetup | null = null;
 /** where the run is in its chain of legs (a boss kill may lead on to another site): the depth scales the germs and the boss */
 const chain = new Chain();
 const depthNow = () => depthScale(store.content.tuning.chain, chain.depth);
+/** the Heart's Fever this run was started with (fixed until the next run starts): germs, elites, the boss and the ore yield read it */
+let runFever: FeverScale = feverScale(content.tuning.fever, Number(bootQuery.get('fever'))); // ?fever=N for a run that skips the town (?autostart, ?debug); a run from the town takes the Heart's
 /** where ore goes in a level: the run's resources (every resource in the sandbox, which has no incursion) */
 const oreSpec = () => ({ tune: store.content.tuning.ore, resources: runInfo?.resources ?? [...getMeta().resources.keys()] });
 let level: LevelDef = generateLevel(content.rooms, content.tuning.level, seedParam !== null ? Number(seedParam) >>> 0 : newSeed(), { tune: content.tuning.ore, resources: [...getMeta().resources.keys()] });
@@ -455,8 +458,13 @@ let bossActor: Actor | null = null;
 /** which phase the boss is in (index into its phases): the music lifts when it changes */
 let bossPhase = 0;
 
-function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Actor {
+function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3, elite: EliteSpec | null = null): Actor {
   const body = spawnCharacter(def, store, registry, input, world, at, combat);
+  if (elite) {
+    // a Fever elite: a bigger body (collision too), tinted before the fx bind so hit flashes fall back to the tint
+    body.rb.stats.radius *= elite.size;
+    body.rb.stats.height *= elite.size;
+  }
   const r = body.rb.radius;
   const view = new THREE.Group();
   // The hit squash scales this inner group (pivot at the feet), leaving `view` to swell/pop.
@@ -466,6 +474,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   const anim = new Animator(view, body3d, () => store.content.tuning.anim, def.model?.anim, r, def.stats.moveSpeed, Math.random(), def.id);
   // Body + parts from the character's `model` data (game/render/Model.ts); each germ gets its own noise seed.
   const cell = buildBody(def.model ?? FALLBACK_MODEL, r, modelSeed++, body3d);
+  if (elite) tintBody(cell, elite.color, elite.mix);
   const cellMat = primaryMaterial(cell);
   view.userData.color = def.model?.glb ? def.model.color : undefined; // GLB materials are textured: splats and gibs take the data colour
   anim.bindNodes();
@@ -479,7 +488,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
     // deeper legs of a chained run: tougher germs that hit harder, a tougher boss
     const boss = def.tags.includes('boss');
     const d = depthNow();
-    const [hpMul, dmgMul] = boss ? [d.bossHp, d.bossDamage] : [d.germHp, d.germDamage];
+    const [hpMul, dmgMul] = boss ? [d.bossHp, d.bossDamage] : [d.germHp * runFever.germHp * (elite?.hp ?? 1), d.germDamage * (elite?.damage ?? 1)];
     const hp = body.ch.get(HealthComponent);
     if (hpMul !== 1) hp.scaleMax(hpMul);
     hp.damageMul = dmgMul;
@@ -488,7 +497,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
     fx.play('emerge', body.ch, {});
     sfx.play(def.voice.spawn ?? 'spawn'); // the voice is data: a brute rises heavier than a chaser
   }
-  if (input instanceof AIInput) attachBrain(input, body.ch, def, combat, { content: () => store.content });
+  if (input instanceof AIInput) attachBrain(input, body.ch, def, combat, { content: () => store.content, extraPatterns: (bossId, phaseId) => bossExtras(runFever, bossId, phaseId) });
 
   const shadow = env.contactShadow(r);
   combatRoot.add(shadow);
@@ -993,7 +1002,7 @@ const fight = new ChamberFight(() => store.content.tuning.packs.spawnTell, {
   spawn(id, x, z, hpMul) {
     const def = content.characters.get(id);
     if (!def) return;
-    const a = spawn(def, new AIInput(), new THREE.Vector3(x, 0.5, z));
+    const a = spawn(def, new AIInput(), new THREE.Vector3(x, 0.5, z), rollElite(runFever, Math.random()));
     if (hpMul !== 1) a.ch.get(HealthComponent).scaleMax(hpMul);
     player.ch.events.emit('spawn', { target: a.ch, id });
   },
@@ -1055,7 +1064,7 @@ const closeBloodstream = (): void => {
 };
 const depthText = (tpl: string, depth: number): string => fill(tpl, { depth });
 /** "Lung Infection · Alveoli · boss: Colony Colossus", and the depth once the chain is past its first leg. */
-const runTagText = (): string | null => (runInfo ? `${runInfo.name} · boss: ${prettifyId(runInfo.boss)}${chain.depth > 1 ? ` · ${depthText(store.content.tuning.chain.depthTag, chain.depth)}` : ''}` : null);
+const runTagText = (): string | null => (runInfo ? `${runInfo.name} · boss: ${prettifyId(runInfo.boss)}${chain.depth > 1 ? ` · ${depthText(store.content.tuning.chain.depthTag, chain.depth)}` : ''}${runFever.level > 0 ? ` · ${feverText(store.content.tuning.fever.tag, runFever.level)}` : ''}` : runFever.level > 0 ? feverText(store.content.tuning.fever.tag, runFever.level) : null);
 
 /** The boss is down and the win beat has played: the bloodstream opens, and the player picks the next site or goes home. */
 function endLeg(): void {
@@ -1379,6 +1388,8 @@ const panels = new PanelHost(save, {
     if (result.ok) townScene.celebrate(id);
   },
   onEquip: (id) => pickWeapon(WEAPONS.findIndex((w) => w.id === id), true),
+  fever: () => store.content.tuning.fever,
+  onFever: () => sfx.event('uiClick'),
 });
 const prompt = createPrompt();
 const townInput = new TownInput();
@@ -1503,13 +1514,18 @@ const musicScene = (): MusicScene => {
 };
 const inTown = (): boolean => hub.on && scenes.active !== null && scenes.active.id !== 'run';
 const runTag = createRunTag();
+orePouch.yieldMul = runFever.ore;
+runTag.set(runTagText());
 
 /** The one entry point for "a run starts": a fresh world, the run HUD on. */
 function beginRun(params: SceneParams = {}): void {
   runInfo = typeof params.incursion === 'string' ? runSetup(save, params.incursion, typeof params.site === 'string' ? params.site : undefined) : null;
   setBiomeTint(runInfo?.tint ?? null);
+  runFever = feverScale(store.content.tuning.fever, save.fever);
+  orePouch.yieldMul = runFever.ore;
   run.restart();
   runTag.set(runTagText());
+  if (runFever.level > 0) banner.show(feverText(store.content.tuning.fever.banner, runFever.level), '#ff6a3a', { sub: runInfo?.name.toUpperCase() ?? '', flash: true });
   runSteps.reset();
   meter.show(true);
   hpBar.show(true);

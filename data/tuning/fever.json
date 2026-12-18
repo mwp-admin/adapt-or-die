@@ -1,0 +1,25 @@
+{
+  "id": "fever",
+  "tag": "Fever {level}",
+  "banner": "FEVER {level}",
+  "panelTitle": "FEVER FOR THE NEXT RUN",
+  "panelOff": "Off",
+  "levels": [
+    { "germHp": 1.25, "ore": 1.5 },
+    {
+      "germHp": 1.25,
+      "ore": 2,
+      "elite": { "chance": 0.2, "hp": 2, "damage": 1.5, "size": 1.3, "color": "#ff4a2a", "mix": 0.55 }
+    },
+    {
+      "germHp": 1.25,
+      "ore": 2.5,
+      "elite": { "chance": 0.2, "hp": 2, "damage": 1.5, "size": 1.3, "color": "#ff4a2a", "mix": 0.55 },
+      "boss": {
+        "colony_colossus": {
+          "smash": [{ "slot": "special", "weight": 2, "minRange": 4, "maxRange": 14, "gap": 1.4 }]
+        }
+      }
+    }
+  ]
+}

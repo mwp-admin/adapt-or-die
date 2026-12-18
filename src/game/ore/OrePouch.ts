@@ -1,6 +1,7 @@
 // The run's ore: pickups on the floor (a magnet draws them in) and the pouch they land in. Pure (no three, no DOM).
 // What a break gives comes from the resource's `drop` range (data/meta/resources); the tuning numbers from data/tuning/ore.json.
 import type { OreTuning } from '../../core/content/schema';
+import { oreYield } from '../fever';
 
 export interface OreDrop {
   x: number;
@@ -21,6 +22,10 @@ export interface OreResource {
 export class OrePouch {
   readonly drops: OreDrop[] = [];
   private readonly held = new Map<string, number>();
+  /** pickups collected per resource, before the yield: the pouch holds `oreYield(taken, yieldMul)` */
+  private readonly taken = new Map<string, number>();
+  /** ore yield multiplier of the run (the Heart's Fever); 1 = every pickup is one ore */
+  yieldMul = 1;
 
   constructor(
     private readonly tuning: () => OreTuning,
@@ -32,6 +37,7 @@ export class OrePouch {
   reset(): void {
     this.drops.length = 0;
     this.held.clear();
+    this.taken.clear();
   }
 
   /** The next leg of a chained run: what is on the floor stays behind, what is carried comes along. */
@@ -68,9 +74,9 @@ export class OrePouch {
   }
 
   /** Magnets the landed pickups toward `to` and pockets the ones that reach it. Returns what went into the pouch this step. */
-  step(dt: number, to: { x: number; z: number }): { resource: string; at: { x: number; y: number; z: number } }[] {
+  step(dt: number, to: { x: number; z: number }): { resource: string; at: { x: number; y: number; z: number }; /** ore this pickup added to the pouch (rounding can make it 0, 1 or 2 at x1.5) */ amount: number }[] {
     const t = this.tuning().pickup;
-    const got: { resource: string; at: { x: number; y: number; z: number } }[] = [];
+    const got: { resource: string; at: { x: number; y: number; z: number }; amount: number }[] = [];
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d = this.drops[i]!;
       d.age += dt;
@@ -79,8 +85,12 @@ export class OrePouch {
       const dz = to.z - d.z;
       const dist = Math.hypot(dx, dz);
       if (dist <= t.pickupRadius) {
-        this.held.set(d.resource, (this.held.get(d.resource) ?? 0) + 1);
-        got.push({ resource: d.resource, at: { x: d.x, y: d.y, z: d.z } });
+        const taken = (this.taken.get(d.resource) ?? 0) + 1;
+        this.taken.set(d.resource, taken);
+        const before = this.held.get(d.resource) ?? 0;
+        const now = oreYield(taken, this.yieldMul);
+        this.held.set(d.resource, now);
+        got.push({ resource: d.resource, at: { x: d.x, y: d.y, z: d.z }, amount: now - before });
         this.drops.splice(i, 1);
       } else if (dist <= t.magnetRadius) {
         const move = Math.min(dist, t.magnetSpeed * dt);

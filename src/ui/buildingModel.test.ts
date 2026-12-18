@@ -51,7 +51,6 @@ describe('a fresh save', () => {
   it('keeps every building service off until level 1', () => {
     const t = new Town(meta());
     expect(t.isUnlocked('weapon', 'spear')).toBe(false);
-    expect(t.isUnlocked('medicine', 'antibiotic')).toBe(false);
     t.debugSetAllResources(999);
     t.debugSetBuilding('tree', 1);
     expect(t.upgradeBuilding('armory')).toEqual({ ok: true });

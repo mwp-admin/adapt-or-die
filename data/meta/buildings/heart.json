@@ -1,0 +1,40 @@
+{
+  "id": "heart",
+  "name": "Heart",
+  "text": "Raise the Fever: a harder run for bigger rewards.",
+  "levels": [
+    {
+      "cost": {},
+      "unlocks": [],
+      "text": "Ruined. No Fever yet."
+    },
+    {
+      "cost": {
+        "oxygen": 8,
+        "glucose": 8
+      },
+      "requires": "tree:1",
+      "unlocks": [],
+      "text": "Fever 1: germs have +25% HP, ore yields +50%."
+    },
+    {
+      "cost": {
+        "iron": 6,
+        "calcium": 4
+      },
+      "requires": "tree:2",
+      "unlocks": [],
+      "text": "Fever 2: elite germs appear, ore yields +100%."
+    },
+    {
+      "cost": {
+        "iron": 15,
+        "calcium": 12,
+        "amino_acid": 1
+      },
+      "requires": "tree:3",
+      "unlocks": [],
+      "text": "Fever 3: the Colossus gains an attack, ore yields +150%."
+    }
+  ]
+}

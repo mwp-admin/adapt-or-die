@@ -2124,6 +2124,49 @@ export const Chain = z.strictObject({
 });
 export type ChainTuning = z.infer<typeof Chain>;
 
+/** One extra boss attack Fever adds: the same fields as a phase pattern (`slot` is one of the boss character's slots). */
+const FeverBossPattern = z.strictObject({ slot: z.enum(SLOTS), weight: z.number().positive(), minRange: z.number().min(0), maxRange: z.number().positive(), gap: z.number().min(0) });
+
+/** What one Fever level does. Every level lists its full numbers (Fever 2 repeats Fever 1's HP), so one level reads on its own. */
+const FeverLevel = z.strictObject({
+  /** germ max HP multiplier (1.25 = +25%) */
+  germHp: z.number().min(1),
+  /** ore yield multiplier, applied when a pickup is collected and rounded (1.5 = +50%) */
+  ore: z.number().min(1),
+  /** elite germs: each germ of a chamber fight is one with this chance */
+  elite: z
+    .strictObject({
+      chance: z.number().min(0).max(1),
+      /** max HP and damage multipliers, and body size (radius) multiplier */
+      hp: z.number().min(1),
+      damage: z.number().min(1),
+      size: z.number().min(1),
+      /** the body colour leans toward `color` by `mix` (0..1) */
+      color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+      mix: z.number().min(0).max(1),
+    })
+    .optional(),
+  /** extra boss attacks: boss id -> phase id -> patterns added to that phase */
+  boss: z.record(id, z.record(id, z.array(FeverBossPattern).min(1))).default({}),
+});
+export type FeverLevelTuning = z.infer<typeof FeverLevel>;
+
+/**
+ * data/tuning/fever.json: the Heart's Fever. `levels[0]` is Fever 1, `levels[1]` Fever 2 and so on; Fever 0 (the default) is the plain game.
+ * The Heart building level is the highest Fever you can pick (src/game/fever.ts reads this).
+ */
+export const Fever = z.strictObject({
+  id: z.literal('fever'),
+  levels: z.array(FeverLevel).min(1),
+  /** the run HUD tag and the run-start banner: {level} is the Fever */
+  tag: z.string(),
+  banner: z.string(),
+  /** the Heart panel's Fever row */
+  panelTitle: z.string(),
+  panelOff: z.string(),
+});
+export type FeverTuning = z.infer<typeof Fever>;
+
 /**
  * data/tuning/aim.json: the aim ring's arrow size, and the big crosshair that stands in for the mouse cursor while you play
  * (src/ui/reticle.ts). Menus get the normal OS cursor back.
@@ -2146,5 +2189,5 @@ export const Aim = z.strictObject({
 });
 export type AimTuning = z.infer<typeof Aim>;
 
-export const TUNING = { aim: Aim, arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, tells: Tells, particles: Particles, dressing: Dressing, weaponfx: WeaponFx, interact: Interact, ore: Ore, chain: Chain, prompts: Prompts } as const;
+export const TUNING = { aim: Aim, arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, tells: Tells, particles: Particles, dressing: Dressing, weaponfx: WeaponFx, interact: Interact, ore: Ore, chain: Chain, fever: Fever, prompts: Prompts } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };
