@@ -43,7 +43,7 @@ import { alertPulse, blinkHidden, edgeMark, LowHpWarning } from './game/readabil
 import { Hints, type Hint } from './game/hints';
 import { PhysicsWorld } from './game/physics/World';
 import { inSector } from './game/combat/geometry';
-import { chamberRect, generateLevel, hash, levelFree, LevelRuntime, rng, type Chamber, type LevelDef } from './world/level';
+import { chamberRect, generateLevel, hash, levelFree, LevelRuntime, minimapRooms, rng, type Chamber, type LevelDef } from './world/level';
 import { floorLayout, LevelView } from './world/level/LevelView';
 import { type Body, spawnCharacter } from './game/spawn';
 import { equip, WEAPONS } from './game/weapons';
@@ -53,6 +53,7 @@ import { installHud } from './ui/theme';
 import { createWeaponLabel, createBanner, createDeathScreen, createEdgeArrows, createHpBar, createVignette, createMeter, createOffer, createPauseOverlay, createStartOverlay, createSystemsHud } from './ui/dom';
 import { SystemsFeed } from './ui/systemsFeed';
 import { BossBar, type BossEventSource } from './ui/BossBar';
+import { Minimap } from './ui/Minimap';
 import { SceneManager, type SceneParams } from './app/SceneManager';
 import { setBiomeTint, tinted } from './game/render/biomeTint';
 import { MapScene } from './scenes/MapScene';
@@ -209,6 +210,7 @@ const deathScreen = createDeathScreen(turntable);
 const banner = createBanner();
 const offer = createOffer();
 const bossBar = new BossBar();
+const minimap = new Minimap();
 const systemsHud = createSystemsHud();
 const adaptationName = (id: string) => store.content.adaptations.get(id)?.name ?? id;
 const feed = new SystemsFeed(adaptationName);
@@ -804,6 +806,7 @@ const loop = new FixedLoop(configJson.fixedHz, (dt) => {
   run.step(dt);
   if (!run.over) {
     runtime.track(at.x, at.z);
+    minimap.update(level, minimapRooms(level, runtime.minimapState(), params.has('debug')));
     // an airborne cell clears the floor hazards
     if (php.alive && at.y < store.content.tuning.level.hazard.reach) runtime.stepHazards(dt, [{ id: 'player', x: at.x, z: at.z, radius: player.rb.radius * 0.7 }]);
   }
@@ -832,6 +835,7 @@ startOverlay?.show(() => {
   meter.show(!inTown());
   hpBar.show(!inTown());
   weaponLabel.show(!inTown());
+  minimap.show(!inTown());
   sfx.unlock();
   sfx.event('uiClick');
   playerInput.clearStartPress();
@@ -872,6 +876,7 @@ function beginRun(params: SceneParams = {}): void {
   meter.show(true);
   hpBar.show(true);
   weaponLabel.show(true);
+  minimap.show(true);
 }
 /** The one exit for "a run is over": back to the hub with the run HUD off. */
 function goTown(): void {
@@ -881,6 +886,7 @@ function goTown(): void {
   meter.show(false);
   hpBar.show(false);
   weaponLabel.show(false);
+  minimap.show(false);
   systemsHud.toggle(false);
   edgeArrows.begin();
   edgeArrows.end();
@@ -911,6 +917,7 @@ declare global {
 }
 window.__hub = { scene: () => scenes.active?.id ?? '', town: save, townScene, mapScene, run: () => runInfo, enabled: hub.on };
 if (hub.on) goTown();
+else if (started) minimap.show(true); // ?autostart / ?debug: straight into a run
 
 // Pause: Esc / P / gamepad Start, and on its own when the tab loses focus. Not during the title card or a pick.
 const pause = createPauseOverlay((open) => {

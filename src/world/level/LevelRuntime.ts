@@ -3,6 +3,7 @@ import type { PhysicsWorld } from '../../game/physics/World';
 import { box as aabb, type AABB } from '../../game/physics/World';
 import { ChestSet, HazardField, type ChestBroken, type HazardHit, type Target } from './extras';
 import { chamberAt, chamberRect, type Chamber, type LevelDef } from './generate';
+import { type MinimapState } from './minimap';
 import { type Box, inRect } from './walls';
 
 export type LevelEvents = {
@@ -26,6 +27,9 @@ export class LevelRuntime {
   readonly hazards: HazardField;
   readonly chests: ChestSet;
   private current: string | null = null;
+  /** the minimap's own record: the start chamber counts as visited from the first tick, and the last chamber stays while in a corridor */
+  private seen: Set<string>;
+  private last: string | null;
   private visited = new Set<string>();
   private locked = new Set<string>();
   private cleared = new Set<string>();
@@ -37,6 +41,8 @@ export class LevelRuntime {
     /** how far inside a chamber the player must be before it counts as entered (and its doors close) */
     private readonly inset: number,
   ) {
+    this.last = level.chambers[0]?.id ?? null;
+    this.seen = new Set(this.last ? [this.last] : []);
     this.hazards = new HazardField(level.hazards);
     this.chests = new ChestSet(level.chests);
   }
@@ -48,6 +54,17 @@ export class LevelRuntime {
   /** the chamber the player is in now (null in a corridor) */
   get chamber(): Chamber | null {
     return this.current ? this.level.chambers.find((c) => c.id === this.current) ?? null : null;
+  }
+
+  /** What the minimap needs: the visited and cleared chambers, the highlighted one (the last entered, also in a corridor), cysts left. */
+  minimapState(): MinimapState {
+    const chests = this.level.chests;
+    return {
+      visited: this.seen,
+      cleared: this.cleared,
+      current: this.last,
+      chestsLeft: (id) => chests.reduce((n, c, i) => n + (c.chamber === id && this.chests.intact(i) ? 1 : 0), 0),
+    };
   }
 
   isLocked(id: string): boolean {
@@ -81,6 +98,8 @@ export class LevelRuntime {
     if (id !== this.current) {
       this.current = id;
       if (deep) {
+        this.last = deep.id;
+        this.seen.add(deep.id);
         const first = !this.visited.has(deep.id);
         this.visited.add(deep.id);
         this.events.emit('enter', { chamber: deep, first });
