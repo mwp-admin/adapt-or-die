@@ -24,6 +24,8 @@ interface Spawned {
   radius?: number;
   pos?: Vec3;
   dir?: Vec3;
+  dest?: Vec3;
+  target?: Character;
   who: Character;
 }
 
@@ -35,6 +37,10 @@ class NoInput extends Component implements InputSource {
 
 function world(positions: Map<Character, Vec3>, enemies: () => { ch: Character; pos: Vec3 }[] = () => []): WorldQueries {
   return {
+    randomEnemy: (_c, from, range, roll, exclude) => {
+      const near = enemies().filter((e) => e.ch !== exclude && Math.hypot(e.pos.x - from.x, e.pos.z - from.z) <= range);
+      return near[Math.min(near.length - 1, Math.floor(roll * near.length))] ?? null;
+    },
     position: (c) => positions.get(c) ?? { x: 0, y: 0, z: 0 },
     aim: () => AIM,
     facing: () => AIM,
@@ -57,7 +63,7 @@ function setup(opts: { random?: () => number; adaptations?: string[]; files?: Re
   for (const a of content!.adaptations.values()) JSON.stringify(a, (_k, v) => (v && typeof v.type === 'string' && typeof v !== 'string' ? (types.add(v.type), v) : v));
   const record = (ctx: EffectContext, d: Record<string, unknown>, type: string): void => {
     const n = (k: string) => (d[k] === undefined ? undefined : num(d[k] as number, ctx.vars));
-    spawned.push({ type, tags: ctx.tags, depth: ctx.depth, count: n('count'), chain: n('chain'), damage: n('damage'), radius: n('radius'), pos: ctx.origin?.pos, dir: ctx.origin?.dir, who: ctx.ch });
+    spawned.push({ type, tags: ctx.tags, depth: ctx.depth, count: n('count'), chain: n('chain'), damage: n('damage'), radius: n('radius'), pos: ctx.origin?.pos, dir: ctx.origin?.dir, dest: ctx.origin?.dest, target: ctx.origin?.target, who: ctx.ch });
   };
   for (const t of types) {
     reg.registerEffect(t, {
@@ -450,5 +456,104 @@ describe('Proc guards: depth cap from data, ancestry chain', () => {
     p.ch.events.on('proc', (e) => chains.push((e as { chain?: readonly string[] }).chain));
     p.ch.events.emit('cast', { skill: 'x', tags: ['primary'] });
     expect(chains).toEqual([['test_a'], ['test_a', 'test_b'], ['test_a', 'test_b', 'test_c']]);
+  });
+});
+
+describe('Random targets: at / dir / to = randomEnemy', () => {
+  const rule = (proc: Record<string, unknown>) => ({
+    ...files,
+    'data/adaptations/test_random.json': {
+      id: 'test_random', name: 't', desc: '', kind: 'proc', maxRank: 1,
+      rules: [{ proc: { on: 'cast', match: ['primary'], chance: 1, spawn: { type: 'ring', tags: ['bolt'] }, ...proc } }],
+    },
+  });
+  /** random() answers the script in order: first the chance roll, then the pick. */
+  const seeded = (script: number[]) => {
+    let i = 0;
+    return () => script[i++ % script.length]!;
+  };
+  const cast = (p: { ch: Character }) => p.ch.events.emit('cast', { skill: 'x', tags: ['primary'] });
+  const bolt = (spawned: Spawned[]) => spawned.filter((s) => s.tags.includes('bolt'));
+
+  it('at: randomEnemy spawns on one of the living enemies near the player, chosen by the seeded roll', () => {
+    const pick = (roll: number) => {
+      const { make, spawned, enemies } = setup({ files: rule({ at: 'randomEnemy' }), adaptations: ['test_random'], random: seeded([0, roll]) });
+      const a = make('chaser', []);
+      const b = make('chaser', []);
+      const c = make('chaser', []);
+      enemies.push({ ch: a.ch, pos: { x: 3, y: 0, z: 0 } }, { ch: b.ch, pos: { x: 0, y: 0, z: 5 } }, { ch: c.ch, pos: { x: 40, y: 0, z: 0 } }); // c is out of range
+      cast(make('player'));
+      return { s: bolt(spawned)[0]!, a, b };
+    };
+    const first = pick(0);
+    expect(first.s.pos).toEqual({ x: 3, y: 0, z: 0 });
+    expect(first.s.target).toBe(first.a.ch);
+    const last = pick(0.99);
+    expect(last.s.pos).toEqual({ x: 0, y: 0, z: 5 });
+    expect(last.s.target).toBe(last.b.ch);
+  });
+
+  it('with no enemy in range it falls back to a random point around the player (data: randomTarget)', () => {
+    const { make, spawned } = setup({ files: rule({ at: 'randomEnemy' }), adaptations: ['test_random'], random: seeded([0, 0.5, 0.25, 0.5]) });
+    cast(make('player'));
+    // angle 0.25 turn -> +x; distance 2 + (8 - 2) * 0.5 = 5
+    const pos = bolt(spawned)[0]!.pos!;
+    expect(pos.x).toBeCloseTo(5);
+    expect(pos.z).toBeCloseTo(0);
+    expect(bolt(spawned)[0]!.target).toBeUndefined();
+  });
+
+  it('is opt-in: a rule without it never asks the world for a random enemy', () => {
+    const { make, spawned } = setup({ files: rule({ at: 'target' }), adaptations: ['test_random'] });
+    const p = make('player');
+    let asked = 0;
+    const o = (p.ad as unknown as { opts: { world: WorldQueries } }).opts.world;
+    const orig = o.randomEnemy;
+    o.randomEnemy = (...args) => (asked++, orig(...args));
+    cast(p);
+    expect(bolt(spawned)).toHaveLength(1);
+    expect(asked).toBe(0);
+  });
+
+  it('dir: randomEnemy aims at the random germ from where it spawns', () => {
+    const { make, spawned, enemies } = setup({ files: rule({ dir: 'randomEnemy' }), adaptations: ['test_random'], random: seeded([0, 0]) });
+    const g = make('chaser', []);
+    enemies.push({ ch: g.ch, pos: { x: 4, y: 0, z: 0 } });
+    cast(make('player'));
+    expect(bolt(spawned)[0]!.dir).toEqual({ x: 1, y: 0, z: 0 });
+  });
+
+  it('to: sets the lob destination apart from where it spawns; at + to share one random pick', () => {
+    const { make, spawned, enemies } = setup({ files: rule({ at: 'self', to: 'randomEnemy', spawn: { type: 'lob' } }), adaptations: ['test_random'], random: seeded([0, 0.99]) });
+    const a = make('chaser', []);
+    const b = make('chaser', []);
+    enemies.push({ ch: a.ch, pos: { x: 3, y: 0, z: 0 } }, { ch: b.ch, pos: { x: 0, y: 0, z: 6 } });
+    cast(make('player'));
+    const lob = spawned.find((s) => s.type === 'lob')!;
+    expect(lob.pos).toEqual({ x: 0, y: 0, z: 0 });
+    expect(lob.dest).toEqual({ x: 0, y: 0, z: 6 });
+    const both = setup({ files: rule({ at: 'randomEnemy', to: 'randomEnemy', spawn: { type: 'lob' } }), adaptations: ['test_random'], random: seeded([0, 0.99]) });
+    const x = both.make('chaser', []);
+    const y = both.make('chaser', []);
+    both.enemies.push({ ch: x.ch, pos: { x: 3, y: 0, z: 0 } }, { ch: y.ch, pos: { x: 0, y: 0, z: 6 } });
+    cast(both.make('player'));
+    const l2 = both.spawned.find((s) => s.type === 'lob')!;
+    expect(l2.pos).toEqual(l2.dest);
+  });
+
+  it('to: target / event / nearestEnemy', () => {
+    const { make, spawned, enemies } = setup({ files: rule({ on: 'hit', match: undefined, at: 'self', to: 'target', spawn: { type: 'lob' } }), adaptations: ['test_random'] });
+    const g = make('chaser', []);
+    enemies.push({ ch: g.ch, pos: { x: 2, y: 0, z: 7 } });
+    const p = make('player');
+    p.ch.events.emit('hit', { tags: ['x'], target: g.ch });
+    expect(spawned.find((s) => s.type === 'lob')!.dest).toEqual({ x: 0, y: 0, z: 0 }); // the test world keeps every character at the origin
+    const ev = setup({ files: rule({ at: 'self', to: 'event', spawn: { type: 'lob' } }), adaptations: ['test_random'] });
+    ev.make('player').ch.events.emit('cast', { skill: 'x', tags: ['primary'], pos: { x: 9, y: 0, z: 1 } } as never);
+    expect(ev.spawned.find((s) => s.type === 'lob')!.dest).toEqual({ x: 9, y: 0, z: 1 });
+    const ne = setup({ files: rule({ at: 'self', to: 'nearestEnemy', spawn: { type: 'lob' } }), adaptations: ['test_random'] });
+    ne.enemies.push({ ch: ne.make('chaser', []).ch, pos: { x: 0, y: 0, z: 4 } }, { ch: ne.make('chaser', []).ch, pos: { x: 0, y: 0, z: 9 } });
+    cast(ne.make('player'));
+    expect(ne.spawned.find((s) => s.type === 'lob')!.dest).toEqual({ x: 0, y: 0, z: 4 });
   });
 });

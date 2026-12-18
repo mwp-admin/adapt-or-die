@@ -21,6 +21,8 @@ export interface WorldQueries {
   aim(ch: Character): Vec3;
   facing(ch: Character): Vec3;
   nearestEnemy(ch: Character, from: Vec3, exclude?: Character): { ch: Character; pos: Vec3 } | null;
+  /** A living enemy within `range` of `from`, picked with `roll` (0..1); null when none is that close. */
+  randomEnemy(ch: Character, from: Vec3, range: number, roll: number, exclude?: Character): { ch: Character; pos: Vec3 } | null;
 }
 
 export interface AdaptationsOptions {
@@ -218,7 +220,15 @@ export class Adaptations extends Component {
     const { world } = this.opts;
     const r = p.rule;
     const self = world.position(this.ch);
-    const pos = r.at === 'target' ? (ev.target ? world.position(ev.target) : ev.pos ?? self) : r.at === 'event' ? ev.pos ?? self : self;
+    // one random pick per proc, shared by `at`, `dir` and `to` (a bolt that starts and lands on the same germ)
+    let picked: { pos: Vec3; target?: Character } | undefined;
+    const random = () => (picked ??= this.randomTarget());
+    let target = ev.target;
+    let pos = r.at === 'target' ? (ev.target ? world.position(ev.target) : ev.pos ?? self) : r.at === 'event' ? ev.pos ?? self : self;
+    if (r.at === 'randomEnemy') {
+      pos = random().pos;
+      target = random().target ?? target;
+    }
     let dir: Vec3;
     switch (r.dir ?? 'aim') {
       case 'facing':
@@ -233,15 +243,37 @@ export class Adaptations extends Component {
         dir = unit({ x: e.pos.x - pos.x, y: 0, z: e.pos.z - pos.z }) ?? world.aim(this.ch);
         break;
       }
+      case 'randomEnemy': {
+        const to = random().pos;
+        dir = unit({ x: to.x - pos.x, y: 0, z: to.z - pos.z }) ?? world.aim(this.ch);
+        break;
+      }
       default:
         dir = world.aim(this.ch);
     }
+    let dest: Vec3 | undefined;
+    if (r.to === 'target') dest = ev.target ? world.position(ev.target) : undefined;
+    else if (r.to === 'event') dest = ev.pos;
+    else if (r.to === 'nearestEnemy') dest = world.nearestEnemy(this.ch, pos, ev.target)?.pos;
+    else if (r.to === 'randomEnemy') dest = random().pos;
     const effect = resolveRank(r.spawn, p.rank) as EffectDef;
     const chain = [...(ev.chain ?? []), p.adaptation];
-    const init = { ch: this.ch, action: null, vars: { rank: p.rank }, baseTags: ['proc', p.adaptation], depth: depth + 1, chain, origin: { pos, dir, target: ev.target } };
-    this.ch.events.emit('proc', { tags: procTags, depth: depth + 1, chain, adaptation: p.adaptation, pos, dir, target: ev.target });
+    const init = { ch: this.ch, action: null, vars: { rank: p.rank }, baseTags: ['proc', p.adaptation], depth: depth + 1, chain, origin: { pos, dir, target, ...(dest ? { dest } : {}) } };
+    this.ch.events.emit('proc', { tags: procTags, depth: depth + 1, chain, adaptation: p.adaptation, pos, dir, target });
     this.spawn(effect, makeEffectContext(init, effect, this.spawn));
     return true;
+  }
+
+  /** A random living enemy near the player (config.randomTarget.range), else a random point around the player. Draws from the same injectable random as chances. */
+  private randomTarget(): { pos: Vec3; target?: Character } {
+    const { range, pointMin, pointMax } = this.opts.store.content.config.randomTarget;
+    const random = this.opts.random ?? Math.random;
+    const self = this.opts.world.position(this.ch);
+    const e = this.opts.world.randomEnemy(this.ch, self, range, random());
+    if (e) return { pos: e.pos, target: e.ch };
+    const angle = random() * Math.PI * 2;
+    const dist = pointMin + (Math.max(pointMin, pointMax) - pointMin) * random();
+    return { pos: { x: self.x + Math.sin(angle) * dist, y: self.y, z: self.z + Math.cos(angle) * dist } };
   }
 
   private stateOf(key: string): ProcState {
