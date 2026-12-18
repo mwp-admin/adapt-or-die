@@ -1,0 +1,271 @@
+{
+  "_note": "Body map v2 hover shapes and site anchors. All coordinates are fractions 0..1 of the image, from its top-left. body.parts[<incursion id>]: `shape` or `shapes` (ellipse {cx,cy,rx,ry,rot?degrees} or polygon {points:[[x,y]...]}), `color`, optional `label` [x,y] = where the popup and D-pad focus point (default: the middle of the shapes). regions[<incursion id>]: the close-up `image`, and `sites`: anchor points, slot i = site i (6+, keep them ~0.1 apart). `crop` {x,y,w,h} shows only that part of the image (a stand-in while a region has no picture of its own; leave it out for a real close-up). A part with no entry takes a spare spot in body_map.layout.json.",
+  "body": {
+    "parts": {
+      "brain": {
+        "color": "#b79af0",
+        "shape": {
+          "type": "ellipse",
+          "cx": 0.5,
+          "cy": 0.105,
+          "rx": 0.065,
+          "ry": 0.06
+        }
+      },
+      "lungs": {
+        "color": "#4aa8e8",
+        "shapes": [
+          {
+            "type": "polygon",
+            "points": [
+              [
+                0.386,
+                0.293
+              ],
+              [
+                0.4,
+                0.244
+              ],
+              [
+                0.435,
+                0.22
+              ],
+              [
+                0.469,
+                0.229
+              ],
+              [
+                0.483,
+                0.264
+              ],
+              [
+                0.485,
+                0.322
+              ],
+              [
+                0.469,
+                0.361
+              ],
+              [
+                0.43,
+                0.386
+              ],
+              [
+                0.381,
+                0.376
+              ]
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [
+                0.614,
+                0.293
+              ],
+              [
+                0.6,
+                0.244
+              ],
+              [
+                0.565,
+                0.22
+              ],
+              [
+                0.531,
+                0.229
+              ],
+              [
+                0.517,
+                0.264
+              ],
+              [
+                0.515,
+                0.322
+              ],
+              [
+                0.531,
+                0.361
+              ],
+              [
+                0.57,
+                0.386
+              ],
+              [
+                0.619,
+                0.376
+              ]
+            ]
+          }
+        ]
+      },
+      "gut": {
+        "color": "#f2b52a",
+        "shape": {
+          "type": "polygon",
+          "points": [
+            [
+              0.391,
+              0.479
+            ],
+            [
+              0.42,
+              0.467
+            ],
+            [
+              0.488,
+              0.479
+            ],
+            [
+              0.586,
+              0.457
+            ],
+            [
+              0.615,
+              0.474
+            ],
+            [
+              0.615,
+              0.605
+            ],
+            [
+              0.586,
+              0.645
+            ],
+            [
+              0.522,
+              0.654
+            ],
+            [
+              0.508,
+              0.708
+            ],
+            [
+              0.483,
+              0.708
+            ],
+            [
+              0.479,
+              0.645
+            ],
+            [
+              0.43,
+              0.617
+            ],
+            [
+              0.396,
+              0.586
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "regions": {
+    "brain": {
+      "image": "assets/ui/body_map.jpg",
+      "crop": {
+        "x": 0.3,
+        "y": 0.0,
+        "w": 0.4,
+        "h": 0.4
+      },
+      "sites": [
+        {
+          "x": 0.3,
+          "y": 0.28
+        },
+        {
+          "x": 0.7,
+          "y": 0.24
+        },
+        {
+          "x": 0.5,
+          "y": 0.5
+        },
+        {
+          "x": 0.24,
+          "y": 0.62
+        },
+        {
+          "x": 0.74,
+          "y": 0.58
+        },
+        {
+          "x": 0.46,
+          "y": 0.8
+        }
+      ]
+    },
+    "lungs": {
+      "image": "assets/ui/body_map.jpg",
+      "crop": {
+        "x": 0.3,
+        "y": 0.12,
+        "w": 0.4,
+        "h": 0.4
+      },
+      "sites": [
+        {
+          "x": 0.3,
+          "y": 0.28
+        },
+        {
+          "x": 0.7,
+          "y": 0.24
+        },
+        {
+          "x": 0.5,
+          "y": 0.5
+        },
+        {
+          "x": 0.24,
+          "y": 0.62
+        },
+        {
+          "x": 0.74,
+          "y": 0.58
+        },
+        {
+          "x": 0.46,
+          "y": 0.8
+        }
+      ]
+    },
+    "gut": {
+      "image": "assets/ui/body_map.jpg",
+      "crop": {
+        "x": 0.3,
+        "y": 0.4,
+        "w": 0.4,
+        "h": 0.4
+      },
+      "sites": [
+        {
+          "x": 0.3,
+          "y": 0.28
+        },
+        {
+          "x": 0.7,
+          "y": 0.24
+        },
+        {
+          "x": 0.5,
+          "y": 0.5
+        },
+        {
+          "x": 0.24,
+          "y": 0.62
+        },
+        {
+          "x": 0.74,
+          "y": 0.58
+        },
+        {
+          "x": 0.46,
+          "y": 0.8
+        }
+      ]
+    }
+  }
+}
