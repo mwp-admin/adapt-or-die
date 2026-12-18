@@ -116,7 +116,6 @@ export function loadMeta(files: Record<string, unknown>, opts: MetaLoadOptions =
   for (const inc of maps.incursions.values()) {
     const f = at('incursions', inc.id);
     for (const r of Object.keys(inc.loot)) if (!maps.resources.has(r)) err(f, `loot.${r}`, `unknown resource "${r}"`);
-    checkCost('incursions', inc.id, 'bossLoot', inc.bossLoot);
     if (inc.requires) checkReq(inc.requires, f, 'requires');
     inc.bosses.forEach((b, i) => {
       if (!maps.bosses.has(b)) err(f, `bosses.${i}`, `"${b}" has no data/meta/bosses/${b}.json`);

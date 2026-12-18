@@ -79,7 +79,12 @@ import { prettifyId } from './meta';
 import { type RunSetup, runSetup } from './meta/runSetup';
 import { createRunTag } from './ui/IncursionCard';
 import { FixedLoop as HubLoop } from './game/FixedLoop';
-import { getTown, resetSave } from './meta';
+import { getMeta, getTown, resetSave } from './meta';
+import { splitLoot } from './meta/town';
+import { OrePouch } from './game/ore/OrePouch';
+import { OreView } from './game/render/OreView';
+import { OreDrops } from './game/render/OreDrops';
+import { createOrePouchHud } from './ui/OrePouch';
 import { SettingsStore } from './meta/settings';
 import { createMenus } from './ui/menus';
 import { RunScene } from './scenes/RunScene';
@@ -135,7 +140,11 @@ const newSeed = (): number => {
   forcedSeed = null;
   return seed;
 };
-let level: LevelDef = generateLevel(content.rooms, content.tuning.level, seedParam !== null ? Number(seedParam) >>> 0 : newSeed());
+/** the incursion this run is in (null for a run that did not come from the map) */
+let runInfo: RunSetup | null = null;
+/** where ore goes in a level: the run's resources (every resource in the sandbox, which has no incursion) */
+const oreSpec = () => ({ tune: store.content.tuning.ore, resources: runInfo?.resources ?? [...getMeta().resources.keys()] });
+let level: LevelDef = generateLevel(content.rooms, content.tuning.level, seedParam !== null ? Number(seedParam) >>> 0 : newSeed(), { tune: content.tuning.ore, resources: [...getMeta().resources.keys()] });
 const world = new PhysicsWorld();
 world.groundY = 0;
 
@@ -604,6 +613,20 @@ const hazards = new Hazards(scene, particles, (l) => l.ctx.ch.find(HealthCompone
 const dnaOrbs = new DnaOrbs(scene, () => store.content.tuning.trails, () => store.content.tuning.interact);
 dnaOrbs.onFx = (recipe, at, color) => particles.emit(recipe, at, { color });
 
+// Ore: the pouch (pickups on the floor + what is carried), the pickups' look, and the HUD chips. The nodes' own view is per level (buildLevel).
+const resourceDef = (id: string) => getMeta().resources.get(id);
+const orePouch = new OrePouch(() => store.content.tuning.ore, resourceDef);
+const oreDrops = new OreDrops(scene, () => store.content.tuning.ore, (id) => resourceDef(id)?.color ?? '#cccccc');
+oreDrops.onCollect = (_resource, at, color) => {
+  const o = store.content.tuning.ore.pickup;
+  particles.emit(o.collectFx, at, { color });
+};
+const orePouchHud = createOrePouchHud();
+const oreInfo = (id: string) => {
+  const d = resourceDef(id);
+  return d ? { name: d.name, color: d.color } : undefined;
+};
+
 const ndc = new THREE.Vector2();
 let cursorSeen = false;
 renderer.domElement.addEventListener('mousemove', (e) => {
@@ -675,6 +698,7 @@ store.onChange(syncLook);
 // --- The level: chambers, corridors, doors, hazards, cysts, one germ pack per chamber ----------------------
 const LOCK_SFX = 'waveStart';
 let view: LevelView;
+let oreView: OreView;
 let runtime: LevelRuntime;
 let packs = new Map<string, PackSpec>();
 let fightNo = 0;
@@ -692,6 +716,12 @@ function buildLevel(): void {
   view = new LevelView(level, tune, env, wantsLowFx(location.search, renderer), () => store.content.tuning.interact, store.content.tuning.dressing);
   view.onFx = levelFx;
   scene.add(view.group);
+  oreView = new OreView(level.ore, () => store.content.tuning.ore, resourceDef);
+  scene.add(oreView.group);
+  orePouch.reset();
+  oreDrops.clear();
+  orePouchHud.reset();
+  orePouchHud.show(true);
   runtime = new LevelRuntime(level, tune.door.lockInset);
   runtime.syncPhysics(world);
   packs = rollPacks(store.content.tuning.packs, level, rng(level.seed ^ hash('packs')));
@@ -717,6 +747,15 @@ function buildLevel(): void {
     hp.damage(damage, { source: null, dir: { x: away.x / len, z: away.z / len }, tags: acid ? ['dot', 'hazard'] : ['hazard'] });
     if (acid) particles.emit('puddle_tick', { x: p.x, y: p.y + 0.2, z: p.z });
     else particles.emit('hit', { x: p.x, y: p.y + 0.3, z: p.z }, { color: store.content.tuning.level.hazard.spikes.tip });
+  });
+  runtime.events.on('ore', ({ node, index }) => {
+    const ore = store.content.tuning.ore;
+    const color = resourceDef(node.resource)?.color ?? '#cccccc';
+    oreView.breakNode(index);
+    runtime.syncPhysics(world); // the node stops being solid
+    particles.emit(ore.breakFx, { x: node.x, y: node.size * 0.5, z: node.z }, { color });
+    if (ore.breakSfx) sfx.play(ore.breakSfx);
+    orePouch.breakNode(node);
   });
   runtime.events.on('chest', ({ chest, index, dna: orbs }) => {
     view.breakChest(index); // the sac swells, then bursts: `levelFx` plays the burst; the loot is thrown out after the swell
@@ -753,6 +792,7 @@ function dropLevel(): void {
   soundRoom = null;
   runtime.removePhysics(world);
   view.dispose();
+  oreView.dispose();
   env.disposeBoxes();
 }
 
@@ -810,7 +850,7 @@ const resetWorld = () => {
   pendingHint = null;
   weaponUses.clear();
   dropLevel();
-  level = generateLevel(content.rooms, store.content.tuning.level, newSeed());
+  level = generateLevel(content.rooms, store.content.tuning.level, newSeed(), oreSpec());
   buildLevel();
   player.revive();
   player.rb.teleport(new THREE.Vector3(level.playerSpawn.x, 0, level.playerSpawn.z));
@@ -895,10 +935,14 @@ function showSummary(won: boolean): void {
   const cfg = store.content.tuning.deathcard;
   const owned = player.ad.owned();
   turntable.set(resolveLooks(owned, store.content.adaptations));
+  // the haul as the town will settle it (the same split `finishRun` made); a run that did not come from the map banks nothing, but shows the same numbers
+  const haul = splitLoot(orePouch.carried, won, getMeta().config.keepOnDeath);
+  const ore = Object.keys(orePouch.carried).map((id) => ({ id, name: resourceDef(id)?.name ?? id, color: resourceDef(id)?.color ?? '#cccccc', kept: haul.kept[id] ?? 0, lost: haul.lost[id] ?? 0 }));
+  orePouchHud.show(false);
   const mostUsed = [...weaponUses].reduce<[string, number] | null>((a, b) => (!a || b[1] > a[1] ? b : a), null);
   runHud(false); // the recap owns the screen; Retry brings the run HUD back
   deathScreen.show(
-    buildDeathCard(cfg, { time: run.time, won, chambers: run.chambers, totalChambers: runtime.fightCount, kills: run.kills, dna: dna.collected, weapon: mostUsed?.[0] ?? WEAPONS[weaponIndex]?.name ?? null }, owned, store.content.adaptations),
+    buildDeathCard(cfg, { time: run.time, won, chambers: run.chambers, totalChambers: runtime.fightCount, kills: run.kills, dna: dna.collected, weapon: mostUsed?.[0] ?? WEAPONS[weaponIndex]?.name ?? null, ore }, owned, store.content.adaptations),
     {
       retryLabel: cfg.retryLabel,
       townLabel: cfg.townLabel,
@@ -926,6 +970,16 @@ combat.onStrike = (strike) => {
     const { hitFx, hitSfx } = store.content.tuning.interact.chest;
     particles.emit(hitFx, { x: c.x, y: 0.7, z: c.z }, { color: store.content.tuning.level.chest.color });
     if (hitSfx) sfx.play(hitSfx);
+  }
+  // ... and the same swing chips the ore nodes in reach
+  const ore = store.content.tuning.ore;
+  const oreHit = runtime.hitOre((n) => inSector(strike.origin, strike.facing, strike.radius, strike.arc, n, n.size * 0.6));
+  for (const i of oreHit.hit) {
+    const n = level.ore[i]!;
+    if (!runtime.ore.intact(i)) continue; // the last hit is the break's, not a chip
+    oreView.hit(i);
+    particles.emit(ore.hitFx, { x: n.x, y: n.size * 0.55, z: n.z }, { color: resourceDef(n.resource)?.color ?? '#cccccc' });
+    if (ore.hitSfx) sfx.play(ore.hitSfx);
   }
 };
 const clearGerms = () => {
@@ -955,7 +1009,7 @@ debug.setSandbox({
 declare global {
   interface Window {
     __perf?: PerfProbe;
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec>; dressing: readonly DressingSpot[] }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number>; beds: Record<string, number>; duck: number }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; nextSeed(seed: number): void };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec>; dressing: readonly DressingSpot[] }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number>; beds: Record<string, number>; duck: number }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; nextSeed(seed: number): void; ore(): { nodes: LevelDef['ore']; intact(index: number): boolean; carried: Record<string, number>; onFloor: number; shown: number; bank(won: boolean): Record<string, number> } };
   }
 }
 window.__game = {
@@ -990,6 +1044,8 @@ window.__game = {
   killGerms: () => actors.filter((a) => a !== player).forEach((a) => void a.ch.get(HealthComponent).damage(1e6, { source: player.ch, dir: { x: 0, z: 1 }, tags: [] })),
   /** the next run's level (the one `restart` makes) */
   nextSeed: (seed) => void (forcedSeed = seed >>> 0),
+  /** the run's ore: the nodes, which still stand, what the pouch holds, the pickups on the floor (and drawn) */
+  ore: () => ({ nodes: level.ore, intact: (i) => runtime.ore.intact(i), carried: orePouch.carried, onFloor: orePouch.drops.length, shown: oreDrops.count, bank: (won) => splitLoot(orePouch.carried, won, getMeta().config.keepOnDeath).kept }),
   playerView: () => {
     let opacity = 1; // the dimmest material: the i-frame blink dims the cell instead of hiding it
     player.view.traverse((o) => {
@@ -1023,6 +1079,14 @@ const loop = new FixedLoop(configJson.fixedHz, (dt) => {
     player.ch.events.emit('eat', { tags: ['dna'], amount: got, pos: { x: at.x, y: at.y, z: at.z } });
   }
   if (dna.pending > pendingBefore) sfx.event('meterFull');
+  if (!run.over) {
+    const ore = store.content.tuning.ore.pickup;
+    const picked = orePouch.step(dt, { x: at.x, z: at.z });
+    if (picked.length) {
+      if (ore.collectSfx) sfx.play(ore.collectSfx);
+      orePouchHud.set(orePouch.carried, oreInfo);
+    }
+  }
   // A pick waits for pops and death throes to finish, so the card never hides what just happened.
   const dying = actors.some((a) => a !== player && !a.gone && !a.ch.get(HealthComponent).alive);
   if (dna.offerReady(dt, dying)) openOfferIfDue();
@@ -1130,8 +1194,6 @@ const musicScene = (): MusicScene => {
   return bossActor?.ch.get(HealthComponent).alive ? 'boss' : 'run';
 };
 const inTown = (): boolean => hub.on && scenes.active !== null && scenes.active.id !== 'run';
-/** the incursion this run is in (null for a run that did not come from the map) */
-let runInfo: RunSetup | null = null;
 const runTag = createRunTag();
 
 /** The one entry point for "a run starts": a fresh world, the run HUD on. */
@@ -1145,6 +1207,7 @@ function beginRun(params: SceneParams = {}): void {
   hpBar.show(true);
   combatHud.show(true);
   minimap.show(true);
+  orePouchHud.show(true);
 }
 /** The one exit for "a run is over": back to the hub with the run HUD off. */
 function goTown(): void {
@@ -1155,6 +1218,7 @@ function goTown(): void {
   hpBar.show(false);
   combatHud.show(false);
   minimap.show(false);
+  orePouchHud.show(false);
   systemsHud.toggle(false);
   edgeArrows.begin();
   edgeArrows.end();
@@ -1165,7 +1229,7 @@ function goTown(): void {
 /** A run ended: the town keeps the count and the best result (saved at once, so a reload on the death card loses nothing). */
 function recordRun(won: boolean): void {
   const result = { kills: run.kills, seconds: run.time };
-  if (runInfo) save.finishRun({ incursion: runInfo.incursion, won, loot: {}, boss: runInfo.boss, ...result });
+  if (runInfo) save.finishRun({ incursion: runInfo.incursion, won, loot: orePouch.carried, boss: runInfo.boss, ...result });
   else save.recordRun(result);
 }
 // While the town is up, each character is drawn once off screen (render/Warmup.ts), so the first room's germs don't compile shaders mid-fight.
@@ -1391,6 +1455,7 @@ function frame(now: number) {
     fadeWall(w.mesh, target, frameDt, occ.sharpness);
   }
   view.update(now / 1000, frameDt);
+  oreView.update(now / 1000, frameDt);
   for (let i = flashes.length - 1; i >= 0; i--) {
     const f = flashes[i]!;
     f.age += frameDt;
@@ -1412,6 +1477,7 @@ function frame(now: number) {
   smear.update(frameDt);
   syncTells();
   dnaOrbs.sync(dna.drops, now / 1000, player.rb.position);
+  oreDrops.sync(orePouch.drops, now / 1000, player.rb.position);
   trails.track('dna', dna.drops, frameDt, iso.camera);
   env.update(frameDt, lerped);
   if ((frameNo++ & 15) === 0) markActorShadows();

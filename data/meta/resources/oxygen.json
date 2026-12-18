@@ -2,5 +2,9 @@
   "id": "oxygen",
   "name": "Oxygen",
   "rarity": "common",
-  "color": "#6fc3ff"
+  "color": "#6fc3ff",
+  "drop": [
+    2,
+    4
+  ]
 }

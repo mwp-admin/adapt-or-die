@@ -96,6 +96,20 @@
     "heartbeat":  { "sfx": "heartbeat" }
   },
   "presets": {
+    "ore_hit": { "cooldown": 0.05, "jitter": 0.06, "layers": [
+      { "wave": "sine", "freq": [1500, 1100], "decay": 0.14, "gain": 0.4 },
+      { "wave": "triangle", "freq": [2250, 1800], "decay": 0.08, "gain": 0.2 },
+      { "wave": "noise", "filter": { "type": "highpass", "freq": 4500 }, "decay": 0.04, "gain": 0.3 }
+    ] },
+    "ore_break": { "cooldown": 0.05, "jitter": 0.06, "layers": [
+      { "wave": "noise", "filter": { "type": "bandpass", "freq": [5200, 1400], "q": 1.2 }, "decay": 0.22, "gain": 0.7 },
+      { "wave": "sine", "freq": [1800, 700], "decay": 0.2, "gain": 0.35 },
+      { "wave": "sine", "freq": [140, 50], "decay": 0.22, "gain": 0.7 }
+    ] },
+    "ore_pickup": { "cooldown": 0.03, "jitter": 0.03, "chain": { "step": 1.5, "window": 0.5, "max": 8 }, "layers": [
+      { "wave": "sine", "freq": [1100, 1650], "decay": 0.09, "gain": 0.35 },
+      { "wave": "triangle", "freq": [2200, 3300], "decay": 0.06, "gain": 0.12 }
+    ] },
     "heartbeat": { "cooldown": 0.2, "jitter": 0.02, "layers": [
       { "wave": "sine", "freq": [78, 46], "attack": 0.01, "decay": 0.13, "gain": 0.55 },
       { "wave": "sine", "freq": [66, 40], "attack": 0.01, "decay": 0.15, "gain": 0.4, "delay": 0.17 } ] },

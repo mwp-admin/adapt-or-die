@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readDataDir } from '../core/content/readDataDir';
 import { formatMetaError, loadMeta, type MetaContent } from './loader';
 import { SAVE_KEY, SaveStore, readSave, type KeyValueStorage } from './save';
-import { Town, rollRunLoot, spreadLoot } from './town';
+import { Town, rollRunLoot, spreadLoot, splitLoot } from './town';
 
 const rawFiles = () => readDataDir('data/meta');
 /** The economy tests check the real gating rules, so they run with the step-2 preview switch (`openWorld`) off. */
@@ -159,22 +159,29 @@ describe('town economy', () => {
     expect(t.equip('weapon', null)).toBe(false); // always a weapon
   });
 
-  it('finishRun: win keeps all + boss loot + boss blueprint, death keeps half (floored)', () => {
+  it('finishRun: win keeps all ore + boss blueprint, death keeps half (rounded up); bosses drop no resources', () => {
     const win = new Town(load());
     const w = win.finishRun({ incursion: 'lungs', won: true, loot: { oxygen: 7, iron: 1 } });
-    expect(w.total).toEqual({ oxygen: 11, iron: 3, stem_crystal: 1 });
+    expect(w.total).toEqual({ oxygen: 7, iron: 1 });
+    expect(w.lost).toEqual({});
     expect(w.blueprints).toEqual(['acid_grenade']);
     expect(win.state.wins).toEqual({ lungs: 1 });
     const dead = new Town(load());
     const r = dead.finishRun({ incursion: 'lungs', won: false, loot: { oxygen: 7, iron: 1 } });
-    expect(r.kept).toEqual({ oxygen: 3 }); // iron 0.5 -> 0, dropped
-    expect(r.boss).toEqual({});
+    expect(r.kept).toEqual({ oxygen: 4, iron: 1 }); // 3.5 -> 4, 0.5 -> 1
+    expect(r.lost).toEqual({ oxygen: 3 });
     expect(r.produced).toEqual({});
     expect(r.blueprints).toEqual([]); // the boss drop is a win-only drop
-    expect(dead.state.resources).toEqual({ oxygen: 3 });
+    expect(dead.state.resources).toEqual({ oxygen: 4, iron: 1 });
     expect(dead.state.runs).toBe(1);
     expect(dead.state.wins).toEqual({});
     expect(() => dead.finishRun({ incursion: 'x', won: true, loot: {} })).toThrow(/unknown incursion/);
+  });
+
+  it('splitLoot: a win keeps all, a death keeps half of each resource rounded up, kept + lost = the haul', () => {
+    expect(splitLoot({ iron: 5, oxygen: 1, glucose: 4 }, true, 0.5)).toEqual({ kept: { iron: 5, oxygen: 1, glucose: 4 }, lost: {} });
+    expect(splitLoot({ iron: 5, oxygen: 1, glucose: 4 }, false, 0.5)).toEqual({ kept: { iron: 3, oxygen: 1, glucose: 2 }, lost: { iron: 2, glucose: 2 } });
+    expect(splitLoot({}, false, 0.5)).toEqual({ kept: {}, lost: {} });
   });
 
   it('rollRunLoot stays inside the table; spreadLoot keeps the exact total', () => {
@@ -229,7 +236,7 @@ describe('town economy', () => {
     }
   });
 
-  it('pacing: all five L1s within 5 runs, every 2nd run a death', () => {
+  it('pacing: all five L1s within 6 runs, every 2nd run a death', () => {
     const meta = load();
     const t = new Town(meta);
     const goal = () => order.find((b) => t.buildingLevel(b) === 0);
@@ -237,7 +244,8 @@ describe('town economy', () => {
       for (const b of order) if (t.buildingLevel(b) === 0) t.upgradeBuilding(b);
     });
     expect(goal()).toBeUndefined();
-    expect(runs).toBeLessThanOrEqual(5);
+    // 5 while bosses paid resources; they pay none now, and the real haul comes from ore nodes (re-tune with the node counts)
+    expect(runs).toBeLessThanOrEqual(6);
   });
 
   it('pacing: stem crystals gate L2, first L2 lands on run 6-8', () => {
@@ -352,7 +360,7 @@ describe('adaptation lab, medicine lab and armor', () => {
     expect(t.finishRun({ incursion: 'lungs', won: true, loot: {}, boss: 'spore_queen' }).blueprints).toEqual(['acid_spit']);
   });
 
-  it('a tier boss falls back to a lower tier, then to an extra Stem Crystal', () => {
+  it('a tier boss falls back to a lower tier, then to nothing (a boss pays no resources)', () => {
     const f = files() as Record<string, any>;
     f['blueprints/cytokine_storm.json'] = { ...f['blueprints/cytokine_storm.json'], tier: 3 };
     f['bosses/spore_queen.json'] = { id: 'spore_queen', blueprintTier: 2 }; // no tier-2 blueprint exists
@@ -365,9 +373,8 @@ describe('adaptation lab, medicine lab and armor', () => {
     const before = t.resource('stem_crystal');
     const last = t.finishRun({ incursion: 'lungs', won: true, loot: {}, boss: 'spore_queen' });
     expect(last.blueprints).toEqual([]);
-    const base = t.meta.incursions.get('lungs')!.bossLoot.stem_crystal ?? 0;
-    expect(last.boss.stem_crystal).toBe(base + 1);
-    expect(t.resource('stem_crystal')).toBe(before + base + 1 + (last.produced.stem_crystal ?? 0));
+    expect(last.total).toEqual(last.produced);
+    expect(t.resource('stem_crystal')).toBe(before + (last.produced.stem_crystal ?? 0));
   });
 
   it('a saved boss that left the pool or is no longer unlocked is dropped on load', () => {

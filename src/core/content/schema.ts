@@ -1034,6 +1034,11 @@ export const DeathCard = z.strictObject({
   noAdaptations: z.string(),
   /** one row per adaptation: {name} {rank} {max} {pips} */
   row: z.string().min(1),
+  /** the ore recap under the adaptations: a heading, a row per resource ({name} {kept} {lost} {total}; the second is used when a death left some behind), and the line when none was picked up */
+  oreHeading: z.string(),
+  oreRow: z.string().min(1),
+  oreRowLost: z.string().min(1),
+  noOre: z.string(),
   pipOn: z.string().min(1),
   pipOff: z.string().min(1),
   safeColor: color,
@@ -1995,5 +2000,46 @@ export const Interact = z.strictObject({
 });
 export type InteractTuning = z.infer<typeof Interact>;
 
-export const TUNING = { arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, tells: Tells, particles: Particles, dressing: Dressing, weaponfx: WeaponFx, interact: Interact, prompts: Prompts } as const;
+/**
+ * data/tuning/ore.json: ore nodes in a run (src/world/level/generate.ts places them, src/game/ore runs them, render/OreView + OreDrops draw them).
+ * Which resource a node holds and how much it gives come from data/meta/resources; this file is where nodes go, how tough they are and how they look and sound.
+ */
+const Range = z.tuple([z.number().int().min(0), z.number().int().min(0)]).refine(([a, b]) => a <= b, 'min is more than max');
+export const Ore = z.strictObject({
+  id: z.literal('ore'),
+  place: z.strictObject({
+    /** nodes per chamber by kind: [min, max] */
+    perChamber: z.strictObject({ start: Range, combat: Range, branch: Range, boss: Range }),
+    /** footprint (m) and swings to break */
+    size: z.number().positive(),
+    hp: z.number().int().min(1),
+    /** nodes keep this far (m) from a chamber's walls, and from each other */
+    edge: z.number().min(0),
+    gap: z.number().min(0),
+    /** random spots tried per node before it is skipped */
+    tries: z.number().int().min(1),
+  }),
+  /** the crystal cluster (the stand-in for a resource's own model): spikes per node, emissive strength, and the pulse */
+  look: z.strictObject({ spikes: z.tuple([z.number().int().min(3), z.number().int().min(3)]), glow: z.number().min(0), pulseHz: z.number().min(0), flash: color, base: color }),
+  hitFx: z.string(),
+  breakFx: z.string(),
+  hitSfx: id.optional(),
+  breakSfx: id.optional(),
+  /** a pickup on the floor: size (m), bob, spin (turns/s), the throw out of a break (seconds, arc height m, how far it lands m), the magnet and pickup reach (m) and speed (m/s) */
+  pickup: z.strictObject({
+    size: z.number().positive(),
+    bobAmp: z.number().min(0),
+    bobHz: z.number().min(0),
+    spin: z.number(),
+    launch: z.strictObject({ time: z.number().positive(), height: z.number().min(0), spread: z.number().min(0) }),
+    magnetRadius: z.number().positive(),
+    pickupRadius: z.number().positive(),
+    magnetSpeed: z.number().positive(),
+    collectFx: z.string(),
+    collectSfx: id.optional(),
+  }),
+});
+export type OreTuning = z.infer<typeof Ore>;
+
+export const TUNING = { arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, tells: Tells, particles: Particles, dressing: Dressing, weaponfx: WeaponFx, interact: Interact, ore: Ore, prompts: Prompts } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };

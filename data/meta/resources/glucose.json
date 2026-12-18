@@ -2,5 +2,9 @@
   "id": "glucose",
   "name": "Glucose",
   "rarity": "common",
-  "color": "#ffd23f"
+  "color": "#ffd23f",
+  "drop": [
+    2,
+    4
+  ]
 }

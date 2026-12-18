@@ -45,11 +45,6 @@
       1
     ]
   },
-  "bossLoot": {
-    "iron": 3,
-    "calcium": 3,
-    "stem_crystal": 2
-  },
   "tint": {
     "color": "#a060ff",
     "mix": 0.5

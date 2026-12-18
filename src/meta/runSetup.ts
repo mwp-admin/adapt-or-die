@@ -16,6 +16,8 @@ export interface RunSetup {
   boss: string;
   /** the boss the run actually fights: `boss` when it exists in the game, else the first fightable one */
   fightBoss: string;
+  /** the resources this run's ore nodes hold (an incursion's own list until the body map's run sites bring theirs) */
+  resources: string[];
   /** generated-level size: chambers and side branches are [min, max] (and `packs`, when the data sets it) */
   level: NonNullable<IncursionDef['level']> | null;
   /** the biome's look: the arena leans toward `color` by `mix` */
@@ -34,6 +36,7 @@ export function runSetup(town: Town, incursionId: string): RunSetup {
     features: [...inc.features],
     boss,
     fightBoss: FIGHTABLE_BOSSES.includes(boss) ? boss : FIGHTABLE_BOSSES[0]!,
+    resources: Object.keys(inc.loot).filter((r) => town.meta.resources.has(r)),
     level: inc.level ?? null,
     tint: inc.tint ?? null,
   };

@@ -194,6 +194,13 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
     fxRef('gate.moteFx', it.gate.moteFx);
   }
 
+  // Ore nodes: the recipes they play must exist.
+  if (tuning.ore && tuning.particles) {
+    const known = new Set([...Object.keys(tuning.particles.recipes), ...Object.keys(tuning.interact?.recipes ?? {})]);
+    for (const [path, name] of [['hitFx', tuning.ore.hitFx], ['breakFx', tuning.ore.breakFx], ['pickup.collectFx', tuning.ore.pickup.collectFx]] as const)
+      if (!known.has(name)) err('data/tuning/ore.json', path, `unknown particle recipe "${name}"`);
+  }
+
   // Sounds: every `sfx` named by an effect or an event must be a preset or a recording.
   if (tuning.sfx) {
     const { presets, samples } = tuning.sfx;
@@ -209,6 +216,11 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
       sfxRef('data/tuning/interact.json', 'door.closeSfx', door.closeSfx);
       sfxRef('data/tuning/interact.json', 'chest.hitSfx', chest.hitSfx);
       sfxRef('data/tuning/interact.json', 'chest.burstSfx', chest.burstSfx);
+    }
+    if (tuning.ore) {
+      sfxRef('data/tuning/ore.json', 'hitSfx', tuning.ore.hitSfx);
+      sfxRef('data/tuning/ore.json', 'breakSfx', tuning.ore.breakSfx);
+      sfxRef('data/tuning/ore.json', 'pickup.collectSfx', tuning.ore.pickup.collectSfx);
     }
     for (const [name, ch] of characters) {
       const file = raw.characters.get(name)!.file;

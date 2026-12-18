@@ -31,10 +31,10 @@ export interface RunReport {
 }
 
 export interface RunReward {
-  /** what went into the stash from the run's pickups */
+  /** what went into the stash from the run's ore */
   kept: CostDef;
-  /** boss drop (win only) */
-  boss: CostDef;
+  /** the part of the run's ore a death left behind (nothing on a win) */
+  lost: CostDef;
   /** building output (`produces`); no building uses it right now */
   produced: CostDef;
   /** blueprints found this run that were not found before (boss drops included) */
@@ -45,6 +45,18 @@ export interface RunReward {
 
 export interface Rng {
   (): number;
+}
+
+/** What a run's ore turns into: a win keeps all of it, a death keeps `keep` of each resource, rounded up (1 ore of 1 is kept). */
+export function splitLoot(loot: CostDef, won: boolean, keep: number): { kept: CostDef; lost: CostDef } {
+  const kept: CostDef = {};
+  const lost: CostDef = {};
+  for (const [r, n] of Object.entries(loot)) {
+    const k = won ? n : Math.min(n, Math.ceil(n * keep));
+    if (k > 0) kept[r] = k;
+    if (n - k > 0) lost[r] = n - k;
+  }
+  return { kept, lost };
 }
 
 export class Town {
@@ -284,18 +296,18 @@ export class Town {
   }
   /**
    * What a win against `boss` drops: its own blueprint, or one unfound blueprint of its tier. A tier boss falls back one tier
-   * at a time when its tier has nothing left (or nothing yet), and drops one extra Stem Crystal when no tier has.
+   * at a time when its tier has nothing left (or nothing yet), and drops nothing when no tier has (bosses drop no resources).
    */
-  private bossDrop(boss: string, rng: Rng): { blueprint: string | null; extra: CostDef } {
+  private bossDrop(boss: string, rng: Rng): string | null {
     const m = this.meta.bossMeta.get(boss);
-    if (!m) return { blueprint: null, extra: {} };
-    if (m.blueprint) return { blueprint: m.blueprint, extra: {} };
-    if (!m.blueprintTier) return { blueprint: null, extra: {} };
+    if (!m) return null;
+    if (m.blueprint) return m.blueprint;
+    if (!m.blueprintTier) return null;
     for (let tier = m.blueprintTier; tier >= 1; tier--) {
       const found = this.rollBlueprint(rng, tier);
-      if (found) return { blueprint: found, extra: {} };
+      if (found) return found;
     }
-    return { blueprint: null, extra: { stem_crystal: 1 } };
+    return null;
   }
 
   // ---- incursions --------------------------------------------------------------------------------------------
@@ -342,22 +354,16 @@ export class Town {
   }
 
   // ---- runs --------------------------------------------------------------------------------------------------
-  /** Settle a finished run: win keeps everything + boss loot + the boss's blueprints, death keeps `keepOnDeath` of the resources and all blueprints found. */
+  /** Settle a finished run: win keeps all the ore + the boss's blueprint, death keeps `keepOnDeath` of each resource (rounded up) and all blueprints found. */
   finishRun(report: RunReport, rng: Rng = Math.random): RunReward {
     const inc = this.meta.incursions.get(report.incursion);
     if (!inc) throw new Error(`unknown incursion "${report.incursion}"`);
-    const kept: CostDef = {};
-    for (const [r, n] of Object.entries(report.loot)) {
-      const k = report.won ? n : Math.floor(n * this.meta.config.keepOnDeath);
-      if (k > 0) kept[r] = k;
-    }
-    const boss = report.won ? { ...inc.bossLoot } : {};
+    const { kept, lost } = splitLoot(report.loot, report.won, this.meta.config.keepOnDeath);
     const produced = this.production();
     const bossId = report.boss ?? this.bossFor(inc.id, rng);
-    const { blueprint: drop, extra } = report.won && bossId ? this.bossDrop(bossId, rng) : { blueprint: null, extra: {} };
-    for (const [r, n] of Object.entries(extra)) boss[r] = (boss[r] ?? 0) + n; // the no-blueprint fallback pays out with the boss loot
+    const drop = report.won && bossId ? this.bossDrop(bossId, rng) : null;
     const total: CostDef = {};
-    for (const part of [kept, boss, produced]) for (const [r, n] of Object.entries(part)) total[r] = (total[r] ?? 0) + n;
+    for (const part of [kept, produced]) for (const [r, n] of Object.entries(part)) total[r] = (total[r] ?? 0) + n;
     for (const [r, n] of Object.entries(total)) this.state.resources[r] = this.resource(r) + n;
     const blueprints = [...(report.blueprints ?? []), ...(drop ? [drop] : [])].filter((b, i, all) => all.indexOf(b) === i && this.findBlueprint(b));
     this.state.runs += 1;
@@ -366,7 +372,7 @@ export class Town {
     delete this.state.nextBoss[inc.id];
     if (report.won) this.state.wins[inc.id] = (this.state.wins[inc.id] ?? 0) + 1;
     this.touch();
-    return { kept, boss, produced, blueprints, total };
+    return { kept, lost, produced, blueprints, total };
   }
   /** A run with no incursion (the prototype's open arena): counts the run and keeps the best result. No loot. */
   recordRun(result: { kills: number; seconds: number }) {

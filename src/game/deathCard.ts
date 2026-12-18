@@ -13,6 +13,17 @@ export interface RunSummary {
   dna: number;
   /** the weapon the run was mostly fought with (null when nothing was swung) */
   weapon?: string | null;
+  /** the run's ore, split by what the town keeps (a win keeps all, a death half of each, rounded up) */
+  ore?: readonly OreRecapLine[];
+}
+
+/** One resource of the run's haul: what the stash gets and what a death left behind. */
+export interface OreRecapLine {
+  id: string;
+  name: string;
+  color: string;
+  kept: number;
+  lost: number;
 }
 
 export interface DeathCardRow {
@@ -33,6 +44,10 @@ export interface DeathCardModel {
   rows: DeathCardRow[];
   /** shown instead of rows when the run owned nothing */
   empty: string;
+  /** the ore recap: a heading, a row per resource carried, or `noOre` when there was none */
+  oreHeading: string;
+  ore: { id: string; text: string; color: string; lost: boolean }[];
+  noOre: string;
 }
 
 export const formatTime = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -67,5 +82,8 @@ export function buildDeathCard(
     heading: cfg.adaptationsHeading,
     rows,
     empty: cfg.noAdaptations,
+    oreHeading: cfg.oreHeading,
+    ore: (run.ore ?? []).map((o) => ({ id: o.id, color: o.color, lost: o.lost > 0, text: fill(o.lost > 0 ? cfg.oreRowLost : cfg.oreRow, { name: o.name, kept: o.kept, lost: o.lost, total: o.kept + o.lost }) })),
+    noOre: cfg.noOre,
   };
 }

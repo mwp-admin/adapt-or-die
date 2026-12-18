@@ -16,6 +16,15 @@ describe('run setup', () => {
     expect([lungs!.threat, gut!.threat, brain!.threat]).toEqual([1, 2, 3]);
   });
 
+  it('a run holds the resources of its incursion, all of them defined', () => {
+    const t = town();
+    for (const id of ['lungs', 'gut', 'brain']) {
+      const { resources } = runSetup(t, id);
+      expect(resources.length).toBeGreaterThan(0);
+      for (const r of resources) expect(t.meta.resources.has(r)).toBe(true);
+    }
+  });
+
   it('the first Lungs visit is the Colony Colossus; the rolled boss stays until the run is settled', () => {
     const t = town();
     expect(runSetup(t, 'lungs').boss).toBe('colony_colossus');

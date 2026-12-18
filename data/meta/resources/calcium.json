@@ -2,5 +2,9 @@
   "id": "calcium",
   "name": "Calcium",
   "rarity": "uncommon",
-  "color": "#f1ece0"
+  "color": "#f1ece0",
+  "drop": [
+    1,
+    2
+  ]
 }

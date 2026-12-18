@@ -35,6 +35,10 @@ export function createDeathScreen(device: InputDevice, turntable?: { canvas: HTM
   const stats = el('div', 'hud-recap-stats', side);
   const heading = el('div', 'hud-recap-head hud-end-line', side);
   const list = el('div', 'hud-recap-list', side);
+  const oreHeading = el('div', 'hud-recap-head hud-end-line', side);
+  oreHeading.dataset.role = 'recap-ore-heading';
+  const oreList = el('div', 'hud-recap-list', side);
+  oreList.dataset.role = 'recap-ore';
   const btns = el('div', 'hud-recap-btns hud-end-line', root);
   const hint = el('div', 'hud-recap-hint hud-end-line', root);
 
@@ -129,6 +133,21 @@ export function createDeathScreen(device: InputDevice, turntable?: { canvas: HTM
         const row = el('div', 'hud-end-row', list);
         row.style.cssText = `--i:${i};color:${r.color};${r.risky ? 'font-weight:800;text-shadow:0 0 8px #f024' : ''}`;
         row.textContent = r.text;
+      });
+      // the ore: what the town keeps of the run's haul, and (after a death) what was left behind
+      oreHeading.textContent = m.oreHeading;
+      oreHeading.style.setProperty('--i', String(m.stats.length * 0.5 + 1));
+      oreList.replaceChildren();
+      if (!m.ore.length) {
+        const none = el('div', 'hud-end-row', oreList);
+        none.style.cssText = 'color:var(--dim);--i:0';
+        none.textContent = m.noOre;
+      }
+      m.ore.forEach((o, i) => {
+        const row = el('div', 'hud-end-row', oreList);
+        row.dataset.resource = o.id;
+        row.style.cssText = `--i:${i + m.rows.length};color:${o.color}`;
+        row.textContent = o.text;
       });
       btns.replaceChildren();
       actions = [];
