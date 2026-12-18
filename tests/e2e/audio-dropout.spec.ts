@@ -1,0 +1,37 @@
+import { expect, test } from '@playwright/test';
+
+// The real browser context: when it is suspended behind the game's back, the game resumes it by itself and sounds play again.
+test('a suspended audio context comes back by itself, and the debug read-out shows it', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await page.goto('./?autostart&debug');
+  await page.waitForFunction(() => window.__game?.sfx);
+  await page.mouse.click(300, 300); // a gesture unlocks the audio
+  await expect.poll(() => page.evaluate(() => window.__game!.sfx.unlocked)).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__game!.sfx.diag().state)).toBe('running');
+
+  // the context is suspended behind the game's back (what a device change or power saving does)
+  await page.evaluate(() => (window.__game!.sfx as unknown as { backend: { ctx: AudioContext } }).backend.ctx.suspend());
+  await expect.poll(() => page.evaluate(() => window.__game!.sfx.diag().state)).toBe('suspended');
+  await expect.poll(() => page.evaluate(() => window.__game!.sfx.diag().state), { timeout: 10_000 }).toBe('running');
+  expect(await page.evaluate(() => window.__game!.sfx.diag().resumes)).toBeGreaterThan(0);
+
+  // and a sound plays again
+  const before = await page.evaluate(() => window.__game!.sfx.played.ui_click ?? 0);
+  await page.evaluate(() => window.__game!.sfx.play('ui_click'));
+  expect(await page.evaluate(() => window.__game!.sfx.played.ui_click ?? 0)).toBe(before + 1);
+
+  // an output device change builds a new context: it runs, and the music and sounds go on
+  await page.evaluate(() => window.__game!.sfx.rebuild(true));
+  await expect.poll(() => page.evaluate(() => window.__game!.sfx.diag().state)).toBe('running');
+  expect(await page.evaluate(() => window.__game!.sfx.generation)).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.__game!.sfx.time)).toBeGreaterThan(0.2);
+  expect(await page.evaluate(() => window.__game!.sfx.play('ui_click'))).toBe(true);
+  await expect.poll(() => page.evaluate(() => Object.keys(window.__game!.music().tracks).length), { timeout: 15_000 }).toBeGreaterThan(0);
+
+  // the debug panel carries the audio rows
+  await expect(page.locator('#debug-panel')).toContainText('audio');
+  await expect(page.locator('#debug-panel')).toContainText('last sfx');
+  await expect(page.locator('#debug-panel')).toContainText('voices');
+  expect(errors).toEqual([]);
+});

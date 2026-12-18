@@ -4,7 +4,7 @@
 import { DebugPanel, type DebugPanelOptions } from './panel';
 import { TunePanel } from './tunePanel';
 
-export { DebugPanel, type AdaptHooks, type DebugPanelOptions, type SandboxHooks, type SaveHooks } from './panel';
+export { DebugPanel, type AdaptHooks, type AudioReadout, type DebugPanelOptions, type SandboxHooks, type SaveHooks } from './panel';
 export { EventFeed } from './eventFeed';
 export { inspect, type Snapshot } from './inspect';
 export { LiveData, dataName, knownTags } from './liveData';

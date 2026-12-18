@@ -188,6 +188,10 @@ const sfx = new SfxEngine({
 const oldMusic = new URLSearchParams(location.search).has('oldmusic');
 const soundscape = new Soundscape(sfx, () => (oldMusic ? { ...store.content.tuning.music, loops: undefined } : store.content.tuning.music));
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => sfx.unlock(), { capture: true });
+// Coming back to the tab (or the window) is the moment the browser may have suspended the audio: wake it.
+addEventListener('focus', () => sfx.wake());
+addEventListener('pageshow', () => sfx.wake());
+document.addEventListener('visibilitychange', () => !document.hidden && sfx.wake());
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -1154,6 +1158,7 @@ startOverlay?.show(() => {
 const hub = { on: !params.has('autostart') && !params.has('debug') };
 const save = getTown();
 debug.setSave({ town: save, reset: resetSave });
+debug.setAudio(() => ({ ...sfx.diag(), music: soundscape.status() }));
 const scenes = new SceneManager({ town: save }, createVeil(), (id) => id !== 'run' || charactersLoaded);
 const panels = new PanelHost(save);
 const prompt = createPrompt();
@@ -1358,6 +1363,7 @@ let last = performance.now();
 function frame(now: number) {
   const frameDt = Math.min(0.25, (now - last) / 1000);
   last = now;
+  sfx.tick(now / 1000); // keeps the audio alive: resumes a suspended context, replaces a stalled one
   const pausePicks = store.content.tuning.dna.offer.pause && offer.open;
   startOverlay?.pollPad();
   deathScreen.pollPad(now);
