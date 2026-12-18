@@ -176,104 +176,67 @@ So the base is there: 10 x 6 proc cards plus boosts and drawbacks is about 100 d
 each part list and adds two new part kinds (Conditions and Modifiers), and through statuses the parts start to
 combine with each other.
 
-### 4.2 Proposal: the card formula
+### 4.2 Direction (owner, v3): generic effects that chain
+
+The v2 proposal (many specific payloads + conditions + modifiers) is replaced. Keep the 10 triggers; what they fire
+is one of **5 generic effect types**. Each type has **variants**, each effect can be **levelled up** (capped), and
+each effect has **its own triggers**, so effects chain into each other. Depth comes from building on what you own,
+not from a huge random pool.
 
 ```
-Adaptation = Trigger  [+ Condition]  -> Payload  [+ Modifier x0-2]  [+ Drawback]  x Rank
-       or  = Boost                                                  [+ Drawback]  x Rank
+Trigger -> Effect (type + variant) -> levels (capped)
+                  |
+                  +-- the effect's own trigger (on hit / on land / ...) -> another Effect -> ...
 ```
 
-Read as a sentence: **"When a shot hits (Trigger), if the germ is infected (Condition), fire 3 spores
-(Payload) that home in (Modifier)."** The card text is built from the parts' text, as it already is.
+Example chain: "When you dash, fire a bolt at the nearest germ" -> "When your bolt hits, a lightning strike falls on
+it" -> "When your lightning strikes, the germ is slowed".
 
-Each part carries a **power** number. The card's power = trigger frequency x payload strength x modifiers. A rare
-trigger (combo finisher, every 3 s) gets a stronger payload than a constant one (every hit). A drawback raises the
-budget. This keeps any random combination roughly balanced without hand-tuning every pair.
+### 4.3 The 5 effect types
 
-### 4.3 The parts
+| Type | What it is | Variants (first set) | Level-ups | Its own triggers |
+|---|---|---|---|---|
+| **AOE** | an area effect, placed on a **random germ** (default) | lightning strike (instant); acid bomb (lobbed from the player, lands, leaves an acid pool); fireball (lobbed, leaves a magma pool) | bigger area, +1 strike/bomb, more damage, pool lasts longer | on land, on germ hit, on kill inside |
+| **Projectile** | a shot from the player | straight bolt; homing; piercing needle; bouncing | +1 projectile, faster, more damage, +1 pierce/bounce | on hit, on kill, on end of range |
+| **Arc** | see Q19 | chain lightning (jumps germ to germ) | +1 jump, more damage, longer jump range | on each jump, on last target |
+| **Buff** | a timed boost on the player | damage up, attack speed, move speed, shield | longer, stronger | on start, while active (every 1 s), on end |
+| **Negative effect** | a debuff on germs (see Q20) | slow, poison, mark (+25% damage taken), weaken | longer, stronger, spreads on death | on apply, on death while affected |
 
-**A. Triggers: when it happens.** Existing 10, plus:
-| New trigger | Text | Notes |
-|---|---|---|
-| charged | "When you release a charged attack" | bow/spear/sword hold, power scales with charge |
-| secondary | "When you use your secondary" | slam / harpoon / volley |
-| perfect_dash | "When you dash through an attack" | rewards skill, high power |
-| low_hp | "While below 30% HP, every 2 s" | comeback |
-| room_clear | "When a chamber is cleared" | rare, big payload |
-| nth_hit | "Every 5th hit" | rhythm, reliable |
-| status_applied | "When you infect / burn / slow a germ" | the main combo glue (see E) |
-| pierce | "When an arrow passes through a germ" | bow identity |
-| ore_break | "When you break an ore node" | ties into resources |
+Rules:
+- **Level cap** per effect (Q21, rec 5).
+- **Chain depth cap** (rec 3: trigger -> effect -> effect -> effect). A chained effect can never re-fire its own
+  parent in the same chain, so no infinite loops.
+- The statuses from v2 (infected, acid, burning, slowed, marked) become the **Negative effect** variants. Pools
+  (acid, magma) apply them.
+- **Weapon-aware** as now: no swing-only triggers on the bow, and so on.
 
-**B. Conditions (new, optional): only if...** Each one narrows the trigger and raises the power.
-- target is infected / acid / burning / slowed / marked (status checks)
-- target is big (Brute, boss)
-- you are below 50% HP / at full HP
-- germ is within 3 m / beyond 8 m
-- you are standing still / moving
-- first hit on that germ
+### 4.4 What a level-up offers
 
-**C. Payloads: what happens.** Existing 6, plus:
-| New payload | What it does |
-|---|---|
-| puddle | leaves a zone: acid (slow + DoT), lava (DoT), or glue (heavy slow) |
-| orbiter | a cell that circles you and hits germs it touches (duration or permanent per rank) |
-| phage | summons a small ally that chases germs for 6 s |
-| mark | the germ takes +25% damage for 4 s |
-| pull | a vortex that drags germs to a point for 1 s |
-| shield | gives you a shield that blocks the next hit |
-| heal | heals you for a small amount (low weight, capped) |
-| rockfall | (Colossus part) rocks fall on nearby germs |
-| beam | a short line beam toward the aim |
+Each DNA level-up still shows 3 cards. A card is one of:
+1. **New root:** "When <trigger>, <effect>". (e.g. "When you get hit, lob an acid bomb at a random germ")
+2. **Level up** an effect you own. (e.g. "Acid bomb: +1 bomb")
+3. **Chain** a new effect onto the trigger of an effect you own. (e.g. "When your acid bomb lands, chain lightning
+   from it")
 
-**D. Modifiers (new, 0-2 per card): how it behaves.** They attach to the payload:
-homing · pierces · splits on hit (x2 smaller) · chains +1 · bigger area · lasts longer · leaves a puddle on impact ·
-applies a status (infect / acid / burn / slow / mark) · knocks back · pulls in · repeats once after 0.5 s.
+Rec (Q22): once you own any effect, at least 1 of the 3 cards builds on it (level or chain). Ranks x1.4/x1.8 from
+v2 are replaced by the effect levels. Handmade cards (Acid Grenade, Infection...) are rebuilt as preset chains.
 
-**E. Statuses: the glue.** Five shared statuses that payloads apply and conditions check:
-| Status | Effect | Already in game |
-|---|---|---|
-| infected | DoT, spreads to a nearby germ on death | yes (Infection) |
-| acid | DoT + slow | yes (acid puddles) |
-| burning (lava) | stronger DoT, short | yes (Colossus lava) |
-| slowed | -50% move and attack speed | partly (puddle slow) |
-| marked | takes +25% damage | no |
+### 4.5 How the town feeds this (link to 1.2)
 
-Example combo across three cards: "Hits infect" + "When you infect a germ, mark it" + "If the germ is marked,
-spores home in". None of those cards is strong alone; together they are a build.
+- **Starter pool:** a few variants per type from the first run.
+- **Adaptation Lab** unlocks more **variants** (blueprints = variants).
+- **Bosses drop a variant** (Colossus = rockfall as an AOE variant).
 
-**F. Boosts: stat cards.** Existing 9, plus: dash distance/cooldown, move speed, max HP, DNA magnet radius, charge
-speed, status duration, status damage. Weapon-aware as now.
-
-**G. Drawbacks: the risky price.** Existing 4, plus: -15% move speed, max HP -20, germs move 10% faster, -25% DNA,
-your own blasts hurt you more. Max 1 risky card per offer (as now).
-
-**H. Rank and look.** Taking the same card again ranks it up (x1.4, x1.8), as now. Each part has a look (body
-part, colour). The knight doesn't show adaptation looks yet; see Q14.
-
-### 4.4 How the town feeds this (link to 1.2)
-
-- **Starter pool:** about half the parts are available from the first run.
-- **Adaptation Lab** builds more parts into the pool (blueprints = parts, not whole cards).
-- **Bosses drop a part** (their signature: Colossus = rockfall payload). The first win drops the blueprint; you build
-  it in the Lab; from then on it can show up in DNA offers.
-- **Handmade adaptations** stay as rare "named" cards (Acid Grenade, Infection...), hand-tuned and always strong.
-
-### 4.5 Count
-
-Triggers 19 x (Condition 10 + none) x Payloads 15 x Modifiers (11 choose 0-2, about 67 combinations) x ranks, plus
-boosts and drawbacks. That is well over 100,000 distinct cards, and each one reads as a plain sentence and stays
-inside a power budget.
-
-Open questions:
-- **Q11.** Card formula as in 4.2 (Trigger + Condition -> Payload + Modifiers, power budget)? *Rec: yes.*
-- **Q12.** Statuses as the glue (5 statuses, conditions check them)? *Rec: yes, it's what turns random cards into
-  builds.*
-- **Q13.** Lab builds *parts* and bosses drop *parts* (not whole cards)? *Rec: yes.*
-- **Q14.** Should adaptations show on the knight (glows, spikes, orbiting cells)? *Rec: yes but later, as a polish
-  pass. Readable text comes first.*
-- **Q15.** Limit on adaptations per run? *Rec: no limit. Ranks and the DNA cost curve already slow it down.*
+Open questions (Q11-Q13 from v2 are answered by 4.2; Q14-Q16 still open):
+- **Q14.** Should adaptations show on the knight? *Rec: yes but later, as a polish pass.*
+- **Q15.** Limit on adaptations per run? *Rec: no limit on roots; the level and depth caps bound each chain.*
 - **Q16.** Keep risky cards with drawbacks? *Rec: yes, max 1 per offer, as now.*
+- **Q19.** "Arc" = chain lightning jumping germ to germ, or a sweeping arc in front of the player? *Rec: chain
+  lightning (it chains, and the sweep overlaps the weapons).*
+- **Q20.** "Negative effect" = a debuff on germs (slow, poison, mark)? *Rec: yes; drawbacks on the player stay the
+  risky-card price (Q16).*
+- **Q21.** Level cap per effect? *Rec: 5.*
+- **Q22.** At least 1 of the 3 offers builds on what you own? *Rec: yes.*
 
 ---
 
@@ -281,7 +244,7 @@ Open questions:
 
 1. Town v2: renames, dash 3 s, one weapon per run from the Armory with World Tree requirements, then the Gym pick,
    then the Lab and the Medicine Lab replacement. (Section 1.)
-2. Adaptations v2: statuses, conditions, modifiers, new triggers and payloads, power budget. (Section 4.)
+2. Adaptations v3: the 5 effect types with variants, levels and chains. (Section 4.)
 3. Per-region germ mix. (Section 2, Q7.)
 4. Spore Queen, then Gut Worm, then Capsid Prime. (Section 3.)
 5. Elite germs. (Section 2, Q8.)
