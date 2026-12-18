@@ -1197,6 +1197,10 @@ const ClipEntry = z.strictObject({
   speed: z.number().positive().default(1),
   /** crossfade into this clip, seconds (default: the tuning's `fade`) */
   fade: z.number().min(0).optional(),
+  /** a skill's entry only: the clip is for the skill from this state on, and `fit` and the hit are counted from it (a charged attack's release; the hold before it is an entry keyed `skill:state`) */
+  from: z.string().optional(),
+  /** a clip of upper-body tracks only: `cue` lays it over the clip playing (the weapon switch), the legs keep running under it */
+  overlay: z.boolean().default(false),
 });
 export type ClipEntryDef = z.infer<typeof ClipEntry>;
 

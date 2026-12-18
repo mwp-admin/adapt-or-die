@@ -12,6 +12,8 @@ export interface ClipFrame {
   grounded: boolean;
   /** the skill playing now, if any */
   skill: { id: string; def: SkillDef } | null;
+  /** the name of the state the skill is in (a charge's `draw`, a slam's `fall`), for entries keyed `skill:state` */
+  state?: string | null;
 }
 
 /** The time a skill takes if its states have fixed durations (an expression duration makes it unknown), else null. */
@@ -35,6 +37,12 @@ export function skillHitTime(def: SkillDef): number | null {
   return null;
 }
 
+/** The skill from its state `from` on (a charged attack's release is a clip of its own, played after the hold). Whole skill when `from` is unset or unknown. */
+function fromState(def: SkillDef, from: string | undefined): SkillDef {
+  const i = from ? def.states.findIndex((s) => s.name === from) : -1;
+  return i > 0 ? { ...def, states: def.states.slice(i) } : def;
+}
+
 /** What a played clip still has to do: change speed when its blow has landed, freeze where it is trimmed. */
 interface Playing {
   key: string;
@@ -46,6 +54,8 @@ interface Playing {
   length: number;
 }
 
+const OVERLAY_WEIGHT = 200;
+
 export class ClipPlayer {
   readonly mixer: THREE.AnimationMixer;
   private readonly clips = new Map<string, THREE.AnimationClip>();
@@ -54,6 +64,8 @@ export class ClipPlayer {
   private lastSkill: string | null = null;
   /** a one-shot asked for from outside (a boss's entrance): it plays through ahead of locomotion, and a skill that starts cuts it off */
   private cued: string | null = null;
+  /** an upper-body clip over the locomotion (the weapon switch): the legs keep running under it */
+  private overlay: { action: THREE.AnimationAction; length: number } | null = null;
 
   constructor(
     root: THREE.Object3D,
@@ -69,7 +81,25 @@ export class ClipPlayer {
 
   /** Plays this entry once, as if it were a skill with no data. A body without a clip for it ignores the cue. */
   cue(entry: string): void {
+    if (this.tuning().states[entry]?.overlay) return this.playOverlay(entry);
     this.cued = this.has(entry) ? entry : null;
+  }
+
+  /** A clip of arm and spine tracks only, laid over whatever plays: it takes the bones it has and leaves the rest to the clip underneath. */
+  private playOverlay(entry: string): void {
+    if (!this.has(entry)) return;
+    const cfg = this.tuning();
+    const clip = this.clips.get(this.clipName(entry, cfg.states[entry]!))!;
+    this.overlay?.action.fadeOut(0.05);
+    const action = this.mixer.clipAction(clip);
+    action.reset();
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.enabled = true;
+    // weights add up per bone: far above the locomotion's 1, the overlay owns the bones it has
+    action.weight = OVERLAY_WEIGHT;
+    action.fadeIn(0.04).play();
+    this.overlay = { action, length: clip.duration };
   }
 
   /** the entry key playing now (tests, debug) */
@@ -77,12 +107,17 @@ export class ClipPlayer {
     return this.current?.key ?? null;
   }
 
+  /** the overlay clip running over the locomotion, its time in its own seconds (tests, debug) */
+  get overlayTime(): number | null {
+    return this.overlay?.action.time ?? null;
+  }
+
   /** where the playing clip is, in its own seconds (tests, debug) */
   get clipTime(): number | null {
     return this.current?.action.time ?? null;
   }
 
-  has(entry: string, e: ClipEntryDef = this.tuning().states[entry] ?? { loop: false, hold: false, fit: false, start: 0, speed: 1 }): boolean {
+  has(entry: string, e: ClipEntryDef = this.tuning().states[entry] ?? { loop: false, hold: false, fit: false, overlay: false, start: 0, speed: 1 }): boolean {
     return this.clips.has(this.clipName(entry, e));
   }
 
@@ -95,6 +130,7 @@ export class ClipPlayer {
   private pick(f: ClipFrame): string | null {
     const cfg = this.tuning();
     const s = f.skill;
+    if (s && f.state && cfg.states[`${s.id}:${f.state}`] && this.has(`${s.id}:${f.state}`)) return `${s.id}:${f.state}`;
     if (s && cfg.states[s.id] && this.has(s.id)) return s.id;
     if (this.cued && !s) return this.cued;
     if (!f.grounded && this.has('air')) return 'air';
@@ -111,8 +147,11 @@ export class ClipPlayer {
     const skillId = f.skill?.id ?? null;
     const recast = skillId !== null && skillId !== this.lastSkill;
     this.lastSkill = skillId;
-    if (skillId) this.cued = null;
-    if (key && (key !== this.current?.key || (recast && key === skillId))) this.play(key, f, cfg);
+    if (skillId) {
+      this.cued = null;
+      this.stopOverlay();
+    }
+    if (key && (key !== this.current?.key || (recast && (key === skillId || key.startsWith(`${skillId}:`))))) this.play(key, f, cfg);
     if (this.current && this.current.key === 'run') {
       const [lo, hi] = cfg.runSpeed;
       this.current.action.timeScale = Math.min(hi, Math.max(lo, f.speed)) * (cfg.states.run?.speed ?? 1);
@@ -120,6 +159,13 @@ export class ClipPlayer {
     this.mixer.update(dt);
     this.advance(this.current);
     if (this.cued && this.current?.key === this.cued && this.current.action.time >= this.current.length - 1e-3) this.cued = null;
+    if (this.overlay && this.overlay.action.time >= this.overlay.length - 1e-3) this.stopOverlay();
+  }
+
+  private stopOverlay(): void {
+    if (!this.overlay) return;
+    this.overlay.action.fadeOut(0.06);
+    this.overlay = null;
   }
 
   /** The beats inside a clip: past its blow the rest plays at the post-hit speed; at its trim point it freezes (the next clip fades in over it). */
@@ -150,8 +196,11 @@ export class ClipPlayer {
     const to = end ?? clip.duration;
     const playing: Playing = { key, action, end, length: clip.duration };
     let scale = e.speed;
-    const total = e.fit && f.skill && f.skill.id === key ? skillTime(f.skill.def) : null;
-    const strike = total && f.skill ? skillHitTime(f.skill.def) : null;
+    // a plain entry fits the skill (from its `from` state on); one keyed `skill:state` fits that state alone
+    const [skillKey, stateKey] = key.split(':');
+    const mine = e.fit && f.skill && f.skill.id === skillKey ? (stateKey ? { ...f.skill.def, states: f.skill.def.states.filter((s) => s.name === stateKey) } : fromState(f.skill.def, e.from)) : null;
+    const total = mine ? skillTime(mine) : null;
+    const strike = total && mine && !stateKey ? skillHitTime(mine) : null;
     if (total && strike && hitAt !== undefined && hitAt > e.start && hitAt < to && strike > 0 && strike < total) {
       // the blow connects when the skill's swing fires: the run-up is squeezed into the wind-up, the follow-through into the rest
       scale *= (hitAt - e.start) / strike;
@@ -174,6 +223,7 @@ export class ClipPlayer {
     this.current = null;
     this.lastSkill = null;
     this.cued = null;
+    this.stopOverlay();
   }
 
   dispose(): void {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { ClipsTuning, SkillDef } from '../../core/content/schema';
-import { CONTENT } from '../testkit';
+import { CONTENT, glbClipSeconds } from '../testkit';
 import { buildBody, clearGlbs, registerGlb } from './Model';
 import { Animator } from './Animator';
 import { ClipPlayer, skillHitTime, skillTime, type ClipFrame } from './ClipPlayer';
@@ -23,9 +23,11 @@ function rig(names: string[], seconds = 1) {
 
 describe('tuning/clips.json', () => {
   it('names a clip entry for every base-kit skill the knight plays, and each is a real skill', () => {
-    for (const id of Object.keys(tuning().states)) {
-      if (['idle', 'run', 'air', 'entrance'].includes(id)) continue; // locomotion and the boss's cued entrance are not skills
-      expect(CONTENT.skills.has(id), id).toBe(true);
+    for (const key of Object.keys(tuning().states)) {
+      if (['idle', 'run', 'air', 'entrance', 'weapon_switch'].includes(key)) continue; // locomotion, the boss's cued entrance and the knight's overlay are not skills
+      const [id, state] = key.split(':') as [string, string | undefined];
+      expect(CONTENT.skills.has(id), key).toBe(true);
+      if (state) expect(CONTENT.skills.get(id)!.states.map((s) => s.name), key).toContain(state); // `skill:state` names a real state
     }
     for (const id of ['swing_1', 'swing_2', 'swing_3', 'dash', 'hurt', 'die']) expect(tuning().states[id], id).toBeDefined();
   });
@@ -39,6 +41,7 @@ describe('tuning/clips.json', () => {
 
 const KNIGHT = 'models/knight_3d.glb';
 const timing = (key: string) => tuning().files[KNIGHT]![key]!;
+const clipSeconds = glbClipSeconds(KNIGHT);
 
 describe('skillHitTime', () => {
   it('is the start of the state that swings', () => {
@@ -56,11 +59,9 @@ describe('skillHitTime', () => {
 });
 
 describe('the new knight timings (tuning/clips.json files)', () => {
-  const clipSeconds: Record<string, number> = { swing_1: 1.53, swing_2: 3.2, swing_3: 3.03, dash: 1.87, hurt: 1.67, die: 3.0 };
-
   it('every key is a clip of the file and the beats are in order inside it', () => {
     for (const [k, t] of Object.entries(tuning().files[KNIGHT]!)) {
-      const d = clipSeconds[k]!;
+      const d = clipSeconds[tuning().states[k]!.clip ?? k]!;
       expect(d, k).toBeDefined();
       const start = t.start ?? tuning().states[k]?.start ?? 0;
       expect(start, k).toBeLessThan(t.end ?? d);
@@ -267,5 +268,74 @@ describe('skillHitTime for the boss', () => {
   it('a shockwave is the blow of a slam: the smash clip lands with it', () => {
     expect(skillHitTime(CONTENT.skills.get('colossus_smash')!)).toBeCloseTo(1.3, 5);
     expect(skillHitTime(CONTENT.skills.get('colossus_burst')!)).toBeCloseTo(1.4, 5);
+  });
+});
+
+describe('clips per state of a skill, and the overlay', () => {
+  const at = (id: string, state: string): ClipFrame => ({ ...casting(id), state });
+
+  it('a charged attack plays its hold clip while it charges and its release clip from `loose` on', () => {
+    const { root, clips } = rig(['idle', 'bow_draw', 'bow_release']);
+    const p = new ClipPlayer(root, clips, tuning, {}, KNIGHT);
+    p.update(0.016, at('bow_charged_arrow', 'draw'));
+    expect(p.playing).toBe('bow_charged_arrow:draw');
+    p.update(0.016, at('bow_charged_arrow', 'loose'));
+    expect(p.playing).toBe('bow_charged_arrow');
+    p.update(0.016, at('bow_charged_arrow', 'recover')); // no entry of its own: the release clip goes on, it is not restarted
+    expect(p.playing).toBe('bow_charged_arrow');
+    expect(p.clipTime!).toBeGreaterThan(0.02);
+    p.update(0.016, still);
+    expect(p.playing).toBe('idle');
+  });
+
+  it('a second shot restarts the hold clip', () => {
+    const { root, clips } = rig(['idle', 'bow_draw', 'bow_release']);
+    const p = new ClipPlayer(root, clips, tuning, {}, KNIGHT);
+    for (const f of [at('bow_charged_arrow', 'draw'), at('bow_charged_arrow', 'loose'), still]) p.update(0.016, f);
+    for (let i = 0; i < 10; i++) p.update(0.016, at('bow_charged_arrow', 'draw'));
+    expect(p.playing).toBe('bow_charged_arrow:draw');
+    expect(p.clipTime!).toBeGreaterThan(0.1);
+  });
+
+  it('the release clip is fitted to the states from `loose` on, not to the whole skill', () => {
+    const def = CONTENT.skills.get('bow_charged_arrow')!;
+    const rest = def.states.slice(1).reduce((t, s) => t + (s.duration as number), 0);
+    const { root, clips } = rig(['idle', 'bow_draw', 'bow_release'], 1);
+    const p = new ClipPlayer(root, clips, tuning, {}, KNIGHT);
+    p.update(0, at('bow_charged_arrow', 'loose'));
+    for (let i = 0; i < 60; i++) p.update(rest / 60 - 1e-9, at('bow_charged_arrow', 'recover'));
+    expect(p.clipTime!).toBeCloseTo(1, 1); // the whole clip played in the time the release takes
+  });
+
+  it('every state with its own entry is played as that entry, whatever order the states come in', () => {
+    const { root, clips } = rig(['idle', 'slam_crouch', 'jump_start', 'slam_raise', 'slam_dive', 'slam_impact']);
+    const p = new ClipPlayer(root, clips, tuning, {}, KNIGHT);
+    const seen: string[] = [];
+    for (const state of ['windup', 'launch', 'hang', 'fall', 'impact', 'recover']) {
+      p.update(0.016, at('heavy_slam', state));
+      seen.push(p.playing!);
+    }
+    expect(seen).toEqual(['heavy_slam:windup', 'heavy_slam:launch', 'heavy_slam:hang', 'heavy_slam:fall', 'heavy_slam', 'heavy_slam']);
+  });
+
+  it('the weapon switch is an overlay: locomotion keeps playing, a skill cuts it off', () => {
+    const { root, clips } = rig(['idle', 'run', 'weapon_switch', 'swing_1']);
+    const p = new ClipPlayer(root, clips, tuning, {}, KNIGHT);
+    p.update(0.016, { ...still, speed: 0.9 });
+    p.cue('weapon_switch');
+    p.update(0.05, { ...still, speed: 0.9 });
+    expect(p.playing).toBe('run');
+    expect(p.overlayTime).toBeGreaterThan(0.04);
+    p.update(0.016, casting('swing_1'));
+    expect(p.overlayTime).toBeNull();
+  });
+
+  it('an overlay the file has no clip for is ignored', () => {
+    const { root, clips } = rig(['idle']);
+    const p = new ClipPlayer(root, clips, tuning, {}, KNIGHT);
+    p.cue('weapon_switch');
+    p.update(0.016, still);
+    expect(p.overlayTime).toBeNull();
+    expect(p.playing).toBe('idle');
   });
 });
