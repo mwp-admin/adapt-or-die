@@ -242,6 +242,8 @@ export const MetaConfig = z.strictObject({
   startLoadout: Loadout,
   /** Preview switch until buildings can be upgraded (step 3): every incursion is open and every boss can be rolled, whatever the building levels. */
   openWorld: z.boolean().default(false),
+  /** the bosses that have their own fight. The body map, the chain legs and the incursion card only roll or name these; the rest of a pool waits until its fight exists. */
+  implementedBosses: z.array(id).min(1),
 });
 export type MetaConfigDef = z.infer<typeof MetaConfig>;
 

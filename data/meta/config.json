@@ -8,5 +8,8 @@
   "startLoadout": {
     "weapon": "sword"
   },
-  "openWorld": true
+  "openWorld": true,
+  "implementedBosses": [
+    "colony_colossus"
+  ]
 }

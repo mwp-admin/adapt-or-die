@@ -321,9 +321,9 @@ export class Town {
   }
 
   // ---- bosses (rolled per visit) ----------------------------------------------------------------------------
-  /** Bosses of the incursion's pool whose `requires` is met, in pool order. */
+  /** Bosses of the incursion's pool that have a fight (config `implementedBosses`) and whose `requires` is met, in pool order. */
   unlockedBosses(incursion: string): string[] {
-    return (this.meta.incursions.get(incursion)?.bosses ?? []).filter((b) => this.meta.config.openWorld || this.meets(this.meta.bossMeta.get(b)?.requires));
+    return (this.meta.incursions.get(incursion)?.bosses ?? []).filter((b) => this.meta.config.implementedBosses.includes(b) && (this.meta.config.openWorld || this.meets(this.meta.bossMeta.get(b)?.requires)));
   }
   /**
    * The boss of this incursion's next visit. Rolled the first time it is asked (the body map card shows it before Go) and

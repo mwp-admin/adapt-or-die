@@ -10,6 +10,60 @@ import { Town } from './town';
 
 const meta = () => loadMeta(readDataDir('data/meta')).meta!;
 const town = () => new Town(meta());
+
+describe('bosses that have a fight', () => {
+  it('only the Colony Colossus is implemented today, and every body part still lists the others in its data pool', () => {
+    const m = meta();
+    expect(m.config.implementedBosses).toEqual(['colony_colossus']);
+    for (const inc of m.incursions.values()) expect(inc.bosses.length).toBeGreaterThan(1);
+  });
+
+  it('every boss a site or a visit rolls is implemented (many seeds, every body part, every building level)', () => {
+    const m = meta();
+    const real = new Set(m.config.implementedBosses);
+    for (const open of [true, false]) {
+      for (let tree = 0; tree <= 3; tree++) {
+        const t = new Town(m);
+        t.meta.config.openWorld = open;
+        t.state.buildings.tree = tree;
+        for (const id of m.incursions.keys()) {
+          expect(t.unlockedBosses(id).every((b) => real.has(b)), `${id} pool`).toBe(true);
+          for (let seed = 0; seed < 40; seed++) {
+            for (const s of rollSites(m.incursions.get(id)!, t.unlockedBosses(id), MAX_SITES, seededRng(seed), seed % 2 === 0)) expect(real.has(s.boss), `${id} site ${s.id}`).toBe(true);
+            const boss = t.bossFor(id, seededRng(seed));
+            if (boss) expect(real.has(boss)).toBe(true);
+            delete t.state.nextBoss[id];
+          }
+        }
+      }
+    }
+  });
+
+  it('town.sitesFor (the body map and the chain legs) never rolls an unimplemented boss, and a kept roll for one is dropped', () => {
+    const m = meta();
+    const t = new Town(m);
+    for (let i = 0; i < 30; i++) {
+      for (const id of m.incursions.keys()) {
+        for (const s of t.sitesFor(id, seededRng(i))) expect(s.boss).toBe('colony_colossus');
+      }
+      t.state.siteSeed = i;
+      t.state.sites = {};
+    }
+    t.state.nextBoss.gut = 'gut_worm'; // an old save kept one
+    expect(t.bossFor('gut')).toBe('colony_colossus');
+  });
+
+  it('an old save that kept a site or a boss without a fight loads without it (the part rolls new ones)', () => {
+    const m = meta();
+    const st = new Town(m).state;
+    st.nextBoss = { gut: 'gut_worm', lungs: 'colony_colossus' };
+    const sites = new Town(m).sitesFor('gut', seededRng(3));
+    st.sites = { gut: sites.map((s) => ({ ...s, boss: 'spore_queen' })), lungs: new Town(m).sitesFor('lungs', seededRng(4)) };
+    const out = readSave(m, JSON.stringify(st))!;
+    expect(out.nextBoss).toEqual({ lungs: 'colony_colossus' });
+    expect(Object.keys(out.sites)).toEqual(['lungs']);
+  });
+});
 const seeded = (n: number) => seededRng(n);
 
 describe('run sites', () => {

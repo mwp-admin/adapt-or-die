@@ -34,6 +34,7 @@ describe('run setup', () => {
 
   it('every boss fights as the Colony Colossus until the others exist', () => {
     const t = town();
+    t.meta.config.implementedBosses.push('gut_worm'); // as if its fight were registered but not built yet
     t.state.nextBoss.gut = 'gut_worm';
     const s = runSetup(t, 'gut');
     expect(s.boss).toBe('gut_worm');

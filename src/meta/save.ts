@@ -69,12 +69,12 @@ function sanitise(meta: MetaContent, s: SaveDataT): SaveDataT {
   const visits: Record<string, number> = {};
   for (const [id, n] of Object.entries(s.visits)) if (meta.incursions.has(id)) visits[id] = n;
   const nextBoss: Record<string, string> = {};
-  for (const [id, b] of Object.entries(s.nextBoss)) if (meta.incursions.get(id)?.bosses.includes(b) && meta.bossMeta.has(b)) nextBoss[id] = b;
+  for (const [id, b] of Object.entries(s.nextBoss)) if (meta.incursions.get(id)?.bosses.includes(b) && meta.bossMeta.has(b) && meta.config.implementedBosses.includes(b)) nextBoss[id] = b;
   // sites that name a removed body part, resource or boss are dropped: that part rolls new ones when its map is opened
   const sites: SaveDataT['sites'] = {};
   for (const [id, list] of Object.entries(s.sites)) {
     const inc = meta.incursions.get(id);
-    if (inc && list.every((x) => x.region === id && inc.bosses.includes(x.boss) && x.resources.every((r) => meta.resources.has(r)))) sites[id] = list;
+    if (inc && list.every((x) => x.region === id && inc.bosses.includes(x.boss) && meta.config.implementedBosses.includes(x.boss) && x.resources.every((r) => meta.resources.has(r)))) sites[id] = list;
   }
   const fever = Object.fromEntries(Object.entries(s.fever).filter(([, on]) => on));
   const out: SaveDataT = { ...s, fever, resources, discovered, buildings, upgrades, blueprints, wins, visits, nextBoss, sites, loadout: { ...s.loadout } };
