@@ -1702,9 +1702,12 @@ function goTown(rerollSites = true): void {
   runTag.set(null);
   deathScreen.hide();
   banner.hide();
+  bossBar.detach(); // a death or a quit mid-fight leaves the boss tracked and its bar up
+  bossActor = null;
+  bossPhase = 0;
   meter.show(false);
   hpBar.show(false);
-  combatHud.show(false);
+  combatHud.show(false); // also clears the last-hit target bar
   minimap.show(false);
   orePouchHud.show(false);
   systemsHud.toggle(false);
