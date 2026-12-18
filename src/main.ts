@@ -20,6 +20,7 @@ import { StatusComponent } from './game/effects/status';
 import { Footsteps } from './audio/Footsteps';
 import { SfxEngine } from './audio/SfxEngine';
 import { Soundscape, type MusicScene } from './audio/Soundscape';
+import { parseKeepAlive } from './audio/audioReport';
 import { createWebAudioBackend } from './audio/WebAudioBackend';
 import { DnaSystem, dropOnDeath } from './game/dna/DnaSystem';
 import { FixedLoop } from './game/FixedLoop';
@@ -47,6 +48,7 @@ import { Hazards } from './game/render/Hazards';
 import { MoverComponent } from './game/MoverComponent';
 import { RigidbodyComponent } from './game/RigidbodyComponent';
 import { AimRing } from './game/render/AimRing';
+import { installAudioReportKey } from './ui/audioReportKey';
 import { Reticle } from './ui/reticle';
 import { AimPreview } from './game/render/AimPreview';
 import { pendingProjectile, previewShots } from './game/combat/arrowPreview';
@@ -184,7 +186,7 @@ const sfx = new SfxEngine({
   volume: () => store.content.config.volume * settings.value.master,
   // the ambient bed (heartbeat, blood flow) is sound effects as far as the player is concerned: it follows the Effects slider
   busVolume: (bus) => store.content.config[`${bus}Volume`] * (bus === 'music' ? settings.value.music : settings.value.sfx),
-  createBackend: () => createWebAudioBackend(import.meta.env.BASE_URL),
+  createBackend: () => createWebAudioBackend(import.meta.env.BASE_URL, parseKeepAlive(location.search)), // ?ka=<dBFS|off> ?kafreq=<Hz>: keep-alive experiments
   muted: (() => {
     try {
       return localStorage.getItem(MUTE_KEY) === '1';
@@ -1368,6 +1370,10 @@ debug.setSave({ town: save, reset: resetSave });
   if (saved >= 0 && saved !== weaponIndex) pickWeapon(saved);
 }
 debug.setAudio(() => ({ ...sfx.diag(), music: soundscape.status() }));
+const audioReport = (): string =>
+  sfx.report({ userAgent: navigator.userAgent, url: location.href, visibility: document.visibilityState, focused: document.hasFocus(), now: new Date() });
+debug.setAudioReport(audioReport);
+installAudioReportKey(audioReport); // F9: copy the audio report (works without ?debug)
 const scenes = new SceneManager({ town: save }, createVeil(), (id) => id !== 'run' || charactersLoaded);
 const panels = new PanelHost(save, {
   device: () => (inputDevice.value === 'pad' ? 'pad' : 'keyboard'),

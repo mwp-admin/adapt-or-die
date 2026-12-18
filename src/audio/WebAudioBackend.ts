@@ -1,3 +1,4 @@
+import { dbOf, KEEP_ALIVE_DEFAULT, type BackendInfo, type KeepAliveSetup } from './audioReport';
 import type { LayerPlan, VoicePlan } from './plan';
 import type { Bus, LoopHandle, SampleBuffer, SfxBackend } from './SfxEngine';
 
@@ -8,9 +9,8 @@ const FLOOR = 0.0001; // exponential ramps cannot reach 0
  * context's clock stops with it). The hum is one narrow line that a lossy Bluetooth codec keeps (it can round a tiny broadband
  * noise down to zero); the noise keeps the whole band from being flat. Both are far below what any headphone makes audible.
  */
-const KEEP_ALIVE = 0.0002;
-const KEEP_ALIVE_HUM = 0.0003;
-const KEEP_ALIVE_HZ = 30;
+/** The noise under the hum is this fraction of the hum's level (0.0002 against 0.0003 by default). */
+const NOISE_OF_HUM = 2 / 3;
 const TAIL = 0.03;
 /** the output is levelled so peaks stay under this, however many voices play */
 const CEILING = 0.97;
@@ -48,7 +48,8 @@ export class WebAudioBackend implements SfxBackend {
   private readonly block: Float32Array<ArrayBuffer>;
 
   /** `base` is the site root that sample paths are relative to (Vite's BASE_URL) */
-  constructor(private readonly ctx: AudioContext, private readonly base = '/') {
+  /** `ka` is the keep-alive to feed the output (the `?ka=` and `?kafreq=` experiment flags change it) */
+  constructor(private readonly ctx: AudioContext, private readonly base = '/', private readonly ka: KeepAliveSetup = KEEP_ALIVE_DEFAULT) {
     this.master = ctx.createGain();
     // Many effects at once (a spin on a crowd) must not clip: a fast compressor takes the bulk off, a soft clipper rounds what is left.
     const limiter = (this.limiter = ctx.createDynamicsCompressor());
@@ -80,18 +81,19 @@ export class WebAudioBackend implements SfxBackend {
    * the meter, so neither a mute nor the limiter gates it), so the output never goes idle: in the town, in menus and in pause too.
    */
   private keepAlive(ctx: AudioContext): void {
+    if (!this.ka.on) return;
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
     src.loop = true;
     const g = ctx.createGain();
-    g.gain.value = KEEP_ALIVE;
+    g.gain.value = this.ka.hum * NOISE_OF_HUM;
     src.connect(g).connect(ctx.destination);
     src.start();
     const hum = ctx.createOscillator();
     hum.type = 'sine';
-    hum.frequency.value = KEEP_ALIVE_HZ;
+    hum.frequency.value = this.ka.hz;
     const hg = ctx.createGain();
-    hg.gain.value = KEEP_ALIVE_HUM;
+    hg.gain.value = this.ka.hum;
     hum.connect(hg).connect(ctx.destination);
     hum.start();
   }
@@ -111,6 +113,18 @@ export class WebAudioBackend implements SfxBackend {
   /** dB the limiter is taking off the mix right now (the node reports it as a negative number). */
   reduction(): number {
     return -this.limiter.reduction;
+  }
+
+  info(): BackendInfo {
+    const ctx = this.ctx;
+    return {
+      state: ctx.state,
+      sampleRate: ctx.sampleRate,
+      baseLatency: ctx.baseLatency ?? 0,
+      outputLatency: ctx.outputLatency ?? 0,
+      currentTime: ctx.currentTime,
+      keepAlive: { on: this.ka.on, humHz: this.ka.hz, humDb: dbOf(this.ka.hum), noiseDb: dbOf(this.ka.hum * NOISE_OF_HUM) },
+    };
   }
 
   setMaster(gain: number): void {
@@ -250,11 +264,11 @@ export class WebAudioBackend implements SfxBackend {
 }
 
 /** The browser's audio, or null where there is none (old browsers, headless without a device). */
-export function createWebAudioBackend(base = '/'): SfxBackend | null {
+export function createWebAudioBackend(base = '/', ka: KeepAliveSetup = KEEP_ALIVE_DEFAULT): SfxBackend | null {
   const Ctor = globalThis.AudioContext ?? (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctor) return null;
   try {
-    return new WebAudioBackend(new Ctor(), base);
+    return new WebAudioBackend(new Ctor(), base, ka);
   } catch {
     return null;
   }

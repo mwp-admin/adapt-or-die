@@ -1,4 +1,5 @@
 import type { SfxPresetDef, SfxSampleDef, SfxTuning } from '../core/content/schema';
+import { formatAudioReport, type BackendInfo } from './audioReport';
 import { planVoice, type VoicePlan } from './plan';
 
 /** Plays plans. The browser one is `WebAudioBackend`; tests use a recorder. */
@@ -26,6 +27,8 @@ export interface SfxBackend {
   level?(): number;
   /** How many dB the master limiter is pulling the mix down right now (0 = not touching it). */
   reduction?(): number;
+  /** The context's numbers and the keep-alive in use, for the audio report. */
+  info?(): BackendInfo;
   /** A looping sample whose gain can be eased. */
   loop?(buf: SampleBuffer, gain: number, region?: { start?: number; end?: number }, bus?: Bus): LoopHandle;
 }
@@ -475,6 +478,18 @@ export class SfxEngine {
       clock: this.clockRead(),
       events: this.ring.slice(-5).reverse().map((e) => ({ ago: Math.max(0, (Number.isFinite(this.lastWall) ? this.lastWall : 0) - e.at), kind: e.kind, why: e.why, n: e.n })),
     };
+  }
+
+  /** The audio report (F9): the diag, the ring log and the context's numbers as one block of text to paste into a chat. */
+  report(env: { userAgent: string; url: string; visibility: string; focused: boolean; now: Date }): string {
+    return formatAudioReport({
+      diag: this.diag(),
+      events: this.ring,
+      info: this.backend?.info?.() ?? null,
+      wall: Number.isFinite(this.lastWall) ? this.lastWall : 0,
+      peak: this.backend?.level?.() ?? null,
+      env,
+    });
   }
 
   /** Starts loading every sample the tuning names (cheap to repeat; a hot-reloaded sfx.json picks up new files). */

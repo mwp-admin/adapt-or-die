@@ -2,6 +2,7 @@
 // TagForcer / LiveData, which hold the logic and have the tests.
 import { Adaptations, formatError, type Character, type ContentError, type ContentStore } from '../core';
 import type { AudioDiag } from '../audio/SfxEngine';
+import { copyAudioReport } from '../ui/audioReportKey';
 import type { Town } from '../meta/town';
 import { EventFeed } from './eventFeed';
 import { inspect } from './inspect';
@@ -70,6 +71,7 @@ export class DebugPanel {
 
   private audio: (() => AudioReadout) | undefined;
   private audioEl: HTMLElement;
+  private audioReport: (() => string) | undefined;
   private liveEl: HTMLElement;
   private tagsEl: HTMLElement;
   private adaptEl: HTMLElement;
@@ -124,7 +126,7 @@ export class DebugPanel {
 
     this.root.append(
       head,
-      section('Live', true, this.liveEl, this.audioEl),
+      section('Live', true, this.liveEl, this.audioEl, el('div', { class: 'dbg-row' }, button('copy audio report (F9)', () => this.audioReport && void copyAudioReport(this.audioReport)))),
       section('Tags (click to force)', true, this.tagsEl),
       section('Sandbox', true, this.sandboxEl),
       section('Adaptations', true, this.adaptEl),
@@ -177,6 +179,11 @@ export class DebugPanel {
   setAudio(read: (() => AudioReadout) | undefined): void {
     this.audio = read;
     this.renderAudio();
+  }
+
+  /** What the "copy audio report" button (and F9) copies. */
+  setAudioReport(build: (() => string) | undefined): void {
+    this.audioReport = build;
   }
 
   setSandbox(sandbox: SandboxHooks | undefined): void {
