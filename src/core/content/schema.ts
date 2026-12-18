@@ -387,8 +387,6 @@ export const Character = z.strictObject({
   /** the germ's own voice (sfx names, see tuning/sfx.json): `spawn` when it rises into the room, `hurt` when the player lands a hit that does not kill, `death` instead of the generic `kill` event */
   voice: z.strictObject({ spawn: id.optional(), hurt: id.optional(), death: id.optional() }).default({}),
   dna: z.number().min(0).default(0),
-  /** what eating this germ teaches the cell ("you become what you eat"): the offer favours adaptations with these tags */
-  dnaTags: z.array(typeName).default([]),
   adaptations: z.array(id).default([]),
   /** Damage multiplier per attacking tag (<1 resists, >1 is a weakness): `{ "swing": 0.2, "proc": 1.5 }`. The strongest match wins. */
   resist: z.record(typeName, z.number().min(0)).default({}),
@@ -609,13 +607,9 @@ export const Dna = z.strictObject({
     choices: z.number().int().positive(),
     maxRisky: z.number().int().min(0),
     pause: z.boolean(),
-    /** card line on an option the DNA eaten favours: "<fedLabel>: shelled x3" */
-    fedLabel: z.string().default('fed by'),
     /** a pick waits until no death skill is still playing, plus this many seconds (so a pop reads before the card covers it) */
     afterDeath: z.number().min(0).default(0),
   }),
-  /** an adaptation's offer weight is x(1 + share of eaten DNA tags it matches x weightBoost); 0 = off */
-  weightBoost: z.number().min(0).default(0),
 });
 
 /** data/tuning/level.json: how a run's level is generated and drawn (src/world/level). */

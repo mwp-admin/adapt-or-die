@@ -36,5 +36,5 @@
   "slots": { "primary": { "tap": ["brute_smash"] }, "secondary": { "tap": ["brute_hurl"] } },
   "reactions": { "damaged": "stagger", "death": "die_heavy" },
   "voice": { "spawn": "spawn_big", "hurt": "germ_hurt_big", "death": "kill_big" },
-  "dna": 4, "dnaTags": ["slam"],
+  "dna": 4,
   "adaptations": [] }

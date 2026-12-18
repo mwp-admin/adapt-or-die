@@ -28,5 +28,5 @@
   "slots": {},
   "reactions": { "damaged": "stagger", "death": "bloater_pop" },
   "voice": { "spawn": "spawn" , "hurt": "germ_hurt" },
-  "dna": 3, "dnaTags": ["explode", "projectile"],
+  "dna": 3,
   "adaptations": [] }

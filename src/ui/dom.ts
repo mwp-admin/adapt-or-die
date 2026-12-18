@@ -213,8 +213,6 @@ export interface OfferChoice {
   def: AdaptationDef;
   /** rank the player has now (0 = new) */
   rank: number;
-  /** "fed by: shelled ×3" when the DNA eaten favoured this option */
-  fed?: string | null;
 }
 
 export interface OfferHooks {
@@ -270,7 +268,7 @@ export function createOffer(hooks: OfferHooks = {}) {
     },
     show(choices: OfferChoice[], onPick: (def: AdaptationDef) => void): void {
       row.replaceChildren();
-      choices.forEach(({ def, rank, fed }, i) => {
+      choices.forEach(({ def, rank }, i) => {
         const st = cardStyle(def);
         const c = st.color;
         const card = el(
@@ -296,7 +294,6 @@ export function createOffer(hooks: OfferHooks = {}) {
         keyChip.textContent = String(i + 1);
         el('div', 'font:800 19px/1.15 var(--hud-body);letter-spacing:.01em;text-shadow:0 2px 4px #000a', card).textContent = def.name;
         el('div', 'color:#e6d3da;line-height:1.45;font-size:13.5px;flex:1', card).textContent = def.desc;
-        // risky badge and fed-by sit above the pips, so the pips are the last row on every card
         card.addEventListener('click', () => current?.pick(i));
       });
       current = {

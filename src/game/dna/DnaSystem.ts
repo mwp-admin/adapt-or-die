@@ -7,18 +7,8 @@ export type DnaTuning = Tuning['dna'];
 
 export interface DnaDrop extends Vec3 {
   value: number;
-  /** what eating it teaches the cell (the germ's `dnaTags`) */
-  tags?: readonly string[];
-  /** the germ it came from, for the "fed by" line */
-  source?: string;
   /** the germ's body colour, so the orb shows what it is made of */
   color?: string;
-}
-
-export interface FedBy {
-  tag: string;
-  /** germs that fed the tag, most first */
-  sources: { id: string; count: number }[];
 }
 
 export interface Owned {
@@ -36,9 +26,6 @@ export class DnaSystem {
   pending = 0;
   /** total collected, for the HUD / retro */
   collected = 0;
-  /** DNA eaten this run per tag: "you become what you eat" */
-  readonly tally = new Map<string, number>();
-  private readonly fed = new Map<string, Map<string, number>>();
   private calm = 0;
 
   constructor(
@@ -56,50 +43,7 @@ export class DnaSystem {
   reset(): void {
     this.drops.length = 0;
     this.dna = this.level = this.pending = this.collected = 0;
-    this.tally.clear();
-    this.fed.clear();
     this.calm = 0;
-  }
-
-  /** Share of all eaten DNA tags that is `tag` (0 before anything was eaten). */
-  share(tag: string): number {
-    let total = 0;
-    for (const v of this.tally.values()) total += v;
-    return total > 0 ? (this.tally.get(tag) ?? 0) / total : 0;
-  }
-
-  /** Offer weight of something with these tags: 1 + (share of the eaten DNA it matches) x weightBoost. */
-  weightOf(tags: readonly string[]): number {
-    let share = 0;
-    for (const t of new Set(tags)) share += this.share(t);
-    return 1 + Math.min(1, share) * this.tuning().weightBoost;
-  }
-
-  /** The eaten tag that boosts something with these tags the most, and who fed it. Null when nothing matches. */
-  fedBy(tags: readonly string[]): FedBy | null {
-    let best: string | null = null;
-    for (const t of new Set(tags)) if ((this.tally.get(t) ?? 0) > (best === null ? 0 : this.tally.get(best)!)) best = t;
-    if (best === null) return null;
-    const sources = [...(this.fed.get(best) ?? [])].map(([id, count]) => ({ id, count })).sort((a, b) => b.count - a.count);
-    return { tag: best, sources };
-  }
-
-  /** "fed by: shelled x3, brute x1" for an option the eaten DNA favours; null otherwise. */
-  fedText(tags: readonly string[], max = 2): string | null {
-    const f = this.fedBy(tags);
-    if (!f) return null;
-    const who = f.sources.slice(0, max).map((s) => `${s.id} ×${s.count}`).join(', ') || f.tag;
-    return `${this.tuning().offer.fedLabel}: ${who}`;
-  }
-
-  private eat(d: DnaDrop): void {
-    for (const t of d.tags ?? []) {
-      this.tally.set(t, (this.tally.get(t) ?? 0) + d.value);
-      if (!d.source) continue;
-      const by = this.fed.get(t) ?? new Map<string, number>();
-      by.set(d.source, (by.get(d.source) ?? 0) + 1);
-      this.fed.set(t, by);
-    }
   }
 
   /** Whether a pick may open now: not while a death skill is still playing (`dying`), and `offer.afterDeath` seconds after the last one. Call once per step. */
@@ -112,8 +56,8 @@ export class DnaSystem {
     return Math.min(1, this.dna / this.threshold);
   }
 
-  drop(at: Vec3, value: number, tags: readonly string[] = [], source?: string, color?: string): void {
-    if (value > 0) this.drops.push({ x: at.x, y: at.y, z: at.z, value, tags, ...(source ? { source } : {}), ...(color ? { color } : {}) });
+  drop(at: Vec3, value: number, color?: string): void {
+    if (value > 0) this.drops.push({ x: at.x, y: at.y, z: at.z, value, ...(color ? { color } : {}) });
   }
 
   /** Magnets drops toward `to` and collects the ones that reach it. Returns the DNA picked up this step. */
@@ -128,7 +72,6 @@ export class DnaSystem {
       const dist = Math.hypot(dx, dy, dz);
       if (dist <= t.pickupRadius) {
         got += d.value;
-        this.eat(d);
         this.drops.splice(i, 1);
       } else if (dist <= t.magnetRadius) {
         const move = Math.min(dist, t.magnetSpeed * dt);
@@ -171,14 +114,13 @@ export class DnaSystem {
   }
 
   /** Up to `offer.choices` adaptations that can still gain a rank, at most `maxRisky` of them risky.
-   *  The order is a weighted shuffle: tags the eaten DNA favours (`weightOf`) come up more often.
+   *  The order is a uniform shuffle: what the germs were made of never changes what is offered.
    *  While any adaptation is unowned, at least one of the offered is new (rank-ups fill the rest). */
   offer(all: Iterable<AdaptationDef>, owned: readonly Owned[]): AdaptationDef[] {
     const t = this.tuning().offer;
     const rank = new Map(owned.map((o) => [o.id, o.rank]));
     const pool = [...all].filter((a) => a.offered && (rank.get(a.id) ?? 0) < a.maxRank);
-    // Weighted shuffle (Efraimidis-Spirakis): sort by random^(1/weight). With equal weights every order is equally likely.
-    const key = new Map(pool.map((a) => [a, this.random() ** (1 / this.weightOf(a.tags))]));
+    const key = new Map(pool.map((a) => [a, this.random()]));
     pool.sort((a, b) => key.get(b)! - key.get(a)!);
     // Float one unowned adaptation to the front so every offer shows breadth.
     const firstNew = pool.findIndex((a) => !rank.has(a.id) && (a.risk !== 'risky' || t.maxRisky > 0));
@@ -198,10 +140,10 @@ export class DnaSystem {
 }
 
 /** Germs (any team but the player's) leave `def.dna` where they die, unless `skip` says the killing was not the player's doing (a boss's adds dying with it). Returns the unsubscribe. */
-export function dropOnDeath(dna: DnaSystem, ch: Character, def: Pick<CharacterDef, 'id' | 'team' | 'dna' | 'dnaTags'> & { model?: { color: string } }, position: () => Vec3, skip?: (killer: Character | null) => boolean): () => void {
+export function dropOnDeath(dna: DnaSystem, ch: Character, def: Pick<CharacterDef, 'id' | 'team' | 'dna'> & { model?: { color: string } }, position: () => Vec3, skip?: (killer: Character | null) => boolean): () => void {
   return ch.events.on('death', ({ source }) => {
     if (def.team === 'player' || def.dna <= 0 || skip?.(source)) return;
     const p = position();
-    dna.drop({ x: p.x, y: p.y + 0.4, z: p.z }, def.dna, def.dnaTags, def.id, def.model?.color);
+    dna.drop({ x: p.x, y: p.y + 0.4, z: p.z }, def.dna, def.model?.color);
   });
 }
