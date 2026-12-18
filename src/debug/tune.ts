@@ -37,6 +37,10 @@ const windup = (name: string, vfxCount: number): Target[] => [
 
 export const TUNABLES: Tunable[] = [
   { id: 'player.moveSpeed', group: 'Player', label: 'move speed', unit: 'm/s', targets: [stat('player', 'moveSpeed')] },
+  { id: 'player.accel', group: 'Player', label: 'acceleration', unit: 'm/s²', targets: [stat('player', 'accel')] },
+  { id: 'player.decel', group: 'Player', label: 'stop braking', unit: 'm/s²', targets: [stat('player', 'decel')] },
+  { id: 'player.turnBoost', group: 'Player', label: 'reverse snap (accel × at 180°)', range: [0.5, 3], targets: [stat('player', 'turnBoost')] },
+  { id: 'player.turnRate', group: 'Player', label: 'body turn rate', unit: 'rad/s', targets: [stat('player', 'turnRate')] },
   { id: 'player.maxHp', group: 'Player', label: 'max HP', targets: [stat('player', 'maxHp')] },
   { id: 'dash.speed', group: 'Dash', label: 'dash speed', unit: 'm/s', targets: [skill('dash', 'states.dash.tags.velocity.forward')] },
   { id: 'dash.time', group: 'Dash', label: 'dash time (distance = speed × time)', unit: 's', targets: [skill('dash', 'states.dash.duration')] },

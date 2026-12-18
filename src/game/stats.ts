@@ -7,6 +7,11 @@ export interface MovementStats {
   accel: number;
   /** Units/s² toward zero (or a slower goal). */
   decel: number;
+  /**
+   * Accel multiplier at a full 180° reversal, easing to 1 for straight-ahead input: sharp
+   * direction changes snap instead of sliding. 1 = no boost (germs).
+   */
+  turnBoost: number;
   /** 0..1 multiplier on accel/decel while airborne. */
   airControl: number;
   /** Rad/s the body turns toward its face target. */
@@ -29,6 +34,7 @@ export const DEFAULT_STATS: MovementStats = {
   moveSpeed: 6,
   accel: 60,
   decel: 50,
+  turnBoost: 1,
   airControl: 0.6,
   turnRate: 20,
   gravity: 30,
@@ -58,6 +64,7 @@ export function movementStats(def: CharacterDefLike): MovementStats {
     moveSpeed: num('moveSpeed'),
     accel: num('accel'),
     decel: num('decel'),
+    turnBoost: num('turnBoost'),
     airControl: num('airControl'),
     turnRate: num('turnRate'),
     gravity: num('gravity'),
