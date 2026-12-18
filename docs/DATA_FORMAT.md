@@ -83,6 +83,7 @@ Stats are the character's **properties**: mods change them by name (§7).
 - `exitOn`: `["release", "landed", "hitWall", "hitTarget"]`, ends the state early
 - `steer` 0..1 (how much move input still drives you; default 1), `gravity` multiplier (default 1), `face`: `aim | move | target | lock`
 - `interruptible`: same-priority actions may cut in (combo window)
+- `onInterrupt`: name of a state whose effects fire at once if another action takes over during this state, with the vars as they are (a bow's `draw` looses the arrow at the charge reached). Absent: the cut-short charge does nothing. Death and forced ends never fire it.
 - `tags`: behaviour tags active in this state, with data: `{ "velocity": { "up": 9 }, "invulnerable": true }`
 - `effects`: spawned when the state starts (or `"at": 0.05` seconds in)
 

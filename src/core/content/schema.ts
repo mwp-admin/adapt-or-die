@@ -150,6 +150,8 @@ export const State = z.strictObject({
   gravity: Num.optional(),
   face: z.enum(FACE).optional(),
   interruptible: z.boolean().optional(),
+  /** a charge cut short by another action fires this state's effects at once, at the charge reached (a bow looses the arrow); without it an interrupted charge does nothing. Death and errors never fire it. */
+  onInterrupt: id.optional(),
   /** body-animation pose this state plays (a key of tuning/anim.json `poses`); defaults to `states[name]` there */
   anim: id.optional(),
   /** behaviour tags with data; `true` for tags without data */

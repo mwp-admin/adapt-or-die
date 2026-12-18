@@ -10,6 +10,8 @@ export interface Action {
   readonly interruptible: boolean;
   /** Set by the action when it has nothing left to do. */
   readonly done: boolean;
+  /** Optional: a higher-priority (or window-cutting) action takes over; runs just before `end('interrupted')`. */
+  cut?(): void;
   start(): void;
   update(dt: number): void;
   /** Always runs exactly once: on finish, interrupt, death or error. Must restore everything. */
@@ -40,7 +42,10 @@ export class ActionController extends Component {
   tryStart(next: Action, opts: StartOptions = {}): boolean {
     if (this.ending) throw new Error(`cannot start ${next.id} from inside an action's end()`);
     if (!opts.force && !this.canStart(next)) return false;
-    if (this._current) this.endCurrent('interrupted');
+    if (this._current) {
+      this._current.cut?.();
+      this.endCurrent('interrupted');
+    }
     this._current = next;
     this.ch.events.emit('actionStart', { id: next.id });
     try {

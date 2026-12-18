@@ -265,6 +265,65 @@ describe('SlotController: deferred tap (hold to charge)', () => {
   });
 });
 
+describe('SlotController: holding keeps charging', () => {
+  const charging = { primary: { ...withSpin.primary, holdTime: 0.25, deferTap: true, repeat: true } };
+
+  it('never repeats the tap on a hold slot: the hold takes over again after its own hold time', () => {
+    const { input, tick, ids, ac } = setup({ slots: charging });
+    input.press('primary');
+    tick(0.3);
+    expect(ids()).toEqual(['spin']);
+    // spin runs its course with the button still down
+    for (let i = 0; i < 400 && ac.current; i++) tick();
+    expect(ac.current).toBeNull();
+    tick(0.2);
+    expect(ids()).toEqual(['spin']);
+    tick(0.2);
+    expect(ids()).toEqual(['spin', 'spin']);
+    expect(ids()).not.toContain('swing_1');
+  });
+
+  it('letting go soon after a charge ended is not a tap', () => {
+    const { input, tick, ids, ac } = setup({ slots: charging });
+    input.press('primary');
+    tick(0.3);
+    for (let i = 0; i < 400 && ac.current; i++) tick();
+    tick(0.1);
+    input.release('primary');
+    tick(0.5);
+    expect(ids()).toEqual(['spin']);
+  });
+
+  it('a charge cut by a dash charges again if the button stays down, and does not fire if it is let go', () => {
+    const a = setup({ slots: charging });
+    a.input.press('primary');
+    a.tick(0.3);
+    a.input.press('dash');
+    a.tick(0.02);
+    a.input.release('dash');
+    expect(a.ids()).toEqual(['spin', 'dash']);
+    a.input.release('primary');
+    a.tick(0.5);
+    expect(a.ids()).toEqual(['spin', 'dash']);
+    const b = setup({ slots: charging });
+    b.input.press('primary');
+    b.tick(0.3);
+    b.input.press('dash');
+    b.tick(0.02);
+    b.input.release('dash');
+    for (let i = 0; i < 100 && b.ac.current?.id === 'dash'; i++) b.tick();
+    b.tick(0.4);
+    expect(b.ids().filter((i) => i === 'spin')).toHaveLength(2);
+  });
+
+  it('a sword-style slot (no hold) still repeats its combo', () => {
+    const { input, tick, ids } = setup();
+    input.press('primary');
+    tick(1.5);
+    expect(ids().filter((i) => i.startsWith('swing')).length).toBeGreaterThan(1);
+  });
+});
+
 describe('SlotController: air variants', () => {
   it('airTap replaces tap while airborne, chosen at press', () => {
     const { input, tick, ids } = setup({ air: true });
