@@ -1,5 +1,5 @@
 import type { CameraFeel } from './CameraDirector';
-import { MathUtils, PerspectiveCamera, Plane, Raycaster, type Vector2, Vector3 } from 'three';
+import { MathUtils, PerspectiveCamera, Plane, Raycaster, Vector2, Vector3 } from 'three';
 
 /** data/tuning/camera.json */
 export interface CameraConfig {
@@ -104,6 +104,20 @@ export class IsoCamera {
     return this.raycaster.ray.intersectPlane(this.plane, out);
   }
 
+  /**
+   * Unit XZ direction on the ground, from `from`, toward the screen point `dx, dy` px (y down) away from where `from` shows on a
+   * `width` x `height` view; null when it lands on `from` or off the ground. Screen up is ground up: the mouse's own direction.
+   */
+  groundDirection(from: Vector3, dx: number, dy: number, width: number, height: number): { x: number; z: number } | null {
+    const ndc = scratch.copy(from).project(this.camera);
+    const target = this.groundPoint(ndcScratch.set(ndc.x + (dx / width) * 2, ndc.y - (dy / height) * 2), from.y, groundScratch);
+    if (!target) return null;
+    const x = target.x - from.x;
+    const z = target.z - from.z;
+    const l = Math.hypot(x, z);
+    return l > 1e-6 ? { x: x / l, z: z / l } : null;
+  }
+
   private clampFocus(): void {
     if (!this.bounds) return;
     this.focus.x = MathUtils.clamp(this.focus.x, this.bounds.x0, this.bounds.x1);
@@ -119,3 +133,5 @@ export class IsoCamera {
 }
 
 const scratch = new Vector3();
+const groundScratch = new Vector3();
+const ndcScratch = new Vector2();

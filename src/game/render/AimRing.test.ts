@@ -1,4 +1,6 @@
+import type * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { CONTENT } from '../testkit';
 import { AIM_RING, AimRing, aimAngle, arrowTip } from './AimRing';
 
 describe('aim ring', () => {
@@ -21,6 +23,8 @@ describe('aim ring', () => {
     expect(ring.position.y).toBeGreaterThan(1);
     const tip = arrowTip({ x: 0, y: 1 });
     expect(Math.hypot(tip.x, tip.z)).toBeGreaterThan(AIM_RING.radius);
+    // a bigger chevron still starts outside the rim
+    expect(Math.hypot(arrowTip({ x: 0, y: 1 }, 2).x, arrowTip({ x: 0, y: 1 }, 2).z)).toBeGreaterThan(AIM_RING.radius + AIM_RING.width / 2);
     expect(tip.z).toBeGreaterThan(0);
   });
 
@@ -31,5 +35,21 @@ describe('aim ring', () => {
     expect(ring.visible).toBe(true);
     ring.update(0, 0, 0, { x: 1, y: 0 }, false);
     expect(ring.visible).toBe(false);
+  });
+
+  it('the chevron is scaled by the tuned arrowScale, in length and width', () => {
+    const size = (scale: number) => {
+      const ring = new AimRing(scale);
+      const arrow = ring.children[1] as THREE.Mesh;
+      arrow.geometry.computeBoundingBox();
+      const b = arrow.geometry.boundingBox!;
+      ring.destroy();
+      return { length: b.max.x - b.min.x, width: b.max.y - b.min.y };
+    };
+    const base = size(1);
+    const x2 = size(CONTENT.tuning.aim.arrowScale);
+    expect(CONTENT.tuning.aim.arrowScale).toBe(2);
+    expect(x2.length / base.length).toBeCloseTo(2, 5);
+    expect(x2.width / base.width).toBeCloseTo(2, 5);
   });
 });

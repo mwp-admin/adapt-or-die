@@ -18,9 +18,11 @@ export interface MouseNeeds {
   map: boolean;
   /** the run is over: the recap card */
   recap: boolean;
+  /** the debug or tune panel is open */
+  debug: boolean;
 }
 
-export const uiNeedsMouse = (n: MouseNeeds): boolean => n.title || n.menu || n.inventory || n.offer || n.death || n.panel || n.map || n.recap;
+export const uiNeedsMouse = (n: MouseNeeds): boolean => n.title || n.menu || n.inventory || n.offer || n.death || n.panel || n.map || n.recap || n.debug;
 
 /** Body class that hides the cursor over the canvas; DOM panels over the game keep their own cursor (CSS cursor is per element). */
 export const CURSOR_HIDDEN_CLASS = 'aim-cursor-hidden';
