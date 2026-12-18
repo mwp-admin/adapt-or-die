@@ -16,8 +16,9 @@
     { "id": "weapon", "label": "Weapon", "value": "{weapon}" }
   ],
   "adaptationsHeading": "What you became",
-  "noAdaptations": "Nothing. Eat more germs next time.",
+  "noAdaptations": "Nothing. Spend your DNA at the Gene Shaper next time.",
   "row": "{name}  {pips}",
+  "rowLevel": "{name}  Lv {rank}",
   "oreHeading": "Ore banked",
   "oreRow": "{name}  +{kept}",
   "oreRowLost": "{name}  +{kept}  ({lost} lost)",

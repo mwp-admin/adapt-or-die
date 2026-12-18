@@ -47,7 +47,7 @@ export class SystemsFeed {
         this.push(p.ok ? 'roll-ok' : 'roll-miss', `${this.name(p.adaptation)} ${pct} ${p.ok ? 'ok' : 'miss'} (on ${p.on})`, p.depth);
       }),
       on('proc', (p) => this.push('proc', `-> ${(p.tags as string[]).filter((t) => t !== 'proc' && t !== p.adaptation).join(' ') || 'effect'}`, p.depth)),
-      on('adaptationChanged', (p) => this.push('pick', p.rank > 0 ? `${this.name(p.id)} rank ${p.rank}` : `${this.name(p.id)} removed`, 0)),
+      on('adaptationChanged', (p) => this.push('pick', p.rank > 0 ? `${this.name(p.id)} level ${p.rank}` : `${this.name(p.id)} removed`, 0)),
     );
   }
 

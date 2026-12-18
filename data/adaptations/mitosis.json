@@ -1,4 +1,4 @@
-{ "id": "mitosis", "name": "Mitosis", "desc": "Your projectiles split: +1 per rank.",
+{ "id": "mitosis", "name": "Mitosis", "desc": "Your projectiles split: +1 per level.",
   "kind": "mod", "rarity": "uncommon", "tags": ["projectile"], "risk": "safe", "needs": ["projectile"], "maxRank": 3,
   "look": { "part": "bumps", "color": "#aef0c0", "count": [2, 3, 4], "size": 1.5, "at": "top" },
   "rules": [
