@@ -46,8 +46,16 @@ test('body map: the pad walks the parts and the sites, A goes in then starts the
   // a pad was the last input: the Back button shows B, not Esc
   await expect(page.locator('[data-action=back] .hud-pad')).toHaveText('B');
   await expect(page.locator('[data-action=back]')).not.toContainText('Esc');
-  await tap(15); // D-pad right: the next site
-  await expect.poll(() => page.evaluate(() => (window as any).__hub.mapScene.view.activeSite)).not.toBe(site);
+  // The D-pad moves the focus toward a direction and the sites are laid out at random: "right" from the rightmost site goes nowhere.
+  // Try each direction until the lit site changes; one of them must.
+  const lit = () => page.evaluate(() => (window as any).__hub.mapScene.view.activeSite);
+  let moved = false;
+  for (const dir of [15, 14, 13, 12]) {
+    await tap(dir); // right, left, down, up
+    moved = await expect.poll(lit, { timeout: 3_000 }).not.toBe(site).then(() => true, () => false);
+    if (moved) break;
+  }
+  expect(moved).toBe(true);
   await tap(1); // B: out of the zoom, still on the map
   await expect.poll(() => page.evaluate(() => (window as any).__hub.mapScene.view.zoomedId)).toBeNull();
   expect(await page.evaluate(() => (window as any).__hub.scene())).toBe('map');
