@@ -102,7 +102,7 @@ export class Trails {
   private view = new THREE.Vector3();
 
   constructor(
-    private scene: THREE.Scene,
+    private scene: THREE.Object3D,
     private tuning: () => TrailsTuning,
   ) {}
 

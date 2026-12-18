@@ -23,7 +23,7 @@ export class Smear {
   private live: Live[] = [];
 
   constructor(
-    private scene: THREE.Scene,
+    private scene: THREE.Object3D,
     private tuning: () => SmearTuning,
   ) {}
 

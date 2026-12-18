@@ -4,6 +4,7 @@
   "camera": { "distance": 21, "followSharpness": 4.5, "boundsMargin": -1, "portraitMinWidth": 15, "maxDistance": 34 },
   "signs": { "widthFrac": 0.22, "minPx": 150, "maxPx": 250, "margin": { "x": 0.03, "top": 0.05, "bottom": 0.56 }, "fadeOut": 0.35, "fadeSpeed": 10 },
   "floor": { "y": 0, "size": [40, 30] },
+  "dummy": {"id": "dummy", "name": "Training dummy", "x": -9, "z": 0.5, "color": "#d9b36b", "ringRadius": 1.5, "resetAfter": 3},
   "playerStart": { "x": 0, "z": 9 },
   "heightByLevel": [0.45, 0.7, 0.85, 1],
   "glbScaleByLevel": [0, 0.6, 0.8, 1],

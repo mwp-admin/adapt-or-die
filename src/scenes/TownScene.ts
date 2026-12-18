@@ -16,6 +16,7 @@ import { TownInput } from './townInput';
 import { type BuildingSpec, buildTownModel, clampLevel } from './townModel';
 import { loadTownModel, type TownModel } from './townGlb';
 import { Sign, SignBoard, type SignTuning } from './townSigns';
+import type { TownCombat } from './townSandbox';
 import { buildPadExtras, buildPortal, columnTexture, popScale, Rate, stepPad, type PadView, type Portal } from './townFx';
 import { buildRuin, hashSeed, type Ruin } from './townRuins';
 
@@ -47,6 +48,8 @@ export interface TownDeps {
   interact: () => InteractTuning;
   /** the particles tuning with the recipes of every tuning file merged in (the pads' motes and rings are recipes) */
   particles: ParticlesTuning;
+  /** the run's combat on the town floor (the training dummy); without it the town just walks the knight */
+  combat?: TownCombat;
 }
 
 const PLAYER_SPEED = 7;
@@ -99,6 +102,7 @@ export class TownScene implements Scene {
   private portalMotes = new Rate();
   private wasNear: string | null = null;
   private clock = 0;
+  private frameNo = 0;
   private disposed = false;
 
   constructor(private deps: TownDeps) {
@@ -111,14 +115,23 @@ export class TownScene implements Scene {
     if (!this.built) this.build();
     this.mover.reset(layout.playerStart.x, layout.playerStart.z);
     this.facing = Math.PI;
+    const c = this.deps.combat;
+    if (c) {
+      this.three.add(c.root);
+      c.enter(layout.playerStart);
+      for (const o of c.casters()) this.env.markShadows(o);
+    }
+    this.view.visible = this.shadow.visible = !c; // the sim's own knight stands in for this one
     this.refreshLevels();
     this.unsubscribe = ctx.town.onChange(() => this.refreshLevels());
     this.deps.input.reset();
     this.deps.input.enabled = true;
-    this.iso.snapTo(this.focus.set(this.mover.x, 0, this.mover.z));
+    const at = this.spot();
+    this.iso.snapTo(this.focus.set(at.x, 0, at.z));
   }
 
   exit(): void {
+    this.deps.combat?.exit();
     this.unsubscribe?.();
     this.unsubscribe = null;
     this.deps.input.enabled = false;
@@ -148,7 +161,14 @@ export class TownScene implements Scene {
 
   /** Test/debug: where the player stands, the id of the spot in reach, the visual level of a building. */
   get position(): { x: number; z: number } {
-    return { x: this.mover.x, z: this.mover.z };
+    return this.spot();
+  }
+  /** the town's camera (the sandbox aims the cursor through it) */
+  get cameraRig(): IsoCamera {
+    return this.iso;
+  }
+  private spot(): { x: number; z: number } {
+    return this.deps.combat ? this.deps.combat.position() : { x: this.mover.x, z: this.mover.z };
   }
   get near(): string | null {
     return this.nearId;
@@ -159,11 +179,12 @@ export class TownScene implements Scene {
   }
   teleport(x: number, z: number): void {
     this.mover.reset(x, z);
+    this.deps.combat?.teleport(x, z);
   }
   /** Test/debug: stand in the middle of a building's (or the gate's) pad. */
   teleportToPad(id: string): void {
     const s = this.model.spots.find((p) => p.id === id);
-    if (s) this.mover.reset(s.x, s.z);
+    if (s) this.teleport(s.x, s.z);
   }
 
   private build(): void {
@@ -230,6 +251,18 @@ export class TownScene implements Scene {
     this.portal = buildPortal(this.deps.interact().gate);
     this.portal.mesh.position.set(g.x, this.deps.interact().gate.y, g.z + 0.1);
     t.add(this.portal.mesh);
+
+    // the training dummy's spot: a ring on the floor and a plate (the dummy itself is the sim's, see main.ts)
+    if (d.combat) {
+      const dm = layout.dummy;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(dm.ringRadius * 0.92, dm.ringRadius, 48), new THREE.MeshBasicMaterial({ color: dm.color, transparent: true, opacity: 0.55, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(dm.x, 0.04, dm.z);
+      const plate = new Sign(dm.name, dm.color);
+      plate.place(dm.x, dm.z, 3.4);
+      t.add(ring, plate.sprite);
+      this.board.add(plate);
+    }
 
     // the player: the arena's knight, standing still (the walk is a slide for now)
     const pr = this.deps.player.radius;
@@ -402,12 +435,17 @@ export class TownScene implements Scene {
 
   update(dt: number): void {
     const blocked = this.deps.blocked();
+    const c = this.deps.combat;
     const a = blocked ? null : this.deps.input.axis(this.iso.yaw);
-    const dir = { x: a?.x ?? 0, z: a?.y ?? 0 };
-    this.mover.step(dt, dir, { boxes: this.model.boxes, circles: this.model.circles, halfX: layout.bounds.halfX, halfZ: layout.bounds.halfZ });
-    if (Math.hypot(this.mover.vx, this.mover.vz) > 0.5) this.facing = Math.atan2(this.mover.vx, this.mover.vz);
+    if (c) c.step(dt, !blocked); // the sim walks the knight (WASD, dash, attacks); `axis` above still reads the pad for E
+    else {
+      const dir = { x: a?.x ?? 0, z: a?.y ?? 0 };
+      this.mover.step(dt, dir, { boxes: this.model.boxes, circles: this.model.circles, halfX: layout.bounds.halfX, halfZ: layout.bounds.halfZ });
+      if (Math.hypot(this.mover.vx, this.mover.vz) > 0.5) this.facing = Math.atan2(this.mover.vx, this.mover.vz);
+    }
 
-    const near = blocked ? null : nearestInteractable(this.interactables, this.mover.x, this.mover.z);
+    const at = this.spot();
+    const near = blocked ? null : nearestInteractable(this.interactables, at.x, at.z);
     this.nearId = near?.id ?? null;
     this.deps.prompt(near ? this.promptFor(near.id, near.label) : null);
     if (near && this.deps.input.takeInteract()) near.onInteract();
@@ -446,13 +484,20 @@ export class TownScene implements Scene {
     this.portal?.step(this.clock, dt, this.nearId === gate.id);
     for (let i = this.portalMotes.step(dt, it.gate.moteRate); i > 0; i--) this.particles.emit(it.gate.moteFx, { x: gate.x, y: 0, z: gate.z + 0.3 }, { color: it.gate.rim });
     this.particles.update(dt);
-    const w = this.deps.weapon();
-    if (this.held && w !== this.heldDef) this.held.set((this.heldDef = w));
-    this.clips?.update(dt, { speed: Math.hypot(this.mover.vx, this.mover.vz) / PLAYER_SPEED, grounded: true, skill: null });
-    const p = this.mover.at(alpha);
-    this.view.position.set(p.x, 0, p.z);
-    this.view.rotation.y = this.facing;
-    this.shadow.position.set(p.x, 0.02, p.z);
+    const c = this.deps.combat;
+    let p: { x: number; z: number };
+    if (c) {
+      p = c.frame(alpha, dt, this.iso);
+      if ((this.frameNo++ & 15) === 0) for (const o of c.casters()) this.env.markShadows(o); // parts added later (a swapped weapon) join in
+    } else {
+      const w = this.deps.weapon();
+      if (this.held && w !== this.heldDef) this.held.set((this.heldDef = w));
+      this.clips?.update(dt, { speed: Math.hypot(this.mover.vx, this.mover.vz) / PLAYER_SPEED, grounded: true, skill: null });
+      p = this.mover.at(alpha);
+      this.view.position.set(p.x, 0, p.z);
+      this.view.rotation.y = this.facing;
+      this.shadow.position.set(p.x, 0.02, p.z);
+    }
     this.iso.update(Math.min(0.1, dt), this.focus.set(p.x, 0, p.z));
     this.board.update(this.iso.camera, this.vw, this.vh, signs, this.focus, dt);
     this.env.update(dt, this.focus);
