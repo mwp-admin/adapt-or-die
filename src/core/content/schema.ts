@@ -93,6 +93,10 @@ function effectSchema(n: NumSchema): z.ZodType<EffectDef> {
       /** telegraph vfx: a ring's danger band from `inner` to `outer` (m) */
       inner: n.optional(),
       outer: n.optional(),
+      /** vfx tell_glow: the body part that glows (`jaw`, `mouth`, `lobe`, `piece`, `head`, or a bone name); none = the whole body */
+      part: z.string().optional(),
+      /** vfx tell_glow / telegraph: a colour of the shared danger code in tuning/tells.json `colors` (`light`, `heavy`, `blast`) */
+      tier: id.optional(),
       /** hitbox: how far in front of the owner its centre sits */
       offset: n.optional(),
       /** summon: the character id to call */
@@ -1625,6 +1629,37 @@ export const Telegraph = z.strictObject({
 });
 export type TelegraphTuning = z.infer<typeof Telegraph>;
 
+/** data/tuning/tells.json: one tell language for every germ and the boss (src/game/render/Fx.ts, vfx 'tell_glow', 'emerge'). */
+export const Tells = z.strictObject({
+  id: z.literal('tells'),
+  /** the danger code: every wind-up glow and floor telegraph takes one of these by `tier`; hot amber on a red floor, never the germ's own colour */
+  colors: z.record(id, color),
+  /** the windup glow on the attacking part: a soft additive orb */
+  glow: z.strictObject({
+    /** orb size x the body's height at the start and at the strike */
+    from: z.number().positive(),
+    to: z.number().positive(),
+    /** the pulse speeds up from `hzStart` to `hzEnd` (Hz) toward the strike */
+    hzStart: z.number().positive(),
+    hzEnd: z.number().positive(),
+    /** the whole-body wash under the orb, 0..1 (0 = none) */
+    body: z.number().min(0).max(1),
+    /** the white pop the moment the strike lands: its size x the orb's and how long it takes to fade (s) */
+    land: z.strictObject({ scale: z.number().positive(), time: z.number().positive() }),
+  }),
+  /** a germ appearing where its spawn ring was: it unfurls from the floor over `time` s */
+  spawn: z.strictObject({
+    time: z.number().positive(),
+    /** how flat and wide it starts (height, width x its size) */
+    from: z.strictObject({ y: z.number().min(0), xz: z.number().min(0) }),
+    /** the stretch overshoot on the way up (1 = none) */
+    overshoot: z.number().min(1),
+    /** the ring of light that spreads from the spot, a tier colour */
+    ring: z.strictObject({ tier: id, scale: z.number().positive() }),
+  }),
+});
+export type TellsTuning = z.infer<typeof Tells>;
+
 const range = z.union([z.number(), z.tuple([z.number(), z.number()])]);
 /** One burst of soft atlas sprites. Every number may be a `[min, max]` pair (rolled per sprite). */
 export const ParticleLayer = z.strictObject({
@@ -1782,5 +1817,5 @@ export const Dressing = z.strictObject({
 });
 export type DressingTuning = z.infer<typeof Dressing>;
 
-export const TUNING = { arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, particles: Particles, dressing: Dressing, weaponfx: WeaponFx } as const;
+export const TUNING = { arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, tells: Tells, particles: Particles, dressing: Dressing, weaponfx: WeaponFx } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };

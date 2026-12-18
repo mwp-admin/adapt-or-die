@@ -3,12 +3,18 @@ import { ActionController, type Character } from '../../core';
 import type { Particles } from './Particles';
 import { TelegraphMark, telegraphShape, type ShapeSpec } from './Telegraph';
 import { DEFAULT_HIT_FEEL, squashAmount } from '../combat/hitWeight';
-import type { AdaptTuning, AfterimageTuning, HitFeelTuning, KillPopTuning, ReadabilityTuning, TelegraphTuning } from '../../core/content/schema';
+import type { AdaptTuning, AfterimageTuning, HitFeelTuning, KillPopTuning, ReadabilityTuning, TelegraphTuning, TellsTuning } from '../../core/content/schema';
 
 /** `shape`, `radius`, `arc`, `width`, `length`, `inner`, `outer`: a telegraph's danger zone, the attack's real hit area (see ShapeSpec). */
 export interface FxInfo extends ShapeSpec {
   duration?: number;
   color?: string;
+  /** tell_glow: the body part that glows (see `tellNodes`); none = the whole body */
+  part?: string;
+  /** tell_glow, telegraph: a colour of the danger code in tuning/tells.json */
+  tier?: string;
+  /** tell_glow: the orb's size, x the tuned size */
+  size?: number;
 }
 
 /** A timed visual with its own cleanup. `t` runs 0..1 over `life`. */
@@ -60,6 +66,50 @@ export interface HitInfo {
   weight?: number;
 }
 
+/**
+ * The nodes a `part` names on a body. `a,b` is both; `a|b` is the first that exists on this body (so one skill serves a
+ * germ with a jaw and one without). A rig's `jaw` is `rig_jaw_0` + `rig_jaw_1`, `head` is its last spine bone; any
+ * other word is a bone's own name (`LeftHand`).
+ */
+export function tellNodes(root: THREE.Object3D, part: string): THREE.Object3D[] {
+  let head: THREE.Object3D | null = null;
+  let headIndex = -1;
+  const all: THREE.Object3D[] = [];
+  root.traverse((o) => {
+    all.push(o);
+    const m = /^rig_spine_(\d+)$/.exec(o.name);
+    if (m && Number(m[1]) > headIndex) {
+      headIndex = Number(m[1]);
+      head = o;
+    }
+  });
+  const one = (word: string): THREE.Object3D[] => {
+    const found = all.filter((o) => o.name === word || o.name === `rig_${word}` || o.name.startsWith(`rig_${word}_`));
+    return found.length ? found : word === 'head' && head ? [head] : [];
+  };
+  for (const choice of part.split('|')) {
+    const nodes = choice.split(',').flatMap((w) => one(w.trim()));
+    if (nodes.length) return nodes;
+  }
+  return [];
+}
+
+let glowTexture: THREE.CanvasTexture | null = null;
+/** A soft round glow, white at the core: the orb's sprite, tinted by its material colour. */
+function glowTex(): THREE.CanvasTexture {
+  if (glowTexture) return glowTexture;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.35, 'rgba(255,255,255,0.55)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  return (glowTexture = new THREE.CanvasTexture(c));
+}
+
 const DISC = new THREE.CircleGeometry(0.4, 16);
 const STREAK = new THREE.PlaneGeometry(1, 1);
 const GHOST = new THREE.SphereGeometry(1, 20, 14);
@@ -93,6 +143,7 @@ export class Fx {
 
   private killPop?: () => KillPopTuning;
   private telegraphLook?: () => TelegraphTuning;
+  private tells?: () => TellsTuning;
   private afterimage?: () => AfterimageTuning;
   private hitFlash?: () => ReadabilityTuning['hitFlash'];
   private germHitFlash?: () => ReadabilityTuning['germHitFlash'];
@@ -108,10 +159,11 @@ export class Fx {
    */
   constructor(
     private scene: THREE.Scene,
-    opts: { killPop?: () => KillPopTuning; telegraph?: () => TelegraphTuning; afterimage?: () => AfterimageTuning; hitFlash?: () => ReadabilityTuning['hitFlash']; germHitFlash?: () => ReadabilityTuning['germHitFlash']; hitFeel?: () => HitFeelTuning; numbers?: () => boolean; light?: boolean; particles?: Pick<Particles, 'emit'> } = {},
+    opts: { killPop?: () => KillPopTuning; telegraph?: () => TelegraphTuning; tells?: () => TellsTuning; afterimage?: () => AfterimageTuning; hitFlash?: () => ReadabilityTuning['hitFlash']; germHitFlash?: () => ReadabilityTuning['germHitFlash']; hitFeel?: () => HitFeelTuning; numbers?: () => boolean; light?: boolean; particles?: Pick<Particles, 'emit'> } = {},
   ) {
     this.killPop = opts.killPop;
     this.telegraphLook = opts.telegraph;
+    this.tells = opts.tells;
     this.afterimage = opts.afterimage;
     this.hitFlash = opts.hitFlash;
     this.germHitFlash = opts.germHitFlash;
@@ -192,6 +244,10 @@ export class Fx {
         return this.dust(b);
       case 'telegraph':
         return this.telegraph(b, ch, info);
+      case 'tell_glow':
+        return this.tellGlow(b, ch, info);
+      case 'emerge':
+        return this.emerge(b, info.duration);
       case 'gibs':
         return this.gibs(b, info.color);
       case 'kill_pop':
@@ -576,6 +632,110 @@ export class Fx {
     );
   }
 
+  /** A colour of the shared danger code (tuning/tells.json `colors`), or undefined without data or for an unknown tier. */
+  private tierColor(tier: string | undefined): string | undefined {
+    return tier ? this.tells?.().colors[tier] : undefined;
+  }
+
+  /**
+   * The wind-up glow, one look for every germ and the boss: a soft orb on the attacking part (`part`, else the middle of the
+   * body) that swells and pulses faster toward the strike, a faint wash of the same colour on the body, and a white pop the
+   * moment the strike lands. Gone at once if the action is cut. Look in data/tuning/tells.json.
+   */
+  private tellGlow(b: Bound, ch: Character, info: FxInfo): void {
+    const t = this.tells?.();
+    if (!t) return;
+    const duration = info.duration ?? 0.6;
+    const colour = new THREE.Color(this.tierColor(info.tier ?? 'light') ?? '#ffb020');
+    const nodes = info.part ? tellNodes(b.view, info.part) : [];
+    const holders: THREE.Object3D[] = nodes.length ? nodes : [b.view];
+    const ac = ch.find(ActionController);
+    const action = ac?.current ?? null;
+    const base = Math.max(0.3, b.mid * 2) * (info.size ?? 1);
+    const orbs = holders.map((h) => {
+      const mat = new THREE.SpriteMaterial({ map: glowTex(), color: colour, transparent: true, opacity: 0, depthTest: false, depthWrite: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.renderOrder = 9;
+      if (h === b.view) sprite.position.y = b.mid;
+      h.add(sprite);
+      return { h, sprite, mat };
+    });
+    const sizeNow = (k: number, h: THREE.Object3D, sprite: THREE.Sprite) => {
+      const w = h.getWorldScale(new THREE.Vector3());
+      sprite.scale.setScalar((base * k) / Math.max(1e-4, (w.x + w.y + w.z) / 3));
+    };
+    if (t.glow.body > 0) this.flash(b, '#' + colour.getHexString(), duration, true, t.glow.body);
+    let phase = 0;
+    let cut = false;
+    const drop = () => {
+      for (const o of orbs) {
+        o.h.remove(o.sprite);
+        o.mat.dispose();
+      }
+    };
+    this.add(
+      duration,
+      (k, dt) => {
+        if (cut) return;
+        if (ac && ac.current !== action) {
+          cut = true;
+          return drop();
+        }
+        phase += 2 * Math.PI * (t.glow.hzStart + (t.glow.hzEnd - t.glow.hzStart) * k) * dt;
+        const size = t.glow.from + (t.glow.to - t.glow.from) * k;
+        for (const o of orbs) {
+          sizeNow(size * (1 + 0.08 * Math.sin(phase)), o.h, o.sprite);
+          o.mat.opacity = (0.3 + 0.7 * k) * (0.85 + 0.15 * Math.sin(phase));
+        }
+      },
+      () => {
+        if (cut) return;
+        // the strike lands: the orb pops white and fades
+        for (const o of orbs) {
+          o.mat.color.set('#ffffff');
+          o.mat.blending = THREE.AdditiveBlending;
+          o.mat.needsUpdate = true;
+        }
+        this.add(
+          t.glow.land.time,
+          (k) => {
+            for (const o of orbs) {
+              sizeNow(t.glow.to * (1 + (t.glow.land.scale - 1) * k), o.h, o.sprite);
+              o.mat.opacity = 1 - k;
+            }
+          },
+          drop,
+        );
+      },
+    );
+  }
+
+  /**
+   * A germ coming up out of its spawn ring: it starts flat and wide on the floor and unfurls with a stretch past full
+   * height that settles, a ring of light spreading from the spot. Visual only: the germ is live from the first frame.
+   */
+  private emerge(b: Bound, duration?: number): void {
+    const t = this.tells?.();
+    if (!t) return;
+    const time = duration ?? t.spawn.time;
+    const p = b.view.position;
+    const colour = this.tierColor(t.spawn.ring.tier) ?? '#ffb020';
+    this.particles?.emit('shockwave', { x: p.x, y: p.y, z: p.z }, { color: colour, scale: t.spawn.ring.scale * Math.max(0.8, b.mid / 0.55) });
+    this.particles?.emit('dust', { x: p.x, y: p.y, z: p.z });
+    const { y: y0, xz: xz0 } = t.spawn.from;
+    this.add(
+      time,
+      (k) => {
+        // ease out to the overshoot at 70%, settle to 1
+        const rise = k < 0.7 ? 1 - Math.pow(1 - k / 0.7, 3) : 1;
+        const y = y0 + (t.spawn.overshoot - y0) * rise - (t.spawn.overshoot - 1) * (k < 0.7 ? 0 : (k - 0.7) / 0.3);
+        const xz = xz0 + (1 - xz0) * rise;
+        b.view.scale.set(xz, y, xz);
+      },
+      () => b.view.scale.setScalar(1),
+    );
+  }
+
   /**
    * Danger zone on the floor for a wind-up, in the attack's own shape (arc, circle, ring or rect; see TelegraphMark and
    * data/tuning/telegraph.json). Follows the body's turn, flashes white when the strike lands, vanishes if the action is cut.
@@ -593,7 +753,7 @@ export class Fx {
       }, () => this.telegraphs.delete(mark));
       return;
     }
-    const tele = new TelegraphMark(telegraphShape(info), look, info.color ?? '#ff3030');
+    const tele = new TelegraphMark(telegraphShape(info), look, this.tierColor(info.tier) ?? info.color ?? '#ffb020');
     const holder = tele.holder;
     this.scene.add(holder);
     const follow = () => {

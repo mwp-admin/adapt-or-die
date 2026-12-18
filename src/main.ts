@@ -191,6 +191,7 @@ const fx = new Fx(scene, {
   particles,
   killPop: () => store.content.tuning.killpop,
   telegraph: () => store.content.tuning.telegraph,
+  tells: () => store.content.tuning.tells,
   afterimage: () => store.content.tuning.afterimage,
   hitFlash: () => store.content.tuning.readability.hitFlash,
   germHitFlash: () => store.content.tuning.readability.germHitFlash,
@@ -395,6 +396,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   const held = ud.clipRoot && def.model?.glb?.handBone ? new HeldWeapon(ud.clipRoot, def.model.glb.handBone) : undefined;
   scene.add(view);
   fx.bind(body.ch, view);
+  if (def.team !== 'player' && !def.tags.includes('boss')) fx.play('emerge', body.ch, {});
   if (input instanceof AIInput) attachBrain(input, body.ch, def, combat, { content: () => store.content });
 
   const shadow = env.contactShadow(r);
@@ -783,7 +785,7 @@ function syncTells(): void {
   for (const p of fight.pending) {
     let m = tellViews.get(p);
     if (!m) {
-      m = new THREE.Mesh(tellGeo, new THREE.MeshBasicMaterial({ color: 0xff5577, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+      m = new THREE.Mesh(tellGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(store.content.tuning.tells.colors[store.content.tuning.tells.spawn.ring.tier] ?? '#ffb020'), transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
       m.rotation.x = -Math.PI / 2;
       scene.add(m);
       tellViews.set(p, m);
@@ -852,7 +854,7 @@ debug.setSandbox({
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
   interface Window {
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec> }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number> }; hurtBoss(amount: number): void; nextSeed(seed: number): void };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec> }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number> }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; nextSeed(seed: number): void };
   }
 }
 window.__game = {
@@ -881,6 +883,8 @@ window.__game = {
   boss: () => (bossActor ? { hp: bossActor.ch.get(HealthComponent).hp, max: bossActor.ch.get(HealthComponent).maxHp, alive: bossActor.ch.get(HealthComponent).alive } : null),
   music: () => soundscape.status(),
   hurtBoss: (amount) => void bossActor?.ch.get(HealthComponent).damage(amount, { source: player.ch, dir: { x: 0, z: 1 }, tags: [] }),
+  /** hits the germ at `actors[index]` (shots and tests) */
+  hurtGerm: (index, amount) => void actors[index]?.ch.get(HealthComponent).damage(amount, { source: player.ch, dir: { x: 0, z: 1 }, tags: [] }),
   /** every germ dies at once (tests walk a run without fighting it) */
   killGerms: () => actors.filter((a) => a !== player).forEach((a) => void a.ch.get(HealthComponent).damage(1e6, { source: player.ch, dir: { x: 0, z: 1 }, tags: [] })),
   /** the next run's level (the one `restart` makes) */

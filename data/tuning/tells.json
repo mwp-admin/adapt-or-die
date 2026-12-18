@@ -1,0 +1,6 @@
+{
+  "id": "tells",
+  "colors": { "light": "#ffb020", "heavy": "#ff6a10", "blast": "#fff07a" },
+  "glow": { "from": 0.35, "to": 0.85, "hzStart": 3, "hzEnd": 12, "body": 0.22, "land": { "scale": 1.8, "time": 0.14 } },
+  "spawn": { "time": 0.42, "from": { "y": 0.05, "xz": 1.5 }, "overshoot": 1.18, "ring": { "tier": "light", "scale": 1.3 } }
+}
