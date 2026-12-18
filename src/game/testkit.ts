@@ -9,6 +9,7 @@ import { registerCombatEffects } from './effects';
 import { AIInput } from './input/AIInput';
 import { PhysicsWorld } from './physics/World';
 import { spawnCharacter } from './spawn';
+import { WEAPONS } from './weapons';
 import { registerCharge } from './tags/charge';
 import { registerMovementTags } from './tags/movement';
 
@@ -27,6 +28,16 @@ export function glbClipSeconds(file: string): Record<string, number> {
 export const CONTENT = loadContent(readDataDir('data')).content!;
 export const DT = 1 / CONTENT.config.fixedHz;
 export const PLAYER: CharacterDef = CONTENT.characters.get('player')!;
+
+/** The state names of a skill: the file's, and the ones a weapon mastery adds to it (data/meta/weapons `mastery.skills`). */
+export function stateNames(id: string): string[] {
+  const base = CONTENT.skills.get(id)?.states.map((s) => s.name) ?? [];
+  const added = WEAPONS.flatMap((w) => {
+    const patch = w.mastery?.skills[id] as { states?: { name?: string }[] } | undefined;
+    return (patch?.states ?? []).flatMap((s) => (s.name ? [s.name] : []));
+  });
+  return [...new Set([...base, ...added])];
+}
 
 /** A combat world whose feel sinks record what was asked of them. */
 export function makeCombat() {

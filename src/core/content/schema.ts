@@ -127,6 +127,10 @@ function effectSchema(n: NumSchema): z.ZodType<EffectDef> {
       cap: n.optional(),
       /** projectiles: metres a hit germ is dragged toward the owner (germs with poise are not pulled) */
       pull: n.optional(),
+      /** projectiles: on its first germ hit the shot sends `split` more arrows out `splitSpread` degrees to each side in turn (the hit germ is not hit again), each doing `splitDamage` x its damage */
+      split: n.optional(),
+      splitSpread: n.optional(),
+      splitDamage: n.optional(),
       pitch: n.optional(),
       volume: n.optional(),
       color: z.string().optional(),

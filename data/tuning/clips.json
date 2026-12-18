@@ -20,6 +20,7 @@
     "spear_charge_thrust:thrust3": { "clip": "thrust_1", "start": 0.2, "speed": 4, "fade": 0.02 },
     "spear_charge_thrust:thrust4": { "clip": "thrust_2", "start": 0.2, "speed": 4, "fade": 0.02 },
     "spear_charge_thrust:thrust5": { "clip": "thrust_1", "start": 0.2, "speed": 4, "fade": 0.02 },
+    "spear_charge_thrust:skewer": { "clip": "thrust_3", "fit": true, "fade": 0.04 },
     "spear_charge_thrust": { "clip": "idle", "loop": true, "fade": 0.12 },
     "harpoon": { "clip": "harpoon", "fit": true, "start": 0.12, "fade": 0.05 },
     "bow_shot": { "fit": true, "fade": 0.06 },

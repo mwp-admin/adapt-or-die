@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { WEAPONS } from '../weapons';
 import { TUNING } from '../../core/content/schema';
-import { CONTENT } from '../testkit';
+import { CONTENT, stateNames } from '../testkit';
 import weaponfxJson from '../../../data/tuning/weaponfx.json';
 import particlesJson from '../../../data/tuning/particles.json';
 import smearJson from '../../../data/tuning/smear.json';
@@ -49,7 +49,7 @@ describe('data/tuning/weaponfx.json', () => {
     for (const [id, fx] of Object.entries(tuning.skills)) {
       const def = skills.get(id);
       expect(def, `skill ${id}`).toBeDefined();
-      const states = new Set(def!.states.map((s) => s.name));
+      const states = new Set(stateNames(id)); // the skill's own, and the ones a weapon mastery adds
       const named = [
         ...(fx.windows ?? []).map((w) => w[0]),
         ...Object.keys(fx.along ?? {}),

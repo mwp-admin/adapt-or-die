@@ -141,6 +141,10 @@ export interface Projectile extends Transient {
   trailWidth: number;
   /** metres the germ it hits is dragged toward the owner (0 = none) */
   pull: number;
+  /** extra arrows its first germ hit sends out, `splitSpread` degrees apart on either side of its heading, each `splitDamage` x its damage (0 = none) */
+  split: number;
+  splitSpread: number;
+  splitDamage: number;
   color?: string;
 }
 
@@ -346,6 +350,7 @@ export class Transients {
         p.hit.add(target);
         landHit(p.ctx, p.def, target, p.dir, p.damage, p.knockback, this.hitFeel());
         if (p.pull > 0) pullToward(p.ctx.ch, target, p.pull);
+        if (p.split > 0) this.splitShot(p);
         if (typeof p.def.impactSfx === 'string') this.sound(p.def.impactSfx);
         if (p.pierce > 0) {
           // flies on through: the next germ in reach is hit this same step
@@ -373,6 +378,20 @@ export class Transients {
         if (!spent) this.expire(p.ctx, p.def, { x: p.x, y: p.y - PROJECTILE_HEIGHT, z: p.z }, { x: p.dir.x, y: 0, z: p.dir.z });
       }
     }
+  }
+
+  /**
+   * The first germ hit of a splitting shot: `split` more arrows leave from here, alternately left and right of its heading, `splitSpread` degrees further out each.
+   * They are copies (same speed, range left, pierce) that remember every germ it has hit, so the one it just hit is not hit twice; they do not split again.
+   */
+  private splitShot(p: Projectile): void {
+    const step = (p.splitSpread * Math.PI) / 180;
+    const base = Math.atan2(p.dir.x, p.dir.z);
+    for (let i = 0; i < p.split; i++) {
+      const a = base + (i % 2 === 0 ? 1 : -1) * Math.ceil((i + 1) / 2) * step;
+      this.projectiles.push({ ...p, dir: { x: Math.sin(a), z: Math.cos(a) }, damage: p.damage * p.splitDamage, split: 0, hit: new Set(p.hit), age: 0, lateral: 0 });
+    }
+    p.split = 0;
   }
 
   /** An effect ended without having struck anything (a shot out of range or against a wall, a pool that ran out): `expire` goes out with its tags, and its `onExpire` children spawn where it ended. */

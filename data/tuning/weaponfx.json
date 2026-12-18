@@ -305,6 +305,11 @@
      1
     ],
     [
+     "skewer",
+     0,
+     1
+    ],
+    [
      "recover",
      0,
      0.5
@@ -317,6 +322,7 @@
     "thrust3": 1.1,
     "thrust4": 1.1,
     "thrust5": 1.1,
+    "skewer": 1.5,
     "recover": 0.4
    },
    "glow": {
@@ -332,7 +338,8 @@
     "thrust2": "thrust_flash_big",
     "thrust3": "thrust_flash_big",
     "thrust4": "thrust_flash_big",
-    "thrust5": "thrust_flash_big"
+    "thrust5": "thrust_flash_big",
+    "skewer": "thrust_flash_big"
    }
   },
   "harpoon": {

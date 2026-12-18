@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { ClipsTuning, SkillDef } from '../../core/content/schema';
 import { SkillAction } from '../../core';
-import { CONTENT, DT, glbClipSeconds, makeBody } from '../testkit';
+import { CONTENT, DT, glbClipSeconds, makeBody, stateNames } from '../testkit';
 import { buildBody, clearGlbs, registerGlb } from './Model';
 import { Animator } from './Animator';
 import { ClipPlayer, pinRootMotion, skillHitTime, skillTime, type ClipFrame } from './ClipPlayer';
@@ -28,7 +28,7 @@ describe('tuning/clips.json', () => {
       if (['idle', 'run', 'air', 'entrance', 'weapon_switch'].includes(key)) continue; // locomotion, the boss's cued entrance and the knight's overlay are not skills
       const [id, state] = key.split(':') as [string, string | undefined];
       expect(CONTENT.skills.has(id), key).toBe(true);
-      if (state) expect(CONTENT.skills.get(id)!.states.map((s) => s.name), key).toContain(state); // `skill:state` names a real state
+      if (state) expect(stateNames(id), key).toContain(state); // `skill:state` names a real state
     }
     for (const id of ['swing_1', 'swing_2', 'swing_3', 'dash', 'hurt', 'die']) expect(tuning().states[id], id).toBeDefined();
   });

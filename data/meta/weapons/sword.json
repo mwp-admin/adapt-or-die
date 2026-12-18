@@ -2,4 +2,6 @@
   "combo": ["swing_1", "swing_2", "swing_3"],
   "secondary": "heavy_slam", "secondaryHold": "heavy_slam_charged",
   "hud": {"primary": {"icon": "sword", "name": "Slash"}, "secondary": {"icon": "slam", "name": "Slam"}},
-  "held": {"file": "models/weapon_sword.glb", "pos": [0, 0.04, 0], "rot": [90, -45, 0]} }
+  "held": {"file": "models/weapon_sword.glb", "pos": [0, 0.04, 0], "rot": [90, -45, 0]},
+  "mastery": { "name": "Cleave", "text": "The combo finisher hits all around you.",
+    "skills": { "swing_3": { "states": [ {}, { "effects": [ { "arc": 360 } ] } ] } } } }

@@ -197,6 +197,20 @@ describe('the weapon list at the Armory', () => {
   });
 });
 
+describe('weapon masteries at the Armory', () => {
+  it('each weapon row names its perk: off with the level it needs until the Armory is L3, then on', () => {
+    const t = new Town(meta());
+    t.debugSetBuilding('armory', 2);
+    expect(weaponRows(t, 'armory').map((w) => [w.mastery?.name, w.mastery?.on, w.mastery?.need])).toEqual([
+      ['Cleave', false, 'Armory L3'],
+      ['Skewer', false, 'Armory L3'],
+      ['Split', false, 'Armory L3'],
+    ]);
+    t.debugSetBuilding('armory', 3);
+    expect(weaponRows(t, 'armory').map((w) => [w.mastery?.on, w.mastery?.need])).toEqual([[true, undefined], [true, undefined], [true, undefined]]);
+  });
+});
+
 describe('the perk list at the Gym', () => {
   it('lists the six perks in order with their numbers keys; the ones the Gym level has not opened are locked with where they open', () => {
     const t = new Town(meta());
