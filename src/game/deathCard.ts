@@ -11,6 +11,8 @@ export interface RunSummary {
   totalChambers: number;
   kills: number;
   dna: number;
+  /** how deep the chain went (legs; 1 = a run that never entered the bloodstream) */
+  depth?: number;
   /** the weapon the run was mostly fought with (null when nothing was swung) */
   weapon?: string | null;
   /** the run's ore, split by what the town keeps (a win keeps all, a death half of each, rounded up) */
@@ -64,7 +66,7 @@ export function buildDeathCard(
   defs: { get(id: string): AdaptationDef | undefined },
 ): DeathCardModel {
   const title = run.won ? cfg.win : cfg.titles.filter((t) => t.minAdaptations <= owned.length).reduce((a, b) => (b.minAdaptations >= a.minAdaptations ? b : a));
-  const vars = { time: formatTime(run.time), chambers: run.chambers, total: run.totalChambers, kills: run.kills, dna: run.dna, adaptations: owned.length, weapon: run.weapon ?? '–' };
+  const vars = { time: formatTime(run.time), chambers: run.chambers, total: run.totalChambers, kills: run.kills, dna: run.dna, depth: run.depth ?? 1, adaptations: owned.length, weapon: run.weapon ?? '–' };
   const rows = owned.map(({ id, rank }): DeathCardRow => {
     const def = defs.get(id);
     const max = def?.maxRank ?? rank;

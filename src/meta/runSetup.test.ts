@@ -47,7 +47,7 @@ describe('run setup', () => {
     expect(t.state.nextBoss.gut).toBeUndefined();
     expect(t.state.visits.gut).toBe(1);
     expect(t.state.runs).toBe(1);
-    expect(t.state.best).toEqual({ kills: 7, seconds: 40 });
+    expect(t.state.best).toEqual({ kills: 7, seconds: 40, depth: 1 });
   });
 
   it('size text', () => {

@@ -1,0 +1,14 @@
+{
+  "id": "chain",
+  "germHp": 0.25,
+  "germDamage": 0.25,
+  "extraPacks": 1,
+  "extraPacksCap": 3,
+  "bossHp": 0.25,
+  "bossDamage": 0.25,
+  "mapTitle": "Enter the bloodstream",
+  "mapSub": "Depth {depth} next: tougher germs and a tougher boss. Your health, build and ore come with you. Go home to bank the haul.",
+  "homeLabel": "Return home",
+  "depthBanner": "DEPTH {depth}",
+  "depthTag": "Depth {depth}"
+}

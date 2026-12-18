@@ -477,7 +477,7 @@ describe('save', () => {
     const b = new SaveStore(s).load(meta);
     expect(b.status).toBe('loaded');
     expect(b.town.state.runs).toBe(2);
-    expect(b.town.state.best).toEqual({ kills: 12, seconds: 200 });
+    expect(b.town.state.best).toEqual({ kills: 12, seconds: 200, depth: 1 });
   });
 
   it('a v3 save loads as the current version: runs kept, best starts empty', () => {
@@ -486,7 +486,7 @@ describe('save', () => {
     const out = readSave(meta, JSON.stringify(v3))!;
     expect(out.version).toBe(SAVE_VERSION);
     expect(out.runs).toBe(4);
-    expect(out.best).toEqual({ kills: 0, seconds: 0 });
+    expect(out.best).toEqual({ kills: 0, seconds: 0, depth: 0 });
   });
 
   it('a save from a newer version resets instead of loading', () => {
@@ -545,7 +545,7 @@ describe('save', () => {
     v1.buildings = { tree: 1, bone_forge: 2, gene_lab: 3 };
     const out = readSave(meta, JSON.stringify(v1))!;
     expect(out.version).toBe(SAVE_VERSION);
-    expect(out.best).toEqual({ kills: 0, seconds: 0 });
+    expect(out.best).toEqual({ kills: 0, seconds: 0, depth: 0 });
     expect(out.visits).toEqual({});
     expect(out.loadout).toEqual({ weapon: 'sword' });
     expect(out.blueprints).toEqual({});

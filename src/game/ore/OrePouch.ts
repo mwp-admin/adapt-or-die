@@ -34,6 +34,11 @@ export class OrePouch {
     this.held.clear();
   }
 
+  /** The next leg of a chained run: what is on the floor stays behind, what is carried comes along. */
+  clearFloor(): void {
+    this.drops.length = 0;
+  }
+
   /** What is carried, per resource (only the ones above zero). */
   get carried(): Record<string, number> {
     return Object.fromEntries(this.held);
