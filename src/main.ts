@@ -44,7 +44,11 @@ import { Fx } from './game/render/Fx';
 import { DnaOrbs } from './game/render/DnaOrbs';
 import { Particles } from './game/render/Particles';
 import { Hazards } from './game/render/Hazards';
+import { MoverComponent } from './game/MoverComponent';
+import { RigidbodyComponent } from './game/RigidbodyComponent';
 import { AimRing } from './game/render/AimRing';
+import { AimPreview } from './game/render/AimPreview';
+import { pendingProjectile, previewShots } from './game/combat/arrowPreview';
 import { Trails } from './game/render/Trails';
 import { Smear } from './game/render/Smear';
 import { aimProjectile, buildProjectile, disposeProjectile } from './game/render/ProjectileLook';
@@ -217,10 +221,14 @@ scene.add(combatRoot);
 /** the white ground ring and direction arrow round the knight: where the skills go (mouse or pad) */
 const aimRing = new AimRing();
 combatRoot.add(aimRing);
+/** the bow's charge line: where the arrow will go, to the wall it would hit, and the germs on the way */
+const aimPreview = new AimPreview();
+combatRoot.add(aimPreview);
 const perf = new PerfProbe(renderer, scene);
 perf.glbLoadMs = glbLoadMs;
 perf.warmPending = () => (warmup ? warmup.pending : -1);
 window.__perf = perf;
+window.__aim = { ring: aimRing, preview: aimPreview };
 const iso = new IsoCamera(innerWidth / innerHeight, cameraJson);
 const shake = new CameraShake();
 // Look-ahead, chamber framing, the boss intro pan and the kill micro-zoom (data/tuning/camera.json `feel`); presentation only.
@@ -1159,6 +1167,8 @@ debug.setSandbox({
 declare global {
   interface Window {
     __perf?: PerfProbe;
+    /** the aim ring and the bow's aim line (e2e and the debug read-out) */
+    __aim?: { ring: AimRing; preview: AimPreview };
     __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; chain: Chain; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec>; dressing: readonly DressingSpot[] }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number>; beds: Record<string, number>; duck: number }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; germ(index: number): { hp: number; max: number; damageMul: number } | null; owned(): string[]; nextSeed(seed: number): void; ore(): { nodes: LevelDef['ore']; intact(index: number): boolean; carried: Record<string, number>; onFloor: number; shown: number; bank(won: boolean): Record<string, number> }; dummy(): { x: number; z: number; hp: number; max: number } | null };
   }
 }
@@ -1622,7 +1632,18 @@ function updateAim(alpha: number): void {
   const x = p.prevPosition.x + (p.position.x - p.prevPosition.x) * alpha;
   const z = p.prevPosition.z + (p.position.z - p.prevPosition.z) * alpha;
   const alive = player.ch.get(HealthComponent).alive && !player.gone;
-  aimRing.update(x, inTown() ? 0 : world.surfaceBelow(lerped), z, playerInput.axis('aim'), !needsMouse && alive);
+  const playing = !needsMouse && alive;
+  const floor = inTown() ? 0 : world.surfaceBelow(lerped);
+  aimRing.update(x, floor, z, playerInput.axis('aim'), playing);
+  // While a charged shot is drawn: its lines, from the same numbers (mods, charge, wall sweep, fan) the arrow is loosed with.
+  const action = player.ac.current as SkillAction | null;
+  const effect = playing && action ? pendingProjectile(action.def, action.stateIndex) : null;
+  if (!effect || !action) return aimPreview.hide();
+  const f = player.ch.get(MoverComponent).facing;
+  const targets = combat.enemiesOf(player.ch).map((c) => ({ x: c.get(RigidbodyComponent).position.x, z: c.get(RigidbodyComponent).position.z, r: c.get(RigidbodyComponent).radius }));
+  const shot = player.ad.resolveEffect(effect, action.tags, action.vars);
+  const lines = previewShots(shot, action.vars, { x, y: p.position.y, z }, { x: f.x, z: f.y }, combat.walls?.() ?? [], combat.pillars?.() ?? [], targets);
+  aimPreview.update(lines, targets, floor);
 }
 function onboard(dt: number): void {
   const pads = readPads();

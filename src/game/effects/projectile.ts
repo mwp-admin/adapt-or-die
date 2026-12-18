@@ -19,6 +19,15 @@ export function originOf(ctx: EffectContext) {
 /** Degrees between arrows when several fly with no spread of their own (e.g. the multishot upgrade on a bow). */
 export const DEFAULT_FAN_DEG = 10;
 
+/** How high above the owner's feet a shot flies: the height walls are tested at. */
+export const PROJECTILE_HEIGHT = 0.6;
+
+/** The angle (radians) of each of `count` shots from the aim line: `spread` degrees apart, or `DEFAULT_FAN_DEG` when several fly with none. The bow's aim preview draws the same fan. */
+export function fanAngles(count: number, spreadDeg: number): number[] {
+  const step = (spreadDeg > 0 || count < 2 ? spreadDeg : DEFAULT_FAN_DEG) * (Math.PI / 180);
+  return Array.from({ length: count }, (_, i) => (i - (count - 1) / 2) * step);
+}
+
 /**
  * `projectile`: `count` shots fanned `spread` degrees apart, each flying `speed` m/s for `range` m.
  * Hits each germ once; `chain` jumps it on to the nearest germ it has not hit; `pierce` lets it fly through that many germs (99 = all). Mods add to `count`, `chain`, `spread`, `homing`. With `count` > 1 and no spread the shots fan `DEFAULT_FAN_DEG` apart so they never stack.
@@ -32,16 +41,15 @@ export function registerProjectile(reg: Registry, combat: CombatWorld): void {
       const { pos, dir } = originOf(ctx);
       const count = Math.max(1, Math.round(stat(def, ctx, 'count', 1)));
       const spreadDeg = stat(def, ctx, 'spread', 0);
-      const spread = (spreadDeg > 0 || count < 2 ? spreadDeg : DEFAULT_FAN_DEG) * (Math.PI / 180);
       const base = Math.atan2(dir.x, dir.z);
-      for (let i = 0; i < count; i++) {
-        const a = base + (i - (count - 1) / 2) * spread;
+      for (const off of fanAngles(count, spreadDeg)) {
+        const a = base + off;
         combat.transients.projectiles.push({
           kind: 'projectile',
           ctx,
           def,
           x: pos.x,
-          y: pos.y + 0.6,
+          y: pos.y + PROJECTILE_HEIGHT,
           z: pos.z,
           dir: { x: Math.sin(a), z: Math.cos(a) },
           speed: stat(def, ctx, 'speed', 12),
