@@ -19,10 +19,12 @@
     "acid_pool"
   ],
   "enemies": [
-    "fluke",
-    "coccus",
-    "capsid",
-    "puffball"
+    "chaser",
+    "spitter",
+    "shelled",
+    "bloater",
+    "lobber",
+    "brute"
   ],
   "bosses": [
     "colony_colossus",
@@ -79,6 +81,6 @@
   "blurb": "Violet and folded: the biggest germ packs.",
   "info": [
     "The brain is the hardest ground to hold: the biggest germ packs and the highest threat of the three regions.",
-    "Fluke, coccus, capsid and puffball germs fight here. Acid pools lie in some chambers."
+    "Chaser, spitter, shelled, bloater, lobber and brute germs fight here. Acid pools lie in some chambers."
   ]
 }

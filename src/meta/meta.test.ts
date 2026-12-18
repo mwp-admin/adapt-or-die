@@ -106,6 +106,16 @@ describe('meta data', () => {
     expect(errorsOf((f) => (f['buildings/armory.json'].levels[1].unlocks = []))[0]).toMatch(/weapon:spear|unobtainable/);
   });
 
+  it('region enemies are real germ characters and info text names no invented germs', () => {
+    const germs = Object.keys(readDataDir('data/characters')).map((f) => f.replace(/\.json$/, ''));
+    const meta = load();
+    for (const inc of meta!.incursions.values()) {
+      expect(inc.enemies.length).toBeGreaterThan(0);
+      for (const e of inc.enemies) expect(germs).toContain(e);
+      expect(inc.info.join(' ')).not.toMatch(/coccus|capsid|puffball|fluke|toxin/i);
+    }
+  });
+
   it('checks skill and character ids when core content is supplied', () => {
     const { errors } = loadMeta(files(), { skillIds: ['swing_1'], adaptationIds: ['mitosis'], characterIds: ['chaser'] });
     const text = errors.map(formatMetaError).join('\n');
@@ -113,7 +123,7 @@ describe('meta data', () => {
     expect(text).toMatch(/unknown skill "heavy_slam"/);
     expect(text).toMatch(/blueprints\/engulf.json › special: unknown skill "engulf"/);
     expect(text).toMatch(/blueprints\/spore_shot.json › adaptation: unknown adaptation "spore_shot"/);
-    expect(text).toMatch(/unknown character "fluke"/);
+    expect(text).toMatch(/unknown character "capsid_prime"/);
   });
 });
 

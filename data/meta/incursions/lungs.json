@@ -19,9 +19,12 @@
     "acid_pool"
   ],
   "enemies": [
-    "coccus",
-    "capsid",
-    "toxin_bloater"
+    "chaser",
+    "spitter",
+    "shelled",
+    "bloater",
+    "lobber",
+    "brute"
   ],
   "bosses": [
     "colony_colossus",
@@ -76,6 +79,6 @@
   "blurb": "Airy and pale blue: a gentle place to start.",
   "info": [
     "The shortest levels and the smallest germ packs, so the best place to learn the fight. Acid pools lie in some chambers.",
-    "Coccus, capsid and toxin bloater germs fight here. The first Lung Infection is led by the Colony Colossus."
+    "Chaser, spitter, shelled, bloater, lobber and brute germs fight here. The first Lung Infection is led by the Colony Colossus."
   ]
 }
