@@ -31,7 +31,12 @@
       "color": "#0b0612",
       "depth": 0.05,
       "hue": 0.6,
-      "strength": 1
+      "strength": 1,
+      "skip": [
+        "knight_meshy",
+        "germ_green_meshy",
+        "germ_blue_meshy"
+      ]
     },
     "halftone": {
       "size": 4.5,

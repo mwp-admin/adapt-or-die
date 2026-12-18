@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { readDataDir } from '../../core/content/readDataDir';
 import { Scene, Style } from '../../core/content/schema';
-import { applyLook, paletteHue, styleName, styledScene } from './StyleLook';
+import { applyLook, initStyle, paletteHue, skipInk, styleName, styledScene } from './StyleLook';
 
 const data = readDataDir('data');
 const style = Style.parse(data['tuning/style.json']);
@@ -40,5 +40,34 @@ describe('style pass uniforms', () => {
   it('matches palette colours by hue at full brightness', () => {
     const v = paletteHue('#18b6f0');
     expect(Math.max(v.x, v.y, v.z)).toBeCloseTo(1, 5);
+  });
+});
+
+describe('per-model ink opt-out', () => {
+  const model = (): { root: THREE.Group; mat: THREE.MeshStandardMaterial } => {
+    const mat = new THREE.MeshStandardMaterial();
+    const root = new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(), mat));
+    return { root, mat };
+  };
+  it('does nothing without ?style=', () => {
+    initStyle(() => style, '');
+    const { root, mat } = model();
+    expect(skipInk(root, 'knight_meshy')).toBe(false);
+    expect(mat.customProgramCacheKey()).not.toBe('inkskip');
+  });
+  it('marks the materials of a listed model, and only that', () => {
+    initStyle(() => style, '?style=b1');
+    expect(style.b1.outline.skip).toContain('knight_meshy');
+    const other = model();
+    expect(skipInk(other.root, 'germ_unlisted')).toBe(false);
+    const { root, mat } = model();
+    expect(skipInk(root, 'knight_meshy')).toBe(true);
+    const shader = { fragmentShader: '#include <opaque_fragment>' } as THREE.WebGLProgramParametersWithUniforms;
+    mat.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+    expect(shader.fragmentShader).toContain('gl_FragColor.a = 0.5');
+    expect(skipInk(root, 'knight_meshy')).toBe(true); // a second call does not stack the patch
+    const again = { fragmentShader: '#include <opaque_fragment>' } as THREE.WebGLProgramParametersWithUniforms;
+    mat.onBeforeCompile(again, {} as THREE.WebGLRenderer);
+    expect(again.fragmentShader.match(/gl_FragColor\.a/g)).toHaveLength(1);
   });
 });

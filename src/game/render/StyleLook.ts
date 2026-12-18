@@ -51,6 +51,37 @@ export function styledScene(cfg: SceneTuning, look: StyleLookTuning | null): Sce
   return out;
 }
 
+/** The alpha a skipped model writes into the lit scene's colour buffer (everything else writes 1): how the pass tells its pixels. */
+const SKIP_ALPHA = 0.5;
+const skipped = new WeakSet<THREE.Material>();
+
+/**
+ * A model that carries its own ink (a baked outline in its texture) opts out of the pass's colour-change lines (its silhouette keeps
+ * the pass's line, like the rest of the cast), so the lines inside the texture do not double up. `key` is the GLB's file name without `.glb`; it opts out when data/tuning/style.json
+ * lists it under `outline.skip`. Returns whether it did. Call it once the model's materials are final (it patches their shader);
+ * with no style on, nothing happens.
+ */
+export function skipInk(root: THREE.Object3D, key: string): boolean {
+  const look = activeStyle();
+  if (!look || !look.outline.skip.includes(key)) return false;
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if (skipped.has(m)) continue;
+      skipped.add(m);
+      const before = m.onBeforeCompile;
+      m.onBeforeCompile = (shader, renderer) => {
+        before.call(m, shader, renderer);
+        shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>\n gl_FragColor.a = ${SKIP_ALPHA.toFixed(1)};`);
+      };
+      m.customProgramCacheKey = () => 'inkskip';
+      m.needsUpdate = true;
+    }
+  });
+  return true;
+}
+
 const MAX_PAL = 12;
 
 const StyleShader = {
@@ -89,6 +120,7 @@ const StyleShader = {
     const vec3 W = vec3(0.2126, 0.7152, 0.0722);
     float depthAt(vec2 uv){ return -perspectiveDepthToViewZ(texture2D(tDepth, uv).x, camNear, camFar); }
     vec3 hueOf(vec3 c){ return c / max(max(c.r, max(c.g, c.b)), 0.04); }
+    float skipped(vec4 s){ return step(0.3, s.a) * step(s.a, 0.7); }
     void main(){
       vec4 src = texture2D(tDiffuse, vUv);
       vec3 c = src.rgb;
@@ -123,15 +155,18 @@ const StyleShader = {
       float edge = 0.0;
       vec2 offs[4]; offs[0] = vec2(px.x, 0.0); offs[1] = vec2(-px.x, 0.0); offs[2] = vec2(0.0, px.y); offs[3] = vec2(0.0, -px.y);
       vec3 h0 = hueOf(c);
+      float mine = skipped(src); // a model with its own ink (skipInk) keeps its silhouette line but gets none from its colour changes
       for (int i = 0; i < 4; i++) {
         vec2 uv = vUv + offs[i];
-        edge = max(edge, step(inkDepth, (z0 - depthAt(uv)) / z0));
-        vec3 n = texture2D(tDiffuse, uv).rgb;
+        vec4 ns = texture2D(tDiffuse, uv);
+        float keep = 1.0 - max(mine, skipped(ns));
+        vec3 n = ns.rgb;
         float both = step(0.04, min(dot(c, W), dot(n, W)));
-        edge = max(edge, both * step(inkHue, distance(h0, hueOf(n))));
+        edge = max(edge, step(inkDepth, (z0 - depthAt(uv)) / z0)); // the silhouette stays (it matches the rest of the cast)
+        edge = max(edge, keep * both * step(inkHue, distance(h0, hueOf(n)))); // the lines inside the model's texture are its own
       }
       rgb = mix(rgb, inkColor, edge * inkStrength);
-      gl_FragColor = vec4(rgb, src.a);
+      gl_FragColor = vec4(rgb, mine > 0.5 ? 1.0 : src.a);
     }`,
 };
 
