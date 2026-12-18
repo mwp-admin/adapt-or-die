@@ -11,7 +11,7 @@ async function settle(page: import('@playwright/test').Page): Promise<void> {
 }
 
 test('a run is a level: calm start, locked fights that open when cleared, killing the boss wins, the next run is another level', async ({ page }) => {
-  test.setTimeout(process.env.CI ? 90_000 : 60_000); // a whole run, boss included, on a software renderer
+  test.setTimeout(process.env.CI ? 180_000 : 60_000); // a whole run, boss included, on a software renderer (1.5 min+ on CI and growing with the polish)
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -74,7 +74,7 @@ test('a run is a level: calm start, locked fights that open when cleared, killin
     .toBe(false);
   await expect(page.locator('#boss-bar')).toBeHidden();
   await settle(page); // a pick card from the DNA on the floor pauses the win until it is taken
-  await expect(page.getByText('VICTORY', { exact: true })).toBeVisible({ timeout: SLOW });
+  await expect(page.getByText('VICTORY', { exact: true })).toBeVisible({ timeout: SLOW * 2 });
   expect(await page.evaluate(() => window.__game!.run.state)).toBe('won');
   const stats = page.getByText(/Chambers cleared/);
   await expect(stats).toContainText(`Chambers cleared ${fights.length}/${fights.length}`);
