@@ -1,14 +1,18 @@
 import { Vector2 } from 'three';
 import { ActionController, type Character, type CharacterDef, type ContentStore } from '../../core';
+import type { BossDef } from '../../core';
 import type { CombatWorld } from '../combat/CombatWorld';
 import type { AIInput } from '../input/AIInput';
 import { RigidbodyComponent } from '../RigidbodyComponent';
 
 /** A brain only writes move/aim and presses buttons: the same slots the player uses. */
 export type Brain = (ai: AIInput, dt: number) => void;
+export type BossPatternDef = BossDef['phases'][number]['patterns'][number];
 /** What a brain may look up beyond its own def: the live content (bosses read their phase data from it, so hot reload reaches them). */
 export interface BrainContext {
   content(): ContentStore['content'];
+  /** attacks added to a boss phase on top of its data (the Heart's Fever): boss id, phase id */
+  extraPatterns?(bossId: string, phaseId: string): readonly BossPatternDef[];
 }
 export type BrainFactory = (self: Character, def: CharacterDef, combat: CombatWorld, ctx?: BrainContext) => Brain;
 

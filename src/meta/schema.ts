@@ -1,4 +1,4 @@
-// Zod schemas for data/meta/**: resources, buildings, incursions, weapons, armor, upgrades, blueprints, medicines, meta config.
+// Zod schemas for data/meta/**: resources, buildings, incursions, weapons, armor, upgrades, blueprints, meta config.
 // Strict like core: unknown fields are errors. docs/META_FORMAT.md explains them.
 import { z } from 'zod';
 import { Rule } from '../core/content/schema';
@@ -14,7 +14,7 @@ export type CostDef = z.infer<typeof Cost>;
 const requirement = z.string().regex(/^[a-z][a-z0-9_]*:\d+$/, 'requirements read "building_id:level", e.g. "tree:1"');
 
 /** "kind:id": what a building level unlocks. Kinds are the ones the game knows how to equip or offer. */
-export const UNLOCK_KINDS = ['weapon', 'armor', 'medicine', 'incursion'] as const;
+export const UNLOCK_KINDS = ['weapon', 'armor', 'incursion'] as const;
 export type UnlockKind = (typeof UNLOCK_KINDS)[number];
 const unlock = z.string().regex(new RegExp(`^(${UNLOCK_KINDS.join('|')}):[a-z][a-z0-9_]*$`), `unlocks read "kind:id", kind is one of ${UNLOCK_KINDS.join(', ')}`);
 
@@ -51,7 +51,7 @@ const BuildingLevel = z.strictObject({
   unlocks: z.array(unlock).default([]),
   /** Granted to the stash after every run while the building is at this level. Not cumulative. No building uses it right now. */
   produces: Cost.optional(),
-  /** Named multipliers this level adds, read with `Town.boost(name)`: { medicineDuration: 0.5 } = +50%. Not cumulative: the current level's value. */
+  /** Named multipliers this level adds, read with `Town.boost(name)`: { someStat: 0.5 } = +50%. Not cumulative: the current level's value. */
   boosts: z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9]*$/, "boost names are camelCase words"), z.number()).default({}),
   /** Shown on the building panel. */
   text: z.string().optional(),
@@ -211,18 +211,6 @@ export const Blueprint = z
   .refine((b) => b.starter || Object.keys(b.cost).length > 0, { message: 'a blueprint you build needs a cost (or set "starter": true)', path: ['cost'] });
 export type BlueprintDef = z.infer<typeof Blueprint>;
 
-/** A timed buff. `rules` are core Mod rules (docs/DATA_FORMAT.md §7) applied to the player for `duration` seconds, then removed. */
-export const Medicine = z.strictObject({
-  id,
-  name: z.string().min(1),
-  /** seconds, before Medicine Lab boosts */
-  duration: z.number().positive(),
-  rules: z.array(Rule).min(1),
-  color: hexColor.optional(),
-  text: z.string().optional(),
-});
-export type MedicineDef = z.infer<typeof Medicine>;
-
 /** Player stats upgrades can change; src/meta/bonuses.ts sums them. The game applies them. */
 export const BONUS_STATS = ['maxHp', 'damage', 'dashCharges', 'dnaGain', 'moveSpeed'] as const;
 export type BonusStat = (typeof BONUS_STATS)[number];
@@ -296,6 +284,8 @@ export const SaveData = z.strictObject({
   nextBoss: z.record(id, id),
   /** incursion id -> the sites rolled for it on the body map. Kept so a reload does not reroll them; cleared on every return to town. Older saves have none. */
   sites: z.record(id, z.array(Site)).default({}),
+  /** the Heart's Fever for the next run: 0 = off (default), up to the Heart's level */
+  fever: count.default(0),
   /** seed of the current sites (0 = none rolled yet); a new one on every return to town */
   siteSeed: count.default(0),
   /** best single run so far: most kills, longest time alive (seconds), deepest chain (legs) */

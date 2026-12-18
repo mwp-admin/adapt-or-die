@@ -20,7 +20,7 @@ Loot is banked only at home; death keeps 50%.
 | Bloodstream Tree | Opens Gut (10 O2, 2 Fe) | Opens Brain (16 Glu, 8 Ca, 1 AA) | "Harder incursion tiers" (40 O2, 20 Fe, 40 Glu, 20 Ca, 3 AA) | L1/L2 yes. L3 does nothing. |
 | Armory | Spear + Chitin Plate (6 O2, 1 Fe) | Bow + Spiked Membrane (8 Fe, 6 Ca, 1 AA) | "Weapon tier 2" (20 Fe, 15 Ca, 2 AA) | Weapons yes. **Armor no** (never applied). L3 does nothing. |
 | Marrow Gym | Membrane (+20 HP/lvl) + Enzymes (+10% dmg/lvl) | Cilia (+1 dash charge) + Flagellum (+5% move) | Metabolism (+15% DNA) | **No.** Upgrades can be bought and saved, but the run never reads them. |
-| Medicine Lab | Antibiotic (+50% dmg, 12 s) | Adrenaline (+30% speed, 10 s), Painkiller (-50% dmg taken, 10 s) | Medicines last +50% | **No.** No way to take or use a medicine in a run. |
+| Heart | Fever 1: germs +25% HP, ore +50% (8 O2, 8 Glu) | Fever 2: elite germs, ore +100% (6 Fe, 4 Ca) | Fever 3: the Colossus gains an attack, ore +150% (15 Fe, 12 Ca, 1 AA) | Yes: the Fever is set in the Heart panel (data/tuning/fever.json). |
 | Adaptation Lab | Build common blueprints | Build rare blueprints | Build exotic blueprints | **No.** Bosses drop blueprints into the save, but built blueprints never reach the DNA offer. |
 
 So today the loop "earn resources -> upgrade town -> stronger next run" works only through the Tree (new regions) and
@@ -58,7 +58,7 @@ One rule for every building: **each level must change the next run in a way you 
 - The Lab researches the adaptations your character can meet; research unlocks what you can build with DNA in a run.
 - Exact levels depend on section 4 (the adaptation system, Q11-Q16).
 
-**Heart: how hard you play (locked, replaces the Medicine Lab)**
+**Heart: how hard you play (locked)**
 - The Heart sets a **Fever** you can switch on before a run: harder run, bigger rewards. Off by default.
 - L1 Fever 1: germs +25% HP, +50% resources.
 - L2 Fever 2: adds elite germs, +100% resources.

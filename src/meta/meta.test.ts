@@ -35,7 +35,7 @@ describe('meta data', () => {
     const meta = load();
     expect(meta.resources.size).toBe(5);
     expect(meta.buildings.size).toBe(5);
-    expect([...meta.buildings.keys()].sort()).toEqual(['adaptation_lab', 'armory', 'marrow_gym', 'medicine_lab', 'tree']);
+    expect([...meta.buildings.keys()].sort()).toEqual(['adaptation_lab', 'armory', 'heart', 'marrow_gym', 'tree']);
     expect(meta.incursions.size).toBe(3);
   });
 
@@ -93,8 +93,6 @@ describe('meta data', () => {
     expect(errorsOf((f) => (f['bosses/spore_queen.json'] = { id: 'spore_queen', blueprintTier: 2 }))).toEqual([]); // a tier with no blueprint yet is fine, the drop falls back
     expect(errorsOf((f) => (f['bosses/spore_queen.json'].requires = 'tree:9'))).toContain('data/meta/bosses/spore_queen.json › requires: tree only has levels 0-3');
     expect(errorsOf((f) => (f['buildings/armory.json'].levels[2].unlocks = ['weapon:bow']))).toContain('data/meta/armor/spiked_membrane.json: armor is not unlocked by any building level (unobtainable)');
-    expect(errorsOf((f) => (f['buildings/medicine_lab.json'].levels[2].unlocks = ['medicine:adrenaline']))).toContain('data/meta/medicines/painkiller.json: medicine is not unlocked by any building level (unobtainable)');
-    expect(errorsOf((f) => (f['medicines/painkiller.json'].rules = [{ nope: 1 }]))[0]).toMatch(/medicines\/painkiller.json › rules.0/);
     expect(errorsOf((f) => delete f['weapons/bow.json'].secondary)[0]).toMatch(/weapons\/bow.json › secondary/);
     expect(errorsOf((f) => (f['buildings/tree.json'].levels[1].cost.oxigen = 5))).toContain('data/meta/buildings/tree.json › levels.1.cost: unknown resource "oxigen"');
     expect(errorsOf((f) => (f['incursions/lungs.json'].colour = 'x'))[0]).toMatch(/incursions\/lungs.json/);
@@ -300,8 +298,8 @@ describe('town economy', () => {
     expect(t.equip('weapon', 'spear')).toBe(true);
   });
 
-  // Gale's pacing targets: run 1 buys the Forge win or die; all five L1s in <= 5 runs (every 2nd run a death); first L2 at run 6-8.
-  const order = ['tree', 'armory', 'adaptation_lab', 'medicine_lab', 'marrow_gym'];
+  // Gale's pacing targets: run 1 buys the Forge win or die; all five L1s in <= 5 runs (every 2nd run a death); first L2 at run 6-10.
+  const order = ['tree', 'armory', 'adaptation_lab', 'heart', 'marrow_gym'];
   /** Greedy player: farm the open incursion that pays what the next unbuilt building lacks; every 2nd run is a death. */
   const play = (t: Town, meta: MetaContent, runs: number, goal: () => string | undefined, buy: () => void) => {
     let n = 0;
@@ -339,7 +337,7 @@ describe('town economy', () => {
     expect(runs).toBeLessThanOrEqual(6);
   });
 
-  it('pacing: stem crystals gate L2, first L2 lands on run 6-8', () => {
+  it('pacing: stem crystals gate L2, first L2 lands on run 6-10', () => {
     const meta = load();
     const t = new Town(meta);
     for (const b of order) expect(JSON.stringify(t.nextBuildingLevel(b)!.cost)).not.toContain('amino_acid');
@@ -351,7 +349,7 @@ describe('town economy', () => {
       while (runs < 30) {
         // next target: an unbuilt L1, else the L2 that is closest to affordable
         const total = (b: string) => Object.values(t.missing(t.nextBuildingLevel(b)!.cost)).reduce((x, y) => x + y, 0);
-        const want = order.find((b) => t.buildingLevel(b) === 0) ?? order.filter((b) => t.buildingLevel(b) === 1).sort((a, b) => total(a) - total(b))[0]!;
+        const want = order.find((b) => t.buildingLevel(b) === 0) ?? order.filter((b) => t.buildingLevel(b) === 1 && !t.buildingRequirement(b)).sort((a, b) => total(a) - total(b))[0]!;
         const lack = Object.keys(t.missing(t.nextBuildingLevel(want)!.cost));
         const score = (id: string) => lack.filter((r) => r in meta.incursions.get(id)!.loot).length;
         const inc = t.openIncursions().sort((a, b) => score(b) - score(a))[0]!;
@@ -364,11 +362,12 @@ describe('town economy', () => {
     };
     const at = l2Run();
     expect(at).toBeGreaterThanOrEqual(6);
-    expect(at).toBeLessThanOrEqual(8);
+    // 8 while the Medicine Lab's L2 (no stem crystal, no requirement) was the first one; the Heart's L2 waits for World Tree L2, which costs one
+    expect(at).toBeLessThanOrEqual(10);
   });
 });
 
-describe('adaptation lab, medicine lab and armor', () => {
+describe('adaptation lab and armor', () => {
   const real = () => new Town(load());
 
   it('starter blueprints are built from the start and make the DNA pool (~6)', () => {
@@ -489,19 +488,8 @@ describe('adaptation lab, medicine lab and armor', () => {
     expect(t.rollBlueprint()).toBeNull();
   });
 
-  it('medicines unlock by Medicine Lab level; the L3 boost lengthens every one', () => {
-    const t = real();
-    expect(t.researchedMedicines()).toEqual([]);
-    t.state.buildings.medicine_lab = 1;
-    expect(t.researchedMedicines()).toEqual(['antibiotic']);
-    expect(t.medicineDuration('antibiotic')).toBe(12);
-    t.state.buildings.medicine_lab = 2;
-    expect(t.researchedMedicines().sort()).toEqual(['adrenaline', 'antibiotic', 'painkiller']);
-    t.state.buildings.medicine_lab = 3;
-    expect(t.medicineDuration('antibiotic')).toBe(18);
-    expect(t.medicineDuration('painkiller')).toBe(15);
-    expect(t.medicineDuration('nope')).toBe(0);
-    expect(t.boost('nothing')).toBe(0);
+  it('boosts add up over the buildings at their current level (none today)', () => {
+    expect(real().boost('nothing')).toBe(0);
   });
 
   it('the Gym sells Flagellum move speed', () => {

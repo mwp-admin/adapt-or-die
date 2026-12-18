@@ -1,6 +1,7 @@
 // The building panel's upgrade rules without the DOM: what the next level costs, what is short, which button shows.
 // Costs and resource names/icons come from data (data/meta/buildings, data/meta/resources), so a new resource shows up on its own.
-import type { Town } from '../meta';
+import type { FeverTuning } from '../core/content/schema';
+import { HEART, type Town } from '../meta';
 
 export interface CostRow {
   id: string;
@@ -70,4 +71,25 @@ export function weaponRows(town: Town, buildingId: string): WeaponRow[] {
     const state = town.weapon().id === w.id ? 'equipped' : town.isUnlocked('weapon', w.id) ? 'owned' : 'locked';
     return [{ id: w.id, name: w.name, key: i + 1, state, ...(state === 'locked' && level > 0 ? { need: `${b.name} L${level}` } : {}) }];
   });
+}
+
+export interface FeverOption {
+  level: number;
+  /** "Off", "1", "2"... */
+  label: string;
+  state: 'selected' | 'available' | 'locked';
+  /** "Heart L2" for a locked one */
+  need?: string;
+}
+
+/** The Heart panel's Fever row: Off and 1..the data's top Fever, the picked one selected, those above the Heart's level locked. Empty for other buildings and a ruined Heart. */
+export function feverOptions(town: Town, buildingId: string, tune: FeverTuning): FeverOption[] {
+  if (buildingId !== HEART || town.maxFever() === 0) return [];
+  const name = town.meta.buildings.get(HEART)?.name ?? HEART;
+  const out: FeverOption[] = [];
+  for (let level = 0; level <= tune.levels.length; level++) {
+    const locked = level > town.maxFever();
+    out.push({ level, label: level === 0 ? tune.panelOff : String(level), state: locked ? 'locked' : town.fever === level ? 'selected' : 'available', ...(locked ? { need: `${name} L${level}` } : {}) });
+  }
+  return out;
 }

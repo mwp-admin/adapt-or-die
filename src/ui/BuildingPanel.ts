@@ -2,7 +2,8 @@
 // (have/need per resource, short ones red). E / pad A buys, Esc / pad B closes (E / A close too when there is nothing left to buy).
 // Everything shown is read from the building's data (data/meta/buildings) and the resource registry, so new JSON shows up without touching this file.
 import { type BuyResult, type Town, prettifyId } from '../meta';
-import { costText, upgradeView, weaponRows, type CostRow } from './buildingModel';
+import type { FeverTuning } from '../core/content/schema';
+import { costText, feverOptions, upgradeView, weaponRows, type CostRow } from './buildingModel';
 import { PadNav, padReader } from './menuModel';
 
 export function div(css: string, text?: string, parent?: HTMLElement): HTMLElement {
@@ -45,16 +46,21 @@ export interface PanelHooks {
   device?: () => 'pad' | 'keyboard';
   /** a weapon was picked at the building (click or its number key): it is equipped already */
   onEquip?: (weaponId: string) => void;
+  /** the Heart's Fever numbers and texts (data/tuning/fever.json); without them the Heart panel has no Fever row */
+  fever?: () => FeverTuning;
+  /** the Fever for the next run was picked (click, arrows, D-pad, digit): it is saved already */
+  onFever?: (level: number) => void;
 }
 
 /** The panel's content for one building. Pure DOM, no game state beyond `town`; `buy` runs when the button is used. */
-export function buildingPanel(town: Town, buildingId: string, buy?: () => void, device: 'pad' | 'keyboard' = 'keyboard', equip?: (weaponId: string) => void): HTMLElement {
+export function buildingPanel(town: Town, buildingId: string, buy?: () => void, device: 'pad' | 'keyboard' = 'keyboard', equip?: (weaponId: string) => void, fever?: { tune: FeverTuning; set: (level: number) => void }): HTMLElement {
   const b = town.meta.buildings.get(buildingId);
   const root = div('min-width:340px;max-width:440px;padding:18px 22px;background:#1a0a12f2;border:2px solid var(--edge,#6fd);border-radius:10px;color:var(--text,#eee);font:600 14px/1.5 var(--hud-body,ui-monospace,monospace);box-shadow:0 8px 40px #000a');
   root.dataset.panel = buildingId;
   const pad = device === 'pad';
   let hint = `${pad ? 'B' : 'Esc'}: close`;
   let weaponKeys = '';
+  let feverKeys = '';
   if (!b) {
     div('font-size:18px', 'Unknown building', root);
     div('color:#f88', `No building "${buildingId}" in data.`, root);
@@ -93,6 +99,22 @@ export function buildingPanel(town: Town, buildingId: string, buy?: () => void, 
       }
       weaponKeys = weapons.map((w) => w.key).join('/');
     }
+    const options = fever ? feverOptions(town, b.id, fever.tune) : [];
+    if (fever && options.length) {
+      const row = div('margin-top:14px;display:flex;flex-direction:column;gap:5px', undefined, root);
+      row.dataset.role = 'fever';
+      div('color:var(--dim,#bbb);font-size:12px;letter-spacing:.06em', fever.tune.panelTitle, row);
+      const chips = div('display:flex;gap:6px', undefined, row);
+      for (const o of options) {
+        const on = o.state === 'selected';
+        const chip = div(`flex:1;text-align:center;padding:6px 8px;border-radius:8px;border:2px solid ${on ? 'var(--gold,#ffd23f)' : '#6a4a54'};background:${on ? '#3a2a0c' : '#241218'};color:${o.state === 'locked' ? '#777' : on ? 'var(--gold,#ffd23f)' : 'var(--text,#eee)'};font-weight:800;cursor:${o.state === 'locked' ? 'default' : 'pointer'}`, o.label, chips);
+        chip.dataset.fever = String(o.level);
+        chip.dataset.state = o.state;
+        if (o.need) chip.title = o.need;
+        if (o.state !== 'locked') chip.addEventListener('click', () => fever.set(o.level));
+      }
+      feverKeys = pad ? 'D-pad: Fever' : '←/→: Fever';
+    }
     const up = upgradeView(town, b.id);
     const box = div('margin-top:14px;display:flex;flex-direction:column;align-items:stretch;gap:8px', undefined, root);
     if (up?.kind === 'upgrade') {
@@ -116,7 +138,7 @@ export function buildingPanel(town: Town, buildingId: string, buy?: () => void, 
       hint = `${pad ? 'A / B' : 'E / Esc'}: close`;
     }
   }
-  div('margin-top:14px;color:var(--dim,#999);font-size:12px', weaponKeys ? `${weaponKeys}: weapon · ${hint}` : hint, root).dataset.role = 'hint';
+  div('margin-top:14px;color:var(--dim,#999);font-size:12px', [weaponKeys && `${weaponKeys}: weapon`, feverKeys, hint].filter(Boolean).join(' · '), root).dataset.role = 'hint';
   root.addEventListener('click', (e) => e.stopPropagation());
   return root;
 }
@@ -145,6 +167,10 @@ export class PanelHost {
         e.preventDefault();
         e.stopImmediatePropagation(); // the digit picks a weapon here, not under the panel
         if (row.state === 'owned') this.equipWeapon(row.id);
+      } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+        if (!this.stepFever(e.code === 'ArrowRight' ? 1 : -1)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
       } else if (e.code === 'KeyE') {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -185,6 +211,21 @@ export class PanelHost {
     else this.close();
   }
 
+  /** Moves the Fever one step (the Heart panel only); false when this panel has no Fever row. */
+  private stepFever(by: number): boolean {
+    if (!this.current || !this.hooks.fever || !feverOptions(this.town, this.current, this.hooks.fever()).length) return false;
+    this.setFever(this.town.fever + by);
+    return true;
+  }
+
+  /** Sets the Fever for the next run (clamped to 0..Heart level by the town) and redraws. */
+  setFever(level: number): void {
+    const before = this.town.fever;
+    const now = this.town.setFever(level);
+    if (now !== before) this.hooks.onFever?.(now);
+    this.render();
+  }
+
   /** Puts a weapon you own in the loadout for the next run. */
   equipWeapon(id: string): void {
     if (!this.town.equip('weapon', id)) return;
@@ -206,7 +247,7 @@ export class PanelHost {
   }
 
   private render(): void {
-    if (this.current) this.layer.replaceChildren(buildingPanel(this.town, this.current, () => this.buy(), this.hooks.device?.() ?? 'keyboard', (id) => this.equipWeapon(id)));
+    if (this.current) this.layer.replaceChildren(buildingPanel(this.town, this.current, () => this.buy(), this.hooks.device?.() ?? 'keyboard', (id) => this.equipWeapon(id), this.hooks.fever && { tune: this.hooks.fever(), set: (n) => this.setFever(n) }));
   }
 
   private poll = (now: number): void => {
@@ -214,6 +255,7 @@ export class PanelHost {
     for (const ev of this.pads.poll(now, this.readPads())) {
       if (ev === 'confirm') this.confirm();
       else if (ev === 'back') this.close();
+      else if (ev === 'left' || ev === 'right') this.stepFever(ev === 'right' ? 1 : -1);
       if (!this.current) return;
     }
     this.raf = requestAnimationFrame(this.poll);

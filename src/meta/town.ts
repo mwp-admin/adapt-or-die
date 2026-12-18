@@ -1,9 +1,9 @@
-// The town's rules: stash, buildings, upgrades, blueprints, medicines, unlocks, loadout, run results.
+// The town's rules: stash, buildings, upgrades, blueprints, unlocks, loadout, run results.
 // Pure state + methods (no DOM, no Three). Everything it decides comes from MetaContent (data/meta).
 // UI and scenes call these methods and subscribe to `onChange`; they never edit `state` themselves.
 import { Emitter } from '../core/events';
 import type { MetaContent } from './loader';
-import type { ArmorDef, BlueprintDef, BonusStat, CostDef, MedicineDef, ResourceDef, SaveDataT, SiteDef, UnlockKind, WeaponDef } from './schema';
+import type { ArmorDef, BlueprintDef, BonusStat, CostDef, ResourceDef, SaveDataT, SiteDef, UnlockKind, WeaponDef } from './schema';
 import { SAVE_VERSION } from './schema';
 import { MAX_SITES, rollSites, seededRng, seedOf } from './sites';
 
@@ -69,6 +69,9 @@ export function splitLoot(loot: CostDef, won: boolean, keep: number): { kept: Co
   return { kept, lost };
 }
 
+/** The building that sets the Fever (data/meta/buildings/heart.json). */
+export const HEART = 'heart';
+
 export class Town {
   readonly changed = new Emitter<{ change: undefined }>();
   state: SaveDataT;
@@ -94,6 +97,7 @@ export class Town {
       nextBoss: {},
       sites: {},
       siteSeed: 0,
+      fever: 0,
       best: { kills: 0, seconds: 0, depth: 0 },
     };
   }
@@ -161,6 +165,23 @@ export class Town {
     const b = this.meta.buildings.get(id);
     const lvl = b?.levels[this.buildingLevel(id) + 1];
     return lvl ?? null;
+  }
+  /** The Heart's level: the highest Fever you can pick. */
+  maxFever(): number {
+    return this.buildingLevel(HEART);
+  }
+  /** The Fever the next run starts with (0 = off). */
+  get fever(): number {
+    return Math.min(this.state.fever, this.maxFever());
+  }
+  /** Sets the Fever for the next run, clamped to 0..Heart level. Returns the level it ended up at. */
+  setFever(level: number): number {
+    const n = Math.max(0, Math.min(this.maxFever(), Math.floor(level) || 0));
+    if (n !== this.state.fever) {
+      this.state.fever = n;
+      this.touch();
+    }
+    return n;
   }
   /** What the next level of a building still waits for (another building's level), or null when nothing does. `text` is "World Tree L1". */
   buildingRequirement(id: string): { building: string; level: number; text: string } | null {
@@ -289,19 +310,6 @@ export class Town {
     return left[left.length - 1]!.id;
   }
 
-  // ---- medicines (Medicine Lab) ------------------------------------------------------------------------------
-  /** Substances researched so far: they can appear as pickups in runs. */
-  researchedMedicines(): string[] {
-    return this.unlockedIds('medicine');
-  }
-  /** Seconds a medicine lasts now: base duration x (1 + the Medicine Lab's `medicineDuration` boost). */
-  medicineDuration(id: string): number {
-    const m = this.meta.medicines.get(id);
-    return m ? m.duration * (1 + this.boost('medicineDuration')) : 0;
-  }
-  medicine(id: string): MedicineDef | undefined {
-    return this.meta.medicines.get(id);
-  }
   /** Sum of the `boosts[name]` of every building at its current level (levels are not cumulative). */
   boost(name: string): number {
     let out = 0;

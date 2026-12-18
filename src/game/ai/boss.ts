@@ -101,7 +101,9 @@ registerBrain('boss', (self, def, combat, ctx) => {
         self.events.emit('bossPhase', status());
       }
     }
-    const p = boss.phases[phase]!;
+    const base = boss.phases[phase]!;
+    const extra = ctx.extraPatterns?.(bossId, base.id) ?? [];
+    const p = extra.length ? { ...base, patterns: [...base.patterns, ...extra] } : base;
     const t = senseTarget(self, combat);
     if (!t) return ai.setMove(move.set(0, 0));
 
