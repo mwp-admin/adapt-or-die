@@ -40,10 +40,14 @@ export class SceneManager {
   private waiting: { id: SceneId; params: SceneParams } | null = null;
   private covered = false;
 
-  /** With a `veil`, every switch after the first fades to dark, swaps while dark, and fades back in. */
+  /**
+   * With a `veil`, every switch after the first fades to dark, swaps while dark, and fades back in.
+   * `ready(id)` false holds a queued switch (the screen stays dark under a veil) until it turns true: the run waits for its assets.
+   */
   constructor(
     private ctx: Omit<AppContext, 'go'>,
     private veil?: Veil,
+    private ready: (id: SceneId) => boolean = () => true,
   ) {}
 
   register(scene: Scene): void {
@@ -72,7 +76,7 @@ export class SceneManager {
 
   /** Apply a queued switch. Call once per frame, before update. */
   flush(): void {
-    if (!this.pending) return;
+    if (!this.pending || !this.ready(this.pending.id)) return;
     const { id, params } = this.pending;
     const next = this.scenes.get(id)!;
     this.pending = null;

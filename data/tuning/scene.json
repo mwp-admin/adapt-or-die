@@ -1,6 +1,6 @@
 {
   "id": "scene",
-  "renderer": { "exposure": 1.0, "shadowMap": 2048 },
+  "renderer": { "exposure": 1.0, "shadowMap": 2048, "shadowActors": 8 },
   "fog": { "color": "#2a0d1c", "near": 18, "far": 58 },
   "lights": {
     "key": { "color": "#ffd9b0", "intensity": 2.6, "position": [8, 20, 6], "shadowRadius": 4, "shadowBias": -0.0004 },

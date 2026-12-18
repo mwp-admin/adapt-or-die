@@ -29,6 +29,8 @@ import { AIInput } from './game/input/AIInput';
 import { BUTTONS, type InputComponent } from './game/input/Input';
 import { PlayerInput } from './game/input/PlayerInput';
 import { buildBody, disposeBody, FALLBACK_MODEL, primaryMaterial } from './game/render/Model';
+import { PerfProbe } from './debug/perf';
+import { CharacterWarmup } from './game/render/Warmup';
 import { glbFiles, loadGlbs } from './game/render/GlbLoader';
 import { Environment, wantsLowFx } from './game/render/Environment';
 import { CellLook, resolveLooks } from './game/render/CellLook';
@@ -103,10 +105,21 @@ if (new URLSearchParams(location.search).has('oldgerms')) {
     delete c.model.anim; // the rigged germs' lighter soft-body numbers
   }
 }
+// The town boots on the player's GLB and the held weapons; the germs' and the boss's load behind it (the gate to a run waits for them).
+// A boot straight into a run (?autostart, ?debug) loads everything first, as the fight needs it at once.
+// `?nopreload` turns both this and the town warm-up off (the load and first-room numbers before the change).
+const bootQuery = new URLSearchParams(location.search);
+const deferCharacters = !bootQuery.has('autostart') && !bootQuery.has('debug') && !bootQuery.has('nopreload');
+const characterFiles = glbFiles(content.characters.values());
+const playerFile = content.characters.get('player')?.model?.glb?.file;
+const glbT0 = performance.now();
 await loadGlbs([
-  ...glbFiles(content.characters.values()),
+  ...(deferCharacters ? characterFiles.filter((f) => f === playerFile) : characterFiles),
   ...WEAPONS.flatMap((w) => (w.held ? [w.held.file] : [])),
 ]);
+const glbLoadMs = performance.now() - glbT0;
+let charactersLoaded = !deferCharacters;
+if (deferCharacters) void loadGlbs(characterFiles).then(() => (charactersLoaded = true));
 const debug = installDebugPanel({ store, files: dataFiles, live: true });
 const cameraJson = content.tuning.camera;
 const configJson = content.config;
@@ -171,6 +184,10 @@ renderer.setSize(innerWidth, innerHeight);
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
+const perf = new PerfProbe(renderer, scene);
+perf.glbLoadMs = glbLoadMs;
+perf.warmPending = () => (warmup ? warmup.pending : -1);
+window.__perf = perf;
 const iso = new IsoCamera(innerWidth / innerHeight, cameraJson);
 const shake = new CameraShake();
 // Look-ahead, chamber framing, the boss intro pan and the kill micro-zoom (data/tuning/camera.json `feel`); presentation only.
@@ -496,6 +513,23 @@ function removeActor(a: Actor): void {
   a.clips?.dispose();
   disposeBody(a.view);
   a.shadow.geometry.dispose();
+}
+
+/** The player, a boss and the germs nearest the player cast shadows (data scene.json `renderer.shadowActors`); the rest keep their contact disc. */
+function markActorShadows(): void {
+  const cap = store.content.tuning.scene.renderer.shadowActors;
+  const px = player.rb.position.x;
+  const pz = player.rb.position.z;
+  // a germ that already casts counts as a little nearer, so two germs at the edge of the cut don't trade places every pass
+  const rank = (a: Actor) => Math.hypot(a.rb.position.x - px, a.rb.position.z - pz) - (a.view.userData.casting ? 1.5 : 0);
+  const germs = actors.filter((a) => a !== player && !a.gone && !a.ch.tags.has('boss')).sort((a, b) => rank(a) - rank(b));
+  const casters = new Set<Actor>(germs.slice(0, cap));
+  for (const a of actors) {
+    const on = a === player || a.ch.tags.has('boss') || casters.has(a);
+    if (!on && a.view.userData.casting === false) continue;
+    a.view.userData.casting = on;
+    env.markShadows(a.view, on); // casters are re-marked each pass: parts added later (a held weapon) join in
+  }
 }
 
 // Projectiles and rings are drawn straight from the sim lists: one mesh each, created on first sight, dropped when the sim drops them.
@@ -901,6 +935,7 @@ debug.setSandbox({
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
   interface Window {
+    __perf?: PerfProbe;
     __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec> }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number> }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; nextSeed(seed: number): void };
   }
 }
@@ -1035,7 +1070,7 @@ startOverlay?.show(() => {
 // ?autostart and ?debug skip the town and drop straight into a run, as before (e2e, sandbox, tuning).
 const hub = { on: !params.has('autostart') && !params.has('debug') };
 const save = getTown();
-const scenes = new SceneManager({ town: save }, createVeil());
+const scenes = new SceneManager({ town: save }, createVeil(), (id) => id !== 'run' || charactersLoaded);
 const panels = new PanelHost(save);
 const prompt = createPrompt();
 const townInput = new TownInput();
@@ -1112,6 +1147,38 @@ function recordRun(won: boolean): void {
   const result = { kills: run.kills, seconds: run.time };
   if (runInfo) save.finishRun({ incursion: runInfo.incursion, won, loot: {}, boss: runInfo.boss, ...result });
   else save.recordRun(result);
+}
+// While the town is up, each character is drawn once off screen (render/Warmup.ts), so the first room's germs don't compile shaders mid-fight.
+// Not on a straight-into-a-run boot (?autostart, ?debug) or with ?nopreload: tests and the sandbox keep their frame timing.
+let warmup: CharacterWarmup | null = null;
+let nextWarm = 0;
+let warmed = false; // the last frame ran a warm step, so its length says nothing about the machine
+let calmMs = 16; // smoothed length of the frames that did not
+/** A step compiles shaders in one long frame. Only on a machine that is drawing the town at ~25 fps or better: on a slow one (software GL, a weak laptop) the stall would eat the town's input. */
+function warmStep(now: number, frameDt: number): void {
+  if (!warmed) calmMs += (frameDt * 1000 - calmMs) * 0.2;
+  warmed = false;
+  if (!deferCharacters || !charactersLoaded || now < nextWarm || calmMs > 40) return;
+  warmup ??= new CharacterWarmup(
+    {
+      scene,
+      render: () => env.render(),
+      build: (def) => {
+        const view = new THREE.Group();
+        const squash = new THREE.Group();
+        view.add(squash);
+        const r = def.model?.radius ?? 0.5;
+        const anim = new Animator(view, squash, () => store.content.tuning.anim, def.model?.anim, r, def.stats.moveSpeed, 0, def.id);
+        anim.bindJelly(buildBody(def.model ?? FALLBACK_MODEL, r, 0, squash));
+        return view;
+      },
+    },
+    content.characters.values(),
+  );
+  if (warmup.done) return;
+  warmup.step();
+  warmed = true;
+  nextWarm = now + 200; // one character, a pause: the town stays playable while the rest warm
 }
 scenes.register(townScene);
 const mapScene = new MapScene();
@@ -1216,7 +1283,8 @@ function frame(now: number) {
   if (inTown()) {
     // the hub: its own scene and camera; the arena sim below stays frozen
     const alpha = started ? townLoop.advance(frameDt) : 1;
-    scenes.render(alpha, frameDt);
+    warmStep(now, frameDt);
+    perf.render(() => scenes.render(alpha, frameDt));
     if (startOverlay?.open) turntable.render(frameDt);
     soundscape.update(frameDt, { wave: 0, combat: false, playing: false, scene: 'town' }); // the town theme (title card, town, map)
     requestAnimationFrame(frame);
@@ -1325,8 +1393,8 @@ function frame(now: number) {
   dnaOrbs.sync(dna.drops, now / 1000, player.rb.position);
   trails.track('dna', dna.drops, frameDt, iso.camera);
   env.update(frameDt, lerped);
-  if ((frameNo++ & 15) === 0) for (const a of actors) env.markShadows(a.view);
-  env.render();
+  if ((frameNo++ & 15) === 0) markActorShadows();
+  perf.render(() => env.render());
   if (deathScreen.open || startOverlay?.open) turntable.render(frameDt);
 
   const g = window.__game!;

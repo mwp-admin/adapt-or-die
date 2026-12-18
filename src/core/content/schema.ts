@@ -1286,6 +1286,8 @@ export const Scene = z.strictObject({
     exposure: z.number().positive(),
     /** shadow map size in pixels, set at boot */
     shadowMap: z.number().int().min(256).max(4096),
+    /** how many germs cast a shadow (the nearest to the player; the player and a boss always do): each caster is drawn twice */
+    shadowActors: z.number().int().min(0).default(8),
   }),
   /** the body-coloured fog, also the clear colour */
   fog: z.strictObject({ color, near: z.number().min(0), far: z.number().positive() }),
