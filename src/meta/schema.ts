@@ -109,6 +109,8 @@ export const Weapon = z.strictObject({
   /** the weapon owns its secondary (RMB): tap skill, and the charged skill on hold */
   secondary: id,
   secondaryHold: id.optional(),
+  /** the weapon's number key (1, 2, 3...) and its place in the list; read by src/game/weapons */
+  order: z.number().int().min(1).optional(),
   /** unlocked from the start (otherwise a building level must list `weapon:<id>` in unlocks) */
   starter: z.boolean().default(false),
   /** display + cross-check: the building level that lists this weapon in its unlocks */

@@ -50,15 +50,15 @@ describe('meta data', () => {
     expect(errorsOf((f) => (f['incursions/lungs.json'].requires = 'tree:9'))).toContain('data/meta/incursions/lungs.json › requires: tree only has levels 0-3');
     expect(errorsOf((f) => (f['incursions/gut.json'].id = 'other'))).toContain('data/meta/incursions/gut.json › id: must equal the file name "gut" (got "other")');
     expect(errorsOf((f) => (f['buildings/armory.json'].levels[0].cost = { iron: 1 }))[0]).toMatch(/level 0 is the ruin/);
-    expect(errorsOf((f) => (f['weapons/spear.json'].craft.level = 2))[0]).toMatch(/does not list "weapon:spear"/);
+    expect(errorsOf((f) => (f['weapons/spear.json'].craft = { building: 'armory', level: 2 }))[0]).toMatch(/does not list "weapon:spear"/);
     expect(errorsOf((f) => delete f['config.json'])).toContain('data/meta/config.json: missing');
     expect(errorsOf((f) => (f['buildings/armory.json'].levels[1].unlocks = []))[0]).toMatch(/weapon:spear|unobtainable/);
   });
 
   it('checks skill and character ids when core content is supplied', () => {
-    const { errors } = loadMeta(files(), { skillIds: ['sword_1'], adaptationIds: ['mitosis'], characterIds: ['coccus'] });
+    const { errors } = loadMeta(files(), { skillIds: ['swing_1'], adaptationIds: ['mitosis'], characterIds: ['chaser'] });
     const text = errors.map(formatMetaError).join('\n');
-    expect(text).toMatch(/unknown skill "sword_2"/);
+    expect(text).toMatch(/unknown skill "swing_2"/);
     expect(text).toMatch(/unknown skill "heavy_slam"/);
     expect(text).toMatch(/blueprints\/engulf.json › special: unknown skill "engulf"/);
     expect(text).toMatch(/blueprints\/spore_shot.json › adaptation: unknown adaptation "spore_shot"/);
