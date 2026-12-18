@@ -5,6 +5,7 @@ import { RigidbodyComponent } from '../RigidbodyComponent';
 import { HealthComponent } from './HealthComponent';
 import { Transients } from './Transients';
 import type { FxInfo } from '../render/Fx';
+import type { HitFeelTuning } from '../../core/content/schema';
 
 /** Look-and-feel sinks. The renderer plugs in; tests record. */
 export interface FeelSink {
@@ -26,6 +27,7 @@ export class CombatWorld implements WorldQueries {
     (owner) => this.enemiesOf(owner),
     (name) => this.feel.sfx(name, {}),
     () => this.characters,
+    () => this.hitFeel(),
   );
 
   /** Called for every sector strike (a swing, a slam) as it lands, so the level can chip what is not a character, like a cyst. */
@@ -34,7 +36,12 @@ export class CombatWorld implements WorldQueries {
   /** Puts a germ into the world (physics, renderer); set by whoever hosts the fight. Lets skills call for adds (`summon`). */
   summoner?: (who: string, x: number, z: number) => Character | null;
 
-  constructor(readonly feel: FeelSink) {}
+  /** data/tuning/hitfeel.json, read live so the tune panel and hot reload apply; set by whoever hosts the fight. */
+  hitFeel: () => HitFeelTuning;
+
+  constructor(readonly feel: FeelSink, hitFeel: () => HitFeelTuning) {
+    this.hitFeel = hitFeel;
+  }
 
   step(dt: number): void {
     this.transients.step(dt);

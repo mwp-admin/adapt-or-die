@@ -1,14 +1,20 @@
 import { num, type Registry } from '../../core';
 import type { CombatWorld } from '../combat/CombatWorld';
+import { HealthComponent } from '../combat/HealthComponent';
 import { HitstopComponent } from '../combat/HitstopComponent';
+import { weightedHitstop, weightedShake } from '../combat/hitWeight';
 
 /** `hitstop`: freezes the owner and (as an onHit child) the victim, never global time. */
-export function registerHitstop(reg: Registry): void {
+export function registerHitstop(reg: Registry, combat: CombatWorld): void {
   reg.registerEffect('hitstop', {
     spawn(ctx, def) {
-      const time = num((def.time as number | undefined) ?? 0.05, ctx.vars);
+      const written = num((def.time as number | undefined) ?? 0.05, ctx.vars);
+      // a hit's weight (onHit children) stretches the written time; a freeze that is not on a hit stays as written
+      const time = ctx.origin?.weight === undefined ? written : weightedHitstop(combat.hitFeel(), written, ctx.origin.weight);
       ctx.ch.find(HitstopComponent)?.freeze(time);
-      ctx.origin?.target?.find(HitstopComponent)?.freeze(time);
+      // a victim that just died keeps the written time: its death reaction must not wait on a heavier freeze
+      const victim = ctx.origin?.target;
+      victim?.find(HitstopComponent)?.freeze(victim.find(HealthComponent)?.alive === false ? written : time);
     },
   });
 }
@@ -16,7 +22,10 @@ export function registerHitstop(reg: Registry): void {
 /** `shake`: screen shake; the camera decides how to show `amount`. */
 export function registerShake(reg: Registry, combat: CombatWorld): void {
   reg.registerEffect('shake', {
-    spawn: (ctx, def) => combat.feel.shake(num((def.amount as number | undefined) ?? 0.2, ctx.vars)),
+    spawn: (ctx, def) => {
+      const written = num((def.amount as number | undefined) ?? 0.2, ctx.vars);
+      combat.feel.shake(ctx.origin?.weight === undefined ? written : weightedShake(combat.hitFeel(), written, ctx.origin.weight));
+    },
   });
 }
 

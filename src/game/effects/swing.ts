@@ -1,4 +1,6 @@
 import { type Character, type EffectContext, type EffectDef, num, type Registry } from '../../core';
+import type { HitFeelTuning } from '../../core/content/schema';
+import { hitWeight } from '../combat/hitWeight';
 import { HealthComponent } from '../combat/HealthComponent';
 import { type AttackShape, inShape, shapeRadius } from '../combat/geometry';
 import type { CombatWorld } from '../combat/CombatWorld';
@@ -22,7 +24,7 @@ export function shapeOf(def: EffectDef, d: Pick<StrikeDefaults, 'radius' | 'arc'
 }
 
 /** One hit on one target: damage, knockback (beaten by the target's poise), `hitTarget` (exitOn), `hit`/`kill` for adaptations, then `onHit` children. */
-export function landHit(ctx: EffectContext, def: EffectDef, target: Character, dir: { x: number; z: number }, damage: number, knockback: number): void {
+export function landHit(ctx: EffectContext, def: EffectDef, target: Character, dir: { x: number; z: number }, damage: number, knockback: number, hitFeel: HitFeelTuning): void {
   const owner = ctx.ch;
   const trb = target.get(RigidbodyComponent);
   const health = target.get(HealthComponent);
@@ -30,13 +32,14 @@ export function landHit(ctx: EffectContext, def: EffectDef, target: Character, d
   const stagger = health.poise <= 0 || knockback > health.poise;
   const push = stagger ? knockback : 0;
   health.damage(damage, { source: owner, dir, tags: ctx.tags, stagger });
+  const weight = hitWeight(hitFeel, damage, !health.alive);
   trb.shove(dir, push * trb.stats.knockScale);
   owner.events.emit('hitTarget', { target });
   const at = { x: trb.position.x, y: trb.position.y, z: trb.position.z };
   const along = { x: dir.x, y: 0, z: dir.z };
   ctx.emit('hit', { target, pos: at, dir: along });
   if (!target.get(HealthComponent).alive) ctx.emit('kill', { target, pos: at, dir: along });
-  if (def.onHit) ctx.spawn(def.onHit, { target, pos: at, dir: along });
+  if (def.onHit) ctx.spawn(def.onHit, { target, pos: at, dir: along, weight });
 }
 
 /** Hit every enemy (or everyone, with `targets: "all"`) once in the sector in front of the owner: damage, knockback, `hitTarget`, then `onHit`. */
@@ -64,7 +67,7 @@ export function strike(combat: CombatWorld, ctx: EffectContext, def: EffectDef, 
     // Dead-centre hits fall back to the swing direction.
     const dir = len > 1e-6 ? { x: dx / len, z: dz / len } : { x: facing.x, z: facing.y };
     const mul = def.playerDamageMul !== undefined && target.get(HealthComponent).team === 'player' ? def.playerDamageMul : 1;
-    landHit(ctx, def, target, dir, damage * mul, knockback);
+    landHit(ctx, def, target, dir, damage * mul, knockback, combat.hitFeel());
   }
 }
 

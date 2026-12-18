@@ -17,6 +17,8 @@ export interface EffectOrigin {
   pos?: Vec3;
   dir?: Vec3;
   target?: Character;
+  /** how hard the hit that spawned this landed (see data/tuning/hitfeel.json); `hitstop` and `shake` scale by it, absent = 1 */
+  weight?: number;
 }
 
 /** Payload of the adaptation events (cast hit kill finisher land proc ...). Extra numbers are `min` filters. */

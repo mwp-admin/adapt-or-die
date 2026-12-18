@@ -1,0 +1,6 @@
+{
+  "id": "hitfeel",
+  "weight": { "ref": 14, "min": 0.6, "max": 2, "killMul": 1.4 },
+  "caps": { "hitstop": 0.2, "shake": 0.4 },
+  "squash": { "amount": 0.22, "max": 0.45, "time": 0.16 }
+}
