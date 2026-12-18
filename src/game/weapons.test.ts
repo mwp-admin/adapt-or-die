@@ -103,8 +103,7 @@ describe('spear', () => {
   });
   it('charge thrust hits harder the longer it is held, and any release fires it', () => {
     const dmg = (hold: number) => {
-      const a = arena([[0, 3]], 'spear');
-      a.targets[0]!.ch.get(HealthComponent).maxHp = a.targets[0]!.ch.get(HealthComponent).hp = 500;
+      const a = arena([[0, 3]], 'spear', [], 'training_dummy');
       a.cast('spear_charge_thrust');
       a.run(hold);
       a.release();
@@ -114,23 +113,28 @@ describe('spear', () => {
     expect(dmg(0.05)).toBeGreaterThan(0);
     expect(dmg(1.2)).toBeGreaterThan(dmg(0.4));
   });
-  it('charge thrust is a flurry: 1 + floor(4 * charge) thrusts, the last one heavy, with little forward travel', () => {
+  it('charge thrust is a flurry: 2 * (1 + floor(4 * charge)) thrusts, the last one heavy, with little forward travel', () => {
     // the dummy takes no knockback, so every thrust lands where the first did
-    const flurry = (hold: number) => {
+    const flurry = (hold: number, after = 1.0) => {
       const a = arena([[0, 2.5]], 'spear', [], 'training_dummy');
       a.cast('spear_charge_thrust');
       a.run(hold);
       a.release();
-      a.run(0.8);
+      a.run(after);
       return { dmg: damage(a.targets[0]!), z: a.p.ch.get(RigidbodyComponent).position.z };
     };
-    const [quick, half, full] = [flurry(0.2), flurry(0.6), flurry(1.3)];
-    // release at charge 0.2 / 0.5 / 1.0 = 1 / 3 / 5 thrusts: light 10 each, the last one 16
-    expect(quick.dmg).toBe(16);
-    expect(half.dmg).toBe(2 * 10 + 16);
-    expect(full.dmg).toBe(4 * 10 + 16);
+    // release at charge 0.22 / 0.39 / 0.66 / 0.82 / 1.0 (fill 1.1 per s) = 2 / 4 / 6 / 8 / 10 thrusts: light 10 each, the last one 16
+    const dmg = (n: number) => (n - 1) * 10 + 16;
+    const [quick, third, half, most, full] = [flurry(0.2), flurry(0.35), flurry(0.6), flurry(0.75), flurry(1.2)];
+    expect(quick.dmg).toBe(dmg(2));
+    expect(third.dmg).toBe(dmg(4));
+    expect(half.dmg).toBe(dmg(6));
+    expect(most.dmg).toBe(dmg(8));
+    expect(full.dmg).toBe(dmg(10));
     expect(full.z).toBeLessThan(2);
-    expect(full.z).toBeGreaterThan(0.5);
+    expect(full.z).toBeGreaterThan(0.3);
+    // ~0.07 s apart (plus a tick of hitstop each): the full flurry is over in about 0.9 s, and not yet over after 0.5 s
+    expect(flurry(1.2, 0.5).dmg).toBeLessThan(dmg(10));
   });
   it('harpoon drags the germ it hits toward the owner, never through it', () => {
     const a = arena([[0, 8]], 'spear');

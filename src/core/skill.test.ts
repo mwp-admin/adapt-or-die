@@ -145,27 +145,27 @@ describe('SkillAction', () => {
     expect(ac.current).toBeNull();
   });
 
-  it('spear_charge_thrust: the charge sets the thrust count (1 + floor(4 * charge)), the last thrust is the heavy one', () => {
+  it('spear_charge_thrust: the charge sets the thrust count (2 * (1 + floor(4 * charge))), the last thrust is the heavy one', () => {
     const swings = (hold: number) => {
       const { run, tick, spawned } = setup();
       const a = run('spear_charge_thrust');
       tick(hold);
       a.signal('release');
       tick(DT);
-      tick(0.7);
+      tick(1.2);
       expect(a.done).toBe(true);
       return { swings: spawned.filter((s) => s.type === 'swing').length, damage: spawned.filter((s) => s.type === 'swing').map((s) => s.damage), at: spawned.filter((s) => s.type === 'swing').map((s) => s.at) };
     };
-    const quick = swings(0.2); // charge 0.18 -> 1 thrust
-    expect(quick.swings).toBe(1);
-    expect(quick.damage).toEqual([16]); // the only thrust is the last, heavy one
-    const mid = swings(0.7); // charge 0.64 -> 3 thrusts
-    expect(mid.swings).toBe(3);
-    expect(mid.damage).toEqual([10, 10, 16]);
+    const quick = swings(0.2); // charge 0.22 -> 2 thrusts
+    expect(quick.swings).toBe(2);
+    expect(quick.damage).toEqual([10, 16]); // the last one is the heavy one
+    const mid = swings(0.7); // charge 0.64 -> 6 thrusts
+    expect(mid.swings).toBe(6);
+    expect(mid.damage).toEqual([10, 10, 10, 10, 10, 16]);
     const full = swings(1.3);
-    expect(full.swings).toBe(5);
-    expect(full.damage).toEqual([10, 10, 10, 10, 16]);
-    expect(full.at[4]! - full.at[0]!).toBeCloseTo(0.4, 1); // ~0.1 s apart
+    expect(full.swings).toBe(10);
+    expect(full.damage).toEqual([...Array(9).fill(10), 16]);
+    expect(full.at[9]! - full.at[0]!).toBeCloseTo(0.6, 1); // 4 ticks (0.067 s) apart
   });
   it('charged_slam: a fall that starts on the ground exits at once instead of waiting for `landed`', () => {
     const { ch, run, tick, ac } = setup();
