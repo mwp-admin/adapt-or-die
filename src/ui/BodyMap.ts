@@ -22,6 +22,9 @@ const HINT_PAD = 'D-pad: choose · A: go in · B: back';
 const HINT_ZOOM_KB = 'Hover a site, click to start the run · Esc or right-click: back to the body';
 const HINT_ZOOM_PAD = 'D-pad: choose a site · A: start the run · B: back to the body';
 const ZOOM_MS = 450;
+/** the map picture's side: as big as the window allows (a phone shrinks it inside a region, where the card sits under it) */
+const STAGE_SIDE = 'min(70vh,92vw)';
+const STAGE_SIDE_PHONE_REGION = 'min(36vh,92vw)';
 const SVG = 'http://www.w3.org/2000/svg';
 
 export interface Part {
@@ -137,7 +140,7 @@ export class BodyMap {
   ) {
     installOnboardingCss(); // the pad glyph styles
     this.parts = placeParts([...town.meta.incursions.values()].sort((a, b) => a.threat - b.threat || a.id.localeCompare(b.id)));
-    const stage = div(`position:relative;height:min(70vh,92vw);aspect-ratio:1;border-radius:8px;flex:none;overflow:hidden;background:${layout.background}`);
+    const stage = div(`position:relative;height:${STAGE_SIDE};aspect-ratio:1;transition:height ${ZOOM_MS}ms ease-in-out;border-radius:8px;flex:none;overflow:hidden;background:${layout.background}`);
     this.stage = stage;
 
     // body layer: the whole body with one hover shape per part
@@ -306,7 +309,9 @@ export class BodyMap {
     this.lockUntil = performance.now() + ZOOM_MS;
     const region = regionOf(id, p.anchor);
     this.buildRegion(p, region);
-    this.panelHost.replaceChildren(biomePanel(this.town, id, p.color));
+    const phone = matchMedia('(max-width: 600px)').matches; // the card sits under the map: shrink the map and the card so both fit
+    this.stage.style.height = phone ? STAGE_SIDE_PHONE_REGION : STAGE_SIDE;
+    this.panelHost.replaceChildren(biomePanel(this.town, id, p.color, phone));
     this.panelHost.style.width = '344px';
     this.panelHost.style.marginLeft = '18px';
     this.bodyLayer.style.transformOrigin = `${p.anchor[0] * 100}% ${p.anchor[1] * 100}%`;
@@ -331,6 +336,7 @@ export class BodyMap {
     for (const el of this.siteEls.values()) el.remove();
     this.siteEls.clear();
     this.siteAt.clear();
+    this.stage.style.height = STAGE_SIDE;
     this.panelHost.style.width = '0';
     this.panelHost.style.marginLeft = '0';
     this.timers.push(setTimeout(() => !this.zoomed && this.panelHost.replaceChildren(), ZOOM_MS)); // once it has slid shut

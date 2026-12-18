@@ -28,6 +28,7 @@ test('boots into the town; a building panel shows name and level 0', async ({ pa
   await expect(panel).toBeVisible();
   await expect(panel.locator('[data-role=name]')).toHaveText('Armory');
   await expect(panel.locator('[data-role=level]')).toHaveText('Ruined');
+  expect((await panel.innerText()).match(/Ruined/gi)).toHaveLength(1); // the level tag says it; the text under it does not repeat it
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
 
@@ -219,4 +220,24 @@ test('run sites: a card lists every resource from the start; the site is kept on
   expect(await sitesOf('gut')).not.toEqual(before);
 
   expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('phone: the region card and its map fit the screen without a scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./?town');
+  await page.waitForFunction(() => window.__hub?.scene() === 'town');
+  await page.evaluate(() => window.__hub!.town.debugReset());
+  await standOnPad(page, 'gate');
+  await page.keyboard.press('KeyE');
+  await page.waitForFunction(() => window.__hub!.scene() === 'map');
+  await enterRegion(page, 'lungs');
+  await expect(page.locator('[data-panel=lungs]')).toBeVisible();
+  await page.waitForTimeout(700); // the map and the card finish sliding
+  const fit = await page.evaluate(() => {
+    const root = document.querySelector('#map')!;
+    const card = document.querySelector('[data-panel=lungs]')!.getBoundingClientRect();
+    return { scroll: root.scrollHeight, client: root.clientHeight, cardBottom: card.bottom, vh: innerHeight };
+  });
+  expect(fit.scroll).toBeLessThanOrEqual(fit.client);
+  expect(fit.cardBottom).toBeLessThanOrEqual(fit.vh);
 });

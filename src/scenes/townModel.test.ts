@@ -9,6 +9,9 @@ import { buildingZone, buildTownModel, clampLevel } from './townModel';
 const meta = loadMeta(readDataDir('data/meta')).meta!;
 
 describe('town layout', () => {
+  it('the dummy plate floats above the damage numbers (they rise from y 2 to about 3.1)', () => {
+    expect(layout.dummy.plateHeight).toBeGreaterThan(3.5);
+  });
   it('has exactly the buildings in data/meta/buildings (Tree + 4), so the panel always finds its data', () => {
     const ids = [layout.tree.id, ...layout.buildings.map((b) => b.id)].sort();
     expect(ids).toEqual([...meta.buildings.keys()].sort());
