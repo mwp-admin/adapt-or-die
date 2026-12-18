@@ -204,7 +204,7 @@ it" -> "When your lightning strikes, the germ is slowed".
 
 Rules:
 - **Level cap** per effect (Q21, rec 5).
-- **Chain depth cap** (rec 3: trigger -> effect -> effect -> effect). A chained effect can never re-fire its own
+- **Chain depth cap** (Q22, rec 3: trigger -> effect -> effect -> effect). A chained effect can never re-fire its own
   parent in the same chain, so no infinite loops.
 - The statuses from v2 (infected, acid, burning, slowed, marked) become the **Negative effect** variants. Pools
   (acid, magma) apply them.
@@ -218,7 +218,7 @@ Each DNA level-up still shows 3 cards. A card is one of:
 3. **Chain** a new effect onto the trigger of an effect you own. (e.g. "When your acid bomb lands, chain lightning
    from it")
 
-Rec (Q22): once you own any effect, at least 1 of the 3 cards builds on it (level or chain). Ranks x1.4/x1.8 from
+Rec (Q23): once you own any effect, at least 1 of the 3 cards builds on it (level or chain). Ranks x1.4/x1.8 from
 v2 are replaced by the effect levels. Handmade cards (Acid Grenade, Infection...) are rebuilt as preset chains.
 
 ### 4.5 How the town feeds this (link to 1.2)
@@ -236,7 +236,8 @@ Open questions (Q11-Q13 from v2 are answered by 4.2; Q14-Q16 still open):
 - **Q20.** "Negative effect" = a debuff on germs (slow, poison, mark)? *Rec: yes; drawbacks on the player stay the
   risky-card price (Q16).*
 - **Q21.** Level cap per effect? *Rec: 5.*
-- **Q22.** At least 1 of the 3 offers builds on what you own? *Rec: yes.*
+- **Q22.** Chain depth cap? *Rec: 3 links.*
+- **Q23.** At least 1 of the 3 offers builds on what you own? *Rec: yes.*
 
 ---
 
