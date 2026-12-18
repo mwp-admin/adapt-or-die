@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import type { Plugin } from 'vite';
@@ -11,6 +12,20 @@ function gitSha(): string {
   } catch {
     return 'unknown';
   }
+}
+
+/** Every .glb under public/ (paths under public/), for the ?lineup sheet's list of models nothing references. */
+function modelFiles(): string[] {
+  const out: string[] = [];
+  const walk = (dir: string): void => {
+    for (const e of readdirSync(resolve('public', dir), { withFileTypes: true })) {
+      const rel = `${dir}/${e.name}`;
+      if (e.isDirectory()) walk(rel);
+      else if (e.name.endsWith('.glb')) out.push(rel);
+    }
+  };
+  walk('models');
+  return out.sort();
 }
 
 /**
@@ -46,6 +61,7 @@ export default defineConfig(({ command, isPreview }) => ({
   define: {
     __BUILD_NUMBER__: JSON.stringify(process.env.GITHUB_RUN_NUMBER ?? 'dev'),
     __COMMIT__: JSON.stringify(gitSha()),
+    __MODEL_FILES__: JSON.stringify(modelFiles()),
   },
   test: {
     include: ['src/**/*.test.ts', 'tests/unit/**/*.test.ts'],

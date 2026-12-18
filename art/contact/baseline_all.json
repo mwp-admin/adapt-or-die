@@ -1,0 +1,294 @@
+{
+  "items": [
+    {
+      "id": "tree",
+      "type": "town",
+      "batch": "town",
+      "file": "models/town/tree.glb",
+      "w": 5.2,
+      "h": 7.9,
+      "tris": 14000
+    },
+    {
+      "id": "gate",
+      "type": "town",
+      "batch": "town",
+      "file": "models/town/gate.glb",
+      "w": 3.28,
+      "h": 2.98,
+      "tris": 10000
+    },
+    {
+      "id": "armory",
+      "type": "town",
+      "batch": "town",
+      "file": "models/town/armory.glb",
+      "w": 8,
+      "h": 7.93,
+      "tris": 14000
+    },
+    {
+      "id": "adaptation_lab",
+      "type": "town",
+      "batch": "town",
+      "file": "models/town/lab.glb",
+      "w": 8,
+      "h": 3.4,
+      "tris": 14000
+    },
+    {
+      "id": "marrow_gym",
+      "type": "town",
+      "batch": "town",
+      "file": "models/town/gym.glb",
+      "w": 9,
+      "h": 5.71,
+      "tris": 14000
+    },
+    {
+      "id": "heart",
+      "type": "town",
+      "batch": "town",
+      "file": "models/town/heart.glb",
+      "w": 9,
+      "h": 7.72,
+      "tris": 14000
+    },
+    {
+      "id": "vein_clump",
+      "type": "prop",
+      "batch": "props",
+      "file": "models/level/vein.glb",
+      "w": 1.3,
+      "h": 0.93,
+      "tris": 2408
+    },
+    {
+      "id": "membrane",
+      "type": "prop",
+      "batch": "props",
+      "file": "models/level/membrane.glb",
+      "w": 1.15,
+      "h": 0.79,
+      "tris": 1440
+    },
+    {
+      "id": "bubbles",
+      "type": "prop",
+      "batch": "props",
+      "file": "models/level/bubbles.glb",
+      "w": 1,
+      "h": 0.66,
+      "tris": 1440
+    },
+    {
+      "id": "bone_shards",
+      "type": "prop",
+      "batch": "props",
+      "file": "models/level/bone.glb",
+      "w": 1.15,
+      "h": 1.1,
+      "tris": 1440
+    },
+    {
+      "id": "polyp",
+      "type": "prop",
+      "batch": "props",
+      "file": "models/level/polyp.glb",
+      "w": 1.25,
+      "h": 0.99,
+      "tris": 1440
+    },
+    {
+      "id": "lymph_pods",
+      "type": "prop",
+      "batch": "props",
+      "file": "models/level/lm_start.glb",
+      "w": 0.9,
+      "h": 0.97,
+      "tris": 884
+    },
+    {
+      "id": "lymph_pods_landmark",
+      "type": "prop",
+      "batch": "props",
+      "file": "models/level/lm_start.glb",
+      "w": 3.8,
+      "h": 4.11,
+      "tris": 884
+    },
+    {
+      "id": "muscle_column",
+      "type": "prop",
+      "batch": "props",
+      "file": "models/level/lm_combat.glb",
+      "w": 1,
+      "h": 2.12,
+      "tris": 1306
+    },
+    {
+      "id": "muscle_column_landmark",
+      "type": "prop",
+      "batch": "props",
+      "file": "models/level/lm_combat.glb",
+      "w": 3,
+      "h": 6.35,
+      "tris": 1306
+    },
+    {
+      "id": "player",
+      "type": "knight",
+      "batch": "knight",
+      "file": "models/knight_3d.glb",
+      "w": 2.25,
+      "h": 2.2,
+      "tris": 14456
+    },
+    {
+      "id": "lipid_nest",
+      "type": "prop",
+      "batch": "props",
+      "file": "models/level/lm_chest.glb",
+      "w": 1,
+      "h": 0.73,
+      "tris": 2692
+    },
+    {
+      "id": "lipid_nest_landmark",
+      "type": "prop",
+      "batch": "props",
+      "file": "models/level/lm_chest.glb",
+      "w": 3.4,
+      "h": 2.5,
+      "tris": 2692
+    },
+    {
+      "id": "rib_arch",
+      "type": "prop",
+      "batch": "props",
+      "file": "models/level/lm_antechamber.glb",
+      "w": 1.3,
+      "h": 1.35,
+      "tris": 1480
+    },
+    {
+      "id": "rib_arch_landmark",
+      "type": "prop",
+      "batch": "props",
+      "file": "models/level/lm_antechamber.glb",
+      "w": 5.3,
+      "h": 5.49,
+      "tris": 1480
+    },
+    {
+      "id": "tumour",
+      "type": "prop",
+      "batch": "props",
+      "file": "models/level/lm_boss.glb",
+      "w": 1.3,
+      "h": 0.99,
+      "tris": 2412
+    },
+    {
+      "id": "tumour_landmark",
+      "type": "prop",
+      "batch": "props",
+      "file": "models/level/lm_boss.glb",
+      "w": 6.5,
+      "h": 4.96,
+      "tris": 2412
+    },
+    {
+      "id": "colony_colossus",
+      "type": "boss",
+      "batch": "boss",
+      "file": "models/colossus.glb",
+      "w": 5.6,
+      "h": 4.45,
+      "tris": 9600
+    },
+    {
+      "id": "bloater",
+      "type": "germ",
+      "batch": "germs",
+      "file": "models/bloater.glb",
+      "w": 2.03,
+      "h": 1.8,
+      "tris": 12000
+    },
+    {
+      "id": "brute",
+      "type": "germ",
+      "batch": "germs",
+      "file": "models/brute.glb",
+      "w": 2.81,
+      "h": 1.89,
+      "tris": 12000
+    },
+    {
+      "id": "chaser",
+      "type": "germ",
+      "batch": "germs",
+      "file": "models/chaser.glb",
+      "w": 1.81,
+      "h": 1.04,
+      "tris": 13176
+    },
+    {
+      "id": "lobber",
+      "type": "germ",
+      "batch": "germs",
+      "file": "models/lobber.glb",
+      "w": 1.18,
+      "h": 1.56,
+      "tris": 11996
+    },
+    {
+      "id": "shelled",
+      "type": "germ",
+      "batch": "germs",
+      "file": "models/shelled.glb",
+      "w": 1.32,
+      "h": 1.32,
+      "tris": 11996
+    },
+    {
+      "id": "spitter",
+      "type": "germ",
+      "batch": "germs",
+      "file": "models/spitter.glb",
+      "w": 1.2,
+      "h": 0.96,
+      "tris": 11998
+    },
+    {
+      "id": "weapon_sword",
+      "type": "weapon",
+      "batch": "knight",
+      "file": "models/weapon_sword.glb",
+      "w": 0.6,
+      "h": 1.07,
+      "tris": 56
+    },
+    {
+      "id": "weapon_spear",
+      "type": "weapon",
+      "batch": "knight",
+      "file": "models/weapon_spear.glb",
+      "w": 0.6,
+      "h": 2.46,
+      "tris": 66
+    },
+    {
+      "id": "weapon_bow",
+      "type": "weapon",
+      "batch": "knight",
+      "file": "models/weapon_bow.glb",
+      "w": 0.6,
+      "h": 1.27,
+      "tris": 440
+    }
+  ],
+  "errors": [],
+  "triangles": 203500
+}
