@@ -91,7 +91,7 @@ import { SceneManager, type SceneParams } from './app/SceneManager';
 import { setBiomeTint, tinted } from './game/render/biomeTint';
 import { MapScene } from './scenes/MapScene';
 import { prettifyId } from './meta';
-import { type RunSetup, runSetup } from './meta/runSetup';
+import { oreResources, type RunSetup, runSetup } from './meta/runSetup';
 import { createRunTag } from './ui/IncursionCard';
 import { BodyMap } from './ui/BodyMap';
 import { FixedLoop as HubLoop } from './game/FixedLoop';
@@ -167,9 +167,11 @@ const chain = new Chain();
 const depthNow = () => depthScale(store.content.tuning.chain, chain.depth);
 /** the Heart's Fever this run was started with (fixed until the next run starts): germs, elites, the boss and the ore yield read it */
 let runFever: FeverScale = feverScale(content.tuning.fever, feverParam(content.tuning.fever, bootQuery.get('fever'))); // ?fever=hp,elite,rage (or N = the first N) for a run that skips the town (?autostart, ?debug); a run from the town takes the Heart's
-/** where ore goes in a level: the run's resources (every resource in the sandbox, which has no incursion) */
-const oreSpec = () => ({ tune: store.content.tuning.ore, resources: runInfo?.resources ?? [...getMeta().resources.keys()] });
-let level: LevelDef = generateLevel(content.rooms, content.tuning.level, seedParam !== null ? Number(seedParam) >>> 0 : newSeed(), { tune: content.tuning.ore, resources: [...getMeta().resources.keys()] });
+/** the town and body map are on (not ?autostart / ?debug, the sandbox) */
+const hubOn = !params.has('autostart') && !params.has('debug');
+/** where ore goes in a level: the run's resources, as its card listed them (every resource in the sandbox, which has no incursion) */
+const oreSpec = () => ({ tune: store.content.tuning.ore, resources: oreResources(runInfo, [...getMeta().resources.keys()], hubOn) });
+let level: LevelDef = generateLevel(content.rooms, content.tuning.level, seedParam !== null ? Number(seedParam) >>> 0 : newSeed(), oreSpec());
 const world = new PhysicsWorld();
 world.groundY = 0;
 
@@ -1466,7 +1468,7 @@ startOverlay?.show(() => {
 // --- Hub: town <-> run ----------------------------------------------------
 // Boot lands in the town (src/scenes/TownScene); its gate starts a run (the loop above), a finished run returns to the town.
 // ?autostart and ?debug skip the town and drop straight into a run, as before (e2e, sandbox, tuning).
-const hub = { on: !params.has('autostart') && !params.has('debug') };
+const hub = { on: hubOn };
 const save = getTown();
 debug.setSave({ town: save, reset: resetSave });
 {

@@ -49,6 +49,14 @@ export function runSetup(town: Town, incursionId: string, siteId?: string): RunS
   };
 }
 
+/**
+ * The resources a level's ore nodes may hold: the run's own list, the one its card showed. Only a level with no setup in a
+ * sandbox (?autostart, ?debug) holds every resource; in the hub a missing setup holds none, so ore never drops what no card listed.
+ */
+export function oreResources(setup: Pick<RunSetup, 'resources'> | null, everything: readonly string[], hub: boolean): readonly string[] {
+  return setup ? setup.resources : hub ? [] : everything;
+}
+
 /** "3-4 chambers, 1-2 side branches" for the card. */
 export function levelSizeText(level: RunSetup['level']): string {
   if (!level) return `${'?'} chambers`;
