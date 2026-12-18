@@ -16,6 +16,7 @@ export class MoverComponent extends Component {
   face: FaceMode = 'aim';
   /** Yaw in radians; 0 faces +Z. */
   facingAngle = 0;
+  private lastFace: FaceMode = 'aim';
 
   private readonly slows = new Set<{ k: number }>();
 
@@ -46,6 +47,7 @@ export class MoverComponent extends Component {
     const rb = this.ch.get(RigidbodyComponent);
     const move = input.axis('move');
     this.walk(dt, rb, move);
+    this.snapToMove(move);
     this.turn(dt, rb, move, input.axis('aim'));
   }
 
@@ -59,7 +61,11 @@ export class MoverComponent extends Component {
     const moving = move.lengthSq() > 1e-6;
     const along = v.x * goalX + v.z * goalZ;
     const air = rb.grounded ? 1 : s.airControl;
-    const rate = (moving && along >= 0 ? s.accel : s.decel) * air;
+    // Reversing or cutting across the current heading gets the turn boost, so direction changes snap.
+    const speedNow = Math.hypot(v.x, v.z);
+    const cos = moving && speedNow > 0.5 ? along / (speedNow * Math.hypot(goalX, goalZ)) : 1;
+    const boost = 1 + (s.turnBoost - 1) * ((1 - cos) / 2);
+    const rate = (moving && along >= 0 ? s.accel : s.decel) * boost * air;
 
     let dx = goalX - v.x;
     let dz = goalZ - v.z;
@@ -71,6 +77,14 @@ export class MoverComponent extends Component {
     }
     v.x += dx * this.steer;
     v.z += dz * this.steer;
+  }
+
+  /** A state that starts facing the move direction (dash) points there at once instead of swinging round over the dash. */
+  private snapToMove(move: Vector2): void {
+    if (this.face === 'move' && this.lastFace !== 'move' && move.lengthSq() > 1e-4) {
+      this.facingAngle = Math.atan2(move.x, move.y);
+    }
+    this.lastFace = this.face;
   }
 
   private turn(dt: number, rb: RigidbodyComponent, move: Vector2, aim: Vector2): void {
