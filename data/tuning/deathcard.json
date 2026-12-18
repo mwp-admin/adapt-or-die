@@ -6,7 +6,14 @@
   ],
   "win": { "text": "VICTORY", "color": "#7dffb0", "subtitle": "The boss is down." },
   "winDelay": 1.4,
-  "stats": ["Time {time}", "Chambers cleared {chambers}/{total}", "{kills} germs killed", "{dna} DNA eaten"],
+  "stats": [
+    { "id": "time", "label": "Time", "value": "{time}" },
+    { "id": "chambers", "label": "Chambers cleared", "value": "{chambers}/{total}" },
+    { "id": "kills", "label": "Germs killed", "value": "{kills}" },
+    { "id": "dna", "label": "DNA eaten", "value": "{dna}" },
+    { "id": "adaptations", "label": "Adaptations", "value": "{adaptations}" },
+    { "id": "weapon", "label": "Weapon", "value": "{weapon}" }
+  ],
   "adaptationsHeading": "What you became",
   "noAdaptations": "Nothing. Eat more germs next time.",
   "row": "{name}  {pips}",
@@ -15,7 +22,10 @@
   "safeColor": "#cfeee8",
   "riskyColor": "#ff4455",
   "riskyTag": "RISKY",
-  "restartText": "Click, press R / Enter / Space or gamepad A to try again",
+  "hintKb": "R retry · T town · or click a button",
+  "hintPad": "D-pad choose · A select · B back to town",
+  "retryLabel": "Retry",
+  "townLabel": "Back to town",
   "inputDelay": 0.8,
   "turntable": { "size": 280, "spin": 0.9, "distance": 9, "height": 1.4, "focus": 2, "background": "#00000000", "light": { "sky": "#d8f2ff", "ground": "#3a5570", "sun": "#e4f6ff" } }
 }

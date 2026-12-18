@@ -12,12 +12,12 @@ test('sound starts on the title click; a chamber fight start and a swing play; M
   // M toggles on the title card without starting the run.
   await page.keyboard.press('KeyM');
   await expect(page.getByText('M: sound OFF (muted)').first()).toBeVisible();
-  await expect(page.getByText('ADAPT OR DIE')).toBeVisible();
+  await expect(page.locator('.hud-logo')).toBeVisible();
   await page.keyboard.press('KeyM');
   await expect(page.getByText('M: sound ON').first()).toBeVisible();
 
   await page.mouse.click(200, 200);
-  await expect(page.getByText('ADAPT OR DIE')).toBeHidden();
+  await expect(page.locator('.hud-logo')).toBeHidden();
   expect(await page.evaluate(() => window.__game!.sfx.unlocked)).toBe(true);
   // the click lands in the town: walk to the gate, pick Lungs on the map and start the run
   await page.waitForFunction(() => window.__hub!.scene() === 'town');

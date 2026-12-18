@@ -3,11 +3,13 @@ import { cameraRelative } from '../game/camera/IsoCamera';
 
 const isTyping = (e: Event): boolean => e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
 
-/** WASD / arrows (and the left stick) for the town walk, and a one-shot E. Listens for the life of the page; `enabled` gates it. */
+/** WASD / arrows (and the left stick) for the town walk, and a one-shot E (gamepad: A). Listens for the life of the page; `enabled` gates it. */
 export class TownInput {
   enabled = false;
   private keys = new Set<string>();
   private pressedE = false;
+  /** starts true: an A held from the title card must be let go of before it counts */
+  private padWas = true;
   private out = new Vector2();
 
   constructor() {
@@ -27,6 +29,9 @@ export class TownInput {
     let mx = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
     let my = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
     const pad = typeof navigator !== 'undefined' && navigator.getGamepads ? [...navigator.getGamepads()].find((p) => p?.connected) : undefined;
+    const a = pad?.buttons[0]?.pressed ?? false;
+    if (a && !this.padWas) this.pressedE = true;
+    this.padWas = a;
     if (pad && Math.hypot(pad.axes[0] ?? 0, pad.axes[1] ?? 0) > 0.25) {
       mx = pad.axes[0] ?? 0;
       my = -(pad.axes[1] ?? 0);

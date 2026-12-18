@@ -1,0 +1,22 @@
+{
+  "id": "prompts",
+  "list": {
+    "move": { "scene": "any", "after": 0.8, "done": "move", "text": "Move", "kb": ["W", "A", "S", "D"], "pad": ["L-STICK"], "life": 10 },
+    "interact": { "scene": "town", "when": ["nearPad"], "after": 0.2, "done": "interact", "text": "Use a glowing pad", "kb": ["E"], "pad": ["A"], "life": 10 },
+    "attack": { "scene": "run", "when": ["fighting"], "after": 0.4, "done": "primary", "text": "Attack (hold to keep swinging)", "kb": ["LMB"], "pad": ["RT"], "life": 10 },
+    "dash": { "scene": "run", "when": ["fighting"], "requires": ["attack"], "after": 4, "done": "dash", "text": "Dash through danger", "kb": ["SPACE"], "pad": ["A"], "life": 10 },
+    "secondary": { "scene": "run", "when": ["fighting"], "requires": ["dash"], "after": 3, "done": "secondary", "text": "Secondary attack (hold to charge)", "kb": ["RMB"], "pad": ["LT"], "life": 10 },
+    "special": { "scene": "run", "when": ["fighting", "hasSpecial"], "requires": ["secondary"], "after": 2, "done": "special", "text": "Use your adaptation", "kb": ["E"], "pad": ["Y"], "life": 10 },
+    "weapon": { "scene": "run", "when": ["fighting"], "requires": ["secondary"], "after": 6, "done": "weapon", "text": "Switch weapon", "kb": ["1", "2", "3"], "life": 10 }
+  },
+  "controls": [
+    { "text": "move", "kb": ["W", "A", "S", "D"], "pad": ["L-STICK"] },
+    { "text": "aim", "kb": ["MOUSE"], "pad": ["R-STICK"] },
+    { "text": "attack", "kb": ["LMB"], "pad": ["RT"] },
+    { "text": "secondary", "kb": ["RMB"], "pad": ["LT"] },
+    { "text": "dash", "kb": ["SPACE"], "pad": ["A"] },
+    { "text": "adaptation", "kb": ["E"], "pad": ["Y"] },
+    { "text": "weapon", "kb": ["1", "2", "3"], "pad": [] },
+    { "text": "pause", "kb": ["ESC"], "pad": ["START"] }
+  ]
+}

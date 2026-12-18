@@ -17,11 +17,20 @@ describe('deathCard', () => {
     expect(m.title).toBe('DIED');
     expect(m.rows).toEqual([]);
     expect(m.empty).toBe(cfg.noAdaptations);
-    expect(m.stats.join('|')).toContain('2:05');
-    expect(m.stats.join('|')).toContain('Chambers cleared 3/5');
-    expect(m.stats.join('|')).toContain('17 germs');
-    expect(m.stats.join('|')).toContain('9 DNA');
-    expect(m.stats.join('|')).not.toMatch(/\{/);
+    const stat = (id: string) => m.stats.find((x) => x.id === id)!;
+    expect(stat('time').value).toBe('2:05');
+    expect(stat('chambers')).toMatchObject({ label: 'Chambers cleared', value: '3/5' });
+    expect(stat('kills').value).toBe('17');
+    expect(stat('dna').value).toBe('9');
+    expect(stat('adaptations').value).toBe('0');
+    expect(m.stats.map((x) => x.value).join('|')).not.toMatch(/\{/);
+  });
+
+  it('names the weapon of the run, or a dash when nothing was swung', () => {
+    const weapon = (w?: string | null) => buildDeathCard(cfg, { ...run, weapon: w }, [], CONTENT.adaptations).stats.find((x) => x.id === 'weapon')!.value;
+    expect(weapon('Spear')).toBe('Spear');
+    expect(weapon(null)).toBe('–');
+    expect(weapon()).toBe('–');
   });
 
   it('with adaptations: the ADAPTED title and one row each, rank as pips, risky ones in the risky colour', () => {
