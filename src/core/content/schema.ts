@@ -1348,6 +1348,66 @@ export const Scene = z.strictObject({
     /** tumbling, radians per second */
     spin: z.number().min(0),
   }),
+  /** the mood of a place: a warm pool of light around the player, a wet sheen, ambient cells and bubbles, and moods like the boss chamber */
+  atmosphere: z.strictObject({
+    /** the lit pool: floor, walls and props darken beyond `radius` (over `softness` metres) to `edgeDark` x, and warm by `warm` x `warmGain` near the player */
+    pool: z.strictObject({ radius: z.number().min(0), softness: z.number().positive(), edgeDark: z.number().min(0).max(1), warm: color, warmGain: z.number().min(0) }),
+    /** clearcoat on the tissue (the glint of a wet surface) and how much the floor undulates under it */
+    wet: z.strictObject({
+      floorCoat: z.number().min(0).max(1),
+      floorCoatRoughness: z.number().min(0).max(1),
+      wallCoat: z.number().min(0).max(1),
+      wallCoatRoughness: z.number().min(0).max(1),
+      /** strength of the soft undulation that breaks the sheen up */
+      undulation: z.number().min(0),
+      /** metres per tile of the undulation */
+      tile: z.number().positive(),
+    }),
+    /** red blood cells tumbling through the air above the fight (instanced; they shrink away on the camera side) */
+    drift: z.strictObject({
+      count: z.number().int().min(0).max(200),
+      color,
+      size: z.tuple([z.number().positive(), z.number().positive()]),
+      minHeight: z.number(),
+      maxHeight: z.number(),
+      /** metres per second along the current, whose heading is in degrees */
+      speed: z.number().min(0),
+      directionDeg: z.number(),
+      /** metres from the player the cloud reaches (it wraps, so it follows) */
+      radius: z.number().positive(),
+    }),
+    /** bubbles rising from the tissue */
+    bubbles: z.strictObject({
+      count: z.number().int().min(0).max(300),
+      color,
+      opacity: z.number().min(0).max(1),
+      size: z.tuple([z.number().positive(), z.number().positive()]),
+      /** metres per second */
+      rise: z.number().min(0),
+      maxHeight: z.number().positive(),
+      radius: z.number().positive(),
+    }),
+    /** how long a mood takes to settle in, seconds */
+    fade: z.number().positive(),
+    /** looks a place can lean into, by chamber kind (`boss`); each entry is where the plain scene numbers end up */
+    moods: z.record(
+      z.string(),
+      z.strictObject({
+        fog: z.strictObject({ color, near: z.number().positive(), far: z.number().positive() }),
+        /** multipliers on the key and hemisphere light */
+        keyScale: z.number().min(0),
+        hemiScale: z.number().min(0),
+        /** the rim light (a hot one for the boss) and its multiplier */
+        rim: z.strictObject({ color, scale: z.number().min(0) }),
+        pool: z.strictObject({ radius: z.number().min(0), edgeDark: z.number().min(0).max(1) }),
+        /** the glowing strip along the foot of the walls */
+        wallRim: z.strictObject({ color, opacity: z.number().min(0).max(1) }),
+        /** multiplier on the wall vein glow */
+        glowScale: z.number().min(0),
+        vignette: z.number().min(0).max(1),
+      }),
+    ),
+  }),
 });
 export type SceneTuning = z.infer<typeof Scene>;
 

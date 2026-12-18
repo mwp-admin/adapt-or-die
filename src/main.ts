@@ -579,6 +579,7 @@ const DEFAULT_BOSS = 'colony_colossus';
 function buildLevel(): void {
   const tune = store.content.tuning.level;
   env.setFloor(floorLayout(level));
+  env.setMood(null, true);
   view = new LevelView(level, tune, env, wantsLowFx(location.search, renderer), store.content.tuning.dressing);
   scene.add(view.group);
   runtime = new LevelRuntime(level, tune.door.lockInset);
@@ -587,6 +588,8 @@ function buildLevel(): void {
   fightNo = 0;
   iso.setRect(level.bounds);
   runtime.events.on('enter', ({ chamber, first }) => first && !run.over && startFight(chamber));
+  // the boss chamber is darker and lit hot at the rim (scene.json atmosphere.moods.boss)
+  runtime.events.on('enter', ({ chamber }) => env.setMood(chamber.kind));
   runtime.events.on('sealed', () => {
     // the boss chamber closes behind the player and the boss wakes: killing it is the win
     runtime.syncPhysics(world);
@@ -635,6 +638,7 @@ function startBoss(): void {
   bossBar.track(boss.ch.events as BossEventSource); // Character events are loosely typed (an index signature); the boss ones are declared in game/ai/boss.ts
   banner.show(content.bosses.get(id)!.name.toUpperCase(), '#ff5566', { sub: 'BOSS', flash: true });
   boss.ch.events.on('death', () => {
+    env.setMood(null);
     if (run.over) return;
     run.win();
     winAt = store.content.tuning.deathcard.winDelay;
