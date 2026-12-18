@@ -1638,8 +1638,8 @@ export const StyleLook = z.strictObject({
   ramp: z.strictObject({ thresholds: z.array(z.number().min(0)).min(1).max(3), levels: z.array(z.number().min(0)).min(2).max(4), soften: z.number().min(0).max(0.3) }),
   /** colour pulled toward the nearest palette colour (0 = as lit, 1 = snapped), then saturated */
   palette: z.strictObject({ colors: z.array(color).min(1).max(12), pull: z.number().min(0).max(1), saturation: z.number().min(0) }),
-  /** ink lines: `px` thick; a line where the depth jumps by more than `depth` (fraction of the distance) or the hue changes by more than `hue` */
-  outline: z.strictObject({ px: z.number().min(0).max(6), color, depth: z.number().min(0), hue: z.number().min(0), strength: z.number().min(0).max(1) }),
+  /** ink lines: `px` thick; a line where the depth jumps by more than `depth` (fraction of the distance) or the hue changes by more than `hue`; `skip` lists GLBs (file name without .glb) that carry their own ink and get no line (skipInk) */
+  outline: z.strictObject({ px: z.number().min(0).max(6), color, depth: z.number().min(0), hue: z.number().min(0), strength: z.number().min(0).max(1), skip: z.array(z.string()) }),
   /** dots in the darkest band: `size` px cells at `angleDeg`, `strength` = how dark a dot gets (0 = none) */
   halftone: z.strictObject({ size: z.number().positive(), angleDeg: z.number(), strength: z.number().min(0).max(1) }),
   /** replaces these scene.json numbers while the style is on */

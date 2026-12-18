@@ -14,6 +14,7 @@ import { IsoCamera, cameraOffset } from '../game/camera/IsoCamera';
 import { Animator } from '../game/render/Animator';
 import { ClipPlayer } from '../game/render/ClipPlayer';
 import { Environment, wantsLowFx } from '../game/render/Environment';
+import { initStyle, skipInk } from '../game/render/StyleLook';
 import { HeldWeapon } from '../game/render/HeldWeapon';
 import { buildBody, FALLBACK_MODEL, glbScene, primaryMaterial } from '../game/render/Model';
 import { glbFiles, loadGlbs } from '../game/render/GlbLoader';
@@ -93,6 +94,7 @@ export async function runLineup(): Promise<void> {
   const loaded = ContentStore.load(dataFiles);
   if (!loaded.store) throw new Error(`data/ failed to load:\n${loaded.errors.map(formatError).join('\n')}`);
   const content = loaded.store.content;
+  initStyle(() => content.tuning.style, location.search); // ?style=b1 shows the sheet in the flat look
   const base = import.meta.env.BASE_URL;
 
   // ---- what is on the sheet
@@ -194,6 +196,7 @@ export async function runLineup(): Promise<void> {
           mixer.clipAction(idle).play();
           item.tick = (dt) => mixer.update(dt);
         }
+        skipInk(gltf.scene, entry.file.replace(/^.*\//, '').replace(/\.glb$/, ''));
         view.add(inner);
       }
     } catch (e) {
