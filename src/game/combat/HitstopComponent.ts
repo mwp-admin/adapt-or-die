@@ -6,9 +6,12 @@ import { Component, type Character } from '../../core';
  */
 export class HitstopComponent extends Component {
   remaining = 0;
+  /** The player's Settings switch: false and a hit freezes nothing (a freeze already running finishes). */
+  static enabled = true;
 
   /** Longer freezes win; they never stack up past the longest one. */
   freeze(time: number): void {
+    if (!HitstopComponent.enabled) return;
     this.remaining = Math.max(this.remaining, time);
   }
 }

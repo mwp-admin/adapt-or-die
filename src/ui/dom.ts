@@ -272,7 +272,7 @@ function soundLine(parent: HTMLElement): (muted: boolean) => void {
 }
 
 /** Full-screen title card. `start` fires once, on click, any key or (via `pollPad`) gamepad A. */
-export function createStartOverlay(touch: boolean, turntable?: { canvas: HTMLCanvasElement }) {
+export function createStartOverlay(touch: boolean, turntable?: { canvas: HTMLCanvasElement }, settings?: { open(): void; blocked(): boolean }) {
   const root = el('div', `position:fixed;inset:0;z-index:50;background:radial-gradient(ellipse at 50% 45%,#3a0f1f99 0%,#14040bee 70%,#070208f5 100%);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:20px;cursor:pointer;font:14px var(--hud-body);color:var(--text);text-align:center`);
   const title = el('div', 'font:104px/1 var(--hud-display);letter-spacing:.1em;color:#fff;filter:drop-shadow(0 4px 0 #6a0f24) drop-shadow(0 0 26px #ff2a4a99);margin-top:-30px', root);
   title.className = 'hud-float';
@@ -290,19 +290,26 @@ export function createStartOverlay(touch: boolean, turntable?: { canvas: HTMLCan
   }
   const setMuted = soundLine(root);
   if (touch) el('div', 'font-size:14px;color:#f96', root).textContent = 'Needs keyboard + mouse or a gamepad';
+  if (settings) {
+    const btn = el('div', 'padding:8px 22px;border:1px solid var(--edge);border-radius:10px;color:var(--text);font:700 14px var(--hud-body);letter-spacing:.08em;background:#1a0a12f2;cursor:pointer;min-height:24px;touch-action:manipulation', root);
+    btn.dataset.row = 'title-settings';
+    btn.textContent = 'Settings  ·  O / pad Y';
+    btn.addEventListener('pointerdown', (e) => e.stopPropagation()); // the card starts on any press; this one opens Settings instead
+    btn.addEventListener('click', () => settings.open());
+  }
   const go0 = el('div', 'margin-top:6px;padding:12px 28px;border:2px solid var(--accent);border-radius:10px;color:var(--accent);font:800 15px var(--hud-body);letter-spacing:.08em;background:#7ff0d414;box-shadow:0 0 16px #7ff0d433', root);
   go0.className = 'hud-pulse';
   go0.textContent = 'Click, press any key or gamepad A to start';
   let onStart: (() => void) | null = null;
   const go = (): void => {
-    if (!onStart) return;
+    if (!onStart || settings?.blocked()) return;
     const f = onStart;
     onStart = null;
     root.remove();
     f();
   };
   root.addEventListener('pointerdown', go);
-  addEventListener('keydown', (e) => e.code !== 'KeyM' && go()); // M only toggles sound
+  addEventListener('keydown', (e) => e.code !== 'KeyM' && e.code !== 'KeyO' && go()); // M only toggles sound, O opens Settings
   return {
     setMuted,
     get open(): boolean {
@@ -317,40 +324,6 @@ export function createStartOverlay(touch: boolean, turntable?: { canvas: HTMLCan
       for (const p of navigator.getGamepads()) if (p?.connected && p.buttons[0]?.pressed) return go();
     },
     skip: go,
-  };
-}
-
-/** Pause card: Esc / P / gamepad Start toggles it, a click resumes. `onChange` fires on every open/close. */
-export function createPauseOverlay(onChange: (open: boolean) => void) {
-  const root = el('div', `position:fixed;inset:0;z-index:40;background:#000b;display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px;cursor:pointer;${FONT}color:#eee;text-align:center`);
-  el('div', 'font:bold 48px ui-monospace,monospace;letter-spacing:6px;color:#fff', root).textContent = 'PAUSED';
-  el('div', 'white-space:pre;line-height:1.8;font-size:14px', root).textContent = START_CONTROLS;
-  const setMuted = soundLine(root);
-  el('div', 'margin-top:10px;padding:10px 22px;border:2px solid #6fd;border-radius:8px;color:#6fd;font-weight:bold', root).textContent = 'Click, Esc, P or gamepad Start to resume';
-  let open = false;
-  let padWas = false;
-  const set = (v: boolean): void => {
-    if (v === open) return;
-    open = v;
-    root.style.display = v ? 'flex' : 'none';
-    onChange(v);
-  };
-  root.addEventListener('pointerdown', () => set(false));
-  return {
-    setMuted,
-    get open(): boolean {
-      return open;
-    },
-    set,
-    toggle: (): void => set(!open),
-    /** Call every frame: gamepad Start (button 9) toggles, on press only. */
-    pollPad(): void {
-      if (typeof navigator === 'undefined' || !navigator.getGamepads) return;
-      let down = false;
-      for (const p of navigator.getGamepads()) if (p?.connected && p.buttons[9]?.pressed) down = true;
-      if (down && !padWas) set(!open);
-      padWas = down;
-    },
   };
 }
 

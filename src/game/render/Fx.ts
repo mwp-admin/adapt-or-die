@@ -97,6 +97,8 @@ export class Fx {
   private hitFlash?: () => ReadabilityTuning['hitFlash'];
   private germHitFlash?: () => ReadabilityTuning['germHitFlash'];
   private hitFeel?: () => HitFeelTuning;
+  /** the player's Settings switch for floating damage numbers (default on) */
+  private showNumbers?: () => boolean;
   /** the sprite bursts (data/tuning/particles.json); without it the effects that are only sprites draw nothing */
   private particles?: Pick<Particles, 'emit'>;
 
@@ -106,7 +108,7 @@ export class Fx {
    */
   constructor(
     private scene: THREE.Scene,
-    opts: { killPop?: () => KillPopTuning; telegraph?: () => TelegraphTuning; afterimage?: () => AfterimageTuning; hitFlash?: () => ReadabilityTuning['hitFlash']; germHitFlash?: () => ReadabilityTuning['germHitFlash']; hitFeel?: () => HitFeelTuning; light?: boolean; particles?: Pick<Particles, 'emit'> } = {},
+    opts: { killPop?: () => KillPopTuning; telegraph?: () => TelegraphTuning; afterimage?: () => AfterimageTuning; hitFlash?: () => ReadabilityTuning['hitFlash']; germHitFlash?: () => ReadabilityTuning['germHitFlash']; hitFeel?: () => HitFeelTuning; numbers?: () => boolean; light?: boolean; particles?: Pick<Particles, 'emit'> } = {},
   ) {
     this.killPop = opts.killPop;
     this.telegraphLook = opts.telegraph;
@@ -114,6 +116,7 @@ export class Fx {
     this.hitFlash = opts.hitFlash;
     this.germHitFlash = opts.germHitFlash;
     this.hitFeel = opts.hitFeel;
+    this.showNumbers = opts.numbers;
     this.particles = opts.particles;
     if (opts.killPop && opts.light) {
       const l = new THREE.PointLight('#ffffff', 0, opts.killPop().light.distance, 2);
@@ -205,7 +208,7 @@ export class Fx {
     if (!b) return;
     const big = info.amount >= BIG_HIT || (info.mul ?? 1) > 1;
     if (info.dir.x || info.dir.z) b.lastDir = { x: info.dir.x, z: info.dir.z };
-    this.number(b, info);
+    if (this.showNumbers?.() ?? true) this.number(b, info);
     if (info.quiet) return;
     // white on a pale membrane is invisible, so the player flashes warm and the translucent body goes opaque for the flash
     const hf = this.hitFlash?.() ?? HIT_FLASH;
