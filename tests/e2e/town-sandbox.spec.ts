@@ -46,12 +46,23 @@ test('the town has a training dummy that takes hits, dash works, and pads still 
 
   // dash (Space) while walking carries the knight a good way
   const before = await page.evaluate(() => ({ ...window.__hub!.townScene.position }));
+  // Hold S until the sim has actually stepped: a fixed wait is wrong on a slow runner (CI renders ~2 fps, so 0.3 s can hold no frame at all).
   await page.keyboard.down('KeyS');
   await page.keyboard.press('Space');
-  await page.waitForTimeout(300);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          (b) => {
+            const p = window.__hub!.townScene.position;
+            return Math.hypot(p.x - b.x, p.z - b.z);
+          },
+          before,
+        ),
+      { timeout: SLOW },
+    )
+    .toBeGreaterThan(1.5);
   await page.keyboard.up('KeyS');
-  const after = await page.evaluate(() => ({ ...window.__hub!.townScene.position }));
-  expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(1.5);
 
   // weapon keys work in town
   for (const k of ['Digit2', 'Digit3', 'Digit1']) await page.keyboard.press(k);
