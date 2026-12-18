@@ -28,6 +28,54 @@
       "owner": "theo",
       "status": "concept",
       "notes": "file art/concept/scene_town.png; 1 nano-banana/edit call (~$0.04); the Gym sign carries a few letters, the 3D version has no text"
+    },
+    {
+      "id": "pilot_knight_meshy",
+      "type": "model",
+      "class": "hero",
+      "batch": "style-pilot",
+      "model": "fal-ai/meshy (image-to-3d)",
+      "prompt": "Image-to-3D from the B1 lineup crop (knight). Exact submit params were not recorded.",
+      "refs": [
+        "art/ref/b1_crops/knight_crop.png"
+      ],
+      "falRequestId": "01a28a6d-24ff-7923-b97e-fe2ba5d45543",
+      "owner": "hugo",
+      "status": "approved",
+      "file": "public/models/pilot/knight_meshy.glb",
+      "notes": "Style pilot (Meshy vs Tripo). Ingested with art:ingest, static mesh (no rig), not wired into the game. approved only so art:check budgets the file; not in-game until the owner picks a style."
+    },
+    {
+      "id": "pilot_germ_green_meshy",
+      "type": "model",
+      "class": "germ",
+      "batch": "style-pilot",
+      "model": "fal-ai/meshy (image-to-3d)",
+      "prompt": "Image-to-3D from the B1 lineup crop (green germ). Exact submit params were not recorded.",
+      "refs": [
+        "art/ref/b1_crops/germ_green_crop.png"
+      ],
+      "falRequestId": "01a28a6d-2926-73c3-8312-b611c98eb544",
+      "owner": "hugo",
+      "status": "approved",
+      "file": "public/models/pilot/germ_green_meshy.glb",
+      "notes": "Style pilot (Meshy vs Tripo). Ingested with art:ingest, static mesh (no rig), not wired into the game. approved only so art:check budgets the file; not in-game until the owner picks a style."
+    },
+    {
+      "id": "pilot_germ_blue_meshy",
+      "type": "model",
+      "class": "germ",
+      "batch": "style-pilot",
+      "model": "fal-ai/meshy (image-to-3d)",
+      "prompt": "Image-to-3D from the B1 lineup crop (blue germ). Exact submit params were not recorded.",
+      "refs": [
+        "art/ref/b1_crops/germ_blue_crop.png"
+      ],
+      "falRequestId": "01a28a6d-2dfe-70d2-91c8-4bc477a682d8",
+      "owner": "hugo",
+      "status": "approved",
+      "file": "public/models/pilot/germ_blue_meshy.glb",
+      "notes": "Style pilot (Meshy vs Tripo). Ingested with art:ingest, static mesh (no rig), not wired into the game. approved only so art:check budgets the file; not in-game until the owner picks a style."
     }
   ]
 }
