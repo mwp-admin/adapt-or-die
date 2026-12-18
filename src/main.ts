@@ -8,6 +8,7 @@ import { fadeWall, occlusionOpacity, wallOpacity } from './game/render/WallFade'
 import { IsoCamera } from './game/camera/IsoCamera';
 import { CombatWorld } from './game/combat/CombatWorld';
 import { HealthComponent } from './game/combat/HealthComponent';
+import { hitWeight } from './game/combat/hitWeight';
 import { stepCharacter } from './game/combat/HitstopComponent';
 import { attachBrain } from './game/ai/brains';
 import './game/ai/boss'; // registers the `boss` brain
@@ -146,6 +147,7 @@ const fx = new Fx(scene, {
   afterimage: () => store.content.tuning.afterimage,
   hitFlash: () => store.content.tuning.readability.hitFlash,
   germHitFlash: () => store.content.tuning.readability.germHitFlash,
+  hitFeel: () => store.content.tuning.hitfeel,
   light: !wantsLowFx(location.search, renderer),
 });
 if (!wantsLowFx(location.search, renderer)) fx.warm(renderer, iso.camera);
@@ -182,7 +184,7 @@ const combat = new CombatWorld({
     scene.add(holder);
     flashes.push({ holder, age: 0 });
   },
-});
+}, () => store.content.tuning.hitfeel);
 registerMovementTags(registry, combat);
 registerCombatEffects(registry, combat);
 registerCharge(registry);
@@ -380,7 +382,8 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
   body.ch.events.on('damaged', (e) => {
     if (e.tags.includes('silent')) return;
     const quiet = e.tags.some((t) => t === 'dot' || t === 'self');
-    fx.hit(body.ch, { amount: e.amount, dir: e.dir, onPlayer: def.team === 'player', quiet, mul: e.mul });
+    const weight = hitWeight(store.content.tuning.hitfeel, e.amount, !body.ch.get(HealthComponent).alive);
+    fx.hit(body.ch, { amount: e.amount, dir: e.dir, onPlayer: def.team === 'player', quiet, mul: e.mul, weight });
     if (!quiet) anim.hit(e.dir, body.mover.facingAngle, Math.min(1.6, 0.6 + e.amount / 25));
     if ((e.mul ?? 1) < 1) sfx.event('resist');
     if (!quiet && def.voice.hurt && body.ch.get(HealthComponent).alive) sfx.play(def.voice.hurt);

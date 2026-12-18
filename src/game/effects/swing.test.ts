@@ -72,7 +72,7 @@ describe('swing effect (swing_1: dmg 14, radius 2, arc 110, knockback 3)', () =>
     p.cast('swing_3');
     run(0.5);
     expect(hp(targets[0]!)).toBe(0); // 30 damage: one-shots a 30 hp chaser
-    expect(fx.shakes).toEqual([0.25]);
+    expect(fx.shakes).toEqual([0.4]); // 0.25 as written, x2.8 for a heavy killing blow, capped at 0.4
   });
 
   it('spin (360°) hits germs on every side with no hold-time bookkeeping in code', () => {

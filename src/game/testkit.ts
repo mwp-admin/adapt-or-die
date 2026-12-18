@@ -26,7 +26,7 @@ export function makeCombat() {
     vfx: (name) => vfx.push(name),
     fx: (name) => fx.push(name),
     sfx: (name, info) => sfx.push({ name, pitch: info.pitch }),
-  });
+  }, () => CONTENT.tuning.hitfeel);
   return { combat, shakes, vfx, fx, sfx };
 }
 
