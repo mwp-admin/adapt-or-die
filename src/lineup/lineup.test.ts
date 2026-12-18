@@ -38,11 +38,18 @@ describe('catalog', () => {
     const mixed = arrange(applyFilter(all, filterFromQuery(new URLSearchParams('type=germ,knight,boss'))), knight);
     expect(mixed.map((e) => e.id)).toEqual(['boss', 'player', 'chaser', 'brute']);
   });
-  it('lists only the models a manifest names, with its status', () => {
-    const m = { assets: [{ id: 'chaser', file: 'models/c.glb', status: 'approved' }, { id: 'new_germ', path: 'public/models/new.glb', type: 'germ', status: 'concept' }, { id: 'sfx', file: 'sfx/a.mp3' }] };
-    expect(manifestRows(m)).toHaveLength(2);
-    const shown = buildCatalog({ ...input, manifest: m });
-    expect(shown.map((e) => [e.id, e.type, e.status])).toEqual([['chaser', 'germ', 'approved'], ['new_germ', 'germ', 'concept']]);
+  it('adds the models a manifest lists, at their class, and gives the ones the game uses the row\'s status', () => {
+    const m = { version: 1, assets: [{ id: 'chaser', type: 'model', class: 'germ', file: 'public/models/c.glb', status: 'approved', batch: 'germs' }, { id: 'new_germ', type: 'model', class: 'germ', file: 'public/models/germs/new.glb', status: 'concept' }, { id: 'sfx', type: 'sfx', file: 'public/sfx/a.mp3' }, { id: 'sketch', type: 'concept' }] };
+    expect(manifestRows(m).map((r) => r.id)).toEqual(['chaser', 'new_germ']);
+    const shown = buildCatalog({ ...input, manifest: m, classHeights: { germ: 0.9 } });
+    expect(shown.find((e) => e.id === 'chaser')).toMatchObject({ type: 'germ', status: 'approved' });
+    expect(shown.find((e) => e.id === 'new_germ')).toMatchObject({ type: 'germ', batch: 'germs', kind: 'raw', status: 'concept', height: 0.9, file: 'models/germs/new.glb' });
+    expect(shown).toHaveLength(all.length + 1);
+  });
+  it('marks the models from before the manifest as legacy, but not the ones nothing uses', () => {
+    const shown = buildCatalog({ ...input, legacy: ['public/models/c.glb', 'public/models/old.glb'] });
+    expect(shown.find((e) => e.id === 'chaser')!.status).toBe('legacy');
+    expect(shown.find((e) => e.id === 'old')!.status).toBeUndefined();
   });
   it('reads a manifest it does not know as no manifest', () => {
     expect(manifestRows({ nope: 1 })).toEqual([]);

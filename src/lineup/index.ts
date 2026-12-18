@@ -24,7 +24,7 @@ import { packRows } from './layout';
 
 const GREY = '#6c6c70';
 const FLOOR_Y = 0.06;
-/** a model with no place in the game (or no footprint) is shown this tall */
+/** a model with no place in the game and no budget class is shown this tall (it says so on its label) */
 const RAW_HEIGHT = 1.8;
 
 /** The scene numbers with everything that is not the light taken out: a flat grey ground and sky, no drifting life, no vignette. */
@@ -48,6 +48,8 @@ interface Item {
   h: number;
   tris: number;
   error?: string;
+  /** what the label says about the size (a model shown scaled, or far off its class) */
+  note?: string;
   label: HTMLElement;
 }
 
@@ -95,6 +97,9 @@ export async function runLineup(): Promise<void> {
 
   // ---- what is on the sheet
   const manifests = import.meta.glob('/art/manifest.json', { eager: true, import: 'default' });
+  const legacy = import.meta.glob('/art/legacy.json', { eager: true, import: 'default' });
+  const budgets = import.meta.glob('/art/budgets.json', { eager: true, import: 'default' });
+  const classes = (Object.values(budgets)[0] as { models?: Record<string, { height: number }> } | undefined)?.models ?? {};
   const characters = [...content.characters.values()];
   const all = buildCatalog({
     characters,
@@ -103,6 +108,8 @@ export async function runLineup(): Promise<void> {
     props: content.tuning.dressing.props.map((p) => ({ id: p.id, model: p.model, size: p.size, glow: p.glow, landmark: p.landmark })),
     files: __MODEL_FILES__,
     manifest: Object.values(manifests)[0],
+    legacy: Object.keys((Object.values(legacy)[0] as Record<string, unknown> | undefined) ?? {}),
+    classHeights: Object.fromEntries(Object.entries(classes).map(([k, v]) => [k, v.height])),
   });
   const filter = filterFromQuery(q);
   // with no filter, files nothing references stay off the sheet unless the manifest names them (they are old experiments)
@@ -173,11 +180,20 @@ export async function runLineup(): Promise<void> {
         const gltf = await loader!.loadAsync(base + entry.file);
         const box = new THREE.Box3().setFromObject(gltf.scene);
         const size = box.getSize(new THREE.Vector3());
-        const k = RAW_HEIGHT / Math.max(0.001, size.y);
+        // a model of a budget class is shown as it is (the ingest tool sets its size); any other is scaled to a standard height
+        const k = entry.height ? 1 : RAW_HEIGHT / Math.max(0.001, size.y);
+        if (!entry.height) item.note = 'scaled';
+        else if (Math.abs(size.y / entry.height - 1) > 0.35) item.note = `class ${entry.height} m`;
         const inner = new THREE.Group();
         inner.add(gltf.scene);
         inner.scale.setScalar(k);
         gltf.scene.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+        const idle = gltf.animations.find((c) => /idle/i.test(c.name));
+        if (idle) {
+          const mixer = new THREE.AnimationMixer(gltf.scene);
+          mixer.clipAction(idle).play();
+          item.tick = (dt) => mixer.update(dt);
+        }
         view.add(inner);
       }
     } catch (e) {
@@ -233,7 +249,7 @@ export async function runLineup(): Promise<void> {
   const aspect = () => innerWidth / innerHeight;
   const showLabels = q.get('labels') !== '0';
   /** the label under a model: its id and numbers */
-  const note = (i: Item): string => `${i.entry.id}${i.entry.status ? ` [${i.entry.status}]` : ''}\n${i.w.toFixed(1)}x${i.h.toFixed(1)} m · ${i.tris.toLocaleString('en')} tris${i.error ? `\nFAILED: ${i.error}` : ''}`;
+  const note = (i: Item): string => `${i.entry.id}${i.entry.status ? ` [${i.entry.status}]` : ''}\n${i.w.toFixed(1)}x${i.h.toFixed(1)} m${i.note ? ` (${i.note})` : ''} · ${i.tris.toLocaleString('en')} tris${i.error ? `\nFAILED: ${i.error}` : ''}`;
   const labelPx = (i: Item): number => (showLabels ? Math.max(...note(i).split('\n').map((l) => l.length)) * 6.7 + 10 : 0);
   for (const it of items) scene.add(it.view);
   const contacts = items.map((it) => {

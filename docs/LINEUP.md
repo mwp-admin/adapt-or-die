@@ -14,9 +14,11 @@ jelly/breathing pose; each label has the id, the size in metres and the triangle
 - `?id=chaser,brute`: by id. `?labels=0` hides the labels, `?fx` / `?lowfx` force the full or the cheap look (software rendering gets the cheap one)
 - wheel zooms, drag pans
 
-What is listed: the rows of `art/manifest.json` that point at a `.glb` (with their `status`; its `type` and `batch` win when they are one of the
-names above). Without a manifest: every model the data uses (characters, held weapons, `town.layout.json`, `dressing.json` props, landmarks
-shown a second time at landmark size) and nothing else; with a filter, GLBs in `public/models` that nothing uses are listed as `unused` too.
+What is listed: every model the data uses (characters, held weapons, `town.layout.json`, `dressing.json` props, landmarks shown a second
+time at landmark size) plus every `art/manifest.json` row with a `.glb` `file` that the game does not use yet (a new model: shown as it is
+at its budget class, `class` also sets its type; its idle clip plays if it has one). The label carries the manifest `status`
+(`concept` / `approved` / `in-game`), or `legacy` for a model from `art/legacy.json`. With a filter, GLBs in `public/models` that nothing
+uses are listed as `unused` too (scaled to 1.8 m, it says so).
 
 `window.__lineup` = `{ ready, items: [{id, type, batch, file, status, w, h, tris, error}], errors, triangles }`.
 A model that fails to load stays on the sheet as a red wire box and is in `errors`.

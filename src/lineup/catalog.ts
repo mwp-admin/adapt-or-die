@@ -1,5 +1,5 @@
 // What ?lineup shows: one entry per model file, sorted into the types the presentation batches work in.
-// Source of truth is art/manifest.json (every model it lists); until that exists, every GLB under public/models.
+// Every model the game uses, plus every model art/manifest.json lists (new ones, with their status next to the old).
 import type { CharacterDef } from '../core/content/schema';
 import type { HeldDef } from '../meta/schema';
 
@@ -23,6 +23,8 @@ export interface Entry {
   fit?: { w: number; d: number };
   /** `fit`: the dressing prop's glow */
   glow?: number;
+  /** `raw`: shown this tall (metres): the budget class's height */
+  height?: number;
   /** the reference knight the sheet adds when it holds no knight of its own */
   scaleRef?: boolean;
 }
@@ -40,17 +42,26 @@ export interface CatalogInput {
   files: readonly string[];
   /** parsed art/manifest.json, if there is one */
   manifest?: unknown;
+  /** art/legacy.json's keys (public/models/...): the models from before the manifest */
+  legacy?: readonly string[];
+  /** art/budgets.json `models`: the height of each class */
+  classHeights?: Record<string, number>;
 }
 
+/** art/budgets.json's model classes as lineup types */
+const TYPE_OF_CLASS: Record<string, LineupType> = { hero: 'knight', boss: 'boss', germ: 'germ', prop: 'prop', building: 'town' };
+
 interface ManifestRow {
-  id?: string;
+  id: string;
   file: string;
-  type?: string;
+  /** the lineup type its `class` stands for (a model row) */
+  type?: LineupType;
+  class?: string;
   batch?: string;
   status?: string;
 }
 
-/** The model rows of a manifest: its `assets` (or the top-level array) whose file is a .glb. A shape that is not recognised gives none. */
+/** The model rows of a manifest: its `assets` (or the top-level array) with a .glb `file`. A shape that is not recognised gives none. */
 export function manifestRows(manifest: unknown): ManifestRow[] {
   const list = Array.isArray(manifest) ? manifest : (manifest as { assets?: unknown } | null)?.assets;
   if (!Array.isArray(list)) return [];
@@ -58,10 +69,13 @@ export function manifestRows(manifest: unknown): ManifestRow[] {
   for (const a of list as Record<string, unknown>[]) {
     const file = [a.file, a.path, a.glb, a.output].find((f): f is string => typeof f === 'string' && f.endsWith('.glb'));
     if (!file) continue;
+    const cls = typeof a.class === 'string' ? a.class : undefined;
+    const direct = (TYPES as readonly string[]).includes(a.type as string) ? (a.type as LineupType) : undefined;
     rows.push({
       file: file.replace(/^public\//, ''),
-      id: typeof a.id === 'string' ? a.id : undefined,
-      type: typeof a.type === 'string' ? a.type : undefined,
+      id: typeof a.id === 'string' ? a.id : file,
+      type: direct ?? (cls ? TYPE_OF_CLASS[cls] : undefined),
+      class: cls,
       batch: typeof a.batch === 'string' ? a.batch : undefined,
       status: typeof a.status === 'string' ? a.status : undefined,
     });
@@ -104,19 +118,22 @@ export function buildCatalog(i: CatalogInput): Entry[] {
     out.push({ id: f.replace(/^models\//, '').replace(/\.glb$/, ''), type: 'unused', batch: 'unused', file: f, kind: 'raw' });
   }
 
-  const rows = manifestRows(i.manifest);
-  if (!rows.length) return out;
-  // the manifest names the models: only those are shown, with its status and (when it gives one) its type and batch
-  const byFile = new Map<string, Entry[]>();
-  for (const e of out) byFile.set(e.file, [...(byFile.get(e.file) ?? []), e]);
-  const shown: Entry[] = [];
-  for (const r of rows) {
-    const known = byFile.get(r.file);
-    const type = (TYPES as readonly string[]).includes(r.type ?? '') ? (r.type as LineupType) : undefined;
-    const base: Entry[] = known ?? [{ id: r.id ?? r.file, type: type ?? 'unused', batch: 'unused', file: r.file, kind: 'raw' }];
-    for (const e of base) shown.push({ ...e, id: known ? e.id : r.id ?? e.id, type: type ?? e.type, batch: r.batch ?? (type ? BATCH_OF[type] : e.batch), status: r.status });
+  // the manifest's rows: a model the game uses takes the row's status (and batch); any other is a new model, shown at its class height
+  for (const r of manifestRows(i.manifest)) {
+    const known = out.filter((e) => e.file === r.file);
+    for (const e of known) {
+      e.status = r.status;
+      if (e.type === 'unused' && r.type) Object.assign(e, { type: r.type, batch: BATCH_OF[r.type] });
+      if (r.batch) e.batch = r.batch;
+    }
+    if (known.length) continue;
+    const type = r.type ?? 'unused';
+    out.push({ id: r.id, type, batch: r.batch ?? BATCH_OF[type], file: r.file, kind: 'raw', status: r.status, height: r.class ? i.classHeights?.[r.class] : undefined });
   }
-  return shown;
+  // what the game uses and the manifest never heard of is from before it
+  const legacy = new Set((i.legacy ?? []).map((f) => f.replace(/^public\//, '')));
+  for (const e of out) if (e.type !== 'unused' && !e.status && legacy.has(e.file)) e.status = 'legacy';
+  return out;
 }
 
 export interface Filter {
