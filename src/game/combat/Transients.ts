@@ -48,6 +48,8 @@ export interface Projectile extends Transient {
   range: number;
   /** extra targets it may jump to after a hit */
   chain: number;
+  /** germs it flies through before a hit stops it (it keeps its heading and hits each germ once; 99 = all of them) */
+  pierce: number;
   /** sine path: sideways swing in metres (0 = straight) and cycles per second */
   wobble: number;
   wobbleHz: number;
@@ -240,6 +242,11 @@ export class Transients {
         landHit(p.ctx, p.def, target, p.dir, p.damage, p.knockback, this.hitFeel());
         if (p.pull > 0) pullToward(p.ctx.ch, target, p.pull);
         if (typeof p.def.impactSfx === 'string') this.sound(p.def.impactSfx);
+        if (p.pierce > 0) {
+          // flies on through: the next germ in reach is hit this same step
+          p.pierce--;
+          continue;
+        }
         if (p.chain > 0 && this.redirect(p, target)) {
           p.chain--;
         } else {

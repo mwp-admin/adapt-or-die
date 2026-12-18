@@ -40,6 +40,42 @@ describe('projectile', () => {
     expect(fx.combat.transients.projectiles).toHaveLength(0);
   });
 
+  it('pierce: flies through every germ on its line, hitting each once, and ends at the end of its range', () => {
+    const { p, targets, fx, run, fire } = arena([[0, 4], [0, 7], [0, 10]]);
+    fire(p, { type: 'projectile', damage: 8, speed: 10, size: 0.3, range: 16, pierce: 99, impactSfx: 'proj_impact' });
+    run(0.6);
+    expect(fx.combat.transients.projectiles).toHaveLength(1); // still flying after the first hits
+    run(2);
+    for (const t of targets) expect(hp(t)).toBe(22); // each hit once
+    expect(fx.sfx.filter((x) => x.name === 'proj_impact')).toHaveLength(3); // a sound per germ
+    expect(fx.combat.transients.projectiles).toHaveLength(0);
+  });
+
+  it('pierce N passes N germs and stops on the next', () => {
+    const { p, targets, fx, run, fire } = arena([[0, 4], [0, 7], [0, 10]]);
+    fire(p, { type: 'projectile', damage: 8, speed: 10, size: 0.3, range: 16, pierce: 1 });
+    run(3);
+    expect(targets.map(hp)).toEqual([22, 22, 30]);
+    expect(fx.combat.transients.projectiles).toHaveLength(0);
+  });
+
+  it('a piercing shot still ends on a structure', () => {
+    const { p, targets, fx, run, fire } = arena([[0, 4], [0, 10]]);
+    fx.combat.onProjectile = (pr) => pr.z >= 7;
+    fire(p, { type: 'projectile', damage: 8, speed: 10, size: 0.3, range: 16, pierce: 99 });
+    run(3);
+    expect(targets.map(hp)).toEqual([22, 30]);
+    expect(fx.combat.transients.projectiles).toHaveLength(0);
+  });
+
+  it('the charged arrow pierces at any charge; the plain arrow and the volleys do not', () => {
+    const pierce = (id: string) => CONTENT.skills.get(id)!.states.flatMap((st) => st.effects ?? []).find((e) => e.type === 'projectile')!.pierce;
+    expect(pierce('bow_charged_arrow')).toBeGreaterThan(0);
+    expect(pierce('bow_shot')).toBeUndefined();
+    expect(pierce('volley')).toBeUndefined();
+    expect(pierce('volley_wide')).toBeUndefined();
+  });
+
   it('ends on a structure the level says it struck (ore, a cyst) and plays its impact sound, without a germ in the way', () => {
     const { p, targets, fx, run, fire } = arena([[4, 3]]);
     const seen: number[] = [];
