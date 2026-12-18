@@ -162,7 +162,7 @@ export const Slot = z.strictObject({
 export type SlotDef = z.infer<typeof Slot>;
 
 export const CHARACTER_STATS = [
-  'maxHp', 'moveSpeed', 'accel', 'decel', 'airControl', 'turnRate',
+  'maxHp', 'moveSpeed', 'accel', 'decel', 'turnBoost', 'airControl', 'turnRate',
   'gravity', 'fallGravityMul', 'coyoteTime', 'size', 'poise', 'knockTime', 'knockScale',
 ] as const;
 

@@ -60,6 +60,42 @@ describe('MoverComponent', () => {
     expect(t.mover.steer).toBe(1);
   });
 
+  it('reverses faster than it speeds up from rest (turnBoost), and a boost of 1 changes nothing', () => {
+    const t = makeBody();
+    expect(t.rb.stats.turnBoost).toBeGreaterThan(1);
+    t.input.setMove(t.v2(1, 0));
+    t.run(0.5);
+    t.input.setMove(t.v2(-1, 0));
+    t.run(0.1);
+    const reversed = t.rb.velocity.x;
+    const plain = makeBody();
+    plain.input.setMove(plain.v2(1, 0));
+    plain.run(0.5);
+    plain.rb.stats.turnBoost = 1;
+    plain.input.setMove(plain.v2(-1, 0));
+    plain.run(0.1);
+    expect(reversed).toBeLessThan(plain.rb.velocity.x);
+    // Straight-ahead input is never boosted.
+    const a = makeBody();
+    const b = makeBody();
+    b.rb.stats.turnBoost = 1;
+    for (const x of [a, b]) {
+      x.input.setMove(x.v2(1, 0));
+      x.run(0.05);
+    }
+    expect(a.rb.velocity.x).toBeCloseTo(b.rb.velocity.x, 6);
+  });
+
+  it('a dash points the body along the move direction on its first tick', () => {
+    const t = makeBody();
+    t.input.setAim(t.v2(0, 1));
+    t.run(0.2);
+    t.input.setMove(t.v2(-1, 0));
+    t.cast('dash');
+    t.run(DT * 3);
+    expect(t.mover.facingAngle).toBeCloseTo(-Math.PI / 2, 5);
+  });
+
   it('turns the body toward aim, and holds still on lock', () => {
     const t = makeBody();
     t.input.setAim(t.v2(1, 0));

@@ -20,7 +20,7 @@ describe('loadContent: real data/', () => {
     expect(content!.skills.size).toBeGreaterThanOrEqual(18);
     expect(content!.characters.size).toBeGreaterThanOrEqual(7);
     expect(content!.adaptations.size).toBeGreaterThanOrEqual(9);
-    expect(content!.config.inputBuffer).toBe(0.12);
+    expect(content!.config.inputBuffer).toBe(0.18);
     expect(Object.keys(content!.tuning.packs.pool).length).toBeGreaterThan(0);
     expect(content!.rooms.size).toBeGreaterThanOrEqual(4);
   });
