@@ -1,6 +1,7 @@
 // The weapons (data/meta/weapons/*.json): each one is a combo, an optional hold and a secondary. `withLoadout` puts one in the player's hands.
 import { z } from 'zod';
 import type { CharacterDef } from '../core';
+import { Held } from '../meta/schema';
 import { withLoadout } from './loadout';
 
 const id = z.string().regex(/^[a-z][a-z0-9_]*$/);
@@ -20,6 +21,8 @@ export const Weapon = z.strictObject({
   secondary: id,
   /** RMB held: the charged secondary */
   secondaryHold: id.optional(),
+  /** the mesh in the player's hand (game/render/HeldWeapon.ts) */
+  held: Held.optional(),
 });
 export type WeaponDef = z.infer<typeof Weapon>;
 

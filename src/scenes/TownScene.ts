@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import type { AppContext, Scene, SceneParams } from '../app/SceneManager';
-import type { ModelDef, SceneTuning } from '../core/content/schema';
+import type { ClipsTuning, ModelDef, SceneTuning } from '../core/content/schema';
+import type { HeldDef } from '../meta/schema';
 import { IsoCamera, type CameraConfig } from '../game/camera/IsoCamera';
 import { Environment, type FloorLayout } from '../game/render/Environment';
+import { ClipPlayer } from '../game/render/ClipPlayer';
+import { HeldWeapon } from '../game/render/HeldWeapon';
 import { buildBody } from '../game/render/Model';
 import { Emitter } from '../core/events';
 import { PlayerMover } from './PlayerMover';
@@ -27,6 +30,10 @@ export interface TownDeps {
   lowfx: boolean;
   /** the player's body (data/characters/player.json `model`) */
   player: { model: ModelDef; radius: number };
+  /** tuning/clips.json, for a knight GLB that carries clips (idle / run while walking the town) */
+  clips: () => ClipsTuning;
+  /** the mesh of the weapon the player has picked, or undefined */
+  weapon: () => HeldDef | undefined;
   input: TownInput;
   /** the "E: ..." line, or null to hide it */
   prompt(text: string | null): void;
@@ -60,6 +67,9 @@ export class TownScene implements Scene {
   private three = new THREE.Scene();
   private env!: Environment;
   private iso: IsoCamera;
+  private clips?: ClipPlayer;
+  private held?: HeldWeapon;
+  private heldDef: HeldDef | undefined | null = null;
   private mover = new PlayerMover({ speed: PLAYER_SPEED, accel: 60, radius: PLAYER_RADIUS });
   private model = buildTownModel();
   private interactables: Interactable[] = [];
@@ -188,7 +198,12 @@ export class TownScene implements Scene {
 
     // the player: the arena's knight, standing still (the walk is a slide for now)
     const pr = this.deps.player.radius;
-    buildBody(this.deps.player.model, pr, 1, this.body);
+    const cell = buildBody(this.deps.player.model, pr, 1, this.body);
+    // a GLB knight stands in its bind pose without its clips: idle and run play here as in the arena, with the weapon in hand
+    const ud = cell.userData as { clips?: THREE.AnimationClip[]; clipRoot?: THREE.Object3D; clipNames?: Record<string, string> };
+    const glb = this.deps.player.model.glb;
+    if (ud.clips && ud.clipRoot) this.clips = new ClipPlayer(ud.clipRoot, ud.clips, this.deps.clips, ud.clipNames, glb?.file);
+    if (ud.clipRoot && glb?.handBone) this.held = new HeldWeapon(ud.clipRoot, glb.handBone);
     this.view.add(this.body);
     t.add(this.view);
     this.shadow = this.env.contactShadow(pr);
@@ -318,6 +333,9 @@ export class TownScene implements Scene {
       p.rim.opacity = on ? 1 : 0.55 + 0.25 * w;
       p.group.scale.setScalar(on ? 1 + 0.04 * w : 1);
     }
+    const w = this.deps.weapon();
+    if (this.held && w !== this.heldDef) this.held.set((this.heldDef = w));
+    this.clips?.update(dt, { speed: Math.hypot(this.mover.vx, this.mover.vz) / PLAYER_SPEED, grounded: true, skill: null });
     const p = this.mover.at(alpha);
     this.view.position.set(p.x, 0, p.z);
     this.view.rotation.y = this.facing;

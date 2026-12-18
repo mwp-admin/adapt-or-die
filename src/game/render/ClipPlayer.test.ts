@@ -4,7 +4,7 @@ import type { ClipsTuning, SkillDef } from '../../core/content/schema';
 import { CONTENT } from '../testkit';
 import { buildBody, clearGlbs, registerGlb } from './Model';
 import { Animator } from './Animator';
-import { ClipPlayer, skillTime, type ClipFrame } from './ClipPlayer';
+import { ClipPlayer, skillHitTime, skillTime, type ClipFrame } from './ClipPlayer';
 
 const tuning = (): ClipsTuning => CONTENT.tuning.clips;
 const swing = CONTENT.skills.get('swing_1')!;
@@ -34,6 +34,74 @@ describe('tuning/clips.json', () => {
     expect(skillTime(swing)).toBeCloseTo(0.08 + 0.1 + 0.16 + 0.18, 5);
     const expr = { ...swing, states: [{ ...swing.states[0]!, duration: 'charge * 2' }] } as SkillDef;
     expect(skillTime(expr)).toBeNull();
+  });
+});
+
+const KNIGHT = 'models/knight_3d.glb';
+const timing = (key: string) => tuning().files[KNIGHT]![key]!;
+
+describe('skillHitTime', () => {
+  it('is the start of the state that swings', () => {
+    expect(skillHitTime(swing)).toBeCloseTo(0.08, 5);
+    expect(skillHitTime(CONTENT.skills.get('swing_3')!)).toBeCloseTo(0.14, 5);
+  });
+
+  it('is null for a skill that does not swing, or whose earlier state is an expression', () => {
+    expect(skillHitTime(CONTENT.skills.get('dash')!)).toBeNull();
+    const expr = { ...swing, states: [{ ...swing.states[0]!, duration: 'charge * 2' }, swing.states[1]!] } as SkillDef;
+    expect(skillHitTime(expr)).toBeNull();
+  });
+});
+
+describe('the new knight timings (tuning/clips.json files)', () => {
+  const clipSeconds: Record<string, number> = { swing_1: 1.53, swing_2: 3.2, swing_3: 3.03, dash: 1.87, hurt: 1.67, die: 3.0 };
+
+  it('every key is a clip of the file and the beats are in order inside it', () => {
+    for (const [k, t] of Object.entries(tuning().files[KNIGHT]!)) {
+      const d = clipSeconds[k]!;
+      expect(d, k).toBeDefined();
+      const start = t.start ?? tuning().states[k]?.start ?? 0;
+      expect(start, k).toBeLessThan(t.end ?? d);
+      expect(t.end ?? d, k).toBeLessThanOrEqual(d);
+      if (t.hit !== undefined) {
+        expect(t.hit, k).toBeGreaterThan(start);
+        expect(t.hit, k).toBeLessThan(t.end ?? d);
+      }
+    }
+    for (const k of ['swing_1', 'swing_2', 'swing_3']) expect(timing(k).hit, k).toBeDefined();
+  });
+
+  it.each(['swing_1', 'swing_2', 'swing_3'])('%s: the blow of the clip lands when the skill swings, and the clip ends with the skill', (id) => {
+    const def = CONTENT.skills.get(id)!;
+    const { root, clips } = rig(['idle', id], clipSeconds[id]!);
+    const p = new ClipPlayer(root, clips, tuning, {}, KNIGHT);
+    const dt = 1 / 240;
+    const hitAt = skillHitTime(def)!;
+    let t = 0;
+    p.update(0, casting(id));
+    let atHit = -1;
+    while (t < skillTime(def)! - dt) {
+      p.update(dt, casting(id));
+      t += dt;
+      if (atHit < 0 && t >= hitAt) atHit = p.clipTime!;
+    }
+    expect(atHit).toBeCloseTo(timing(id).hit!, 1);
+    expect(p.clipTime!).toBeCloseTo(timing(id).end!, 1);
+  });
+
+  it('a clip freezes at its trim point instead of running on', () => {
+    const { root, clips } = rig(['idle', 'swing_3'], 3.03);
+    const p = new ClipPlayer(root, clips, tuning, {}, KNIGHT);
+    p.update(0, casting('swing_3'));
+    for (let i = 0; i < 400; i++) p.update(0.01, casting('swing_3'));
+    expect(p.clipTime!).toBeLessThan(timing('swing_3').end! + 0.1);
+  });
+
+  it('another file keeps the clip entries of `states` (the old knight)', () => {
+    const { root, clips } = rig(['idle', 'swing_1'], 1);
+    const p = new ClipPlayer(root, clips, tuning, {}, 'models/knight.glb');
+    p.update(0, casting('swing_1'));
+    expect(p.clipTime).toBeCloseTo(tuning().states.swing_1!.start, 5);
   });
 });
 

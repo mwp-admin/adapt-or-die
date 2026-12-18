@@ -102,6 +102,17 @@ export const BossMeta = z
   .refine((b) => Number(b.blueprint !== undefined) + Number(b.blueprintTier !== undefined) === 1, { message: 'set exactly one of "blueprint" or "blueprintTier"' });
 export type BossMetaDef = z.infer<typeof BossMeta>;
 
+/** The weapon's mesh in the player's hand (game/render/HeldWeapon.ts): a GLB with the grip at its origin and the tip along +Y, 1 unit = 1 m. */
+export const Held = z.strictObject({
+  file: z.string().regex(/^[\w./-]+\.glb$/, 'a .glb path under public/'),
+  /** shift from the hand bone, metres in the bone's own axes */
+  pos: z.tuple([z.number(), z.number(), z.number()]).default([0, 0, 0]),
+  /** turn from the hand bone, degrees about x, y, z (three's `YXZ` order: roll z, then pitch x, then yaw y) */
+  rot: z.tuple([z.number(), z.number(), z.number()]).default([0, 0, 0]),
+  scale: z.number().positive().default(1),
+});
+export type HeldDef = z.infer<typeof Held>;
+
 export const Weapon = z.strictObject({
   id,
   name: z.string().min(1),
@@ -117,6 +128,8 @@ export const Weapon = z.strictObject({
   starter: z.boolean().default(false),
   /** display + cross-check: the building level that lists this weapon in its unlocks */
   craft: z.strictObject({ building: id, level: z.number().int().min(1) }).optional(),
+  /** the mesh the knight holds while this weapon is equipped */
+  held: Held.optional(),
 });
 export type WeaponDef = z.infer<typeof Weapon>;
 

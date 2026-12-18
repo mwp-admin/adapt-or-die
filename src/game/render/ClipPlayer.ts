@@ -24,10 +24,30 @@ export function skillTime(def: SkillDef): number | null {
   return t > 0 ? t : null;
 }
 
+/** When the skill's blow lands: the start of the first state that has a `swing` effect. Null if it has none or an earlier state's duration is an expression. */
+export function skillHitTime(def: SkillDef): number | null {
+  let t = 0;
+  for (const s of def.states) {
+    if (s.effects?.some((e) => e.type === 'swing')) return t;
+    if (typeof s.duration !== 'number') return null;
+    t += s.duration;
+  }
+  return null;
+}
+
+/** What a played clip still has to do: change speed when its blow has landed, freeze where it is trimmed. */
+interface Playing {
+  key: string;
+  action: THREE.AnimationAction;
+  /** clip time of the blow, and the speed the rest of the clip plays at once it has passed (until then `action.timeScale` is the speed of the run-up) */
+  hit?: { at: number; after: number };
+  end?: number;
+}
+
 export class ClipPlayer {
   readonly mixer: THREE.AnimationMixer;
   private readonly clips = new Map<string, THREE.AnimationClip>();
-  private current: { key: string; action: THREE.AnimationAction } | null = null;
+  private current: Playing | null = null;
   /** a skill's key is held until the skill is seen to end, so a one-shot isn't restarted by the loop around it */
   private lastSkill: string | null = null;
 
@@ -36,6 +56,8 @@ export class ClipPlayer {
     clips: readonly THREE.AnimationClip[],
     private readonly tuning: () => ClipsTuning,
     private readonly names: Record<string, string> = {},
+    /** the GLB's `file`: tuning/clips.json `files` has this file's clip timings */
+    private readonly file?: string,
   ) {
     this.mixer = new THREE.AnimationMixer(root);
     for (const c of clips) this.clips.set(c.name, c);
@@ -44,6 +66,11 @@ export class ClipPlayer {
   /** the entry key playing now (tests, debug) */
   get playing(): string | null {
     return this.current?.key ?? null;
+  }
+
+  /** where the playing clip is, in its own seconds (tests, debug) */
+  get clipTime(): number | null {
+    return this.current?.action.time ?? null;
   }
 
   has(entry: string, e: ClipEntryDef = this.tuning().states[entry] ?? { loop: false, hold: false, fit: false, start: 0, speed: 1 }): boolean {
@@ -80,22 +107,44 @@ export class ClipPlayer {
       this.current.action.timeScale = Math.min(hi, Math.max(lo, f.speed)) * (cfg.states.run?.speed ?? 1);
     }
     this.mixer.update(dt);
+    this.advance(this.current);
+  }
+
+  /** The beats inside a clip: past its blow the rest plays at the post-hit speed; at its trim point it freezes (the next clip fades in over it). */
+  private advance(c: Playing | null): void {
+    if (!c) return;
+    if (c.hit && c.action.time >= c.hit.at) {
+      c.action.timeScale = c.hit.after;
+      c.hit = undefined;
+    }
+    if (c.end !== undefined && c.action.time >= c.end) {
+      c.action.timeScale = 0;
+      c.action.time = c.end; // a slow frame must not carry it past the trim
+      c.end = undefined;
+    }
   }
 
   private play(key: string, f: ClipFrame, cfg: ClipsTuning): void {
-    const e = cfg.states[key]!;
-    const clip = this.clips.get(this.clipName(key, e))!;
+    const e = { ...cfg.states[key]!, ...((this.file && cfg.files[this.file]?.[key]) || {}) };
+    const hitAt = this.file ? cfg.files[this.file]?.[key]?.hit : undefined;
+    const clip = this.clips.get(this.clipName(key, cfg.states[key]!))!;
     const action = this.mixer.clipAction(clip);
     action.reset();
     action.enabled = true;
     action.setLoop(e.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
     // a one-shot that ends before its state does stays on its last frame (else the body snaps back to its bind pose)
     action.clampWhenFinished = true;
+    const end = e.end !== undefined && e.end < clip.duration ? e.end : undefined;
+    const to = end ?? clip.duration;
+    const playing: Playing = { key, action, end };
     let scale = e.speed;
-    if (e.fit && f.skill && f.skill.id === key) {
-      const t = skillTime(f.skill.def);
-      if (t && clip.duration > e.start) scale *= (clip.duration - e.start) / t;
-    }
+    const total = e.fit && f.skill && f.skill.id === key ? skillTime(f.skill.def) : null;
+    const strike = total && f.skill ? skillHitTime(f.skill.def) : null;
+    if (total && strike && hitAt !== undefined && hitAt > e.start && hitAt < to && strike > 0 && strike < total) {
+      // the blow connects when the skill's swing fires: the run-up is squeezed into the wind-up, the follow-through into the rest
+      scale *= (hitAt - e.start) / strike;
+      playing.hit = { at: hitAt, after: e.speed * (to - hitAt) / (total - strike) };
+    } else if (total && to > e.start) scale *= (to - e.start) / total;
     action.timeScale = scale;
     action.time = Math.min(e.start, clip.duration);
     const fade = e.fade ?? cfg.fade;
@@ -104,7 +153,7 @@ export class ClipPlayer {
       action.fadeIn(fade);
     }
     action.play();
-    this.current = { key, action };
+    this.current = playing;
   }
 
   /** back to locomotion (a dead body came back) */

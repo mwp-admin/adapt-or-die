@@ -16,5 +16,15 @@
     "hurt": { "fit": true, "fade": 0.04 },
     "stagger": { "fit": true, "fade": 0.04 },
     "die": { "hold": true, "fade": 0.05 }
+  },
+  "files": {
+    "models/knight_3d.glb": {
+      "swing_1": { "start": 0.30, "hit": 0.54, "end": 1.0 },
+      "swing_2": { "start": 0.55, "hit": 0.82, "end": 1.1 },
+      "swing_3": { "start": 0.50, "hit": 0.76, "end": 1.15 },
+      "dash": { "start": 0.5, "end": 1.4 },
+      "hurt": { "start": 0.0, "end": 0.7 },
+      "die": { "start": 1.35, "end": 2.3, "speed": 1.3 }
+    }
   }
 }

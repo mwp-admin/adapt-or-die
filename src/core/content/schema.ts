@@ -218,6 +218,8 @@ const ModelGlb = z.strictObject({
   roughness: z.number().min(0).max(1).optional(),
   /** a fresnel glow at the silhouette so the body pops off the floor (same as `body.material.rim`) */
   rim: z.strictObject({ color: z.string(), power: z.number().positive(), strength: z.number().min(0) }).optional(),
+  /** the bone a held weapon (weapon `held`) is parented to, e.g. `RightHand`; a file without that bone shows no weapon (its mesh carries one) */
+  handBone: z.string().optional(),
   /** tuning/clips.json clip name -> the clip's name in this file, where the file names it differently (`{ "run": "Armature|Run_A" }`) */
   clipNames: z.record(z.string(), z.string()).optional(),
   /** the wet-jelly look (game/render/GlbMaterial.ts): gloss, rim, fake translucency, a pulsing core. Every colour defaults to the character's `model.color`. */
@@ -238,6 +240,20 @@ const ModelGlb = z.strictObject({
 });
 export type GlbDef = z.infer<typeof ModelGlb>;
 
+const CharacterModel = z.strictObject({
+    shape: z.string(),
+    color: z.string(),
+    radius: z.number().positive(),
+    body: ModelBody.optional(),
+    parts: z.array(ModelPart).default([]),
+    /** An authored mesh in place of the procedural body + parts (which stay as the fallback if the file doesn't load). */
+    glb: ModelGlb.optional(),
+    /** the body breathes: scale swings by +-`amount` at `hz` */
+    pulse: z.strictObject({ amount: z.number().positive(), hz: z.number().positive(), /** emissive intensity at the top of the pulse (0 at the bottom), in the body colour */ glow: z.number().min(0).optional() }).optional(),
+    /** overrides on top of tuning/anim.json, merged key by key (`{ "amount": 0.6, "poses": { "strike": { "stretch": 0.9 } } }`); checked by resolveAnim */
+    anim: z.record(z.string(), z.unknown()).optional(),
+  });
+
 export const Character = z.strictObject({
   id,
   extends: id.optional(),
@@ -253,19 +269,9 @@ export const Character = z.strictObject({
       }
     }),
   ]),
-  model: z.strictObject({
-    shape: z.string(),
-    color: z.string(),
-    radius: z.number().positive(),
-    body: ModelBody.optional(),
-    parts: z.array(ModelPart).default([]),
-    /** An authored mesh in place of the procedural body + parts (which stay as the fallback if the file doesn't load). */
-    glb: ModelGlb.optional(),
-    /** the body breathes: scale swings by +-`amount` at `hz` */
-    pulse: z.strictObject({ amount: z.number().positive(), hz: z.number().positive(), /** emissive intensity at the top of the pulse (0 at the bottom), in the body colour */ glow: z.number().min(0).optional() }).optional(),
-    /** overrides on top of tuning/anim.json, merged key by key (`{ "amount": 0.6, "poses": { "strike": { "stretch": 0.9 } } }`); checked by resolveAnim */
-    anim: z.record(z.string(), z.unknown()).optional(),
-  }),
+  model: CharacterModel,
+  /** other bodies the same character can wear, by name (`?oldknight` puts `oldknight` on the player to compare two models) */
+  altModels: z.record(id, CharacterModel).default({}),
   stats: z.strictObject({
     maxHp: z.number().positive(),
     moveSpeed: z.number().min(0),
@@ -1080,6 +1086,21 @@ const ClipEntry = z.strictObject({
 export type ClipEntryDef = z.infer<typeof ClipEntry>;
 
 /**
+ * Where a clip's moments are, in the clip's own seconds, for one GLB file (a property of the animation, so it lives next to the
+ * entries, keyed by `glb.file`): the clip is played from `start`, its strike lands on the skill's hit time, and it stops at `end`.
+ * Anything left out falls back to the clip's entry in `states`.
+ */
+const ClipTiming = z.strictObject({
+  start: z.number().min(0).optional(),
+  /** the frame the blow connects; ClipPlayer lines it up with the skill's `swing` effect (the start of the state that has it) */
+  hit: z.number().min(0).optional(),
+  /** trims the clip: it freezes here (the rest of the file's clip is a recovery the skill does not have time for) */
+  end: z.number().positive().optional(),
+  speed: z.number().positive().optional(),
+});
+export type ClipTimingDef = z.infer<typeof ClipTiming>;
+
+/**
  * data/tuning/clips.json: which skeletal clip a body plays (src/game/render/ClipPlayer.ts), for GLBs that carry clips.
  * Keys of `states` are skill ids (`swing_1`, `dash`, `hurt`, `die`) or the reserved locomotion names `idle`, `run`, `air`.
  * A GLB without a clip for a key keeps the procedural pose (tuning/anim.json), which always runs on top.
@@ -1093,6 +1114,8 @@ export const Clips = z.strictObject({
   /** `run` plays faster with speed: its time scale follows the speed (fraction of move speed), clamped to this range */
   runSpeed: z.tuple([z.number().positive(), z.number().positive()]),
   states: z.record(z.string(), ClipEntry),
+  /** `glb.file` -> clip key -> timing, over `states` (a second knight file has other clips) */
+  files: z.record(z.string(), z.record(z.string(), ClipTiming)).default({}),
 });
 export type ClipsTuning = z.infer<typeof Clips>;
 

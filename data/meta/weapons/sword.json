@@ -1,3 +1,4 @@
 { "id": "sword", "name": "Sword", "order": 1, "starter": true,
   "combo": ["swing_1", "swing_2", "swing_3"],
-  "secondary": "heavy_slam", "secondaryHold": "heavy_slam_charged" }
+  "secondary": "heavy_slam", "secondaryHold": "heavy_slam_charged",
+  "held": {"file": "models/weapon_sword.glb", "pos": [0, 0.04, 0], "rot": [90, -45, 0]} }
