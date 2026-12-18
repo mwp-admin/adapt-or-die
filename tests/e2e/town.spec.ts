@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { goFromMap } from './mapFlow';
 
 const SLOW = process.env.CI ? 45_000 : 15_000;
 
@@ -53,7 +54,7 @@ test('the gate starts a run; dying returns to the town and the run count survive
   await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('gate');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => window.__hub!.scene() === 'map');
-  await page.locator('[data-action=go]').click(); // Lungs is selected first
+  await goFromMap(page); // Lungs, its first site
   await page.waitForFunction(() => window.__hub!.scene() === 'run');
   expect(await page.evaluate(() => window.__game!.run.state)).toBe('playing');
   expect(await page.evaluate(() => window.__hub!.run()?.incursion)).toBe('lungs');
@@ -76,7 +77,7 @@ test('the gate starts a run; dying returns to the town and the run count survive
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('the gate opens the body map: three incursions with different cards; Go starts the picked one with its biome; Esc goes back', async ({ page }) => {
+test('the gate opens the body map: three body parts with different cards; Esc backs out; Go starts the picked site with its biome', async ({ page }) => {
   const errors: string[] = [];
   page.on('console', (msg) => msg.type() === 'error' && errors.push(msg.text()));
   page.on('pageerror', (err) => errors.push(err.message));
@@ -90,25 +91,26 @@ test('the gate opens the body map: three incursions with different cards; Go sta
   await page.waitForFunction(() => window.__hub!.scene() === 'map');
   await expect(page.locator('[data-incursion]')).toHaveCount(3);
 
-  const cards: Record<string, { threat: string; size: string; boss: string }> = {};
+  const cards: Record<string, { threat: string; size: string }> = {};
   for (const id of ['lungs', 'gut', 'brain']) {
     await page.locator(`[data-incursion=${id}]`).click();
     const card = page.locator(`[data-card=${id}]`);
     await expect(card).toBeVisible();
-    cards[id] = {
-      threat: (await card.locator('[data-role=threat]').textContent())!,
-      size: (await card.locator('[data-role=size]').textContent())!,
-      boss: (await card.locator('[data-role=boss]').textContent())!,
-    };
+    cards[id] = { threat: (await card.locator('[data-role=threat]').textContent())!, size: (await card.locator('[data-role=size]').textContent())! };
   }
   expect(new Set(Object.values(cards).map((c) => c.threat)).size).toBe(3);
   expect(new Set(Object.values(cards).map((c) => c.size)).size).toBeGreaterThan(1);
-  expect(cards.lungs!.boss).toBe('Colony Colossus'); // the first Lungs visit
-  // the boss shown is the boss kept: reselecting does not reroll
-  await page.locator('[data-incursion=gut]').click();
-  await expect(page.locator('[data-card=gut] [data-role=boss]')).toHaveText(cards.gut!.boss);
 
-  // Esc: back to the town
+  // zoom into Lungs: 4-6 sites, the first fights the Colony Colossus (the first Lungs visit); Esc zooms out, a second Esc leaves the map
+  await page.locator('[data-incursion=lungs]').click();
+  await page.locator('[data-card=lungs] [data-action=zoom]').click();
+  await expect(page.locator('[data-site]').first()).toBeVisible();
+  expect(await page.locator('[data-site]').count()).toBeGreaterThanOrEqual(4);
+  expect(await page.locator('[data-site]').count()).toBeLessThanOrEqual(6);
+  await expect(page.locator('[data-card-site] [data-role=boss]')).toHaveText('Colony Colossus');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-site]')).toHaveCount(0);
+  await expect(page.locator('[data-incursion=gut]')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => window.__hub!.scene() === 'town');
   await expect(page.locator('#map')).toHaveCount(0);
@@ -118,14 +120,74 @@ test('the gate opens the body map: three incursions with different cards; Go sta
   await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('gate');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => window.__hub!.scene() === 'map');
-  await page.locator('[data-incursion=gut]').click();
-  await page.locator('[data-card=gut] [data-action=go]').click();
+  await goFromMap(page, 'gut');
   await page.waitForFunction(() => window.__hub!.scene() === 'run');
   const setup = await page.evaluate(() => window.__hub!.run()!);
   expect(setup.incursion).toBe('gut');
-  expect(setup.level!.chambers).toEqual([4, 5]);
+  expect(setup.site).toMatch(/^gut_/);
+  expect(setup.resources.length).toBeGreaterThanOrEqual(2);
+  expect(setup.level!.chambers[0]).toBeGreaterThanOrEqual(3); // Gut's 4-5, a site makes it a chamber smaller or bigger at most
   expect(setup.tint).not.toBeNull();
   await expect(page.locator('[data-role=run-tag]')).toContainText('Gut Outbreak');
+
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('run sites: a card lists every resource from the start; the site is kept on reload and rerolled on return from a run; Go carries it into the run', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (msg) => msg.type() === 'error' && errors.push(msg.text()));
+  page.on('pageerror', (err) => errors.push(err.message));
+
+  await page.goto('./?town');
+  await page.waitForFunction(() => window.__hub?.scene() === 'town');
+  await page.evaluate(() => window.__hub!.town.debugReset());
+  const openMap = async () => {
+    await page.evaluate(() => window.__hub!.townScene.teleportToPad('gate'));
+    await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('gate');
+    await page.keyboard.press('KeyE');
+    await page.waitForFunction(() => window.__hub!.scene() === 'map');
+  };
+  const sitesOf = (id: string) => page.evaluate((id) => window.__hub!.town.sitesFor(id).map((s) => `${s.name}|${s.boss}|${s.resources.join(',')}`), id);
+
+  await openMap();
+  await page.locator('[data-incursion=gut]').click();
+  await page.locator('[data-card=gut] [data-action=zoom]').click();
+  const nodes = page.locator('[data-site]');
+  await expect(nodes.first()).toBeVisible();
+  const before = await sitesOf('gut');
+  expect(await nodes.count()).toBe(before.length);
+  await nodes.nth(1).click();
+  const card = page.locator('[data-card-site]');
+  const rows = card.locator('[data-resource]');
+  expect(await rows.count()).toBe(before[1]!.split('|')[2]!.split(',').length); // all of the site's resources, no "?"
+  expect(await rows.count()).toBeGreaterThanOrEqual(2);
+  await expect(card).not.toContainText('?');
+  await expect(card.locator('[data-role=boss]')).not.toHaveText('');
+
+  // a reload keeps the same sites
+  await page.reload();
+  await page.waitForFunction(() => window.__hub?.scene() === 'town');
+  expect(await sitesOf('gut')).toEqual(before);
+
+  // Go carries the site into the run
+  await openMap();
+  await page.locator('[data-incursion=gut]').click();
+  await page.locator('[data-card=gut] [data-action=zoom]').click();
+  await nodes.nth(1).click();
+  await page.locator('[data-action=go]').click();
+  await page.waitForFunction(() => window.__hub!.scene() === 'run');
+  const setup = await page.evaluate(() => window.__hub!.run()!);
+  expect(setup.site).toBe(await page.evaluate(() => window.__hub!.town.sitesFor('gut')[1]!.id));
+  expect(setup.resources.join(',')).toBe(before[1]!.split('|')[2]);
+  expect(setup.boss).toBe(before[1]!.split('|')[1]);
+
+  // back in town after the run: new sites
+  await page.evaluate(() => window.__game!.killPlayer());
+  await expect(page.getByText('DIED', { exact: true })).toBeVisible({ timeout: SLOW });
+  await page.waitForTimeout(1000);
+  await page.keyboard.press('KeyT');
+  await page.waitForFunction(() => window.__hub!.scene() === 'town', undefined, { timeout: SLOW });
+  expect(await sitesOf('gut')).not.toEqual(before);
 
   expect(errors, errors.join('\n')).toEqual([]);
 });

@@ -1,17 +1,79 @@
 {
-  "_note": "Pix. Body map screen for the Tree. Image public/assets/ui/body_map.jpg (1024x1024, no text/markers baked in; draw markers + labels in code). Marker positions are normalised 0..1 from the image's top-left. Match `incursion` to the incursion id in data.",
+  "_note": "Pix. Body map screen for the Tree. Image public/assets/ui/body_map.jpg (1024x1024, no text/markers baked in; draw markers + labels in code). Marker positions are normalised 0..1 from the image's top-left. Match `incursion` to the incursion id in data. Zoom: picking a body part scales the image by `zoom` around its marker (clamped to the image), and its run sites sit on `siteSlots` (stage fractions 0..1; the first N slots for N sites, so at least src/meta MAX_SITES of them).",
   "image": "assets/ui/body_map.jpg",
   "aspect": 1,
-  "safeArea": { "x": 0.1, "y": 0.05, "w": 0.8, "h": 0.9 },
+  "safeArea": {
+    "x": 0.1,
+    "y": 0.05,
+    "w": 0.8,
+    "h": 0.9
+  },
   "background": "#1c1a44",
   "markers": [
-    { "incursion": "lungs", "x": 0.57, "y": 0.29, "color": "#4aa8e8", "note": "right lung (viewer's right)" },
-    { "incursion": "gut", "x": 0.51, "y": 0.57, "color": "#f2b52a", "note": "intestines" },
-    { "incursion": "brain", "x": 0.5, "y": 0.115, "color": "#b79af0", "note": "head (image crops at the neck, marker sits on the head stub)" }
+    {
+      "incursion": "lungs",
+      "x": 0.57,
+      "y": 0.29,
+      "color": "#4aa8e8",
+      "note": "right lung (viewer's right)"
+    },
+    {
+      "incursion": "gut",
+      "x": 0.51,
+      "y": 0.57,
+      "color": "#f2b52a",
+      "note": "intestines"
+    },
+    {
+      "incursion": "brain",
+      "x": 0.5,
+      "y": 0.115,
+      "color": "#b79af0",
+      "note": "head (image crops at the neck, marker sits on the head stub)"
+    }
   ],
   "spare": [
-    { "x": 0.43, "y": 0.3, "note": "left lung" },
-    { "x": 0.28, "y": 0.55, "note": "arm bone" },
-    { "x": 0.5, "y": 0.42, "note": "stomach/liver area" }
+    {
+      "x": 0.43,
+      "y": 0.3,
+      "note": "left lung"
+    },
+    {
+      "x": 0.28,
+      "y": 0.55,
+      "note": "arm bone"
+    },
+    {
+      "x": 0.5,
+      "y": 0.42,
+      "note": "stomach/liver area"
+    }
+  ],
+  "zoom": 2.2,
+  "siteSlots": [
+    {
+      "x": 0.3,
+      "y": 0.28
+    },
+    {
+      "x": 0.7,
+      "y": 0.24
+    },
+    {
+      "x": 0.5,
+      "y": 0.5
+    },
+    {
+      "x": 0.24,
+      "y": 0.62
+    },
+    {
+      "x": 0.74,
+      "y": 0.58
+    },
+    {
+      "x": 0.46,
+      "y": 0.8
+    }
   ]
 }

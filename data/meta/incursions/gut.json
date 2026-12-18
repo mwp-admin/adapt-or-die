@@ -40,9 +40,34 @@
       4
     ]
   },
+  "sites": {
+    "count": [
+      4,
+      6
+    ],
+    "resources": [
+      "glucose",
+      "calcium",
+      "iron",
+      "amino_acid"
+    ],
+    "perSite": [
+      2,
+      3
+    ],
+    "sizeSpread": 1,
+    "names": [
+      "Stomach Wall",
+      "Duodenum",
+      "Villi Field",
+      "Bile Duct",
+      "Colon Bend",
+      "Appendix"
+    ]
+  },
   "tint": {
     "color": "#e0a020",
     "mix": 0.5
   },
-  "text": "Warm yellow and wet. Pays Glucose and Calcium."
+  "text": "Warm yellow and wet."
 }

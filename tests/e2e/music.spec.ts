@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { goFromMap } from './mapFlow';
 
 /** The recorded music follows the game: town theme, run loop, boss track with a phase-2 layer, then a sting. */
 test('music crossfades town -> run -> boss (phase 2 lift) -> win sting', async ({ page }) => {
@@ -22,7 +23,7 @@ test('music crossfades town -> run -> boss (phase 2 lift) -> win sting', async (
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => window.__hub?.scene() === 'map');
   expect((await music()).scene).toBe('town'); // the map keeps the town theme
-  await page.locator('[data-action=go]').click();
+  await goFromMap(page);
   await page.waitForFunction(() => window.__hub?.scene() === 'run');
   await expect.poll(async () => (await music()).scene).toBe('run');
   await expect.poll(running, { timeout: 15_000 }).toEqual(['run']); // the town is faded out, the run starts at its first bar

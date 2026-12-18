@@ -1206,7 +1206,7 @@ const runTag = createRunTag();
 
 /** The one entry point for "a run starts": a fresh world, the run HUD on. */
 function beginRun(params: SceneParams = {}): void {
-  runInfo = typeof params.incursion === 'string' ? runSetup(save, params.incursion) : null;
+  runInfo = typeof params.incursion === 'string' ? runSetup(save, params.incursion, typeof params.site === 'string' ? params.site : undefined) : null;
   setBiomeTint(runInfo?.tint ?? null);
   runTag.set(runInfo ? `${runInfo.name} · boss: ${prettifyId(runInfo.boss)}` : null);
   run.restart();
@@ -1217,8 +1217,9 @@ function beginRun(params: SceneParams = {}): void {
   minimap.show(true);
   orePouchHud.show(true);
 }
-/** The one exit for "a run is over": back to the hub with the run HUD off. */
-function goTown(): void {
+/** The one exit for "a run is over": back to the hub with the run HUD off. Every return from a run rolls new run sites (the boot into the town does not: a reload keeps the saved ones). */
+function goTown(rerollSites = true): void {
+  if (rerollSites) save.rerollSites();
   runTag.set(null);
   deathScreen.hide();
   banner.hide();
@@ -1290,7 +1291,7 @@ declare global {
   }
 }
 window.__hub = { scene: () => scenes.active?.id ?? '', town: save, townScene, mapScene, run: () => runInfo, enabled: hub.on };
-if (hub.on) goTown();
+if (hub.on) goTown(false);
 else if (started) minimap.show(true); // ?autostart / ?debug: straight into a run
 
 // Pause: Esc / P / gamepad Start, and on its own when the tab loses focus. Not during the title card or a pick.

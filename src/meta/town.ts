@@ -3,8 +3,9 @@
 // UI and scenes call these methods and subscribe to `onChange`; they never edit `state` themselves.
 import { Emitter } from '../core/events';
 import type { MetaContent } from './loader';
-import type { ArmorDef, BlueprintDef, BonusStat, CostDef, MedicineDef, ResourceDef, SaveDataT, UnlockKind, WeaponDef } from './schema';
+import type { ArmorDef, BlueprintDef, BonusStat, CostDef, MedicineDef, ResourceDef, SaveDataT, SiteDef, UnlockKind, WeaponDef } from './schema';
 import { SAVE_VERSION } from './schema';
+import { MAX_SITES, rollSites, seededRng, seedOf } from './sites';
 
 export type Loadout = SaveDataT['loadout'];
 export type Bonuses = Record<BonusStat, number>;
@@ -82,6 +83,8 @@ export class Town {
       runs: 0,
       visits: {},
       nextBoss: {},
+      sites: {},
+      siteSeed: 0,
       best: { kills: 0, seconds: 0 },
     };
   }
@@ -329,6 +332,37 @@ export class Town {
       if (found) return found;
     }
     return null;
+  }
+
+  // ---- run sites (the zoomed body map) ----------------------------------------------------------------------
+  /**
+   * The sites of a body part: rolled the first time they are asked, then kept in the save until `rerollSites`, so reopening
+   * the map or reloading shows the same ones. Every site carries its resources and its boss from the start (the card shows all of them).
+   */
+  sitesFor(incursion: string, rng: Rng = Math.random): SiteDef[] {
+    const inc = this.meta.incursions.get(incursion);
+    if (!inc) return [];
+    const kept = this.state.sites[incursion];
+    if (kept) return kept;
+    if (!this.state.siteSeed) this.state.siteSeed = Math.floor(rng() * 0x7ffffffe) + 1;
+    const first = (this.state.visits[incursion] ?? 0) === 0;
+    const sites = rollSites(inc, this.unlockedBosses(incursion), MAX_SITES, seededRng(seedOf(incursion, this.state.siteSeed)), first);
+    this.state.sites[incursion] = sites;
+    this.touch();
+    return sites;
+  }
+  site(id: string): SiteDef | undefined {
+    for (const list of Object.values(this.state.sites)) {
+      const s = list.find((x) => x.id === id);
+      if (s) return s;
+    }
+    return undefined;
+  }
+  /** Back in town: every body part gets new sites (with a new seed) the next time its map is opened. */
+  rerollSites(rng: Rng = Math.random) {
+    this.state.sites = {};
+    this.state.siteSeed = Math.floor(rng() * 0x7ffffffe) + 1;
+    this.touch();
   }
 
   // ---- incursions --------------------------------------------------------------------------------------------
