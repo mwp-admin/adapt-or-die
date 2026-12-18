@@ -5,6 +5,7 @@ import type { Character } from './character';
 import type { EffectDef } from './content/schema';
 import type { Vars } from './expr';
 import type { SkillAction } from './skill';
+import { matchTags } from './tags';
 
 export interface Vec3 {
   x: number;
@@ -61,13 +62,18 @@ export function effectTags(def: EffectDef, baseTags: readonly string[]): string[
   return [...new Set([def.type, ...(def.tags ?? []), ...baseTags])];
 }
 
+/** An effect with `requires` only spawns while its owner's tags match. */
+export function effectAllowed(def: EffectDef, ch: Character): boolean {
+  return !def.requires || matchTags(def.requires, (t) => ch.tags.has(t));
+}
+
 export function makeEffectContext(init: EffectInit, def: EffectDef, spawn: SpawnEffect): EffectContext {
   const ctx: EffectContext = {
     ...init,
     tags: effectTags(def, init.baseTags),
     spawn: (defs, origin) => {
       const childInit = origin ? { ...init, origin: { ...init.origin, ...origin } } : init;
-      for (const child of Array.isArray(defs) ? defs : [defs]) spawn(child, makeEffectContext(childInit, child, spawn));
+      for (const child of Array.isArray(defs) ? defs : [defs]) if (effectAllowed(child, init.ch)) spawn(child, makeEffectContext(childInit, child, spawn));
     },
     emit: (type, extra) => {
       init.ch.events.emit(type, { tags: ctx.tags, depth: init.depth, ...init.origin, ...extra });

@@ -5,7 +5,7 @@ import type { Action, EndReason } from './actions';
 import type { Character, Scope } from './character';
 import type { EffectDef, SkillDef, StateDef } from './content/schema';
 import { num, type Vars } from './expr';
-import { makeEffectContext, type SpawnEffect } from './effects';
+import { effectAllowed, makeEffectContext, type SpawnEffect } from './effects';
 import type { Registry, TagBehaviour, TagContext } from './registry';
 import { matchTags } from './tags';
 
@@ -138,6 +138,8 @@ export class SkillAction implements Action {
     // A stateStart listener or tag start() may end the action: never open a state after end().
     if (this.ended) return;
     if (this.cancelled) index = this.def.states.length;
+    // a state whose `requires` do not match is not played (phase-gated steps)
+    for (let s = this.def.states[index]; s?.requires && !matchTags(s.requires, (t) => this.ch.tags.has(t)); s = this.def.states[index]) index++;
     this.stateIndex = index;
     this.stateTime = 0;
     this.exitNow = false;
@@ -199,6 +201,7 @@ export class SkillAction implements Action {
     if (due.length === 0) return;
     this.pendingEffects = this.pendingEffects.filter((e) => !due.includes(e));
     for (const def of due) {
+      if (!effectAllowed(def, this.ch)) continue;
       const spawn = this.opts.spawn ?? defaultSpawn(this.opts.registry);
       const init = { ch: this.ch, action: this, vars: this.vars, baseTags: this.tags, depth: 0 };
       spawn(def, makeEffectContext(init, def, spawn));

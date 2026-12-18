@@ -95,7 +95,7 @@ export function registerHitbox(reg: Registry, combat: CombatWorld): void {
   });
 }
 
-/** `ring`: a wave along the floor from the spawn point out to `radius`. `count` rings leave 0.25 s apart. */
+/** `ring`: a wave along the floor from the spawn point out to `radius`. `count` rings leave 0.25 s apart. With `height` the wave is a wall that tall (a slam's shockwave); whoever it reaches is hit once, unless a dash's i-frames carry them through. */
 export function registerRing(reg: Registry, combat: CombatWorld): void {
   reg.registerEffect('ring', {
     defaults: { count: 1 },
@@ -114,6 +114,7 @@ export function registerRing(reg: Registry, combat: CombatWorld): void {
           speed: stat(def, ctx, 'speed', 10),
           delay: i * 0.25,
           front: 0,
+          height: stat(def, ctx, 'height', 0),
           damage: stat(def, ctx, 'damage', 1),
           knockback: stat(def, ctx, 'knockback', 0),
           color: def.color as string | undefined,

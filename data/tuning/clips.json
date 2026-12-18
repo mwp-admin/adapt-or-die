@@ -64,6 +64,7 @@
     "colossus_ram:aim": { "clip": "colossus_ram", "fade": 0.15 },
     "colossus_ram:locked": { "clip": "colossus_ram", "fade": 0.05 },
     "colossus_ram:charge": { "clip": "colossus_ram", "loop": true, "speed": 1.7, "fade": 0.08 },
+    "colossus_ram:slam": { "clip": "colossus_smash", "fit": true, "fade": 0.08 },
     "colossus_ram:recover": { "clip": "idle", "loop": true, "fade": 0.25 },
     "colossus_burst": { "fit": true, "fade": 0.15 },
     "colossus_die": { "hold": true, "start": 0.2, "speed": 1.25, "fade": 0.05 }
@@ -98,7 +99,8 @@
       "colossus_burst": { "start": 0.3, "hit": 1.7, "end": 2.3, "inPlace": true },
       "colossus_ram:aim": { "end": 0.1, "inPlace": true },
       "colossus_ram:locked": { "start": 0.1, "end": 0.1, "inPlace": true },
-      "colossus_ram:charge": { "inPlace": true }
+      "colossus_ram:charge": { "inPlace": true },
+      "colossus_ram:slam": { "start": 1.0, "end": 1.85 }
     }
   }
 }

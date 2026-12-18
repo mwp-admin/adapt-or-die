@@ -71,14 +71,19 @@ export function registerLob(reg: Registry, combat: CombatWorld): void {
 /**
  * `zone`: a puddle on the floor at the spawn point (a lob's landing, else the owner's feet) for `duration` s.
  * Whoever stands in it gets `status` (default `acid`: a tag) with `dps` damage per second and `slow` x move speed.
- * `sfx` sizzles while it lasts, `vfx` is the splash recipe where it opens. `targets: "all"` makes it work on everyone alive, the owner too; `playerDamageMul` softens it for the player's team.
+ * `cap` keeps at most that many of this pool alive per owner (oldest goes first). `sfx` sizzles while it lasts, `vfx` is the splash recipe where it opens. `targets: "all"` makes it work on everyone alive, the owner too; `playerDamageMul` softens it for the player's team.
  */
 export function registerZone(reg: Registry, combat: CombatWorld): void {
   reg.registerEffect('zone', {
     spawn: (ctx, def: EffectDef) => {
       const { pos } = originOf(ctx);
       const duration = stat(def, ctx, 'duration', 4);
-      combat.transients.zones.push({
+      // `cap`: this owner never keeps more than that many of these pools; a new one pushes out the oldest (the arena never floods)
+      const cap = def.cap === undefined ? Infinity : Math.max(1, Math.round(stat(def, ctx, 'cap', 1)));
+      const zones = combat.transients.zones;
+      const mine = zones.filter((z) => z.ctx.ch === ctx.ch && z.def === def);
+      for (let i = 0; i <= mine.length - cap; i++) zones.splice(zones.indexOf(mine[i]!), 1);
+      zones.push({
         kind: 'zone',
         ctx,
         def,

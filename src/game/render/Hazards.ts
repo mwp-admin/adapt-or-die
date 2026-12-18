@@ -189,7 +189,7 @@ export class Hazards {
   }
 
   private makeZone(z: Zone): ZoneView {
-    const mat = new THREE.MeshBasicMaterial({ map: this.puddle, color: z.color ?? '#9cff3f', transparent: true, depthWrite: false, opacity: 0.8 });
+    const mat = new THREE.MeshBasicMaterial({ map: this.puddle, color: z.color ?? '#9cff3f', transparent: true, depthWrite: false, opacity: 0.8, blending: z.def.glow === true ? THREE.AdditiveBlending : THREE.NormalBlending });
     const decal = new THREE.Mesh(this.quad, mat);
     decal.rotation.x = -Math.PI / 2;
     decal.rotation.z = (z.x * 12.9898 + z.z * 78.233) % (Math.PI * 2); // each puddle its own shape

@@ -620,17 +620,39 @@ function syncTransients(): void {
   for (const r of combat.transients.rings) {
     if (r.delay > 0) continue;
     const m = mesh(r, () => {
-      const made = new THREE.Mesh(
+      const color = r.color ?? '#ffffff';
+      const flat = new THREE.Mesh(
         new THREE.RingGeometry(0.92, 1, 48),
-        new THREE.MeshBasicMaterial({ color: r.color ?? '#ffffff', transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }),
       );
-      made.rotation.x = -Math.PI / 2;
+      flat.rotation.x = -Math.PI / 2;
+      if (r.height <= 0) {
+        combatRoot.add(flat);
+        return flat;
+      }
+      // a tall wave: a glowing open wall standing on the floor ring, so you can see exactly what you must dash through
+      const wall = new THREE.Mesh(
+        new THREE.CylinderGeometry(1, 1, 1, 56, 1, true),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+      );
+      wall.position.y = r.height / 2;
+      const made = new THREE.Group();
+      made.add(flat, wall);
       combatRoot.add(made);
       return made;
     });
     m.position.set(r.x, r.y + 0.08, r.z);
-    m.scale.setScalar(Math.max(0.01, r.front));
-    ((m as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - r.front / r.radius);
+    const fade = 1 - r.front / r.radius;
+    if (m instanceof THREE.Group) {
+      const [flat, wall] = m.children as THREE.Mesh[];
+      flat!.scale.setScalar(Math.max(0.01, r.front));
+      wall!.scale.set(Math.max(0.01, r.front), r.height, Math.max(0.01, r.front));
+      (flat!.material as THREE.MeshBasicMaterial).opacity = 0.9;
+      (wall!.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.4 * fade;
+    } else {
+      m.scale.setScalar(Math.max(0.01, r.front));
+      ((m as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.7 * fade;
+    }
   }
   for (const [key, m] of transientViews) {
     if (live.has(key)) continue;

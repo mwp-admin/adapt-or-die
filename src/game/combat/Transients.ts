@@ -163,6 +163,8 @@ export interface Ring extends Transient {
   /** seconds before it starts expanding (staggers `count` rings) */
   delay: number;
   front: number;
+  /** metres tall the wave is drawn (0 = flat on the floor) */
+  height: number;
   color?: string;
 }
 
