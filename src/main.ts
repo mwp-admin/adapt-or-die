@@ -541,7 +541,7 @@ const DEFAULT_BOSS = 'colony_colossus';
 function buildLevel(): void {
   const tune = store.content.tuning.level;
   env.setFloor(floorLayout(level));
-  view = new LevelView(level, tune, env, wantsLowFx(location.search, renderer));
+  view = new LevelView(level, tune, env, wantsLowFx(location.search, renderer), store.content.tuning.dressing);
   scene.add(view.group);
   runtime = new LevelRuntime(level, tune.door.lockInset);
   runtime.syncPhysics(world);

@@ -86,6 +86,7 @@ export class TownScene implements Scene {
   private nearId: string | null = null;
   private pads = new Map<string, Pad>();
   private clock = 0;
+  private disposed = false;
 
   constructor(private deps: TownDeps) {
     this.iso = new IsoCamera(innerWidth / innerHeight, deps.camera);
@@ -259,6 +260,7 @@ export class TownScene implements Scene {
     const tr = layout.tree;
     const jobs: Promise<void>[] = [];
     const place = (id: string, m: TownModel, x: number, z: number): void => {
+      if (this.disposed) return this.free(m.root);
       m.root.position.set(x, 0, z);
       t.add(m.root);
       this.env.markShadows(m.root);
@@ -273,6 +275,7 @@ export class TownScene implements Scene {
     jobs.push(
       loadTownModel(tr.model, tr.radius * 2.4, tr.radius * 2.4).then((m) => {
         if (!m) return;
+        if (this.disposed) return this.free(m.root);
         this.treeView!.visible = false;
         place(tr.id, m, tr.x, tr.z);
       }),
@@ -284,6 +287,7 @@ export class TownScene implements Scene {
     jobs.push(
       loadTownModel(g.model, g.w + 1, 3).then((m) => {
         if (!m || !this.gateGroup) return;
+        if (this.disposed) return this.free(m.root);
         this.gateGroup.visible = false;
         m.root.position.set(g.x, 0, g.z);
         t.add(m.root);
@@ -292,6 +296,23 @@ export class TownScene implements Scene {
       }),
     );
     await Promise.all(jobs);
+  }
+
+  /** Frees a model's geometry and materials (one that arrived after `dispose`). */
+  private free(root: THREE.Object3D): void {
+    root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.geometry.dispose();
+      const m = o.material as THREE.MeshPhysicalMaterial;
+      m.map?.dispose();
+      m.dispose();
+    });
+  }
+
+  /** The scene is gone: a GLB still loading is dropped when it arrives instead of being added to it. */
+  dispose(): void {
+    this.disposed = true;
+    for (const v of this.buildingViews.values()) if (v.glb) this.free(v.glb.root);
   }
 
   /** A GLB building grows uniformly with its level (never squashed) and its clay warms with an accent glow. */

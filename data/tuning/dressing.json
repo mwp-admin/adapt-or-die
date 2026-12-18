@@ -1,0 +1,15 @@
+{
+  "id": "dressing",
+  "density": { "rim": 5, "floor": 0.8 },
+  "rimGap": 0.15,
+  "rimDepth": 2.6,
+  "clearance": { "mouth": 2.2, "hazard": 1, "solid": 0.8, "spawn": 1.2, "between": 0.5 },
+  "lowfxCount": 0.5,
+  "props": [
+    { "id": "vein_clump", "model": "models/level/vein.glb", "size": [0.9, 1.7], "weight": 3, "where": ["rim"], "south": false, "glow": 0.05 },
+    { "id": "membrane", "model": "models/level/membrane.glb", "size": [0.8, 1.5], "weight": 3, "where": ["rim", "floor"], "south": true, "glow": 0.08 },
+    { "id": "bubbles", "model": "models/level/bubbles.glb", "size": [0.7, 1.3], "weight": 2, "where": ["rim", "floor"], "south": true, "glow": 0.04 },
+    { "id": "bone_shards", "model": "models/level/bone.glb", "size": [0.8, 1.5], "weight": 2, "where": ["rim"], "south": false, "glow": 0 },
+    { "id": "polyp", "model": "models/level/polyp.glb", "size": [0.9, 1.6], "weight": 2, "where": ["rim"], "south": false, "glow": 0.03 }
+  ]
+}
