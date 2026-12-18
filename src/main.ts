@@ -839,7 +839,7 @@ debug.setSandbox({
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
   interface Window {
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec> }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number> }; hurtBoss(amount: number): void; nextSeed(seed: number): void };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec> }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number> }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; nextSeed(seed: number): void };
   }
 }
 window.__game = {
@@ -868,6 +868,8 @@ window.__game = {
   boss: () => (bossActor ? { hp: bossActor.ch.get(HealthComponent).hp, max: bossActor.ch.get(HealthComponent).maxHp, alive: bossActor.ch.get(HealthComponent).alive } : null),
   music: () => soundscape.status(),
   hurtBoss: (amount) => void bossActor?.ch.get(HealthComponent).damage(amount, { source: player.ch, dir: { x: 0, z: 1 }, tags: [] }),
+  /** hits the germ at `actors[index]` (shots and tests) */
+  hurtGerm: (index, amount) => void actors[index]?.ch.get(HealthComponent).damage(amount, { source: player.ch, dir: { x: 0, z: 1 }, tags: [] }),
   /** every germ dies at once (tests walk a run without fighting it) */
   killGerms: () => actors.filter((a) => a !== player).forEach((a) => void a.ch.get(HealthComponent).damage(1e6, { source: player.ch, dir: { x: 0, z: 1 }, tags: [] })),
   /** the next run's level (the one `restart` makes) */
