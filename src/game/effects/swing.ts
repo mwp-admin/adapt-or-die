@@ -66,7 +66,8 @@ export function strike(combat: CombatWorld, ctx: EffectContext, def: EffectDef, 
   // A rect lane is drawn as the thin wedge that covers it.
   const arc = shape.kind === 'arc' ? shape.arc : shape.kind === 'rect' ? (2 * Math.atan2(shape.width / 2, shape.length) * 180) / Math.PI : 360;
   const radius = shapeRadius(shape);
-  combat.feel.vfx(def.vfx ?? defaults.vfx, origin, { radius, arc, yaw: mover.facingAngle, color: def.color });
+  const look = def.vfx ?? defaults.vfx;
+  if (look !== 'none') combat.feel.vfx(look, origin, { radius, arc, yaw: mover.facingAngle, color: def.color }); // 'none': the hit area leaves no decal
   combat.onStrike?.({ owner, origin, radius, arc, facing });
 
   for (const target of def.targets === 'all' ? combat.othersOf(owner) : combat.enemiesOf(owner)) {
