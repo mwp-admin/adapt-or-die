@@ -22,7 +22,14 @@
     "lob_acid": { "fit": true, "fade": 0.1 },
     "brute_smash": { "fit": true, "fade": 0.1 },
     "brute_hurl": { "fit": true, "fade": 0.1 },
-    "bloater_pop": { "fit": true, "hold": true, "fade": 0.1 }
+    "bloater_pop": { "fit": true, "hold": true, "fade": 0.1 },
+    "entrance": { "start": 1.0, "fade": 0.1 },
+    "colossus_smash": { "fit": true, "fade": 0.15 },
+    "colossus_stomp": { "fit": true, "fade": 0.15 },
+    "colossus_spray": { "fit": true, "fade": 0.15 },
+    "colossus_ram": { "loop": true, "fade": 0.15 },
+    "colossus_burst": { "fit": true, "fade": 0.15 },
+    "colossus_die": { "hold": true, "start": 0.2, "speed": 1.25, "fade": 0.05 }
   },
   "files": {
     "models/knight_3d.glb": {
@@ -37,6 +44,13 @@
     "models/spitter.glb": { "spit": { "hit": 0.9 }, "spit_burst": { "hit": 0.7 } },
     "models/lobber.glb": { "lob_acid": { "hit": 0.8 } },
     "models/brute.glb": { "brute_smash": { "hit": 1.1 }, "brute_hurl": { "hit": 1.0 } },
-    "models/shelled.glb": { "bite_lunge": { "hit": 0.8 } }
+    "models/shelled.glb": { "bite_lunge": { "hit": 0.8 } },
+    "models/bloater.glb": { "bloater_pop": { "hit": 0.5 } },
+    "models/colossus.glb": {
+      "colossus_smash": { "start": 0.2, "hit": 1.45, "end": 1.85 },
+      "colossus_stomp": { "start": 0.0, "hit": 0.9, "end": 1.4 },
+      "colossus_spray": { "start": 4.3, "hit": 5.6, "end": 6.6 },
+      "colossus_burst": { "start": 0.3, "hit": 1.7, "end": 2.3 }
+    }
   }
 }

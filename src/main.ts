@@ -81,6 +81,9 @@ const content = store.content;
 // `?oldknight` puts the previous knight (player.json `altModels.oldknight`) on the player, to compare the two; only that body's file is fetched.
 const oldKnight = content.characters.get('player')!.altModels.oldknight;
 if (oldKnight && new URLSearchParams(location.search).has('oldknight')) content.characters.get('player')!.model = oldKnight;
+// `?oldboss` puts the previous Colony Colossus (colony_colossus.json `altModels.oldboss`) on the boss, to compare the two.
+const oldBoss = content.characters.get('colony_colossus')?.altModels.oldboss;
+if (oldBoss && new URLSearchParams(location.search).has('oldboss')) content.characters.get('colony_colossus')!.model = oldBoss;
 // `?oldgerms` shows the germs without their code skeletons (the mesh and the procedural pose only), to compare the two looks.
 if (new URLSearchParams(location.search).has('oldgerms')) {
   for (const c of content.characters.values()) {
@@ -647,6 +650,7 @@ function startBoss(): void {
   if (!def) return;
   const at = level.bossSpawn;
   const boss = (bossActor = spawn(def, new AIInput(), new THREE.Vector3(at.x, 0.5, at.z)));
+  boss.clips?.cue('entrance'); // the chest-pound while it stands through its intro (data/bosses `intro`)
   bossBar.track(boss.ch.events as BossEventSource, content.bosses.get(id)!.phases.slice(1).map((p) => p.hpBelow)); // Character events are loosely typed (an index signature); the boss ones are declared in game/ai/boss.ts
   banner.show(content.bosses.get(id)!.name.toUpperCase(), '#ff5566', { sub: 'BOSS', flash: true });
   boss.ch.events.on('death', () => {

@@ -1,0 +1,10 @@
+{ "id": "colossus_die", "tags": ["death"], "priority": 10, "cooldown": 0,
+  "states": [
+    { "name": "fall", "duration": 1.1, "steer": 0, "face": "lock",
+      "tags": { "invulnerable": true } },
+    { "name": "thud", "duration": 0.8, "steer": 0, "face": "lock",
+      "tags": { "invulnerable": true },
+      "effects": [ { "type": "shake", "amount": 0.9 }, { "type": "sfx", "sfx": "slam", "pitch": 0.55 } ] },
+    { "name": "pop", "duration": 0.3, "steer": 0, "face": "lock",
+      "tags": { "invulnerable": true },
+      "effects": [ { "type": "vfx", "vfx": "pop" }, { "type": "vfx", "vfx": "gibs" }, { "type": "vfx", "vfx": "kill_pop" } ] } ] }

@@ -24,11 +24,11 @@ export function skillTime(def: SkillDef): number | null {
   return t > 0 ? t : null;
 }
 
-/** When the skill's blow lands: the start of the first state that has a `swing`, `projectile` or `lob` effect. Null if it has none or an earlier state's duration is an expression. */
+/** When the skill's blow lands: the start of the first state that has a `swing`, `projectile`, `lob` or `shockwave` effect. Null if it has none or an earlier state's duration is an expression. */
 export function skillHitTime(def: SkillDef): number | null {
   let t = 0;
   for (const s of def.states) {
-    if (s.effects?.some((e) => e.type === 'swing' || e.type === 'projectile' || e.type === 'lob')) return t;
+    if (s.effects?.some((e) => e.type === 'swing' || e.type === 'projectile' || e.type === 'lob' || e.type === 'shockwave')) return t;
     if (typeof s.duration !== 'number') return null;
     t += s.duration;
   }
@@ -42,6 +42,8 @@ interface Playing {
   /** clip time of the blow, and the speed the rest of the clip plays at once it has passed (until then `action.timeScale` is the speed of the run-up) */
   hit?: { at: number; after: number };
   end?: number;
+  /** the clip's length in its own seconds, for a cued clip that is over when it has played through */
+  length: number;
 }
 
 export class ClipPlayer {
@@ -50,6 +52,8 @@ export class ClipPlayer {
   private current: Playing | null = null;
   /** a skill's key is held until the skill is seen to end, so a one-shot isn't restarted by the loop around it */
   private lastSkill: string | null = null;
+  /** a one-shot asked for from outside (a boss's entrance): it plays through ahead of locomotion, and a skill that starts cuts it off */
+  private cued: string | null = null;
 
   constructor(
     root: THREE.Object3D,
@@ -61,6 +65,11 @@ export class ClipPlayer {
   ) {
     this.mixer = new THREE.AnimationMixer(root);
     for (const c of clips) this.clips.set(c.name, c);
+  }
+
+  /** Plays this entry once, as if it were a skill with no data. A body without a clip for it ignores the cue. */
+  cue(entry: string): void {
+    this.cued = this.has(entry) ? entry : null;
   }
 
   /** the entry key playing now (tests, debug) */
@@ -87,6 +96,7 @@ export class ClipPlayer {
     const cfg = this.tuning();
     const s = f.skill;
     if (s && cfg.states[s.id] && this.has(s.id)) return s.id;
+    if (this.cued && !s) return this.cued;
     if (!f.grounded && this.has('air')) return 'air';
     if (f.speed > cfg.runAbove && this.has('run')) return 'run';
     return this.has('idle') ? 'idle' : null;
@@ -101,6 +111,7 @@ export class ClipPlayer {
     const skillId = f.skill?.id ?? null;
     const recast = skillId !== null && skillId !== this.lastSkill;
     this.lastSkill = skillId;
+    if (skillId) this.cued = null;
     if (key && (key !== this.current?.key || (recast && key === skillId))) this.play(key, f, cfg);
     if (this.current && this.current.key === 'run') {
       const [lo, hi] = cfg.runSpeed;
@@ -108,6 +119,7 @@ export class ClipPlayer {
     }
     this.mixer.update(dt);
     this.advance(this.current);
+    if (this.cued && this.current?.key === this.cued && this.current.action.time >= this.current.length - 1e-3) this.cued = null;
   }
 
   /** The beats inside a clip: past its blow the rest plays at the post-hit speed; at its trim point it freezes (the next clip fades in over it). */
@@ -136,7 +148,7 @@ export class ClipPlayer {
     action.clampWhenFinished = true;
     const end = e.end !== undefined && e.end < clip.duration ? e.end : undefined;
     const to = end ?? clip.duration;
-    const playing: Playing = { key, action, end };
+    const playing: Playing = { key, action, end, length: clip.duration };
     let scale = e.speed;
     const total = e.fit && f.skill && f.skill.id === key ? skillTime(f.skill.def) : null;
     const strike = total && f.skill ? skillHitTime(f.skill.def) : null;
@@ -161,6 +173,7 @@ export class ClipPlayer {
     this.current?.action.stop();
     this.current = null;
     this.lastSkill = null;
+    this.cued = null;
   }
 
   dispose(): void {

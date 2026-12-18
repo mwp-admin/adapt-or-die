@@ -24,7 +24,7 @@ function rig(names: string[], seconds = 1) {
 describe('tuning/clips.json', () => {
   it('names a clip entry for every base-kit skill the knight plays, and each is a real skill', () => {
     for (const id of Object.keys(tuning().states)) {
-      if (['idle', 'run', 'air'].includes(id)) continue;
+      if (['idle', 'run', 'air', 'entrance'].includes(id)) continue; // locomotion and the boss's cued entrance are not skills
       expect(CONTENT.skills.has(id), id).toBe(true);
     }
     for (const id of ['swing_1', 'swing_2', 'swing_3', 'dash', 'hurt', 'die']) expect(tuning().states[id], id).toBeDefined();
@@ -232,5 +232,40 @@ describe('the procedural layer on a GLB body', () => {
     for (let i = 0; i < 40; i++) anim.update(1 / 60, { ...frame, state: { name: 'windup', progress: 1 } });
     expect(anim.root.scale.distanceTo(rest)).toBeGreaterThan(0.05);
     clearGlbs();
+  });
+});
+
+describe('a cued clip (the boss entrance)', () => {
+  it('plays once ahead of locomotion, ends when it has played through, and a skill cuts it off', () => {
+    const { root, clips } = rig(['idle', 'entrance', 'swing_1'], 0.5);
+    const p = new ClipPlayer(root, clips, tuning);
+    p.update(0.01, still);
+    expect(p.playing).toBe('idle');
+    p.cue('entrance');
+    p.update(0.01, { ...still, speed: 1 });
+    expect(p.playing).toBe('entrance');
+    for (let i = 0; i < 20; i++) p.update(0.05, still);
+    expect(p.playing).toBe('idle');
+    p.cue('entrance');
+    p.update(0.01, still);
+    p.update(0.01, casting('swing_1'));
+    expect(p.playing).toBe('swing_1');
+    p.update(0.01, still);
+    expect(p.playing).toBe('idle');
+  });
+
+  it('is ignored by a body without that clip', () => {
+    const { root, clips } = rig(['idle']);
+    const p = new ClipPlayer(root, clips, tuning);
+    p.cue('entrance');
+    p.update(0.01, still);
+    expect(p.playing).toBe('idle');
+  });
+});
+
+describe('skillHitTime for the boss', () => {
+  it('a shockwave is the blow of a slam: the smash clip lands with it', () => {
+    expect(skillHitTime(CONTENT.skills.get('colossus_smash')!)).toBeCloseTo(1.3, 5);
+    expect(skillHitTime(CONTENT.skills.get('colossus_burst')!)).toBeCloseTo(1.4, 5);
   });
 });
