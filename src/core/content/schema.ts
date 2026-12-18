@@ -409,8 +409,11 @@ const Proc = z.strictObject({
   chance: RankNum.optional(),
   cooldown: RankNum.optional(),
   every: z.number().int().positive().optional(),
-  at: z.enum(['self', 'target', 'event']).optional(),
-  dir: z.enum(['aim', 'facing', 'event', 'nearestEnemy']).optional(),
+  /** where it spawns; `randomEnemy` = on a random living enemy near the player, else a random point around the player */
+  at: z.enum(['self', 'target', 'event', 'randomEnemy']).optional(),
+  dir: z.enum(['aim', 'facing', 'event', 'nearestEnemy', 'randomEnemy']).optional(),
+  /** where a `lob` lands, separate from where it is thrown from (`at`): the hit germ, the event's point, the nearest or a random enemy. Other effects ignore it. */
+  to: z.enum(['target', 'event', 'nearestEnemy', 'randomEnemy']).optional(),
   spawn: RankEffect,
 });
 const Mod = z.strictObject({
@@ -489,6 +492,12 @@ export const Config = z.strictObject({
   procScale: z.number().min(0).max(1).default(0.5),
   /** procs stop at this depth: an event emitted by a proc's own effect is depth + 1 */
   maxProcDepth: z.number().int().min(0).default(3),
+  /** `at` / `to` / `dir: randomEnemy`: enemies within `range` m of the player are candidates; with none, a random point `pointMin`..`pointMax` m away */
+  randomTarget: z.strictObject({
+    range: z.number().positive().default(14),
+    pointMin: z.number().min(0).default(2),
+    pointMax: z.number().positive().default(8),
+  }).default({ range: 14, pointMin: 2, pointMax: 8 }),
   /** most projectiles / rings / lobs alive at once; past it the oldest go (chains must not fan out into a wall of shots) */
   liveCaps: z.strictObject({
     projectiles: z.number().int().min(1).default(200),

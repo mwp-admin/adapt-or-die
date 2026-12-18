@@ -20,7 +20,7 @@ function arena(germs: [number, number][]) {
       fx.combat.step(DT);
     }
   };
-  const fire = (who: TestBody, def: EffectDef, origin?: { pos?: { x: number; y: number; z: number }; dir?: { x: number; y: number; z: number } }) => {
+  const fire = (who: TestBody, def: EffectDef, origin?: { pos?: { x: number; y: number; z: number }; dir?: { x: number; y: number; z: number }; dest?: { x: number; y: number; z: number } }) => {
     const spawn = (d: EffectDef, c: ReturnType<typeof makeEffectContext>) => who.registry.effects.get(d.type)!.spawn(c, d);
     const init = { ch: who.ch, action: null, vars: {}, baseTags: ['test'], depth: 0, origin };
     spawn(def, makeEffectContext(init, def, (d, c) => spawn(d, c)));
@@ -75,6 +75,30 @@ describe('lob', () => {
     fire(p, { type: 'lob', range: 8 }, { pos: { x: 5, y: 0, z: 5 }, dir: { x: 1, y: 0, z: 0 } });
     expect(lobs[0]!.from).toMatchObject({ x: 5, z: 5 });
     expect(lobs[0]!.to.x).toBeGreaterThan(5);
+  });
+
+  it('with origin.dest it is thrown from the spawn point and lands exactly there: no aim cone, no range clamp', () => {
+    const { p, fire, lobs } = arena([[0, 8]]); // a germ on the aim line that a plain lob would pick
+    fire(p, { type: 'lob', range: 4 }, { pos: { x: 5, y: 0, z: 5 }, dest: { x: -9, y: 0, z: 20 } });
+    expect(lobs[0]!.from).toMatchObject({ x: 5, z: 5 });
+    expect(lobs[0]!.to).toMatchObject({ x: -9, z: 20 });
+    expect(lobs[0]!.dir.x).toBeLessThan(0);
+    expect(lobs[0]!.dir.z).toBeGreaterThan(0);
+  });
+
+  it('a dest on the spawn point lands there (no minimum throw)', () => {
+    const { p, fire, lobs } = arena([]);
+    fire(p, { type: 'lob' }, { pos: { x: 2, y: 0, z: 2 }, dest: { x: 2, y: 0, z: 2 } });
+    expect(lobs[0]!.to).toMatchObject({ x: 2, z: 2 });
+  });
+
+  it('the dest is not inherited by the lob\'s own children', () => {
+    const { p, fire, run, lobs } = arena([]);
+    fire(p, { type: 'lob', time: 0.3, onGround: [{ type: 'lob', range: 6 }] }, { pos: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: 1 }, dest: { x: 0, y: 0, z: 9 } });
+    run(0.4);
+    expect(lobs).toHaveLength(1);
+    expect(lobs[0]!.from).toMatchObject({ x: 0, z: 9 });
+    expect(lobs[0]!.to.z).toBeCloseTo(9 + 6 * 0.75, 3); // a plain lob again: range x 0.75 ahead of where it was thrown from
   });
 
   it('room restart drops lobs and zones', () => {

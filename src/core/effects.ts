@@ -18,6 +18,8 @@ export interface EffectOrigin {
   pos?: Vec3;
   dir?: Vec3;
   target?: Character;
+  /** where a `lob` lands, when the proc says (`to`): it is thrown from `pos` to here instead of at whatever is on the aim line */
+  dest?: Vec3;
   /** how hard the hit that spawned this landed (see data/tuning/hitfeel.json); `hitstop` and `shake` scale by it, absent = 1 */
   weight?: number;
 }
@@ -76,7 +78,8 @@ export function makeEffectContext(init: EffectInit, def: EffectDef, spawn: Spawn
     ...init,
     tags: effectTags(def, init.baseTags),
     spawn: (defs, origin) => {
-      const childInit = origin ? { ...init, origin: { ...init.origin, ...origin } } : init;
+      // a child never inherits the parent's lob destination (a lob's own onGround lob would land on the same spot)
+      const childInit = origin || init.origin?.dest ? { ...init, origin: { ...init.origin, dest: undefined, ...origin } } : init;
       for (const child of Array.isArray(defs) ? defs : [defs]) if (effectAllowed(child, init.ch)) spawn(child, makeEffectContext(childInit, child, spawn));
     },
     emit: (type, extra) => {

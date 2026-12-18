@@ -33,21 +33,31 @@ function aimedEnemy(combat: CombatWorld, ctx: EffectContext, pos: { x: number; z
  * `lob`: a shot thrown along an arc to a point on the floor, `time` s in the air, rising `arc` m above the straight line
  * (so gravity is 8 x arc / time²). It lands on the enemy nearest the aim line within `range`, else `range` x 0.75 ahead,
  * and spawns its `onGround` effects there (`impactSfx` plays on landing, `vfx` is the particle recipe trailing the shot). Hits nothing on the way: what it does is up to `onGround` (a blast, a `zone`).
- * A proc that gives a point (`origin.pos` on a `kill` / `hit`) throws from there.
+ * A proc that gives a point (`origin.pos` on a `kill` / `hit`) throws from there; with `origin.dest` (the proc's `to`) it lands exactly there instead.
  */
 export function registerLob(reg: Registry, combat: CombatWorld): void {
   reg.registerEffect('lob', {
     spawn: (ctx, def) => {
-      const { pos, dir } = originOf(ctx);
-      const range = stat(def, ctx, 'range', 12);
-      const aimed = aimedEnemy(combat, ctx, pos, dir, range);
-      const goal = aimed ?? { x: pos.x + dir.x * range * BLIND_REACH, z: pos.z + dir.z * range * BLIND_REACH };
-      let dx = goal.x - pos.x;
-      let dz = goal.z - pos.z;
-      const away = Math.hypot(dx, dz);
-      if (away < MIN_THROW) [dx, dz] = [dir.x * MIN_THROW, dir.z * MIN_THROW];
-      const k = away < MIN_THROW ? 1 : Math.min(1, range / away);
-      const to = { x: pos.x + dx * k, y: pos.y, z: pos.z + dz * k };
+      const { pos, dir: aim } = originOf(ctx);
+      const dest = ctx.origin?.dest;
+      let dir = aim;
+      let to: { x: number; y: number; z: number };
+      if (dest) {
+        // a proc that says where it lands (`to`): thrown from the spawn point to exactly there, no aim cone, no range clamp
+        const away = Math.hypot(dest.x - pos.x, dest.z - pos.z);
+        if (away > 1e-6) dir = { x: (dest.x - pos.x) / away, z: (dest.z - pos.z) / away };
+        to = { x: dest.x, y: pos.y, z: dest.z };
+      } else {
+        const range = stat(def, ctx, 'range', 12);
+        const aimed = aimedEnemy(combat, ctx, pos, dir, range);
+        const goal = aimed ?? { x: pos.x + dir.x * range * BLIND_REACH, z: pos.z + dir.z * range * BLIND_REACH };
+        let dx = goal.x - pos.x;
+        let dz = goal.z - pos.z;
+        const away = Math.hypot(dx, dz);
+        if (away < MIN_THROW) [dx, dz] = [dir.x * MIN_THROW, dir.z * MIN_THROW];
+        const k = away < MIN_THROW ? 1 : Math.min(1, range / away);
+        to = { x: pos.x + dx * k, y: pos.y, z: pos.z + dz * k };
+      }
       combat.transients.lobs.push({
         kind: 'lob',
         ctx,

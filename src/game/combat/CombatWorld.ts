@@ -108,6 +108,16 @@ export class CombatWorld implements WorldQueries {
     return { x: f.x, y: 0, z: f.y };
   }
 
+  randomEnemy(ch: Character, from: Vec3, range: number, roll: number, exclude?: Character): { ch: Character; pos: Vec3 } | null {
+    const near: { ch: Character; pos: Vec3 }[] = [];
+    for (const e of this.enemiesOf(ch)) {
+      if (e === exclude) continue;
+      const pos = this.position(e);
+      if (Math.hypot(pos.x - from.x, pos.z - from.z) <= range) near.push({ ch: e, pos });
+    }
+    return near[Math.min(near.length - 1, Math.floor(roll * near.length))] ?? null;
+  }
+
   nearestEnemy(ch: Character, from: Vec3, exclude?: Character): { ch: Character; pos: Vec3 } | null {
     let best: { ch: Character; pos: Vec3 } | null = null;
     let bestD = Infinity;
