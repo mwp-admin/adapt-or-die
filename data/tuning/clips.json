@@ -45,6 +45,7 @@
     "models/lobber.glb": { "lob_acid": { "hit": 0.8 } },
     "models/brute.glb": { "brute_smash": { "hit": 1.1 }, "brute_hurl": { "hit": 1.0 } },
     "models/shelled.glb": { "bite_lunge": { "hit": 0.8 } },
+    "models/bloater.glb": { "bloater_pop": { "hit": 0.5 } },
     "models/colossus.glb": {
       "colossus_smash": { "start": 0.2, "hit": 1.45, "end": 1.85 },
       "colossus_stomp": { "start": 0.0, "hit": 0.9, "end": 1.4 },
