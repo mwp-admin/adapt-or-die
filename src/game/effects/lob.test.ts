@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { type EffectDef, makeEffectContext } from '../../core';
 import { HealthComponent } from '../combat/HealthComponent';
 import { stepCharacter } from '../combat/HitstopComponent';
@@ -222,6 +222,7 @@ describe('lob_acid (the lobber) and acid_grenade (the finisher)', () => {
   });
 
   it('acid_grenade: the combo finisher lobs one; swings alone do not', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0); // a Rare upgrade fires by chance; every roll wins
     const world = new PhysicsWorld();
     const fx = makeCombat();
     const p = makeBody(world, new Vector3(), undefined, fx);

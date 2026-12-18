@@ -73,14 +73,17 @@ test('Gene Shaper: E beside the machine opens the shop; buy, short of DNA, rerol
   await expect(page.getByText('GENE SHAPER', { exact: true })).toBeVisible();
   await expect(page.locator('.hud-card')).toHaveCount(3);
 
-  // Empty pouch: a card cannot be bought.
+  // Empty pouch: an upgrade cannot be bought. Each card shows its rarity and its chance.
   const prices = await page.locator('[data-role=price]').allInnerTexts();
-  expect(prices.every((t) => /10 DNA|6 DNA|12 DNA/.test(t))).toBe(true);
+  expect(prices.every((t) => /\d+ DNA/.test(t))).toBe(true);
+  const price0 = Number(/(\d+) DNA/.exec(prices[0]!)![1]);
+  expect(await page.locator('[data-role=rarity]').count()).toBe(3);
+  await expect(page.locator('[data-role=rarity]').first()).toContainText('% CHANCE');
   await page.keyboard.press('Digit1');
   expect(await g(page, (game) => game.owned().length)).toBe(0);
 
-  // 25 DNA: buy card 1 (10), then a reroll (3). The sold card stays, the other two change.
-  await g(page, (game) => game.dna.add(25));
+  // price0 + 15 DNA: buy card 1, then a reroll (3). The sold card stays, the other two change.
+  await page.evaluate((n) => (window as any).__game.dna.add(n), 15 + price0);
   const before = await page.locator('.hud-card').allInnerTexts();
   await page.keyboard.press('Digit1');
   await expect.poll(() => g(page, (game) => game.dna.balance)).toBe(15);
@@ -89,7 +92,7 @@ test('Gene Shaper: E beside the machine opens the shop; buy, short of DNA, rerol
   await page.keyboard.press('KeyR');
   await expect.poll(() => g(page, (game) => game.dna.balance)).toBe(12);
   await expect(page.locator('.hud-card[data-sold=true]')).toHaveCount(1);
-  const name0 = before[0]!.split('\n').find((l) => l.length > 3 && !/PROC|MOD|REWRITE|DNA|NEW|RANK/.test(l))!;
+  const name0 = before[0]!.split('\n').find((l) => l.length > 3 && !/PROC|MOD|REWRITE|DNA|NEW|LEVEL|CHAIN|COMMON|UNCOMMON|RARE|LEGENDARY|CHANCE|COSTS/.test(l))!;
   expect((await page.locator('.hud-card').allInnerTexts())[0]).toContain(name0); // the sold card is the same card
   await expect(page.locator('[data-role=reroll]')).toContainText('6 DNA'); // +3 each time
 

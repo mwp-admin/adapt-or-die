@@ -419,9 +419,9 @@ export class DebugPanel {
       const minus = button('−', act(() => adapt && ch && adapt.revoke(ch, a.id)));
       const plus = button('+', act(() => adapt && ch && adapt.grant(ch, a.id)));
       minus.disabled = !adapt || !ch || rank === 0;
-      plus.disabled = !adapt || !ch || rank >= a.maxRank;
+      plus.disabled = !adapt || !ch || (!a.rarity && rank >= a.maxRank);
       return el('div', { class: `dbg-row${rank > 0 ? ' dbg-on-text' : ''}`, title: a.desc ?? '' },
-        minus, plus, el('span', {}, ` ${a.name}  ${rank}/${a.maxRank}  (${a.kind})`));
+        minus, plus, el('span', {}, ` ${a.name}  ${a.rarity ? `Lv ${rank}` : `${rank}/${a.maxRank}`}  (${a.kind})`));
     });
     const note = !adapt ? [el('div', { class: 'dbg-dim' }, 'player has no Adaptations component yet')] : [];
     this.adaptEl.replaceChildren(...note, ...rows);

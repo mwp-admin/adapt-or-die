@@ -1,7 +1,7 @@
-// DNA economy: drops on the floor, magnet + pickup, the pouch (a currency spent at the Gene Shaper), and the card pool.
+// DNA economy: drops on the floor, magnet + pickup, and the pouch (a currency spent at the Gene Shaper).
 // Pure (no three, no DOM): main.ts feeds it positions and shows the result. All numbers
 // come from tuning/dna.json, read through a getter so hot reload applies.
-import type { AdaptationDef, Character, CharacterDef, Tuning, Vec3 } from '../../core';
+import type { Character, CharacterDef, Tuning, Vec3 } from '../../core';
 
 export type DnaTuning = Tuning['dna'];
 
@@ -9,11 +9,6 @@ export interface DnaDrop extends Vec3 {
   value: number;
   /** the germ's body colour, so the orb shows what it is made of */
   color?: string;
-}
-
-export interface Owned {
-  id: string;
-  rank: number;
 }
 
 export class DnaSystem {
@@ -86,31 +81,6 @@ export class DnaSystem {
     if (price < 0 || this.balance < price) return false;
     this.balance -= price;
     return true;
-  }
-
-  /** Up to `offer.choices` adaptations that can still gain a rank, at most `maxRisky` of them risky.
-   *  The order is a uniform shuffle: what the germs were made of never changes what is offered.
-   *  While any adaptation is unowned, at least one of the offered is new (rank-ups fill the rest). */
-  offer(all: Iterable<AdaptationDef>, owned: readonly Owned[]): AdaptationDef[] {
-    const t = this.tuning().offer;
-    const rank = new Map(owned.map((o) => [o.id, o.rank]));
-    const pool = [...all].filter((a) => a.offered && (rank.get(a.id) ?? 0) < a.maxRank);
-    const key = new Map(pool.map((a) => [a, this.random()]));
-    pool.sort((a, b) => key.get(b)! - key.get(a)!);
-    // Float one unowned adaptation to the front so every offer shows breadth.
-    const firstNew = pool.findIndex((a) => !rank.has(a.id) && (a.risk !== 'risky' || t.maxRisky > 0));
-    if (firstNew > 0) pool.unshift(...pool.splice(firstNew, 1));
-    const out: AdaptationDef[] = [];
-    let risky = 0;
-    for (const a of pool) {
-      if (out.length >= t.choices) break;
-      if (a.risk === 'risky') {
-        if (risky >= t.maxRisky) continue;
-        risky++;
-      }
-      out.push(a);
-    }
-    return out;
   }
 }
 

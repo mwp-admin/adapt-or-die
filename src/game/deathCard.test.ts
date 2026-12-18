@@ -34,7 +34,7 @@ describe('deathCard', () => {
   });
 
   it('with adaptations: the ADAPTED title and one row each, rank as pips, risky ones in the risky colour', () => {
-    const safe = ids.find((a) => a.risk === 'safe' && a.maxRank >= 2)!;
+    const safe = ids.find((a) => a.risk === 'safe' && !a.rarity && a.maxRank >= 2)!;
     const risky = ids.find((a) => a.risk === 'risky') ?? { ...safe, id: 'x_risky', name: 'Reckless', risk: 'risky' as const };
     const defs = new Map(CONTENT.adaptations).set(risky.id, risky);
     const m = buildDeathCard(cfg, run, [{ id: safe.id, rank: 2 }, { id: risky.id, rank: 1 }], defs);
@@ -46,6 +46,13 @@ describe('deathCard', () => {
     expect(m.rows[1]!.risky).toBe(true);
     expect(m.rows[1]!.color).toBe(cfg.riskyColor);
     expect(m.rows[1]!.text).toContain(cfg.riskyTag);
+  });
+
+  it('a shop upgrade has no cap: every level is a lit pip', () => {
+    const up = ids.find((a) => a.rarity)!;
+    const m = buildDeathCard(cfg, run, [{ id: up.id, rank: 6 }], CONTENT.adaptations);
+    expect(m.rows[0]!.text).toContain(cfg.pipOn.repeat(6));
+    expect(m.rows[0]!.text).not.toContain(cfg.pipOff);
   });
 
   it('the card says whether the run was won, for its entrance', () => {

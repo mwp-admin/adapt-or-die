@@ -1,8 +1,9 @@
-// Random adaptations: rolled at offer time from the parts in tuning/gen.json, so picks are
-// not a fixed list. A roll is a trigger -> payload proc ("When you dash: a ring...") or a
-// boost (a tag-matched mod), with a random strength; risky rolls are stronger and carry a
-// drawback rule. The result goes through the same schema as a hand-made adaptation.
-import { Adaptation, type AdaptationDef, type GenDef, type LookDef, type RuleDef } from '../content/schema';
+// Random shop upgrades: rolled when the Gene Shaper restocks from the parts in tuning/gen.json, so the stock is
+// not a fixed list. A roll is a trigger -> payload proc ("When you dash: a ring...") or a boost (a tag-matched mod),
+// with a random strength and a rarity; one with a negative effect is stronger and carries a drawback rule. A chain is
+// a payload hung on the proc of an upgrade you own. The result goes through the same schema as a hand-made adaptation;
+// the trigger chance and the damage of a rarity + level are applied by the runtime (adaptations.ts), not baked here.
+import { Adaptation, type AdaptationDef, type GenDef, type LookDef, type Rarity, type RuleDef } from '../content/schema';
 
 export type Rand = () => number;
 
@@ -13,8 +14,12 @@ export interface Rolled {
 }
 
 export interface RollOptions {
-  /** false = never risky (the offer already has its risky card) */
+  /** false = never carries a negative effect */
   allowRisky?: boolean;
+  /** the rarity of the roll (default common) */
+  rarity?: Rarity;
+  /** chain: the owned upgrade whose proc this one hangs on (it must have a proc rule) */
+  after?: Pick<AdaptationDef, 'id' | 'name'>;
   /** sigs already on the table */
   avoid?: ReadonlySet<string>;
   /** the tags the player's kit provides (weapon + owned adaptations): parts whose `needs` it lacks are not rolled. Unset = everything fits. */
@@ -58,8 +63,8 @@ function rollOnce(gen: GenDef, id: string, rand: Rand, opts: RollOptions): Rolle
   const risky = opts.allowRisky !== false && rand() < gen.riskyChance;
   const [lo, hi] = gen.roll;
   const strength = (lo + rand() * (hi - lo)) * (risky ? gen.riskyPower : 1);
-  const ranks = Array.from({ length: gen.maxRank }, (_, i) => gen.rankPower[Math.min(i, gen.rankPower.length - 1)]!);
-  const isProc = rand() < gen.procShare;
+  const rarity = opts.rarity ?? 'common';
+  const isProc = opts.after ? true : rand() < gen.procShare;
 
   let name: string;
   let desc: string;
@@ -67,41 +72,49 @@ function rollOnce(gen: GenDef, id: string, rand: Rand, opts: RollOptions): Rolle
   const rules: RuleDef[] = [];
   const look: LookDef[] = [];
   let tags: string[];
+  let negative: string | undefined;
   /** A stronger roll grows a bigger part (scalar sizes only; per-rank arrays are the author's call). */
   const sized = (l: LookDef): LookDef => (typeof l.size === 'number' || l.size === undefined ? { ...l, size: tidy((l.size ?? 1) * Math.min(1.5, Math.max(0.85, strength))) } : l);
   if (isProc) {
-    const trigger = pick(usable(gen.triggers, opts.kit), rand);
+    const picked = opts.after ? null : pick(usable(gen.triggers, opts.kit), rand);
     const payload = pick(usable(gen.payloads, opts.kit), rand);
-    tags = uniq([...triggerTags(trigger), ...payloadTags(payload)]);
+    // a chain fires on the proc of the upgrade it hangs on (not on the drawback's own proc)
+    const trigger = picked ?? {
+      id: `chain_${opts.after!.id}`, short: 'chain', text: `When ${opts.after!.name} triggers`, where: 'it', power: 1,
+      proc: { on: 'proc' as const, match: [opts.after!.id, '!drawback'], at: 'event' as const },
+    };
+    tags = uniq([...(picked ? triggerTags(picked) : ['proc']), ...payloadTags(payload)]);
     const power = strength * trigger.power;
     const spawn: Record<string, unknown> = { ...payload.spawn };
     const first: Record<string, number> = {};
     for (const stat of payload.scale) {
       const base = spawn[stat];
       if (typeof base !== 'number') continue;
-      const per = ranks.map((r) => (INTEGER_STATS.has(stat) ? Math.max(1, Math.round(base * power * r)) : tidy(base * power * r)));
-      spawn[stat] = per;
-      first[stat] = per[0]!;
+      spawn[stat] = first[stat] = INTEGER_STATS.has(stat) ? Math.max(1, Math.round(base * power)) : tidy(base * power);
     }
     for (const [k, v] of Object.entries(payload.spawn)) if (typeof v === 'number' && !(k in first)) first[k] = v;
-    const { chance, ...proc } = trigger.proc;
-    rules.push({ proc: { ...proc, ...(chance === undefined ? {} : { chance }), ...(payload.dir ? { dir: payload.dir } : {}), spawn } } as RuleDef);
-    look.push(sized({ ...payload.look, ...(trigger.look ?? {}) }));
-    name = `${word(trigger.word, rand)} ${word(payload.word, rand)}`;
-    const when = `${trigger.text}${chance !== undefined && chance < 1 ? ` (${Math.round(chance * 100)}%)` : ''}`;
-    desc = `${when}: ${fill(payload.text, { ...first, where: trigger.where, s: first.count === 1 ? '' : 's' })}.`;
+    const { chance: _chance, ...proc } = trigger.proc as typeof trigger.proc & { chance?: number };
+    rules.push({ proc: { ...proc, ...(payload.dir ? { dir: payload.dir } : {}), spawn } } as RuleDef);
+    look.push(sized({ ...payload.look, ...(picked?.look ?? {}) }));
+    name = `${word(payload.word, rand)} · ${trigger.short}`;
+    desc = `${trigger.text}: ${fill(payload.text, { ...first, where: trigger.where, s: first.count === 1 ? '' : 's' })}.`;
     sig = `${trigger.id}+${payload.id}`;
   } else {
     const boost = pick(usable(gen.boosts, opts.kit), rand);
     tags = uniq(boost.match);
-    const per = ranks.map((r) => {
-      if (boost.op === 'mul') return Math.round((1 + (boost.value - 1) * strength * r) * 100) / 100;
-      return INTEGER_STATS.has(boost.stat) ? Math.max(1, Math.round(boost.value * strength * r)) : tidy(boost.value * strength * r);
-    });
-    rules.push({ mod: { match: boost.match, [boost.op]: { [boost.stat]: per } } } as RuleDef);
+    // the level (rank) is in the expression, so the boost grows with every level and never stops
+    const grow = `(1+${gen.levelPower}*(rank-1))`;
+    const at1 = (v: number) => (boost.op === 'mul' ? Math.round((1 + (boost.value - 1) * v) * 100) / 100 : INTEGER_STATS.has(boost.stat) ? Math.max(1, Math.round(boost.value * v)) : tidy(boost.value * v));
+    const expr =
+      boost.op === 'mul'
+        ? `1+${Math.round((boost.value - 1) * strength * 1000) / 1000}*${grow}`
+        : INTEGER_STATS.has(boost.stat)
+          ? `max(1,floor(${Math.round(boost.value * strength * 1000) / 1000}*${grow}+0.5))`
+          : `${Math.round(boost.value * strength * 1000) / 1000}*${grow}`;
+    rules.push({ mod: { match: boost.match, [boost.op]: { [boost.stat]: expr } } } as RuleDef);
     look.push(sized(boost.look));
     name = word(boost.word, rand);
-    const n = boost.op === 'mul' ? Math.round((per[0]! - 1) * 100) : per[0]!;
+    const n = boost.op === 'mul' ? Math.round((at1(strength) - 1) * 100) : at1(strength);
     desc = `${fill(boost.text, { n, s: n === 1 ? '' : 's' })}.`;
     sig = `boost:${boost.id}`;
   }
@@ -111,9 +124,9 @@ function rollOnce(gen: GenDef, id: string, rand: Rand, opts: RollOptions): Rolle
     const d = pick(drawbacks, rand);
     rules.push(JSON.parse(JSON.stringify(d.rule).replaceAll('"SELF"', JSON.stringify(id))) as RuleDef);
     look.push(gen.riskyLook);
-    desc += ` RISKY: ${d.text}.`;
+    negative = d.text;
   }
 
-  const def = Adaptation.parse({ id, name, desc, kind: isProc ? 'proc' : 'mod', tags, risk: risky ? 'risky' : 'safe', maxRank: gen.maxRank, look, rules });
+  const def = Adaptation.parse({ id, name, desc, kind: isProc ? 'proc' : 'mod', tags, risk: risky ? 'risky' : 'safe', ...(negative ? { negative } : {}), rarity, look, rules });
   return { def, sig };
 }

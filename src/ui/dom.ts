@@ -1,6 +1,7 @@
 // DOM bits for M3: DNA meter, "pick 1 of 3" overlay, Systems HUD (F2). Thin on purpose:
 // the logic is in DnaSystem / SystemsFeed, which have tests.
 import type { AdaptationDef } from '../core';
+import type { Rarity } from '../core/content/schema';
 import type { FeedLine } from './systemsFeed';
 import { cardStyle } from './theme';
 import { PadNav, padReader } from './menuModel';
@@ -203,9 +204,14 @@ export function createBanner(holdMs = 1000) {
 
 export interface OfferChoice {
   def: AdaptationDef;
-  /** rank the player has now (0 = new) */
+  /** level the player has now (0 = new) */
   rank: number;
+  rarity?: Rarity;
+  /** the chance its trigger fires once it is yours (at the level you would have) */
+  chance?: number;
 }
+
+const RARITY_COLOR: Record<Rarity, string> = { common: '#cfd8dc', uncommon: '#7fe08a', rare: '#5ab4ff', legendary: '#ffb02e' };
 
 export interface OfferHooks {
   /** the pointer moved onto a card (a sound hook) */
@@ -214,6 +220,8 @@ export interface OfferHooks {
 
 /** One shelf card of the Gene Shaper. */
 export interface ShopCardView extends OfferChoice {
+  /** a fresh upgrade, a level-up of one you own, or a chain onto one you own */
+  kind: 'new' | 'level' | 'chain';
   price: number;
   sold: boolean;
 }
@@ -251,7 +259,7 @@ export function createOffer(hooks: OfferHooks = {}) {
   closeBtn.dataset.role = 'close';
   const hint = el('div', 'color:var(--dim);letter-spacing:.06em', root);
   hint.className = 'hud-offer-hint';
-  hint.textContent = 'click a card, or press 1 / 2 / 3';
+  hint.textContent = 'click an upgrade, or press 1 / 2 / 3';
   let current: { choices: OfferChoice[]; pick: (i: number) => void } | null = null;
   let shopHooks: ShopHooks | null = null;
   let view: ShopView | null = null;
@@ -284,7 +292,7 @@ export function createOffer(hooks: OfferHooks = {}) {
   /** Builds the cards into the row. `shop` adds the price tag and the sold stamp; `replay` false keeps the deal animation from running again. */
   function cards(choices: (OfferChoice & Partial<ShopCardView>)[], shop: boolean, replay: boolean): void {
     row.replaceChildren();
-    choices.forEach(({ def, rank, price, sold }, i) => {
+    choices.forEach(({ def, rank, price, sold, kind, rarity, chance }, i) => {
       const st = cardStyle(def);
       const c = st.color;
       const afford = !shop || (price ?? 0) <= (view?.balance ?? 0);
@@ -314,11 +322,23 @@ export function createOffer(hooks: OfferHooks = {}) {
       keyChip.className = 'hud-key';
       keyChip.textContent = String(i + 1);
       el('div', 'font:800 19px/1.15 var(--hud-body);letter-spacing:.01em;text-shadow:0 2px 4px #000a', card).textContent = def.name;
-      el('div', 'color:#e6d3da;line-height:1.45;font-size:13.5px;flex:1', card).textContent = def.desc;
+      const body = el('div', 'color:#e6d3da;line-height:1.45;font-size:13.5px;flex:1;display:flex;flex-direction:column;gap:6px', card);
+      el('div', '', body).textContent = def.desc;
+      if (rarity) {
+        const rc = RARITY_COLOR[rarity];
+        const line = el('div', `font:800 11px var(--hud-body);letter-spacing:.12em;color:${rc}`, body);
+        line.dataset.role = 'rarity';
+        line.textContent = `${rarity.toUpperCase()}${chance === undefined ? '' : ` · ${Math.round(chance * 100)}% CHANCE`}`;
+      }
+      if (def.negative) {
+        const neg = el('div', 'font:700 12px var(--hud-body);color:#ff6b7a', body);
+        neg.dataset.role = 'negative';
+        neg.textContent = `COSTS YOU: ${def.negative}`;
+      }
       if (shop) {
         const tag = el('div', `display:flex;justify-content:space-between;align-items:baseline;font:800 16px var(--hud-body);letter-spacing:.06em;color:${sold ? 'var(--dim)' : afford ? 'var(--dna)' : '#ff6b7a'}`, card);
         tag.dataset.role = 'price';
-        el('span', 'font-size:11px;color:var(--dim);letter-spacing:.12em', tag).textContent = sold ? '' : rank > 0 ? `RANK ${rank} → ${rank + 1}` : 'NEW';
+        el('span', 'font-size:11px;color:var(--dim);letter-spacing:.12em', tag).textContent = sold ? '' : kind === 'chain' ? 'CHAIN' : rank > 0 ? `LEVEL ${rank} → ${rank + 1}` : 'NEW';
         el('span', '', tag).textContent = sold ? '' : `${price} DNA`;
         if (sold) el('div', 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 34px var(--hud-display);letter-spacing:.2em;color:#fff;text-shadow:0 2px 10px #000;transform:rotate(-12deg);pointer-events:none', card).textContent = 'SOLD';
       }
@@ -398,7 +418,7 @@ export function createOffer(hooks: OfferHooks = {}) {
     /** the free pick: three cards, take exactly one */
     show(choices: OfferChoice[], onPick: (def: AdaptationDef) => void): void {
       title.textContent = 'ADAPT';
-      hint.textContent = 'click a card, or press 1 / 2 / 3';
+      hint.textContent = 'click an upgrade, or press 1 / 2 / 3';
       bar.style.display = 'none';
       view = null;
       shopHooks = null;

@@ -107,7 +107,7 @@ describe('cytokine_storm (risky mod): chances double, every proc costs 1 HP', ()
     a.run(0.1);
     a.tap('primary');
     a.run(0.3);
-    expect(rolls[0]).toBeCloseTo(0.6, 5); // rank 1 is 30%
+    expect(rolls[0]).toBeCloseTo(0.5, 5); // Common, level 1 is 25%
     expect(a.hp(a.p)).toBe(full - 1);
   });
 
@@ -124,6 +124,7 @@ describe('cytokine_storm (risky mod): chances double, every proc costs 1 HP', ()
 
 describe('infection (proc)', () => {
   it('a primary hit infects the germ, and it takes damage over time', () => {
+    alwaysProc();
     const a = arena([[0, 1.5]], [['infection', 1]]);
     a.run(0.1);
     a.tap('primary', 0.3);
@@ -134,6 +135,7 @@ describe('infection (proc)', () => {
   });
 
   it('an infected germ that dies spreads it to the nearest germ', () => {
+    alwaysProc();
     const a = arena([[0, 1.5], [4, 1.5]], [['infection', 1]]);
     a.run(0.1);
     a.tap('primary', 0.3);
@@ -148,6 +150,7 @@ describe('infection (proc)', () => {
   });
 
   it('a germ that dies of the infection itself also spreads it', () => {
+    alwaysProc();
     const a = arena([[0, 1.5], [4, 1.5]], [['infection', 1]]);
     a.run(0.1);
     a.tap('primary', 0.3);
@@ -169,6 +172,7 @@ describe('infection (proc)', () => {
 
 describe('shockwave_rings (proc)', () => {
   const dashed = (rank: number, germs: [number, number][]) => {
+    alwaysProc();
     const a = arena(germs, rank ? [['shockwave_rings', rank]] : []);
     a.run(0.1);
     a.p.input.tap('dash');
