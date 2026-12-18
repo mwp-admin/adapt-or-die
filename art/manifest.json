@@ -42,7 +42,7 @@
       "falRequestId": "01a28a6d-24ff-7923-b97e-fe2ba5d45543",
       "owner": "hugo",
       "status": "approved",
-      "file": "public/models/pilot/knight_meshy.glb",
+      "file": "public/models/style/knight_meshy.glb",
       "notes": "Style pilot (Meshy vs Tripo). Ingested with art:ingest, static mesh (no rig), not wired into the game. approved only so art:check budgets the file; not in-game until the owner picks a style."
     },
     {
@@ -58,7 +58,7 @@
       "falRequestId": "01a28a6d-2926-73c3-8312-b611c98eb544",
       "owner": "hugo",
       "status": "approved",
-      "file": "public/models/pilot/germ_green_meshy.glb",
+      "file": "public/models/style/germ_green_meshy.glb",
       "notes": "Style pilot (Meshy vs Tripo). Ingested with art:ingest, static mesh (no rig), not wired into the game. approved only so art:check budgets the file; not in-game until the owner picks a style."
     },
     {
@@ -74,7 +74,7 @@
       "falRequestId": "01a28a6d-2dfe-70d2-91c8-4bc477a682d8",
       "owner": "hugo",
       "status": "approved",
-      "file": "public/models/pilot/germ_blue_meshy.glb",
+      "file": "public/models/style/germ_blue_meshy.glb",
       "notes": "Style pilot (Meshy vs Tripo). Ingested with art:ingest, static mesh (no rig), not wired into the game. approved only so art:check budgets the file; not in-game until the owner picks a style."
     }
   ]
