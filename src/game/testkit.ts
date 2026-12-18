@@ -1,4 +1,5 @@
 // Test helpers for src/game specs (not a test file itself).
+import { readFileSync } from 'node:fs';
 import { Vector2, Vector3 } from 'three';
 import { type CharacterDef, loadContent, Registry, SkillAction } from '../core';
 import { readDataDir } from '../core/content/readDataDir';
@@ -10,6 +11,18 @@ import { PhysicsWorld } from './physics/World';
 import { spawnCharacter } from './spawn';
 import { registerCharge } from './tags/charge';
 import { registerMovementTags } from './tags/movement';
+
+/** The animations a GLB in public/ carries, name -> length in seconds (read from the file's JSON: the time accessor's max). */
+export function glbClipSeconds(file: string): Record<string, number> {
+  const b = readFileSync(`public/${file}`);
+  const j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')) as {
+    accessors: { max?: number[] }[];
+    animations?: { name: string; samplers: { input: number }[] }[];
+  };
+  const out: Record<string, number> = {};
+  for (const a of j.animations ?? []) out[a.name] = Math.max(...a.samplers.map((s) => j.accessors[s.input]?.max?.[0] ?? 0));
+  return out;
+}
 
 export const CONTENT = loadContent(readDataDir('data')).content!;
 export const DT = 1 / CONTENT.config.fixedHz;

@@ -579,7 +579,10 @@ const pickWeapon = (i: number, flourish = false) => {
   weaponIndex = i;
   equip(playerLive, playerBase, WEAPONS[i]!);
   player.held?.set(WEAPONS[i]!.held);
-  if (flourish && changed) weaponFx.flourish(player.held, player.rb.position);
+  if (flourish && changed) {
+    weaponFx.flourish(player.held, player.rb.position);
+    player.clips?.cue('weapon_switch'); // the arm flicks with the weapon's own flourish
+  }
   weaponSlots.set(WEAPONS.map((w) => ({ name: w.name, icon: w.hud?.primary.icon ?? 'sword' })), i);
   abilityBar.setWeapon(WEAPONS[i]!.hud);
 };
@@ -1174,6 +1177,7 @@ function frame(now: number) {
       speed: Math.hypot(a.rb.velocity.x, a.rb.velocity.z) / a.moveSpeed,
       grounded: a.rb.grounded,
       skill: turn ? { id: turn.id, def: turn.def } : null,
+      state: turn?.state?.name ?? null,
     });
     const ground = world.surfaceBelow(lerped);
     a.shadow.position.set(lerped.x, ground + 0.02, lerped.z);
