@@ -7,5 +7,15 @@
   "followSharpness": 10,
   "aimLead": 1.5,
   "boundsMargin": -2,
-  "wallFade": { "distance": 7, "opacity": 0.18, "sharpness": 12 }
+  "wallFade": { "distance": 7, "opacity": 0.18, "sharpness": 12 },
+  "feel": {
+    "moveLead": 1.1,
+    "maxLead": 2.2,
+    "leadSharpness": 4.5,
+    "zoom": { "chamber": 1.04, "boss": 1.16, "sharpness": 1.8 },
+    "roomBias": { "amount": 0.18, "max": 2, "sharpness": 2.2 },
+    "transition": { "time": 0.9, "follow": 0.5 },
+    "intro": { "zoom": 0.8, "panIn": 0.55, "panOut": 0.7, "hold": 0.5 },
+    "punch": { "clear": 0.035, "boss": 0.09, "decay": 4.5 }
+  }
 }
