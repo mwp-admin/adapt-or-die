@@ -1,3 +1,4 @@
+import type { CameraFeel } from './CameraDirector';
 import { MathUtils, PerspectiveCamera, Plane, Raycaster, type Vector2, Vector3 } from 'three';
 
 /** data/tuning/camera.json */
@@ -14,6 +15,8 @@ export interface CameraConfig {
   boundsMargin?: number;
   /** Optional: fade camera-side walls near the player (see render/WallFade). */
   wallFade?: { distance: number; opacity: number; sharpness: number };
+  /** Optional: look-ahead, chamber framing, boss intro and kill micro-zoom (see CameraDirector). */
+  feel?: CameraFeel;
 }
 
 /**
@@ -39,6 +42,8 @@ export class IsoCamera {
   readonly focus = new Vector3();
   /** Added on top of the follow position each frame (screen shake writes here). */
   readonly shakeOffset = new Vector3();
+  /** Multiplier on `distance` (1 = as tuned): the camera director widens and tightens the view with it. */
+  zoom = 1;
   private raycaster = new Raycaster();
   private plane = new Plane(new Vector3(0, 1, 0), 0);
   private offset = new Vector3();
@@ -79,14 +84,14 @@ export class IsoCamera {
     this.apply();
   }
 
-  /** Smoothly follow `target`, leaning a little toward `aim` (world XZ, unit). */
-  update(dt: number, target: Vector3, aim?: Vector2): void {
+  /** Smoothly follow `target`, leaning a little toward `aim` (world XZ, unit). `follow` scales the follow sharpness. */
+  update(dt: number, target: Vector3, aim?: Vector2, follow = 1): void {
     const goal = scratch.copy(target);
     if (aim) {
       goal.x += aim.x * this.cfg.aimLead;
       goal.z += aim.y * this.cfg.aimLead;
     }
-    const t = 1 - Math.exp(-this.cfg.followSharpness * dt);
+    const t = 1 - Math.exp(-this.cfg.followSharpness * follow * dt);
     this.focus.lerp(goal, t);
     this.clampFocus();
     this.apply();
@@ -106,7 +111,7 @@ export class IsoCamera {
   }
 
   private apply(): void {
-    cameraOffset(this.cfg.pitchDeg, this.cfg.yawDeg, this.cfg.distance, this.offset);
+    cameraOffset(this.cfg.pitchDeg, this.cfg.yawDeg, this.cfg.distance * this.zoom, this.offset);
     this.camera.position.copy(this.focus).add(this.offset).add(this.shakeOffset);
     this.camera.lookAt(scratch.copy(this.focus).add(this.shakeOffset));
     this.camera.updateMatrixWorld();

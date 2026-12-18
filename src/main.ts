@@ -3,6 +3,7 @@ import { BUILD, buildLabel } from './build';
 import { type AdaptationDef, type Character, type CharacterDef, ContentStore, formatError, missingBehaviours, registry, type SkillAction, SlotController } from './core';
 import { dataFiles } from './core/content/dataFiles';
 import { installDebugPanel } from './debug';
+import { CameraDirector } from './game/camera/CameraDirector';
 import { CameraShake } from './game/camera/CameraShake';
 import { fadeWall, occlusionOpacity, wallOpacity } from './game/render/WallFade';
 import { IsoCamera } from './game/camera/IsoCamera';
@@ -25,7 +26,7 @@ import { AdaptMoment } from './game/adaptMoment';
 import { ChamberFight } from './game/encounter/ChamberFight';
 import { placePack, rollPacks, type PackSpec } from './game/encounter/packs';
 import { AIInput } from './game/input/AIInput';
-import type { InputComponent } from './game/input/Input';
+import { BUTTONS, type InputComponent } from './game/input/Input';
 import { PlayerInput } from './game/input/PlayerInput';
 import { buildBody, disposeBody, FALLBACK_MODEL, primaryMaterial } from './game/render/Model';
 import { glbFiles, loadGlbs } from './game/render/GlbLoader';
@@ -48,7 +49,7 @@ import { alertPulse, blinkHidden, edgeMark, LowHpWarning } from './game/readabil
 import { Hints, type Hint } from './game/hints';
 import { PhysicsWorld } from './game/physics/World';
 import { inSector } from './game/combat/geometry';
-import { chamberRect, generateLevel, hash, levelFree, LevelRuntime, minimapRooms, rng, type Chamber, type LevelDef } from './world/level';
+import { chamberAt, chamberRect, generateLevel, hash, levelFree, LevelRuntime, minimapRooms, rng, type Chamber, type LevelDef } from './world/level';
 import { floorLayout, LevelView } from './world/level/LevelView';
 import { type Body, spawnCharacter } from './game/spawn';
 import { equip, WEAPONS } from './game/weapons';
@@ -165,6 +166,12 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const iso = new IsoCamera(innerWidth / innerHeight, cameraJson);
 const shake = new CameraShake();
+// Look-ahead, chamber framing, the boss intro pan and the kill micro-zoom (data/tuning/camera.json `feel`); presentation only.
+const director = new CameraDirector(
+  () => store.content.tuning.camera.feel,
+  () => store.content.tuning.camera.aimLead,
+);
+const buttonsHeld = new Set<string>();
 // Lights, shadows, post, tissue floor and drifting life (data/tuning/scene.json). ?lowfx turns the heavy parts off (automatic
 // on a software renderer, like headless CI); ?fx keeps them on.
 const env = new Environment({
@@ -201,6 +208,7 @@ const hints = new Hints(() => store.content.tuning.hints);
 /** a tip waits for the WAVE / CLEARED banner to go before it shows (same screen height) */
 let pendingHint: { ch: Character; hint: Hint } | null = null;
 const viewDir = new THREE.Vector3();
+const lookAt = new THREE.Vector3();
 const flashes: { holder: THREE.Group; age: number }[] = [];
 const FLASH_TIME = 0.18;
 const FLASH_OPACITY = 0.85;
@@ -673,12 +681,15 @@ function startBoss(): void {
   const at = level.bossSpawn;
   const boss = (bossActor = spawn(def, new AIInput(), new THREE.Vector3(at.x, 0.5, at.z)));
   boss.clips?.cue('entrance'); // the chest-pound while it stands through its intro (data/bosses `intro`)
+  director.startIntro(at.x, at.z, content.bosses.get(id)!.intro); // the view pans to it for the same seconds; any button skips
   bossPhase = 0;
   boss.ch.events.on('bossPhase', (b) => (bossPhase = b.phase));
   bossBar.track(boss.ch.events as BossEventSource, content.bosses.get(id)!.phases.slice(1).map((p) => p.hpBelow)); // Character events are loosely typed (an index signature); the boss ones are declared in game/ai/boss.ts
   banner.show(content.bosses.get(id)!.name.toUpperCase(), '#ff5566', { sub: 'BOSS', flash: true });
   boss.ch.events.on('death', () => {
     env.setMood(null);
+    director.bossDefeated();
+    director.punch('boss', settings.value.shake);
     if (run.over) return;
     run.win();
     winAt = store.content.tuning.deathcard.winDelay;
@@ -707,6 +718,7 @@ const resetWorld = () => {
   forgetRolled();
   feed.lines.length = 0;
   fight.reset();
+  director.reset();
   winAt = -1;
   bossActor = null;
   bossPhase = 0;
@@ -760,6 +772,7 @@ const fight = new ChamberFight(() => store.content.tuning.packs.spawnTell, {
     const door = store.content.tuning.sfx.town?.door; // the sting, then the doors
     if (door) sfx.play(door, { delay: 0.3, volume: 0.7 });
     player.ch.events.emit('cleared', { wave: fightNo });
+    director.punch('clear', settings.value.shake); // the last germ's kill leans the view in
   },
 });
 
@@ -1194,7 +1207,20 @@ function frame(now: number) {
   });
   cellLook.update(frameDt);
   shake.update(frameDt, iso.shakeOffset); // real time: shake plays through hitstop
-  iso.update(frameDt, lerped, playerInput.axis('aim'));
+  // A fresh press of any action button skips the boss intro pan (held-over buttons do not).
+  let pressed = false;
+  for (const b of BUTTONS) {
+    if (playerInput.held(b) && !buttonsHeld.has(b)) pressed = true;
+    if (playerInput.held(b)) buttonsHeld.add(b);
+    else buttonsHeld.delete(b);
+  }
+  if (pressed || run.over) director.skipIntro();
+  const zone = chamberAt(level, lerped.x, lerped.z);
+  const move = playerInput.axis('move');
+  const aim = playerInput.axis('aim');
+  const look = director.update(frozen ? 0 : frameDt, { x: lerped.x, z: lerped.z, move, aim, zone: zone && { id: zone.id, kind: zone.kind, cx: zone.cx, cz: zone.cz } });
+  iso.zoom = look.zoom;
+  iso.update(frameDt, lookAt.set(look.x, lerped.y, look.z), undefined, look.follow);
   const fade = cameraJson.wallFade;
   const occ = content.tuning.scene.occlusion;
   const toCam = iso.towardCamera;

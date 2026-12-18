@@ -652,6 +652,27 @@ export const Camera = z.strictObject({
   wallFade: z
     .strictObject({ distance: z.number().positive(), opacity: z.number().min(0).max(1), sharpness: z.number().positive() })
     .optional(),
+  /** Presentation only (src/game/camera/CameraDirector.ts): omit it for the plain follow camera. */
+  feel: z
+    .strictObject({
+      /** world units the view leans toward where the knight is moving, on top of `aimLead` */
+      moveLead: z.number().min(0),
+      /** the total lead never exceeds this (world units) */
+      maxLead: z.number().min(0),
+      /** 1/s: how fast the lead eases */
+      leadSharpness: z.number().positive(),
+      /** multipliers on the distance: wider in a chamber, widest in the boss chamber; `sharpness` 1/s */
+      zoom: z.strictObject({ chamber: z.number().positive(), boss: z.number().positive(), sharpness: z.number().positive() }),
+      /** inside a chamber the view drifts this fraction toward its centre (at most `max` world units) */
+      roomBias: z.strictObject({ amount: z.number().min(0).max(1), max: z.number().min(0), sharpness: z.number().positive() }),
+      /** crossing a chamber threshold multiplies the follow sharpness by `follow` (0..1) for `time` seconds */
+      transition: z.strictObject({ time: z.number().min(0), follow: z.number().min(0).max(1) }),
+      /** boss intro: distance multiplier while on the boss, pan in/out seconds, minimum hold seconds */
+      intro: z.strictObject({ zoom: z.number().positive(), panIn: z.number().positive(), panOut: z.number().positive(), hold: z.number().min(0) }),
+      /** kill micro-zoom: fraction of the distance pulled in (clearing a chamber / killing the boss), 1/s decay */
+      punch: z.strictObject({ clear: z.number().min(0).max(0.5), boss: z.number().min(0).max(0.5), decay: z.number().positive() }),
+    })
+    .optional(),
 });
 
 /** data/tuning/gen.json: the parts random adaptations are rolled from (src/core/adapt/generate.ts). */
