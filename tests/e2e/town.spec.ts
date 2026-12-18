@@ -32,7 +32,7 @@ test('boots into the town; a building panel shows name and level 0', async ({ pa
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
 
-  // next to the building but off the pad: no prompt
+  // just outside the Armory's zone (the footprint + 1.5 m): no prompt
   await page.evaluate(() => window.__hub!.townScene.teleport(-7.4, -2.7));
   await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBeNull();
   await expect(page.locator('[data-role=prompt]')).toBeHidden();

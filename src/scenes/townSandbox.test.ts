@@ -5,6 +5,7 @@ import { PhysicsWorld } from '../game/physics/World';
 import { CONTENT, makeBody, makeCombat } from '../game/testkit';
 import { attachBrain } from '../game/ai/brains';
 import { RigidbodyComponent } from '../game/RigidbodyComponent';
+import { zoneDepth } from './interactables';
 import layout from './town.layout.json';
 import { buildTownModel } from './townModel';
 import { DummyKeeper, townPillars, townSolids } from './townSandbox';
@@ -71,7 +72,7 @@ describe('the dummy spot', () => {
       expect(gap).toBeGreaterThan(r);
     }
     expect(Math.hypot(dummy.x - layout.tree.x, dummy.z - layout.tree.z)).toBeGreaterThan(layout.tree.radius + r);
-    for (const s of buildTownModel().spots) expect(Math.hypot(dummy.x - s.x, dummy.z - s.z)).toBeGreaterThan(s.radius + r);
+    for (const s of buildTownModel().spots) expect(zoneDepth(s.zone, dummy.x, dummy.z), s.id).toBeLessThanOrEqual(-dummy.ringRadius); // the glow zones stay off the ring
   });
 
   it('is next to the Armory', () => {
