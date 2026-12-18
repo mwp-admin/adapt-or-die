@@ -238,7 +238,11 @@ describe('the quiet log', () => {
     expect(sfx.diag().events).toEqual([]);
     const c = ctx();
     let wall = 0;
-    for (let i = 0; i < 7; i++) wall = run(sfx, c, wall + 1, 0.05) + 0.4; // a frame gap of 0.4 s each time
+    for (let i = 0; i < 7; i++) {
+      c.t += 1; // the output plays on through the gap, so the audio clock keeps level with the wall clock
+      wall = run(sfx, c, wall + 1, 0.05) + 0.4; // a frame gap of 0.4 s each time
+      c.t += 0.4;
+    }
     const shown = sfx.diag().events;
     expect(shown).toHaveLength(5);
     expect(shown.every((e) => e.kind === 'hitch')).toBe(true);
@@ -259,10 +263,11 @@ describe('the quiet log', () => {
     ctx().ctxState = 'suspended';
     ctx().listener!('state');
     ctx().listener!('device');
-    expect(sfx.events().map((e) => [e.kind, e.why])).toEqual([
-      ['state', 'context suspended'],
-      ['device', 'output device change reported'],
-    ]);
+    const [state, device] = sfx.events();
+    expect([state!.kind, device!.kind]).toEqual(['state', 'device']);
+    expect(state!.why).toMatch(/^context suspended; audio clock /);
+    expect(device!.why).toMatch(/^output device change reported; audio clock /);
+    expect(sfx.events()).toHaveLength(2);
   });
 
   it('notes when the limiter pulled the mix down hard, and for how long; not the reading of a context just started', async () => {

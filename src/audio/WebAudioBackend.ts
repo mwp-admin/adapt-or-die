@@ -3,10 +3,14 @@ import type { Bus, LoopHandle, SampleBuffer, SfxBackend } from './SfxEngine';
 
 const FLOOR = 0.0001; // exponential ramps cannot reach 0
 /**
- * Level of the keep-alive noise: about -74 dB, a few steps of a 16-bit output, so no device or OS sees digital silence in a quiet
- * gap (a Bluetooth headset or a Mac in power saving puts an idle output to sleep, and the context's clock stops with it).
+ * Levels of the keep-alive: a low hum and a little noise, about -70 and -74 dB, a few steps of a 16-bit output, so no device or OS
+ * sees digital silence in a quiet gap (a Bluetooth headset or a Mac in power saving puts an idle output to sleep, and the
+ * context's clock stops with it). The hum is one narrow line that a lossy Bluetooth codec keeps (it can round a tiny broadband
+ * noise down to zero); the noise keeps the whole band from being flat. Both are far below what any headphone makes audible.
  */
 const KEEP_ALIVE = 0.0002;
+const KEEP_ALIVE_HUM = 0.0003;
+const KEEP_ALIVE_HZ = 30;
 const TAIL = 0.03;
 /** the output is levelled so peaks stay under this, however many voices play */
 const CEILING = 0.97;
@@ -71,7 +75,10 @@ export class WebAudioBackend implements SfxBackend {
     this.keepAlive(ctx);
   }
 
-  /** A constant, inaudible noise straight into the output (around the master volume, the clipper and the meter), so the output never goes idle. */
+  /**
+   * A constant, inaudible hum and noise straight into the output (after the limiter, around the master volume, the clipper and
+   * the meter, so neither a mute nor the limiter gates it), so the output never goes idle: in the town, in menus and in pause too.
+   */
   private keepAlive(ctx: AudioContext): void {
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
@@ -80,6 +87,13 @@ export class WebAudioBackend implements SfxBackend {
     g.gain.value = KEEP_ALIVE;
     src.connect(g).connect(ctx.destination);
     src.start();
+    const hum = ctx.createOscillator();
+    hum.type = 'sine';
+    hum.frequency.value = KEEP_ALIVE_HZ;
+    const hg = ctx.createGain();
+    hg.gain.value = KEEP_ALIVE_HUM;
+    hum.connect(hg).connect(ctx.destination);
+    hum.start();
   }
 
   now(): number {
