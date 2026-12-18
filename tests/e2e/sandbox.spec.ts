@@ -11,18 +11,18 @@ test('sandbox: spawn at cursor, god mode, restart', async ({ page }) => {
   const count = () => page.evaluate(() => (window as any).__game.actors.length as number);
   const start = await count();
 
-  // Button spawn, with the cursor last seen over the arena.
+  // Button spawn, with the cursor last seen on the floor around the player (the camera follows them, so the screen centre is floor).
   const vp = page.viewportSize()!;
-  await page.mouse.move(vp.width * 0.1, vp.height * 0.4);
+  await page.mouse.move(vp.width * 0.5 - 90, vp.height * 0.5);
   await panel.getByRole('button', { name: /chaser/ }).click();
   expect(await count()).toBe(start + 1);
 
   // Hotkey: 2 = second spawnable germ.
-  await page.mouse.move(vp.width * 0.4, vp.height * 0.7);
+  await page.mouse.move(vp.width * 0.5 + 90, vp.height * 0.5 + 40);
   await page.keyboard.press('Digit2');
   expect(await count()).toBe(start + 2);
 
-  // They landed where the cursor was: different spots, inside the room.
+  // They landed where the cursor was: different spots, on the level floor.
   const [a, b] = await page.evaluate(() =>
     (window as any).__game.actors.slice(-2).map((x: any) => [x.rb.position.x, x.rb.position.z]),
   );
