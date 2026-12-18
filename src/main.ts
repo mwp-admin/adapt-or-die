@@ -860,6 +860,8 @@ pickWeapon(weaponIndex);
 store.onChange((c) => {
   playerBase = structuredClone(c.characters.get('player')!);
   equip(playerLive, playerBase, WEAPONS[weaponIndex]!);
+  perkBase.moveSpeed = playerBase.stats.moveSpeed; // the plain numbers may have changed (hot reload, tune panel): the perk is applied over those
+  perkBase.maxHp = playerBase.stats.maxHp;
   applyPerk(started && !inTown()); // the reload put the plain movement numbers back
 });
 const playerSlots = player.ch.get(SlotController);
