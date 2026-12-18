@@ -4,7 +4,9 @@
     { "minAdaptations": 0, "text": "DIED", "color": "#ff5566", "subtitle": "You never adapted." },
     { "minAdaptations": 1, "text": "ADAPTED", "color": "#66ffdd", "subtitle": "Look what you became. It still wasn't enough." }
   ],
-  "stats": ["Survived {time}", "Wave {wave}", "{kills} germs killed", "{dna} DNA eaten"],
+  "win": { "text": "VICTORY", "color": "#7dffb0", "subtitle": "You reached the boss chamber." },
+  "winDelay": 1.4,
+  "stats": ["Time {time}", "Chambers cleared {chambers}/{total}", "{kills} germs killed", "{dna} DNA eaten"],
   "adaptationsHeading": "What you became",
   "noAdaptations": "Nothing. Eat more germs next time.",
   "row": "{name}  {pips}",

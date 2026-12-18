@@ -74,9 +74,8 @@ export const TUNABLES: Tunable[] = [
     targets: ['player', 'chaser', 'spitter', 'brute'].map((c) => stat(c, 'knockScale')),
   },
 
-  { id: 'wave.every', group: 'Spawning', label: 'next wave every', unit: 's', targets: [at('tuning/waves.json', 'nextAfter')] },
-  { id: 'wave.cleared', group: 'Spawning', label: 'next wave after clear', unit: 's', range: [0, 5], targets: [at('tuning/waves.json', 'nextWhenClearedAfter')] },
-  { id: 'wave.tell', group: 'Spawning', label: 'spawn tell', unit: 's', targets: [at('tuning/waves.json', 'spawnTell')] },
+  { id: 'pack.tell', group: 'Spawning', label: 'spawn tell', unit: 's', targets: [at('tuning/packs.json', 'spawnTell')] },
+  { id: 'pack.mindist', group: 'Spawning', label: 'germs appear this far from you', unit: 'm', range: [0, 14], targets: [at('tuning/packs.json', 'minDist')] },
 
   { id: 'look.exposure', group: 'Look', label: 'exposure', range: [0.5, 1.8], targets: [at('tuning/scene.json', 'renderer.exposure')] },
   { id: 'look.key', group: 'Look', label: 'key light (warm, from above)', range: [0, 2.5], targets: [at('tuning/scene.json', 'lights.key.intensity')] },

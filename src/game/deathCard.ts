@@ -3,10 +3,12 @@ import type { AdaptationDef } from '../core';
 import type { DeathCardTuning } from '../core/content/schema';
 
 export interface RunSummary {
-  /** seconds survived */
+  /** seconds the run lasted */
   time: number;
-  /** waves started */
-  wave: number;
+  won: boolean;
+  /** fought chambers cleared, and how many the level has to fight (the start and boss chambers are not counted) */
+  chambers: number;
+  totalChambers: number;
   kills: number;
   dna: number;
 }
@@ -41,8 +43,8 @@ export function buildDeathCard(
   owned: readonly { id: string; rank: number }[],
   defs: { get(id: string): AdaptationDef | undefined },
 ): DeathCardModel {
-  const title = cfg.titles.filter((t) => t.minAdaptations <= owned.length).reduce((a, b) => (b.minAdaptations >= a.minAdaptations ? b : a));
-  const vars = { time: formatTime(run.time), wave: run.wave, kills: run.kills, dna: run.dna, adaptations: owned.length };
+  const title = run.won ? cfg.win : cfg.titles.filter((t) => t.minAdaptations <= owned.length).reduce((a, b) => (b.minAdaptations >= a.minAdaptations ? b : a));
+  const vars = { time: formatTime(run.time), chambers: run.chambers, total: run.totalChambers, kills: run.kills, dna: run.dna, adaptations: owned.length };
   const rows = owned.map(({ id, rank }): DeathCardRow => {
     const def = defs.get(id);
     const max = def?.maxRank ?? rank;

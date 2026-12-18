@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ExprError, parseExpr } from '../expr';
 
 const id = z.string().regex(/^[a-z][a-z0-9_]*$/, 'ids are lowercase words: a-z, 0-9, _');
+const color = z.string().regex(/^#[0-9a-fA-F]{3,8}$/);
 /** code building-block names (effect types, AI brains) may be camelCase */
 const typeName = z.string().regex(/^[a-z][a-zA-Z0-9_]*$/, 'type names are single words');
 const tag = z.string().regex(/^!?[a-zA-Z][a-zA-Z0-9_]*$/, 'tags are single words');
@@ -372,13 +373,61 @@ export type ConfigDef = z.infer<typeof Config>;
 
 const V3 = z.tuple([z.number(), z.number(), z.number()]);
 
-/** data/rooms/*.json: grey-box geometry plus spawn points. */
+const pt = z.strictObject({ x: z.number(), z: z.number() });
+
+/** Axis-aligned block (centre + size) inside a chamber. */
+export const Obstacle = z.strictObject({
+  x: z.number(),
+  z: z.number(),
+  w: z.number().positive(),
+  d: z.number().positive(),
+  h: z.number().positive().default(2.5),
+});
+export type ObstacleDef = z.infer<typeof Obstacle>;
+
+/** A floor zone that hurts whoever stands in it: `damage` the moment you step in, then every `interval` s. Acid is a pool (damage over time), spikes bite harder and slower. */
+export const Hazard = z.strictObject({
+  id,
+  kind: z.enum(['acid', 'spikes']),
+  x: z.number(),
+  z: z.number(),
+  w: z.number().positive(),
+  d: z.number().positive(),
+  damage: z.number().positive(),
+  interval: z.number().positive().default(0.5),
+});
+export type HazardDef = z.infer<typeof Hazard>;
+
+/** A breakable cyst: solid until `hp` swings have landed, then it bursts into `loot.dna` DNA orbs. */
+export const Chest = z.strictObject({
+  id,
+  x: z.number(),
+  z: z.number(),
+  hp: z.number().positive().default(3),
+  size: z.number().positive().default(1.4),
+  loot: z.strictObject({ dna: z.number().int().positive() }),
+});
+export type ChestDef = z.infer<typeof Chest>;
+
+/**
+ * data/rooms/*.json: a chamber template. The level generator (src/world/level) picks one per chamber (mirroring some), places it on a
+ * grid and joins neighbours with corridors. Everything is in metres, relative to the chamber's centre (x right, z down the screen).
+ */
 export const Room = z.strictObject({
   id,
-  floor: z.strictObject({ y: z.number(), size: z.tuple([z.number().positive(), z.number().positive()]) }),
-  spawn: V3,
-  boxes: z.array(z.strictObject({ pos: V3, size: z.tuple([z.number().positive(), z.number().positive(), z.number().positive()]), kind: id })),
-  dummies: z.array(V3).default([]),
+  kind: z.enum(['combat', 'boss']),
+  /** playable half extents */
+  bounds: z.strictObject({ halfX: z.number().min(6), halfZ: z.number().min(5) }),
+  obstacles: z.array(Obstacle).default([]),
+  spawns: z.strictObject({
+    /** where the player stands when this is the start chamber */
+    player: pt,
+    /** germ spawn points; a chamber's pack picks from these */
+    enemies: z.array(pt).min(1),
+    boss: pt.optional(),
+  }),
+  hazards: z.array(Hazard).max(4).default([]),
+  chests: z.array(Chest).max(2).default([]),
 });
 export type RoomDef = z.infer<typeof Room>;
 
@@ -404,21 +453,58 @@ export const Dna = z.strictObject({
   weightBoost: z.number().min(0).default(0),
 });
 
-export const Waves = z.strictObject({
-  id: z.literal('waves'),
-  firstDelay: z.number().min(0),
-  nextAfter: z.number().positive(),
-  nextWhenClearedAfter: z.number().min(0),
-  spawnMinDist: z.number().min(0),
-  spawnTell: z.number().min(0),
-  /** each wave: character id -> count */
-  list: z.array(z.record(id, z.number().int().min(0))).min(1),
-  afterLast: z.strictObject({
-    repeatLast: z.boolean(),
-    hpMulPerWave: z.number().positive(),
-    addOneEvery: z.number().int().positive(),
+/** data/tuning/level.json: how a run's level is generated and drawn (src/world/level). */
+export const Level = z.strictObject({
+  id: z.literal('level'),
+  /** chambers on the main path before the boss chamber, the start chamber included: [min, max] */
+  chambers: z.tuple([z.number().int().min(2), z.number().int().min(2)]),
+  /** dead-end side chambers (each holds a cyst): [min, max] */
+  branches: z.tuple([z.number().int().min(0), z.number().int().min(0)]),
+  /** templates (data/rooms) the start and combat chambers are built from, picked at random */
+  rooms: z.array(id).min(1),
+  bossRoom: id,
+  wall: z.strictObject({ thickness: z.number().min(0.2).max(2), height: z.number().positive(), frontHeight: z.number().positive() }),
+  corridor: z.strictObject({ width: z.number().min(3), length: z.number().min(4) }),
+  /** the plugs that close a chamber's corridor mouths while its fight runs */
+  door: z.strictObject({
+    thickness: z.number().positive(),
+    height: z.number().positive(),
+    /** the player must be this far inside the chamber before its doors close */
+    lockInset: z.number().min(0),
+    color: color,
+    glow: z.number().min(0),
   }),
+  hazard: z.strictObject({
+    acid: z.strictObject({ color, opacity: z.number().min(0).max(1) }),
+    spikes: z.strictObject({ color, tip: color, glow: z.number().min(0) }),
+    /** an airborne cell (higher than this, m) is not touched */
+    reach: z.number().positive(),
+  }),
+  chest: z.strictObject({ color, glow: z.number().min(0), pulseHz: z.number().min(0) }),
 });
+export type LevelTuning = z.infer<typeof Level>;
+
+/** data/tuning/packs.json: the germ pack each chamber holds (src/game/encounter). Spent from a budget, so the level builds up toward the boss. */
+export const Packs = z.strictObject({
+  id: z.literal('packs'),
+  /** seconds a spawn ring shows on the floor before the germ appears */
+  spawnTell: z.number().min(0),
+  /** germs appear at least this far from the player when a spawn point allows */
+  minDist: z.number().min(0),
+  minGerms: z.number().int().min(1),
+  maxGerms: z.number().int().min(1),
+  /** budget of a pack at the start of the path and just before the boss (linear in between) */
+  budget: z.strictObject({ start: z.number().positive(), boss: z.number().positive() }),
+  /** a side chamber's pack is this share of the budget at its place on the path */
+  branchMul: z.number().positive(),
+  /** germ HP multiplier at the boss end of the path (1 at the start) */
+  hpMulAtBoss: z.number().min(1),
+  /** germ id -> what it costs the budget; `from` = how far along the path (0..1) it first appears */
+  pool: z
+    .record(id, z.strictObject({ cost: z.number().positive(), weight: z.number().positive(), cap: z.number().int().min(1), from: z.number().min(0).max(1).default(0) }))
+    .refine((p) => Object.keys(p).length > 0, 'needs at least one germ'),
+});
+export type PacksTuning = z.infer<typeof Packs>;
 
 export const Camera = z.strictObject({
   id: z.literal('camera'),
@@ -640,7 +726,6 @@ export const Music = z.strictObject({
 export type MusicTuning = z.infer<typeof Music>;
 
 /** data/tuning/readability.json: what the HUD shows so a fixed camera stays fair (src/game/readability.ts). */
-const color = z.string().regex(/^#[0-9a-fA-F]{3,8}$/);
 export const Readability = z.strictObject({
   id: z.literal('readability'),
   /** an edge arrow, in the germ's colour, for each germ off screen */
@@ -720,7 +805,7 @@ export const Hints = z.strictObject({
 export type HintsTuning = z.infer<typeof Hints>;
 export type HintDefn = z.infer<typeof HintDef>;
 
-/** data/tuning/deathcard.json: the run summary shown when the cell dies (src/game/deathCard.ts, src/ui/dom.ts). */
+/** data/tuning/deathcard.json: the run summary shown when the run ends, won or lost (src/game/deathCard.ts, src/ui/dom.ts). */
 export const DeathCard = z.strictObject({
   id: z.literal('deathcard'),
   /** the headline is the entry with the highest `minAdaptations` the run reached (needs one with 0) */
@@ -728,7 +813,11 @@ export const DeathCard = z.strictObject({
     .array(z.strictObject({ minAdaptations: z.number().int().min(0), text: z.string().min(1), color, subtitle: z.string() }))
     .min(1)
     .refine((t) => t.some((x) => x.minAdaptations === 0), 'needs a title with minAdaptations 0'),
-  /** lines under the headline; {time} {wave} {kills} {dna} {adaptations} are filled in */
+  /** the headline when the run reached the boss chamber */
+  win: z.strictObject({ text: z.string().min(1), color, subtitle: z.string() }),
+  /** seconds between reaching the boss chamber (its doors slam) and the summary */
+  winDelay: z.number().min(0),
+  /** lines under the headline; {time} {chambers} {total} {kills} {dna} {adaptations} are filled in */
   stats: z.array(z.string().min(1)),
   adaptationsHeading: z.string(),
   /** shown in the list when the run owned nothing */
@@ -1321,5 +1410,5 @@ export const Particles = z.strictObject({
 });
 export type ParticlesTuning = z.infer<typeof Particles>;
 
-export const TUNING = { arena: Arena, dna: Dna, waves: Waves, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, afterimage: Afterimage , telegraph: Telegraph, particles: Particles } as const;
+export const TUNING = { arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, afterimage: Afterimage , telegraph: Telegraph, particles: Particles } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };

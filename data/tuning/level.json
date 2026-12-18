@@ -1,0 +1,16 @@
+{
+  "id": "level",
+  "chambers": [4, 5],
+  "branches": [1, 2],
+  "rooms": ["open_pillars", "split_hall", "cross_walls"],
+  "bossRoom": "boss_arena",
+  "wall": { "thickness": 1, "height": 3, "frontHeight": 3 },
+  "corridor": { "width": 4, "length": 10 },
+  "door": { "thickness": 0.7, "height": 2.6, "lockInset": 1.6, "color": "#d81a3e", "glow": 0.7 },
+  "hazard": {
+    "acid": { "color": "#9cff3f", "opacity": 0.85 },
+    "spikes": { "color": "#5a1a24", "tip": "#ff4a5e", "glow": 0.6 },
+    "reach": 0.7
+  },
+  "chest": { "color": "#ffb37a", "glow": 0.5, "pulseHz": 0.6 }
+}
