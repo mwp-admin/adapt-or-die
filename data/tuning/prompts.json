@@ -15,6 +15,7 @@
     { "text": "secondary", "kb": ["RMB"], "pad": ["LT"] },
     { "text": "dash", "kb": ["SPACE"], "pad": ["A"] },
     { "text": "adaptation", "kb": ["E"], "pad": ["Y"] },
+    { "text": "level map", "kb": ["M"], "pad": [] },
     { "text": "pause", "kb": ["ESC"], "pad": ["START"] }
   ]
 }
