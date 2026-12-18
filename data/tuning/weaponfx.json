@@ -27,11 +27,11 @@
    "mode": "edge",
    "inner": 0.35,
    "outer": 1.15,
-   "width": 0.3,
+   "width": 0.24,
    "life": 0.3,
    "color": "#8fe8ff",
    "hot": "#e8fbff",
-   "opacity": 1.3
+   "opacity": 0.9
   },
   "thrust": {
    "mode": "tip",
@@ -118,7 +118,7 @@
   },
   "swing_3": {
    "trail": "blade_big",
-   "reach": { "inner": 0.5, "outer": 1.0 },
+   "reach": { "inner": 0.62, "outer": 1.0 },
    "windows": [
     [
      "windup",
