@@ -259,11 +259,15 @@ rooms inside the level to adapt. Combat is never paused; the choice happens in a
 
 Questions:
 - **Q26.** Gene Shapers per level? *Rec: 1 in the middle of the level + 1 in the antechamber before the boss.*
+  **Locked (owner):** 1 per level, in its own extra room off the main path. You can always backtrack to it before
+  the boss.
 - **Q27.** What it sells? *Rec: 3 cards (Q23 rule applies), prices: new root 10, level up 6 x level, chain 15;
   reroll for 3 DNA (+3 each time); bought cards are not replaced.*
+  **Locked (owner):** start with the rec, balance later from playtests.
 - **Q28.** DNA after the run? *Rec: carries across chained legs (chain-runs), lost when you go home or die; the
-  town economy stays on resources.*
-- **Q29.** Free starter pick? *Rec: no; first Gene Shaper is cheap enough that you can always buy one card by then.*
+  town economy stays on resources.* **Locked (owner): yes, as rec.**
+- **Q29.** Free starter pick? *Rec: no.* **Locked (owner): yes.** At run start the Gene Shaper card screen opens
+  once with 3 cards for free; you take exactly one.
 
 ---
 
