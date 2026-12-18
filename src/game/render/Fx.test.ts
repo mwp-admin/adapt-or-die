@@ -255,7 +255,7 @@ describe('Fx dim (the i-frame blink)', () => {
     const view = new THREE.Group();
     view.add(new THREE.Mesh(new THREE.SphereGeometry(1), mat));
     const ch = {} as Character;
-    const fx = new Fx(new THREE.Scene(), { hitFlash: () => ({ color: '#ff6a3a', peak: 0.8, duration: 0.15, rimMul: 1, bodyTint: 0 }) });
+    const fx = new Fx(new THREE.Scene(), { hitFlash: () => ({ color: '#ff6a3a', peak: 0.8, duration: 0.15, rimMul: 1, bodyTint: 0, coreTime: 0.35 }) });
     fx.bind(ch, view);
     return { fx, mat, ch, view };
   };
@@ -282,6 +282,22 @@ describe('Fx dim (the i-frame blink)', () => {
     fx.update(0.2); // past the 0.15 s flash
     expect(mat.emissiveIntensity).toBe(0);
     expect(mat.opacity).toBeCloseTo(0.35);
+  });
+  it('a flash with a core snaps white first, then settles into its colour', () => {
+    const g2d = new Proxy({}, { get: () => () => {}, set: () => true });
+    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => g2d }) });
+    const mat = new THREE.MeshStandardMaterial();
+    const view = new THREE.Group();
+    view.add(new THREE.Mesh(new THREE.SphereGeometry(1), mat));
+    const ch = {} as Character;
+    const fx = new Fx(new THREE.Scene(), { hitFlash: () => ({ color: '#ff0000', core: '#ffffff', coreTime: 0.5, peak: 1, duration: 1, rimMul: 1, bodyTint: 0 }) });
+    fx.bind(ch, view);
+    fx.hit(ch, hit);
+    fx.update(0.02);
+    expect(mat.emissive.g, 'starts near white').toBeGreaterThan(0.9);
+    fx.update(0.6); // past coreTime
+    expect(mat.emissive.g, 'settled into red').toBeCloseTo(0, 1);
+    expect(mat.emissive.r).toBeCloseTo(1, 1);
   });
   it('leaves opacity alone when never dimmed', () => {
     const { fx, mat } = setup();

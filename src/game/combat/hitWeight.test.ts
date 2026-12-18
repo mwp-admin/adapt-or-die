@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { HitstopComponent, stepCharacter } from './HitstopComponent';
-import { hitWeight, squashAmount, weightedHitstop, weightedShake } from './hitWeight';
+import { hitWeight, playerHitstop, squashAmount, weightedHitstop, weightedShake } from './hitWeight';
 import { PhysicsWorld } from '../physics/World';
 import { CONTENT, makeBody, makeCombat } from '../testkit';
 
@@ -26,6 +26,12 @@ describe('hit weight', () => {
     expect(weightedShake(T, 1, 2)).toBe(T.caps.shake);
     expect(squashAmount(T, 1)).toBe(T.squash.amount);
     expect(squashAmount(T, 100)).toBe(T.squash.max);
+  });
+
+  it("the player's own freeze scales with weight and stays under the shared hitstop cap", () => {
+    expect(playerHitstop(T, 1)).toBe(T.player.hitstop);
+    expect(playerHitstop(T, 2)).toBeCloseTo(T.player.hitstop * 2);
+    expect(playerHitstop({ ...T, player: { ...T.player, hitstop: 5 } }, 2)).toBe(T.caps.hitstop);
   });
 });
 

@@ -34,10 +34,10 @@ test('low HP: red vignette + heartbeat, cleared on restart; the cell dims while 
   await page.evaluate(() => (window as unknown as { release: () => void }).release());
   await expect.poll(() => page.evaluate(() => window.__game!.playerView().visible)).toBe(true);
 
-  // Under 30%: vignette up, heartbeat plays.
+  // Under 25%: vignette up, heartbeat plays.
   await page.waitForTimeout(300);
-  await page.evaluate(() => window.__game!.hurtPlayer(75, true));
-  expect(await page.evaluate(() => window.__game!.hp())).toBeLessThan(30);
+  await page.evaluate(() => window.__game!.hurtPlayer(80, true));
+  expect(await page.evaluate(() => window.__game!.hp())).toBeLessThan(25);
   await expect.poll(() => vignette.evaluate((e) => Number(getComputedStyle(e).opacity))).toBeGreaterThan(0.1);
   await expect.poll(() => page.evaluate(() => window.__game!.sfx.played.heartbeat ?? 0)).toBeGreaterThan(0);
 
@@ -48,4 +48,17 @@ test('low HP: red vignette + heartbeat, cleared on restart; the cell dims while 
   await page.waitForTimeout(300);
   expect(await vignette.evaluate((e) => Number(getComputedStyle(e).opacity))).toBe(0);
   expect(errors).toEqual([]);
+});
+
+test('a hit on the player flashes the screen edge red; a self cost does not', async ({ page }) => {
+  await page.goto('./?autostart');
+  await page.waitForFunction(() => window.__game !== undefined);
+  await page.mouse.click(200, 200);
+  const flash = page.locator('[data-role=hurt-flash]');
+  expect(await flash.evaluate((e) => e.getAnimations().length), 'idle: nothing playing').toBe(0);
+  await page.evaluate(() => window.__game!.hurtPlayer(10, true));
+  expect(await flash.evaluate((e) => e.getAnimations().length), 'a self cost stays quiet').toBe(0);
+  await page.evaluate(() => window.__game!.hurtPlayer(14));
+  expect(await flash.evaluate((e) => e.getAnimations().length), 'a hit pulses the edge').toBeGreaterThan(0);
+  expect(Number(await flash.evaluate((e) => getComputedStyle(e).opacity))).toBeGreaterThan(0);
 });

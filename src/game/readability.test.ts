@@ -52,12 +52,20 @@ describe('LowHpWarning', () => {
   it('beats and tints below the threshold, harder and faster the lower you are', () => {
     const a = new LowHpWarning(() => cfg);
     const b = new LowHpWarning(() => cfg);
-    const beatsHigh = run(a, 6, 25);
+    const beatsHigh = run(a, 6, 20);
     const beatsLow = run(b, 6, 3);
     expect(beatsHigh).toBeGreaterThan(2);
     expect(beatsLow).toBeGreaterThan(beatsHigh);
     expect(b.alpha).toBeGreaterThan(a.alpha);
     expect(b.alpha).toBeLessThanOrEqual(cfg.maxAlpha);
+  });
+  it('swells on each beat and eases back between them', () => {
+    const w = new LowHpWarning(() => cfg);
+    w.step(1 / 60, 10, 100, true); // the beat on crossing
+    const swell = w.alpha;
+    for (let i = 0; i < 20; i++) w.step(1 / 60, 10, 100, true);
+    expect(w.alpha).toBeLessThan(swell);
+    expect(w.alpha, 'never fully clear while low').toBeGreaterThan(swell * (1 - cfg.pulse) * 0.9);
   });
   it('beats at once on crossing the threshold', () => {
     const w = new LowHpWarning(() => cfg);

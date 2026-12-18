@@ -68,7 +68,7 @@ export class LowHpWarning {
     }
     // a swell right after each beat, easing back down
     const pulse = Math.exp(-this.sinceBeat * 5);
-    this.alpha = c.maxAlpha * this.severity * (0.65 + 0.35 * pulse);
+    this.alpha = c.maxAlpha * this.severity * (1 - c.pulse + c.pulse * pulse);
     return beat;
   }
 }

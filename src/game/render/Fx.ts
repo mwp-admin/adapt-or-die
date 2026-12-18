@@ -72,7 +72,7 @@ const MAX_STAINS = 160;
 /** Hits at or above this read as big: gold number, bigger burst. */
 const BIG_HIT = 25;
 /** the player's hit flash when no data is given (data/tuning/readability.json `hitFlash` is the real one) */
-const HIT_FLASH = { color: '#ff4a10', peak: 0.8, duration: 0.15, rimMul: 0.25, bodyTint: 0.85 };
+const HIT_FLASH = { color: '#ff4a10', peak: 0.8, duration: 0.15, rimMul: 0.25, bodyTint: 0.85, core: undefined as string | undefined, coreTime: 0.35 };
 /** a germ's hit flash when no data is given (`germHitFlash` in the same file is the real one) */
 const GERM_HIT_FLASH = { whiteMix: 0.35, peak: 0.5, duration: 0.12 };
 
@@ -209,7 +209,7 @@ export class Fx {
     if (info.quiet) return;
     // white on a pale membrane is invisible, so the player flashes warm and the translucent body goes opaque for the flash
     const hf = this.hitFlash?.() ?? HIT_FLASH;
-    if (info.onPlayer) this.flash(b, hf.color, hf.duration, false, hf.peak, hf.rimMul, hf.bodyTint);
+    if (info.onPlayer) this.flash(b, hf.color, hf.duration, false, hf.peak, hf.rimMul, hf.bodyTint, hf.core, hf.coreTime);
     else {
       // a germ flashes its own colour with a white core, short: pure white hid which germ it was
       const gf = this.germHitFlash?.() ?? GERM_HIT_FLASH;
@@ -306,9 +306,11 @@ export class Fx {
     this.timed.push({ age: 0, life: Math.max(0.01, life), tick, end });
   }
 
-  /** Emissive tint on the body: fades out after a hit (`ramp` false), builds up for a telegraph (`ramp` true). `bodyTint` also lerps the base colour toward `color` (0 = off). */
-  private flash(b: Bound, color: string, duration: number, ramp: boolean, peak = 1, rimMul = 1, bodyTint = 0): void {
+  /** Emissive tint on the body: fades out after a hit (`ramp` false), builds up for a telegraph (`ramp` true). `bodyTint` also lerps the base colour toward `color` (0 = off). `core` makes the glow start in that colour and settle into `color` over the first `coreTime` of the flash (white snap, then red). */
+  private flash(b: Bound, color: string, duration: number, ramp: boolean, peak = 1, rimMul = 1, bodyTint = 0, core?: string, coreTime = 0.35): void {
     const c = new THREE.Color(color);
+    const hot = core ? new THREE.Color(core) : null;
+    const glow = new THREE.Color();
     const base = b.opacity;
     b.flashing++;
     const rims = rimMul < 1 ? b.mats.map((m) => m.userData.rimScale as { value: number } | undefined).filter((r): r is { value: number } => !!r) : [];
@@ -318,7 +320,7 @@ export class Fx {
       (t) => {
         const k = ramp ? t : 1 - t;
         b.mats.forEach((m, i) => {
-          m.emissive.copy(c);
+          m.emissive.copy(hot ? glow.copy(c).lerp(hot, Math.max(0, 1 - t / coreTime)) : c);
           m.emissiveIntensity = k * peak;
           if (bodyTint > 0) m.color.copy(b.baseColor[i]!).lerp(c, bodyTint * k);
           if (m.transparent) m.opacity = base[i]! + (1 - base[i]!) * Math.min(1, k * peak);

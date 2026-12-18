@@ -17,7 +17,7 @@ function el(tag: string, css: string, parent: HTMLElement = document.body): HTML
 export function createMeter() {
   const root = el('div', 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:380px;color:var(--text);pointer-events:none;font:600 13px var(--hud-body);letter-spacing:.04em');
   const top = el('div', 'display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;text-shadow:0 1px 3px #000', root);
-  const label = el('div', 'font-weight:800;color:var(--dna);letter-spacing:.1em', top);
+  const label = el('div', 'font-weight:800;color:var(--dna);letter-spacing:.1em;transform-origin:left center', top);
   const info = el('div', 'color:var(--dim);font-weight:600', top);
   const track = el('div', 'position:relative;height:14px;background:#12070e;border:1px solid var(--edge);border-radius:8px;overflow:hidden;box-shadow:inset 0 2px 4px #000a', root);
   const bar = el('div', 'height:100%;width:0;background:linear-gradient(90deg,var(--dna2),var(--dna));border-radius:8px;transition:width .25s ease-out;box-shadow:0 0 10px var(--dna)', track);
@@ -37,6 +37,14 @@ export function createMeter() {
           { transform: 'scale(1)', boxShadow: '0 0 0 0 transparent', filter: 'brightness(1)' },
         ],
         { duration: l.meterTime * 1000, easing: 'ease-out' },
+      );
+      // the counter pops too and flares to the pickup colour, so a gain reads even when the eye is on the cell
+      label.animate(
+        [
+          { transform: 'scale(1.45)', color: l.color, textShadow: `0 0 10px ${l.color}, 0 1px 3px #000` },
+          { transform: 'scale(1)', color: 'var(--dna)', textShadow: '0 1px 3px #000' },
+        ],
+        { duration: l.meterTime * 1000 * 1.4, easing: 'cubic-bezier(.2,1.4,.4,1)' },
       );
     },
     set(dna: number, threshold: number, picks: number, level: number): void {
@@ -74,7 +82,7 @@ export function createHpBar() {
   const heart = el('div', 'font-size:22px;line-height:1;color:var(--hp);text-shadow:0 0 8px var(--hp2),0 1px 2px #000', root);
   heart.textContent = '♥';
   const track = el('div', 'position:relative;flex:1;height:20px;background:#12070e;border:1px solid var(--edge);border-radius:10px;overflow:hidden;box-shadow:inset 0 2px 4px #000a,0 2px 8px #0008', root);
-  const trail = el('div', 'position:absolute;left:0;top:0;height:100%;width:100%;background:var(--trail);opacity:.85;transition:width .45s ease-out .25s', track);
+  const trail = el('div', 'position:absolute;left:0;top:0;height:100%;width:100%;background:linear-gradient(90deg,var(--trail) calc(100% - 7px),var(--danger));opacity:.9;transition:width .4s ease-out .3s', track);
   const bar = el('div', 'position:absolute;left:0;top:0;height:100%;width:100%;background:linear-gradient(90deg,var(--hp2),var(--hp));border-radius:10px;transition:width .08s;box-shadow:0 0 8px var(--hp)', track);
   el('div', 'position:absolute;left:0;right:0;top:0;height:45%;background:linear-gradient(#ffffff45,#ffffff00)', track);
   const label = el('div', 'position:absolute;inset:0;line-height:20px;text-align:center;font-weight:800;letter-spacing:.06em;text-shadow:0 1px 3px #000,0 0 3px #000', track);
@@ -429,8 +437,25 @@ export function createVignette() {
       root.style.opacity = alpha.toFixed(3);
       if (color !== shown) {
         shown = color;
-        root.style.background = `radial-gradient(ellipse at center, transparent 30%, ${color} 115%)`;
+        root.style.background = `radial-gradient(ellipse at center, transparent 25%, ${color} 100%)`;
       }
+    },
+  };
+}
+
+/** A red flash at the screen edge when the player is hit: fades over `time` seconds from `peak` opacity. Separate from the low-HP vignette, which it never touches. */
+export function createHurtFlash() {
+  const root = el('div', 'position:fixed;inset:0;pointer-events:none;opacity:0;z-index:4');
+  root.dataset.role = 'hurt-flash';
+  let shown = '';
+  return {
+    pulse(color: string, peak: number, time: number): void {
+      if (color !== shown) {
+        shown = color;
+        root.style.background = `radial-gradient(ellipse at center, transparent 25%, ${color} 100%)`;
+      }
+      root.getAnimations().forEach((a) => a.cancel());
+      root.animate([{ opacity: peak }, { opacity: 0 }], { duration: time * 1000, easing: 'ease-out' });
     },
   };
 }
