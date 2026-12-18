@@ -4,8 +4,11 @@
 import layout from '../scenes/body_map.layout.json';
 import type { IncursionDef, Town } from '../meta';
 import { div } from './BuildingPanel';
+import { glyph } from './glyphs';
+import { padActive, type Device } from './inputDevice';
 import { PadNav, readPads, stepIndex } from './menuModel';
 import { incursionCard } from './IncursionCard';
+import { installOnboardingCss } from './onboardingCss';
 
 const FALLBACK_COLOR = '#cfd6e2';
 const HINT_KB = 'Click a site, then Go (Enter)';
@@ -44,6 +47,10 @@ export class BodyMap {
   private raf = 0;
   private dead = false;
   private hint: HTMLElement;
+  private back: HTMLElement;
+  /** whichever was used last: the Back button and the hint show its glyphs */
+  private device: Device = 'kb';
+  private useKb = () => this.setDevice('kb');
   private keyHandler = (e: KeyboardEvent) => {
     if (e.repeat) return;
     if (e.code === 'Escape') {
@@ -54,6 +61,7 @@ export class BodyMap {
   };
 
   constructor(private town: Town, private onGo: (incursionId: string) => void, private onBack: () => void) {
+    installOnboardingCss(); // the pad glyph styles
     this.placed = placeIncursions([...town.meta.incursions.values()].sort((a, b) => a.threat - b.threat || a.id.localeCompare(b.id)));
     const stage = div(`position:relative;height:min(70vh,58vw);aspect-ratio:1;border-radius:8px;flex:none;background:${layout.background}`);
     const img = document.createElement('img');
@@ -81,13 +89,14 @@ export class BodyMap {
 
     const back = document.createElement('button');
     back.type = 'button';
-    back.textContent = 'Back to town (Esc)';
     back.dataset.action = 'back';
+    this.back = back;
     back.style.cssText = 'padding:8px 16px;border-radius:8px;border:2px solid #888;background:#222;color:#eee;font:700 14px var(--hud-body,ui-monospace,monospace);cursor:pointer';
     back.addEventListener('click', () => this.onBack());
     const title = div('font:800 22px var(--hud-body,ui-monospace,monospace);letter-spacing:.08em', 'Body map');
     const hint = div('color:var(--dim,#999);font:600 13px var(--hud-body,ui-monospace,monospace)', HINT_KB);
     this.hint = hint;
+    this.paintDevice();
     this.root = div(
       'position:fixed;inset:0;z-index:24;background:#0e1014;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--text,#eee)',
     );
@@ -98,6 +107,8 @@ export class BodyMap {
     foot.append(back, hint);
     this.root.append(title, main, foot);
     addEventListener('keydown', this.keyHandler, { capture: true });
+    addEventListener('keydown', this.useKb, true);
+    addEventListener('mousemove', this.useKb, true);
     this.pads.prime(readPads()); // the A that opened the map must not also pick Go
     this.raf = requestAnimationFrame(this.padFrame);
     this.select((this.placed.find((p) => town.incursionOpen(p.inc.id)) ?? this.placed[0])?.inc.id ?? null);
@@ -123,7 +134,7 @@ export class BodyMap {
   /** Gamepad: the D-pad / stick walks the sites, A is Go, B goes back to the town. */
   private padFrame = (now: number): void => {
     const pads = readPads();
-    this.hint.textContent = pads.length ? HINT_PAD : HINT_KB;
+    if (pads.some(padActive)) this.setDevice('pad');
     for (const ev of this.pads.poll(now, pads)) {
       if (ev === 'confirm') this.go();
       else if (ev === 'back') return void this.onBack();
@@ -136,12 +147,28 @@ export class BodyMap {
     if (!this.dead) this.raf = requestAnimationFrame(this.padFrame);
   };
 
+  private setDevice(d: Device): void {
+    if (d === this.device) return;
+    this.device = d;
+    this.paintDevice();
+  }
+
+  /** Back button: "Back to town" with Esc on the keyboard, the B button on a pad. */
+  private paintDevice(): void {
+    const pad = this.device === 'pad';
+    this.back.replaceChildren(document.createTextNode(pad ? 'Back to town ' : 'Back to town (Esc)'));
+    if (pad) this.back.appendChild(glyph('pad', 'B'));
+    this.hint.textContent = pad ? HINT_PAD : HINT_KB;
+  }
+
   private go(): void {
     if (this.selected && this.town.incursionOpen(this.selected)) this.onGo(this.selected);
   }
 
   destroy(): void {
     removeEventListener('keydown', this.keyHandler, { capture: true });
+    removeEventListener('keydown', this.useKb, true);
+    removeEventListener('mousemove', this.useKb, true);
     this.dead = true;
     cancelAnimationFrame(this.raf);
     this.root.remove();

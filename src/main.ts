@@ -885,6 +885,9 @@ function syncTells(): void {
   }
 }
 
+/** The run HUD (bars, minimap, weapon slots, ability bar) as one piece: on in a run, off under the recap card. */
+const runHud = (v: boolean): void => (meter.show(v), hpBar.show(v), combatHud.show(v), minimap.show(v));
+
 /** The run summary: the death card, or the win card when the boss chamber was reached. */
 function showSummary(won: boolean): void {
   dna.dropPending();
@@ -893,6 +896,7 @@ function showSummary(won: boolean): void {
   const owned = player.ad.owned();
   turntable.set(resolveLooks(owned, store.content.adaptations));
   const mostUsed = [...weaponUses].reduce<[string, number] | null>((a, b) => (!a || b[1] > a[1] ? b : a), null);
+  runHud(false); // the recap owns the screen; Retry brings the run HUD back
   deathScreen.show(
     buildDeathCard(cfg, { time: run.time, won, chambers: run.chambers, totalChambers: runtime.fightCount, kills: run.kills, dna: dna.collected, weapon: mostUsed?.[0] ?? WEAPONS[weaponIndex]?.name ?? null }, owned, store.content.adaptations),
     {
@@ -901,7 +905,7 @@ function showSummary(won: boolean): void {
       hintKb: cfg.hintKb,
       hintPad: cfg.hintPad,
       inputDelay: cfg.inputDelay,
-      retry: () => (sfx.event('uiClick'), run.restart(), runSteps.reset()),
+      retry: () => (sfx.event('uiClick'), run.restart(), runSteps.reset(), runHud(true)),
       town: hub.on ? () => (sfx.event('uiClick'), goTown()) : undefined,
     },
   );
@@ -1093,7 +1097,7 @@ const townInput = new TownInput();
 const townScene = new TownScene({
   renderer,
   sceneTuning: () => store.content.tuning.scene,
-  camera: { ...cameraJson, distance: cameraJson.distance * 1.7 }, // pulled back: the town is wider than the arena
+  camera: cameraJson, // the town's own distance and follow are in town.layout.json `camera`
   lowfx: wantsLowFx(location.search, renderer),
   player: { model: playerDef.model ?? FALLBACK_MODEL, radius: playerDef.model?.radius ?? 0.6 },
   clips: () => store.content.tuning.clips,
