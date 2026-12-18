@@ -276,7 +276,7 @@ Questions:
 ## 5. Suggested build order (after the questions are answered)
 
 1. Town v2: renames, dash 3 s, one weapon per run from the Armory with World Tree requirements, then the Gym pick,
-   then the Lab and the Medicine Lab replacement. (Section 1.)
+   then the Lab and the Heart (Fever). (Section 1.)
 2. Adaptations v3: the 5 effect types with variants, levels and chains, bought at the Gene Shaper. (Section 4.)
 3. Per-region germ mix. (Section 2, Q7.)
 4. Spore Queen, then Gut Worm, then Capsid Prime. (Section 3.)
