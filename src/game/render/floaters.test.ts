@@ -47,14 +47,14 @@ describe('FloaterSkin', () => {
     kind.v = 'bubbles';
     skin.update(0.016, look);
     expect(mesh.geometry).not.toBe(geometry);
-    const bubble = mesh.material as THREE.MeshBasicMaterial;
+    const bubble = mesh.material as THREE.Material;
     expect(bubble).not.toBe(material);
     expect(bubble.transparent).toBe(true);
     expect(bubble.depthWrite).toBe(false);
     kind.v = 'clouds';
     skin.update(0.016, look);
     expect(mesh.material).not.toBe(bubble);
-    expect((mesh.material as THREE.MeshBasicMaterial).blending).toBe(THREE.AdditiveBlending);
+    expect(mesh.material.blending).toBe(THREE.AdditiveBlending);
     kind.v = 'cells';
     skin.update(0.016, look);
     expect(mesh.geometry).toBe(geometry);
