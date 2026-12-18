@@ -20,8 +20,7 @@ test('ore: swinging at a node breaks it, its pickups are collected into the pouc
   const aim = () =>
     page.evaluate(([x, z]) => {
       const g = window.__game!;
-      const v = new g.iso.camera.position.constructor(x, 0.6, z);
-      v.project(g.iso.camera);
+      const v = g.iso.camera.position.clone().set(x!, 0.6, z!).project(g.iso.camera);
       return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
     }, [node.x, node.z]);
   const until = Date.now() + 2 * SLOW;
