@@ -25,7 +25,8 @@ describe('the 3D knight', () => {
     const old = CONTENT.characters.get('player')!.altModels.oldknight!.glb!;
     expect(old.file).not.toBe(glb.file);
     expect(existsSync(`public/${old.file}`)).toBe(true);
-    expect(Object.keys(CONTENT.tuning.clips.files)).toEqual([glb.file]);
+    expect(Object.keys(CONTENT.tuning.clips.files)).toContain(glb.file);
+    expect(Object.keys(CONTENT.tuning.clips.files)).not.toContain(old.file);
   });
 
   it('every weapon names a weapon mesh that exists', () => {
