@@ -29,6 +29,6 @@ describe('SceneManager', () => {
 
   it('rejects an unknown scene', () => {
     const m = new SceneManager({ town: {} as AppContext['town'] });
-    expect(() => m.go('run')).toThrow(/unknown scene/);
+    expect(() => m.go('map')).toThrow(/unknown scene/);
   });
 });

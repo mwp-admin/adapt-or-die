@@ -47,7 +47,12 @@ import { registerMovementTags } from './game/tags/movement';
 import { installHud } from './ui/theme';
 import { createWeaponLabel, createBanner, createDeathScreen, createEdgeArrows, createHpBar, createVignette, createMeter, createOffer, createPauseOverlay, createStartOverlay, createSystemsHud } from './ui/dom';
 import { SystemsFeed } from './ui/systemsFeed';
-import { SceneManager } from './app/SceneManager';
+import { SceneManager, type SceneParams } from './app/SceneManager';
+import { setBiomeTint, tinted } from './game/render/biomeTint';
+import { MapScene } from './scenes/MapScene';
+import { prettifyId } from './meta';
+import { type RunSetup, runSetup } from './meta/runSetup';
+import { createRunTag } from './ui/IncursionCard';
 import { FixedLoop as HubLoop } from './game/FixedLoop';
 import { getTown } from './meta';
 import { RunScene } from './scenes/RunScene';
@@ -109,7 +114,7 @@ const env = new Environment({
   renderer,
   camera: iso.camera,
   floor: room.floor,
-  cfg: () => store.content.tuning.scene,
+  cfg: () => tinted(store.content.tuning.scene), // a run's biome leans the look toward its colour (src/game/render/biomeTint)
   lowfx: wantsLowFx(location.search, renderer),
 });
 
@@ -714,10 +719,17 @@ const townScene = new TownScene({
   blocked: () => panels.open,
 });
 const townLoop = new HubLoop(configJson.fixedHz, (dt) => scenes.update(dt));
-const inTown = (): boolean => hub.on && scenes.active?.id === 'town';
+/** town or body map: anything but the run. The arena sim and its HUD stay frozen/hidden. */
+const inTown = (): boolean => hub.on && scenes.active !== null && scenes.active.id !== 'run';
+/** the incursion this run is in (null for a run that did not come from the map) */
+let runInfo: RunSetup | null = null;
+const runTag = createRunTag();
 
 /** The one entry point for "a run starts": a fresh world, the run HUD on. */
-function beginRun(): void {
+function beginRun(params: SceneParams = {}): void {
+  runInfo = typeof params.incursion === 'string' ? runSetup(save, params.incursion) : null;
+  setBiomeTint(runInfo?.tint ?? null);
+  runTag.set(runInfo ? `${runInfo.name} · boss: ${prettifyId(runInfo.boss)}` : null);
   run.restart();
   meter.show(true);
   hpBar.show(true);
@@ -725,6 +737,7 @@ function beginRun(): void {
 }
 /** The one exit for "a run is over": back to the hub with the run HUD off. */
 function goTown(): void {
+  runTag.set(null);
   deathScreen.hide();
   banner.hide();
   meter.show(false);
@@ -739,22 +752,26 @@ function goTown(): void {
 }
 /** A run ended: the town keeps the count and the best result (saved at once, so a reload on the death card loses nothing). */
 function recordRun(): void {
-  save.recordRun({ kills: run.kills, seconds: run.time });
+  const result = { kills: run.kills, seconds: run.time };
+  if (runInfo) save.finishRun({ incursion: runInfo.incursion, won: false, loot: {}, boss: runInfo.boss, ...result });
+  else save.recordRun(result);
 }
 scenes.register(townScene);
+const mapScene = new MapScene();
+scenes.register(mapScene);
 scenes.register(new RunScene({ start: beginRun }));
 townScene.interact.on('interact', (id) => {
   sfx.event('uiClick');
-  if (id === 'gate') scenes.go('run');
+  if (id === 'gate') scenes.go('map');
   else panels.show(id);
 });
 addEventListener('resize', () => townScene.resize(innerWidth, innerHeight));
 declare global {
   interface Window {
-    __hub?: { scene(): string; town: typeof save; townScene: TownScene; enabled: boolean };
+    __hub?: { scene(): string; town: typeof save; townScene: TownScene; mapScene: MapScene; run(): RunSetup | null; enabled: boolean };
   }
 }
-window.__hub = { scene: () => scenes.active?.id ?? '', town: save, townScene, enabled: hub.on };
+window.__hub = { scene: () => scenes.active?.id ?? '', town: save, townScene, mapScene, run: () => runInfo, enabled: hub.on };
 if (hub.on) goTown();
 
 // Pause: Esc / P / gamepad Start, and on its own when the tab loses focus. Not during the title card or a pick.

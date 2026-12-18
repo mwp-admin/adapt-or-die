@@ -45,5 +45,9 @@
     "calcium": 2,
     "stem_crystal": 1
   },
+  "tint": {
+    "color": "#e0a020",
+    "mix": 0.5
+  },
   "text": "Warm yellow and wet. Pays Glucose and Calcium."
 }

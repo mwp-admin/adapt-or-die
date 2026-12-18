@@ -4,7 +4,13 @@ import { formatMetaError, loadMeta, type MetaContent } from './loader';
 import { SAVE_KEY, SaveStore, readSave, type KeyValueStorage } from './save';
 import { Town, rollRunLoot, spreadLoot } from './town';
 
-const files = () => readDataDir('data/meta');
+const rawFiles = () => readDataDir('data/meta');
+/** The economy tests check the real gating rules, so they run with the step-2 preview switch (`openWorld`) off. */
+const files = () => {
+  const f = rawFiles() as Record<string, any>;
+  f['config.json'] = { ...f['config.json'], openWorld: false };
+  return f;
+};
 const load = (f: Record<string, unknown> = files()): MetaContent => {
   const { meta, errors } = loadMeta(f);
   expect(errors.map(formatMetaError)).toEqual([]);
@@ -63,6 +69,19 @@ describe('meta data', () => {
     expect(text).toMatch(/blueprints\/engulf.json › special: unknown skill "engulf"/);
     expect(text).toMatch(/blueprints\/spore_shot.json › adaptation: unknown adaptation "spore_shot"/);
     expect(text).toMatch(/unknown character "fluke"/);
+  });
+});
+
+describe('openWorld preview switch', () => {
+  it('is on in the shipped data: every incursion is open and every boss can be rolled at tree level 0', () => {
+    const t = new Town(load(rawFiles()));
+    expect(t.openIncursions().sort()).toEqual(['brain', 'gut', 'lungs']);
+    expect(t.unlockedBosses('gut').sort()).toEqual(['capsid_prime', 'colony_colossus', 'gut_worm', 'spore_queen']);
+  });
+
+  it('off: the Tree gates the incursions again', () => {
+    const t = new Town(load());
+    expect(t.openIncursions()).toEqual(['lungs']);
   });
 });
 

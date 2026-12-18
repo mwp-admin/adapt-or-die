@@ -79,6 +79,8 @@ export const Incursion = z.strictObject({
   /** boss drops on a win, added on top of the run's loot */
   bossLoot: Cost.default({}),
   requires: requirement.optional(),
+  /** the biome's look in a run: the arena's fog, lights, floor and walls lean toward `color` by `mix` (0..1) */
+  tint: z.strictObject({ color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color is #rrggbb'), mix: z.number().min(0).max(1) }).optional(),
   text: z.string().optional(),
 });
 export type IncursionDef = z.infer<typeof Incursion>;
@@ -195,6 +197,8 @@ export const MetaConfig = z.strictObject({
   startUnlocks: z.array(unlock).default([]),
   /** loadout at a fresh save; ids must be unlocked */
   startLoadout: Loadout,
+  /** Preview switch until buildings can be upgraded (step 3): every incursion is open and every boss can be rolled, whatever the building levels. */
+  openWorld: z.boolean().default(false),
 });
 export type MetaConfigDef = z.infer<typeof MetaConfig>;
 

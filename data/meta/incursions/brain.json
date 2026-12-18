@@ -50,5 +50,9 @@
     "calcium": 3,
     "stem_crystal": 2
   },
+  "tint": {
+    "color": "#a060ff",
+    "mix": 0.5
+  },
   "text": "Violet and folded. Pays Iron, Calcium, Stem Crystal."
 }
