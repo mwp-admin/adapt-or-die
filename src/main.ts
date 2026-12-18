@@ -1092,7 +1092,7 @@ const townInput = new TownInput();
 const townScene = new TownScene({
   renderer,
   sceneTuning: () => store.content.tuning.scene,
-  camera: { ...cameraJson, distance: cameraJson.distance * 1.7 }, // pulled back: the town is wider than the arena
+  camera: cameraJson, // the town's own distance and follow are in town.layout.json `camera`
   lowfx: wantsLowFx(location.search, renderer),
   player: { model: playerDef.model ?? FALLBACK_MODEL, radius: playerDef.model?.radius ?? 0.6 },
   clips: () => store.content.tuning.clips,
