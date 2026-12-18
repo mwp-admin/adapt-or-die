@@ -47,6 +47,13 @@ import { registerMovementTags } from './game/tags/movement';
 import { installHud } from './ui/theme';
 import { createWeaponLabel, createBanner, createDeathScreen, createEdgeArrows, createHpBar, createVignette, createMeter, createOffer, createPauseOverlay, createStartOverlay, createSystemsHud } from './ui/dom';
 import { SystemsFeed } from './ui/systemsFeed';
+import { SceneManager } from './app/SceneManager';
+import { FixedLoop as HubLoop } from './game/FixedLoop';
+import { getTown } from './meta';
+import { RunScene } from './scenes/RunScene';
+import { TownScene } from './scenes/TownScene';
+import { TownInput } from './scenes/townInput';
+import { createPrompt, PanelHost } from './ui/BuildingPanel';
 
 const loaded = ContentStore.load(dataFiles);
 if (!loaded.store) throw new Error(`data/ failed to load:\n${loaded.errors.map(formatError).join('\n')}`);
@@ -574,9 +581,10 @@ run.onDeath(() => {
     buildDeathCard(cfg, { time: run.time, wave: director.wave, kills: run.kills, dna: dna.collected }, owned, store.content.adaptations),
     cfg.restartText,
     cfg.inputDelay,
-    () => (sfx.event('uiClick'), run.restart()),
+    () => (sfx.event('uiClick'), hub.on ? goTown() : run.restart()),
   );
 });
+run.onDeath(() => hub.on && recordRun());
 const clearGerms = () => {
   for (const a of actors.filter((x) => x !== player)) removeActor(a);
 };
@@ -668,7 +676,7 @@ document.body.appendChild(hud);
 // Title card: the sim waits for the first click / key / gamepad A. ?autostart (or ?debug) skips it for e2e and the debug panel.
 const params = new URLSearchParams(location.search);
 hud.style.display = params.has('debug') ? 'block' : 'none'; // the developer read-out; the ~ panel has the same and more
-let started = params.has('autostart') || params.has('debug');
+let started = params.has('autostart') || params.has('debug') || params.has('town');
 const startOverlay = started ? null : createStartOverlay(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window, turntable);
 if (startOverlay) turntable.set([]); // the title card shows the plain cell, turning
 if (startOverlay) {
@@ -678,13 +686,76 @@ if (startOverlay) {
 }
 startOverlay?.show(() => {
   started = true;
-  meter.show(true);
-  hpBar.show(true);
-  weaponLabel.show(true);
+  meter.show(!inTown());
+  hpBar.show(!inTown());
+  weaponLabel.show(!inTown());
   sfx.unlock();
   sfx.event('uiClick');
   playerInput.clearStartPress();
 });
+
+// --- Hub: town <-> run ----------------------------------------------------
+// Boot lands in the town (src/scenes/TownScene); its gate starts a run (the loop above), a finished run returns to the town.
+// ?autostart and ?debug skip the town and drop straight into a run, as before (e2e, sandbox, tuning).
+const hub = { on: !params.has('autostart') && !params.has('debug') };
+const save = getTown();
+const scenes = new SceneManager({ town: save });
+const panels = new PanelHost(save);
+const prompt = createPrompt();
+const townInput = new TownInput();
+const townScene = new TownScene({
+  renderer,
+  sceneTuning: () => store.content.tuning.scene,
+  camera: { ...cameraJson, distance: cameraJson.distance * 1.7 }, // pulled back: the town is wider than the arena
+  lowfx: wantsLowFx(location.search, renderer),
+  player: { model: playerDef.model ?? FALLBACK_MODEL, radius: playerDef.model?.radius ?? 0.6 },
+  input: townInput,
+  prompt: (text) => prompt.set(text),
+  blocked: () => panels.open,
+});
+const townLoop = new HubLoop(configJson.fixedHz, (dt) => scenes.update(dt));
+const inTown = (): boolean => hub.on && scenes.active?.id === 'town';
+
+/** The one entry point for "a run starts": a fresh world, the run HUD on. */
+function beginRun(): void {
+  run.restart();
+  meter.show(true);
+  hpBar.show(true);
+  weaponLabel.show(true);
+}
+/** The one exit for "a run is over": back to the hub with the run HUD off. */
+function goTown(): void {
+  deathScreen.hide();
+  banner.hide();
+  meter.show(false);
+  hpBar.show(false);
+  weaponLabel.show(false);
+  systemsHud.toggle(false);
+  edgeArrows.begin();
+  edgeArrows.end();
+  vignette.set(0, readability().lowHp.color);
+  soundscape.update(0, { wave: 0, combat: false, playing: false });
+  scenes.go('town');
+}
+/** A run ended: the town keeps the count and the best result (saved at once, so a reload on the death card loses nothing). */
+function recordRun(): void {
+  save.recordRun({ kills: run.kills, seconds: run.time });
+}
+scenes.register(townScene);
+scenes.register(new RunScene({ start: beginRun }));
+townScene.interact.on('interact', (id) => {
+  sfx.event('uiClick');
+  if (id === 'gate') scenes.go('run');
+  else panels.show(id);
+});
+addEventListener('resize', () => townScene.resize(innerWidth, innerHeight));
+declare global {
+  interface Window {
+    __hub?: { scene(): string; town: typeof save; townScene: TownScene; enabled: boolean };
+  }
+}
+window.__hub = { scene: () => scenes.active?.id ?? '', town: save, townScene, enabled: hub.on };
+if (hub.on) goTown();
 
 // Pause: Esc / P / gamepad Start, and on its own when the tab loses focus. Not during the title card or a pick.
 const pause = createPauseOverlay((open) => {
@@ -700,7 +771,7 @@ addEventListener('keydown', (e) => {
   startOverlay?.setMuted(muted);
   pause.setMuted(muted);
 });
-const canPause = (): boolean => started && !offer.open && !run.dead && !deathScreen.open;
+const canPause = (): boolean => started && !inTown() && !offer.open && !run.dead && !deathScreen.open;
 addEventListener('keydown', (e) => {
   if (e.repeat || (e.code !== 'Escape' && e.code !== 'KeyP')) return;
   if (pause.open) pause.set(false);
@@ -751,6 +822,15 @@ function frame(now: number) {
   startOverlay?.pollPad();
   deathScreen.pollPad();
   if (pause.open || canPause()) pause.pollPad();
+  if (hub.on) scenes.flush();
+  if (inTown()) {
+    // the hub: its own scene and camera; the arena sim below stays frozen
+    const alpha = started ? townLoop.advance(frameDt) : 1;
+    scenes.render(alpha, frameDt);
+    if (startOverlay?.open) turntable.render(frameDt);
+    requestAnimationFrame(frame);
+    return;
+  }
   const frozen = pausePicks || !started || pause.open;
   const slow = adapting.timeScale(); // the adapt moment's slow-mo (real time keeps the shake, camera and part animations going)
   if (!frozen) adapting.step(frameDt);

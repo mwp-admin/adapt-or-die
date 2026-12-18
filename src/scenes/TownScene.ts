@@ -1,0 +1,247 @@
+import * as THREE from 'three';
+import type { AppContext, Scene, SceneParams } from '../app/SceneManager';
+import type { ModelDef, SceneTuning } from '../core/content/schema';
+import { IsoCamera, type CameraConfig } from '../game/camera/IsoCamera';
+import { Environment } from '../game/render/Environment';
+import { buildBody } from '../game/render/Model';
+import { Emitter } from '../core/events';
+import { PlayerMover } from './PlayerMover';
+import { type Interactable, nearestInteractable } from './interactables';
+import layout from './town.layout.json';
+import { TownInput } from './townInput';
+import { type BuildingSpec, buildTownModel, clampLevel } from './townModel';
+
+export interface TownDeps {
+  renderer: THREE.WebGLRenderer;
+  /** data/tuning/scene.json: the town is lit and graded with the same numbers as the arena */
+  sceneTuning: () => SceneTuning;
+  camera: CameraConfig;
+  lowfx: boolean;
+  /** the player's body (data/characters/player.json `model`) */
+  player: { model: ModelDef; radius: number };
+  input: TownInput;
+  /** the "E: ..." line, or null to hide it */
+  prompt(text: string | null): void;
+  /** true while a panel is open: the walk and E wait */
+  blocked(): boolean;
+}
+
+const PLAYER_SPEED = 7;
+const PLAYER_RADIUS = 0.6;
+
+/**
+ * The hub: a block-out town on the prototype's floor and lights (its own Environment, same tuning).
+ * Buildings are lumpy flesh boxes that grow with their level; E at a door fires `interact` with the building id,
+ * E at the gate fires it with 'gate'. What happens then is the caller's business (panel, start run).
+ */
+export class TownScene implements Scene {
+  readonly id = 'town' as const;
+  readonly label = 'Town';
+  readonly interact = new Emitter<{ interact: string }>();
+
+  private ctx!: AppContext;
+  private built = false;
+  private three = new THREE.Scene();
+  private env!: Environment;
+  private iso: IsoCamera;
+  private mover = new PlayerMover({ speed: PLAYER_SPEED, accel: 60, radius: PLAYER_RADIUS });
+  private model = buildTownModel();
+  private interactables: Interactable[] = [];
+  private view = new THREE.Group();
+  private body = new THREE.Group();
+  private shadow!: THREE.Mesh;
+  private facing = 0;
+  private focus = new THREE.Vector3();
+  private buildingViews = new Map<string, { mesh: THREE.Mesh; label: THREE.Sprite; trim: THREE.Mesh; spec: BuildingSpec }>();
+  private treeView: THREE.Group | null = null;
+  private unsubscribe: (() => void) | null = null;
+  private nearId: string | null = null;
+
+  constructor(private deps: TownDeps) {
+    this.iso = new IsoCamera(innerWidth / innerHeight, deps.camera);
+  }
+
+  enter(ctx: AppContext, _params: SceneParams): void {
+    this.ctx = ctx;
+    if (!this.built) this.build();
+    this.mover.reset(layout.playerStart.x, layout.playerStart.z);
+    this.facing = Math.PI;
+    this.refreshLevels();
+    this.unsubscribe = ctx.town.onChange(() => this.refreshLevels());
+    this.deps.input.reset();
+    this.deps.input.enabled = true;
+    this.iso.snapTo(this.focus.set(this.mover.x, 0, this.mover.z));
+  }
+
+  exit(): void {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+    this.deps.input.enabled = false;
+    this.deps.input.reset();
+    this.deps.prompt(null);
+    this.nearId = null;
+  }
+
+  /** Window resize: the camera aspect and the post chain. */
+  resize(w: number, h: number): void {
+    this.iso.camera.aspect = w / h;
+    this.iso.camera.updateProjectionMatrix();
+    this.env?.resize(w, h);
+  }
+
+  /** Test/debug: where the player stands, the id of the spot in reach, the visual level of a building. */
+  get position(): { x: number; z: number } {
+    return { x: this.mover.x, z: this.mover.z };
+  }
+  get near(): string | null {
+    return this.nearId;
+  }
+  visualLevel(id: string): number | undefined {
+    const v = this.buildingViews.get(id);
+    return v && levelOfScale(v.mesh.userData.level as number);
+  }
+  teleport(x: number, z: number): void {
+    this.mover.reset(x, z);
+  }
+
+  private build(): void {
+    this.built = true;
+    const d = this.deps;
+    const t = this.three;
+    this.env = new Environment({ scene: t, renderer: d.renderer, camera: this.iso.camera, floor: { y: layout.floor.y, size: [layout.floor.size[0]!, layout.floor.size[1]!] }, cfg: d.sceneTuning, lowfx: d.lowfx });
+    this.iso.setBounds(layout.bounds.halfX, layout.bounds.halfZ);
+
+    // the Tree: a trunk and a crown, red and blue (arteries and veins), blocking its trunk
+    const tree = new THREE.Group();
+    const tr = layout.tree;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(tr.radius * 0.7, tr.radius, tr.height, 14), new THREE.MeshStandardMaterial({ color: tr.color, roughness: 0.6, emissive: tr.color, emissiveIntensity: 0.25 }));
+    trunk.position.y = tr.height / 2;
+    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(tr.radius * 1.5, 1), new THREE.MeshStandardMaterial({ color: tr.accent, roughness: 0.5, emissive: tr.accent, emissiveIntensity: 0.3, flatShading: true }));
+    crown.position.y = tr.height + tr.radius * 0.6;
+    tree.add(trunk, crown);
+    tree.position.set(tr.x, 0, tr.z);
+    const treeLabel = label(tr.name);
+    treeLabel.position.set(tr.x, tr.height + tr.radius * 2.6, tr.z);
+    t.add(tree, treeLabel);
+    this.treeView = tree;
+    this.buildingViews.set(tr.id, { mesh: trunk, label: treeLabel, trim: crown, spec: undefined as never });
+
+    layout.buildings.forEach((b, i) => {
+      const mesh = this.env.buildBox({ pos: [b.x, b.h / 2, b.z], size: [b.w, b.h, b.d], kind: 'pillar' }, i);
+      mesh.material = (mesh.material as THREE.MeshStandardMaterial).clone();
+      (mesh.material as THREE.MeshStandardMaterial).color.set(b.color);
+      // a roof slab in the building's accent colour: the block-out sign of what it is
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(b.w * 0.8, 0.5, b.d * 0.8), new THREE.MeshStandardMaterial({ color: b.accent, emissive: b.accent, emissiveIntensity: 0.5, roughness: 0.5 }));
+      trim.position.set(b.x, b.h + 0.25, b.z);
+      const sprite = label(b.name);
+      sprite.position.set(b.x, b.h + 1.8, b.z);
+      t.add(mesh, trim, sprite);
+      this.buildingViews.set(b.id, { mesh, label: sprite, trim, spec: b });
+    });
+
+    // the gate: two posts and a glowing arch at the north edge, walk-through; E starts the run
+    const g = layout.gate;
+    const gate = new THREE.Group();
+    const postMat = new THREE.MeshStandardMaterial({ color: g.color, emissive: g.color, emissiveIntensity: 0.6, roughness: 0.4 });
+    for (const sx of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.8, 4.5, 0.8), postMat);
+      post.position.set(sx * g.w / 2, 2.25, 0);
+      gate.add(post);
+    }
+    const arch = new THREE.Mesh(new THREE.BoxGeometry(g.w + 0.8, 0.8, 0.8), postMat);
+    arch.position.y = 4.9;
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(g.w - 0.8, 4.4), new THREE.MeshBasicMaterial({ color: g.color, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
+    glow.position.y = 2.4;
+    gate.add(arch, glow);
+    gate.position.set(g.x, 0, g.z);
+    const gateLabel = label(g.name);
+    gateLabel.position.set(g.x, 6.6, g.z);
+    t.add(gate, gateLabel);
+
+    // the player: the arena's knight, standing still (the walk is a slide for now)
+    const pr = this.deps.player.radius;
+    buildBody(this.deps.player.model, pr, 1, this.body);
+    this.view.add(this.body);
+    t.add(this.view);
+    this.shadow = this.env.contactShadow(pr);
+    t.add(this.shadow);
+    this.env.markShadows(this.view);
+
+    this.interactables = this.model.spots.map((s) => ({ ...s, onInteract: () => this.interact.emit('interact', s.id) }));
+  }
+
+  /** A building's look follows its level: same footprint, taller and brighter as it is rebuilt. */
+  private refreshLevels(): void {
+    for (const [id, v] of this.buildingViews) {
+      const level = clampLevel(this.ctx.town.buildingLevel(id));
+      const k = layout.heightByLevel[level]!;
+      v.mesh.userData.level = k;
+      if (id === layout.tree.id) {
+        this.treeView?.scale.setY(k);
+        v.label.position.y = layout.tree.height * k + layout.tree.radius * 2.6;
+        continue;
+      }
+      const b = v.spec;
+      v.mesh.scale.y = k;
+      v.mesh.position.y = (b.h * k) / 2;
+      v.trim.position.y = b.h * k + 0.25;
+      v.label.position.y = b.h * k + 1.8;
+      (v.trim.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.15 + 0.2 * level;
+    }
+  }
+
+  update(dt: number): void {
+    const blocked = this.deps.blocked();
+    const a = blocked ? null : this.deps.input.axis(this.iso.yaw);
+    const dir = { x: a?.x ?? 0, z: a?.y ?? 0 };
+    this.mover.step(dt, dir, { boxes: this.model.boxes, circles: this.model.circles, halfX: layout.bounds.halfX, halfZ: layout.bounds.halfZ });
+    if (Math.hypot(this.mover.vx, this.mover.vz) > 0.5) this.facing = Math.atan2(this.mover.vx, this.mover.vz);
+
+    const near = blocked ? null : nearestInteractable(this.interactables, this.mover.x, this.mover.z);
+    this.nearId = near?.id ?? null;
+    this.deps.prompt(near ? this.promptFor(near.id, near.label) : null);
+    if (near && this.deps.input.takeInteract()) near.onInteract();
+  }
+
+  private promptFor(id: string, label: string): string {
+    if (id === layout.gate.id) return 'E: go through the gate (start a run)';
+    return `E: ${label} (level ${this.ctx.town.buildingLevel(id)})`;
+  }
+
+  render(alpha: number, dt: number): void {
+    const p = this.mover.at(alpha);
+    this.view.position.set(p.x, 0, p.z);
+    this.view.rotation.y = this.facing;
+    this.shadow.position.set(p.x, 0.02, p.z);
+    this.iso.update(Math.min(0.1, dt), this.focus.set(p.x, 0, p.z));
+    this.env.update(dt, this.focus);
+    this.env.render();
+  }
+}
+
+/** The height factor a building was last given, back to a level 0..3 (for tests and the debug read-out). */
+function levelOfScale(k: number): number {
+  const i = layout.heightByLevel.indexOf(k);
+  return i < 0 ? 0 : i;
+}
+
+/** A text sign that always faces the camera. */
+function label(text: string): THREE.Sprite {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 96;
+  const g = c.getContext('2d')!;
+  g.font = '700 44px ui-monospace, monospace';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineWidth = 8;
+  g.strokeStyle = '#000c';
+  g.strokeText(text, 256, 48);
+  g.fillStyle = '#fff';
+  g.fillText(text, 256, 48);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+  s.scale.set(6, 1.125, 1);
+  return s;
+}
