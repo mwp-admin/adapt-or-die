@@ -10,7 +10,7 @@ describe('menu model', () => {
     expect(keyNav('Space')).toBe('confirm');
     expect(keyNav('Escape')).toBe('back');
     expect(keyNav('KeyP')).toBe('back');
-    expect(keyNav('KeyM')).toBeNull();
+    expect(keyNav('KeyN')).toBeNull();
   });
 
   it('wraps the cursor and skips hidden rows', () => {

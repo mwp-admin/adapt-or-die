@@ -95,11 +95,11 @@ export function createStartOverlay(touch: boolean, device: InputDevice, controls
     f();
   };
   root.addEventListener('pointerdown', go);
-  addEventListener('keydown', (e) => e.code !== 'KeyM' && e.code !== 'KeyO' && go()); // M only toggles sound, O opens Settings
+  addEventListener('keydown', (e) => e.code !== 'KeyN' && e.code !== 'KeyO' && go()); // N only toggles sound, O opens Settings
 
   return {
     setMuted(muted: boolean): void {
-      sound.textContent = muted ? 'M: sound OFF (muted)' : 'M: sound ON';
+      sound.textContent = muted ? 'N: sound OFF (muted)' : 'N: sound ON';
       sound.style.color = muted ? '#f96' : '#9c9';
     },
     get open(): boolean {
