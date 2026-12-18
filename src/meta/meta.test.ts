@@ -623,6 +623,13 @@ describe('save', () => {
     expect(saved().resources.nope).toBeUndefined();
     town.debugSetAllResources(999);
     for (const id of meta.resources.keys()) expect(saved().resources[id]).toBe(999);
+    for (const id of meta.resources.keys()) expect(saved().discovered).toContain(id);
+    town.debugSetDiscovered('iron', false);
+    expect(saved().discovered).not.toContain('iron');
+    town.debugSetDiscovered('iron', true);
+    expect(saved().discovered).toContain('iron');
+    town.debugSetDiscovered('nope', true);
+    expect(saved().discovered).not.toContain('nope');
     town.debugSetBuilding('armory', 2);
     expect(saved().buildings.armory).toBe(2);
     town.debugSetBuilding('armory', 99);

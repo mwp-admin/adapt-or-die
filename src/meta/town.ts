@@ -445,12 +445,23 @@ export class Town {
   debugSetResource(id: string, amount: number) {
     if (!this.meta.resources.has(id)) return;
     this.state.resources[id] = Math.max(0, Math.floor(Number.isFinite(amount) ? amount : 0));
+    if (this.state.resources[id] > 0) this.markDiscovered(id);
+    this.touch();
+  }
+  /** Marks a resource found or not found (inventory shows found ones only). Unknown ids are ignored. */
+  debugSetDiscovered(id: string, found: boolean) {
+    if (!this.meta.resources.has(id)) return;
+    if (found) this.markDiscovered(id);
+    else this.state.discovered = this.state.discovered.filter((r) => r !== id);
     this.touch();
   }
   /** Every resource to the same count, with one save. */
   debugSetAllResources(amount: number) {
     const n = Math.max(0, Math.floor(Number.isFinite(amount) ? amount : 0));
-    for (const id of this.meta.resources.keys()) this.state.resources[id] = n;
+    for (const id of this.meta.resources.keys()) {
+      this.state.resources[id] = n;
+      if (n > 0) this.markDiscovered(id);
+    }
     this.touch();
   }
   /** Sets a building's level, clamped to its levels (0 = ruined). Unknown ids are ignored. */
