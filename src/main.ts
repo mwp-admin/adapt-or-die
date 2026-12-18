@@ -1175,7 +1175,7 @@ startOverlay?.show(() => {
   started = true;
   meter.show(!inTown());
   hpBar.show(!inTown());
-  combatHud.show(!inTown());
+  combatHud.show(!inTown() || scenes.active?.id === 'town'); // the town shows the weapon slots and cooldowns too (you fight the dummy there)
   minimap.show(!inTown());
   sfx.unlock();
   sfx.event('uiClick');
@@ -1236,11 +1236,13 @@ const townCombat: TownCombat = {
     oreDrops.clear();
     if (player.gone) player.revive();
     resetPlayer(player.ch); // the town plays the plain weapon: no adaptations or statuses left from a run
+    if (started) combatHud.show(true); // weapon slots + cooldowns; the meter, minimap and HP bar stay hidden here
     player.rb.teleport(new THREE.Vector3(at.x, 0, at.z));
     player.rb.velocity.set(0, 0, 0);
     spawnDummy();
   },
   exit() {
+    combatHud.show(false);
     world.boxes = world.boxes.filter((b) => !townSolidBoxes.includes(b));
     townSolidBoxes = [];
     world.cylinders = world.cylinders.filter((c) => !townPillarList.includes(c));
@@ -1265,6 +1267,7 @@ const townCombat: TownCombat = {
     cellLook.update(dt);
     tickFlashes(dt);
     effectsView(dt, now / 1000, cam.camera);
+    abilityBar.update(abilitySource, dt);
     dnaOrbs.sync(dna.drops, now / 1000, player.rb.position);
     townPlayerAt.lerpVectors(player.rb.prevPosition, player.rb.position, alpha);
     return { x: townPlayerAt.x, z: townPlayerAt.z };

@@ -131,3 +131,26 @@ test('after a run the sandbox is back: the knight is alive and the dummy stands 
 
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('the town shows the weapon slots and the ability bar with live cooldowns; the run HUD stays off', async ({ page }) => {
+  await page.goto('./?town');
+  await page.waitForFunction(() => window.__hub?.scene() === 'town');
+  await expect(page.locator('.hud-ws')).toBeVisible();
+  await expect(page.locator('.hud-ab')).toBeVisible();
+  await expect(page.locator('.hud-hp')).toBeHidden();
+  await expect(page.locator('.hud-ab-cool')).toHaveCount(0);
+
+  // a dash starts the dash cooldown, and the bar shows it
+  await page.keyboard.down('KeyS');
+  await page.keyboard.press('Space');
+  await expect(page.locator('.hud-ab-cool')).toHaveCount(1, { timeout: SLOW });
+  await page.keyboard.up('KeyS');
+
+  // the body map is not the town: the combat HUD is off there
+  await page.evaluate(() => window.__hub!.townScene.teleportToPad('gate'));
+  await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('gate');
+  await page.keyboard.press('KeyE');
+  await expect.poll(() => page.evaluate(() => window.__hub!.scene())).toBe('map');
+  await expect(page.locator('.hud-ws')).toBeHidden();
+  await expect(page.locator('.hud-ab')).toBeHidden();
+});
