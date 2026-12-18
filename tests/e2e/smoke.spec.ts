@@ -20,13 +20,11 @@ test('game boots, renders, has no console errors, and the player moves', async (
   await page.waitForFunction(() => window.__game !== undefined);
   const start = await page.evaluate(() => ({ ...window.__game!.player }));
 
-  await canvas.click();
+  // No LMB click: it starts a sword swing, which roots the player for its windup/strike/recover.
+  // Hold D until the player has moved instead of for a fixed time: sim time is frame-driven, and a slow runner renders few frames in 500ms.
   await page.keyboard.down('KeyD');
-  await page.waitForTimeout(500);
+  await page.waitForFunction((x0) => window.__game!.player.x - x0 > 0.5, start.x, { timeout: 15_000 });
   await page.keyboard.up('KeyD');
-
-  const end = await page.evaluate(() => ({ ...window.__game!.player }));
-  expect(end.x - start.x).toBeGreaterThan(0.5);
 
   expect(errors, errors.join('\n')).toEqual([]);
 });
