@@ -6,7 +6,7 @@ test('sound starts on the title click; a chamber fight start and a swing play; M
   page.on('pageerror', (err) => errors.push(err.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
-  await page.goto('./');
+  await page.goto('./?nostarter');
   await expect(page.getByText('M: sound ON').first()).toBeVisible();
   expect(await page.evaluate(() => window.__game!.sfx.unlocked)).toBe(false);
 

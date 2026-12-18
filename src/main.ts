@@ -23,6 +23,8 @@ import { Soundscape, type MusicScene } from './audio/Soundscape';
 import { parseKeepAlive } from './audio/audioReport';
 import { createWebAudioBackend } from './audio/WebAudioBackend';
 import { DnaSystem, dropOnDeath } from './game/dna/DnaSystem';
+import { Shop } from './game/shop';
+import { shaperInReach } from './game/shaper';
 import { FixedLoop } from './game/FixedLoop';
 import { Run, resetPlayer } from './game/run';
 import { feverScale, feverText, bossExtras, rollElite, type EliteSpec, type FeverScale } from './game/fever';
@@ -71,7 +73,7 @@ import { equip, WEAPONS, weaponKit } from './game/weapons';
 import { registerCharge } from './game/tags/charge';
 import { registerMovementTags } from './game/tags/movement';
 import { installHud } from './ui/theme';
-import { createBanner, createEdgeArrows, createHpBar, createHurtFlash, createTargetBar, createVignette, createMeter, createOffer, createSystemsHud, createVeil } from './ui/dom';
+import { createBanner, createEdgeArrows, createHpBar, createHurtFlash, createTargetBar, createVignette, createMeter, createOffer, createSystemsHud, createVeil, type ShopView } from './ui/dom';
 import { createDeathScreen } from './ui/RunRecap';
 import { createStartOverlay } from './ui/TitleCard';
 import { InputDevice } from './ui/inputDevice';
@@ -391,26 +393,104 @@ function buildOffer(): AdaptationDef[] {
   return out;
 }
 
-// Picks wait their turn: while the overlay is open the sim is paused (tuning/dna.json `offer.pause`).
-function openOfferIfDue(): void {
-  while (!offer.open && dna.pending > 0) {
-    const choices = buildOffer().map((def) => ({ def, rank: player.ad.rankOf(def.id) }));
-    dna.consume();
-    if (!choices.length) continue; // everything is maxed
-    banner.hide(); // the offer owns the screen
-    sfx.event('cardAppear');
-    offer.show(choices, (def) => {
-      sfx.event('cardPick');
-      if (!store.content.adaptations.has(def.id)) {
-        rolled.set(def.id, def);
-        store.content.adaptations.set(def.id, def);
-      }
-      const rankUp = player.ad.rankOf(def.id) > 0;
-      player.ad.grant(def.id);
-      playAdaptMoment(def, rankUp);
-      openOfferIfDue();
-    });
+// --- The Gene Shaper: DNA is a currency spent on cards (src/game/shop.ts) ------------------------------
+const shop = new Shop(() => store.content.tuning.dna.shop, buildOffer, (id) => player.ad.rankOf(id));
+/** the cards bought this visit: the adapt beat plays for the last one when the screen closes */
+let boughtNow: { def: AdaptationDef; rankUp: boolean } | null = null;
+/** the free pick of a new run is due (the first leg only); it opens on the first step once the world stands */
+let starterDue = false;
+// ?autostart / ?debug runs (e2e, bots, tuning) start playing at once; ?starter asks for the pick there, ?nostarter drops it anywhere.
+const starterWanted = (): boolean => !params.has('nostarter') && (params.has('starter') || (!params.has('autostart') && !params.has('debug')));
+
+/** A card is taken (free or bought): it joins the cell. */
+function takeCard(def: AdaptationDef): { rankUp: boolean } {
+  sfx.event('cardPick');
+  if (!store.content.adaptations.has(def.id)) {
+    rolled.set(def.id, def);
+    store.content.adaptations.set(def.id, def);
   }
+  const rankUp = player.ad.rankOf(def.id) > 0;
+  player.ad.grant(def.id);
+  return { rankUp };
+}
+
+/** The first card of a run is free: three cards, take exactly one. */
+function openStarter(): void {
+  starterDue = false;
+  const choices = buildOffer().map((def) => ({ def, rank: player.ad.rankOf(def.id) }));
+  if (!choices.length) return; // everything is maxed
+  banner.hide(); // the offer owns the screen
+  sfx.event('cardAppear');
+  offer.show(choices, (def) => {
+    const { rankUp } = takeCard(def);
+    playAdaptMoment(def, rankUp);
+  });
+}
+
+const shopView = (): ShopView => ({
+  balance: dna.balance,
+  rerollCost: shop.rerollCost,
+  cards: shop.cards.map((c) => ({ def: c.def, rank: player.ad.rankOf(c.def.id), price: shop.priceOf(c.def), sold: c.sold })),
+});
+
+function openShop(): void {
+  if (offer.open || !level.shop) return;
+  if (!shop.cards.length) shop.restock(); // the first level of an ?autostart boot has had no reset yet
+  boughtNow = null;
+  shaperNear = false;
+  prompt.set(null);
+  banner.hide();
+  sfx.event('cardAppear');
+  offer.shop(shopView(), {
+    buy(i) {
+      const r = shop.buy(i, dna);
+      if (!r.ok) {
+        if (r.reason === 'short') offer.pulse(i, false);
+        if (r.reason === 'short') sfx.event('shopDeny');
+        return;
+      }
+      const { rankUp } = takeCard(r.def);
+      boughtNow = { def: r.def, rankUp };
+      view.flareShaper();
+      offer.refreshShop(shopView());
+      offer.pulse(i, true);
+    },
+    reroll() {
+      if (!shop.reroll(dna)) return void sfx.event('shopDeny');
+      sfx.event('cardAppear');
+      offer.refreshShop(shopView());
+    },
+    close: closeShop,
+  });
+}
+
+/** The pouch's side note: the Gene Shaper has something you can buy. */
+const shaperHint = (): string => (!inTown() && level.shop && shop.cards.some((c) => !c.sold && dna.canAfford(shop.priceOf(c.def))) ? 'Gene Shaper: you can afford a card' : '');
+
+let shaperNear = false;
+let shaperPadWas = false;
+const readShaperPad = padReader();
+/** Beside the machine: the E prompt (X on a pad), and E opens the Gene Shaper (the capture listener below keeps it from also firing the special). */
+function shaperStep(at: { x: number; z: number }): void {
+  const near = !!level.shop && !covered() && shaperInReach(level, at.x, at.z, store.content.tuning.dna.shop.reach);
+  const x = readShaperPad().some((p) => p.buttons[2]);
+  if (near && x && !shaperPadWas) openShop();
+  shaperPadWas = x;
+  if (near === shaperNear) return;
+  shaperNear = near;
+  prompt.set(near ? (inputDevice.value === 'pad' ? 'X: Gene Shaper' : 'E: Gene Shaper') : null);
+}
+addEventListener('keydown', (e) => {
+  if (e.code !== 'KeyE' || e.repeat || !shaperNear || offer.open) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  openShop();
+}, { capture: true });
+
+function closeShop(): void {
+  offer.hideShop();
+  if (boughtNow) playAdaptMoment(boughtNow.def, boughtNow.rankUp);
+  boughtNow = null;
 }
 
 /** The beat after a pick: slow-mo, the part grows in (or pulses on a rank-up), a ring burst, a chime, no damage (data/tuning/adapt.json). */
@@ -946,6 +1026,8 @@ const resetWorld = () => {
   dropLevel();
   level = generateLevel(content.rooms, sizedTune(store.content.tuning.level, runInfo?.level), newSeed(), oreSpec());
   buildLevel();
+  shop.restock(); // a new level, a new shelf
+  starterDue = starterWanted();
   player.revive();
   player.rb.teleport(new THREE.Vector3(level.playerSpawn.x, 0, level.playerSpawn.z));
   player.rb.velocity.set(0, 0, 0);
@@ -976,6 +1058,7 @@ const resetLeg = () => {
   dropLevel();
   level = generateLevel(content.rooms, sizedTune(store.content.tuning.level, runInfo?.level), newSeed(), oreSpec());
   buildLevel(true);
+  shop.restock(); // a new level, a new shelf (the pouch and the build come along; no free pick on a later leg)
   player.ch.get(ActionController).forceEnd('interrupted');
   player.ch.find(StatusComponent)?.clear();
   player.rb.teleport(new THREE.Vector3(level.playerSpawn.x, 0, level.playerSpawn.z));
@@ -1103,7 +1186,6 @@ function goHome(): void {
 
 /** The run summary: the death card, or the win card when the boss chamber was reached. */
 function showSummary(won: boolean): void {
-  dna.dropPending();
   if (hub.on) recordRun(won); // the town keeps the count and the best result, win or death
   const cfg = store.content.tuning.deathcard;
   const owned = player.ad.owned();
@@ -1281,7 +1363,6 @@ const loop = new FixedLoop(configJson.fixedHz, (dt) => {
   const steps = store.content.tuning.sfx.footsteps;
   if (steps && php.alive && !run.over && runSteps.step(dt, at.x, at.z, player.rb.grounded, steps)) sfx.play(steps.sfx);
   if (lowHp.step(dt, php.hp, php.maxHp, php.alive)) sfx.event('heartbeat');
-  const pendingBefore = dna.pending;
   const got = dna.step(dt, { x: at.x, y: at.y + 0.5, z: at.z });
   if (got > 0) {
     sfx.event('pickup');
@@ -1290,7 +1371,6 @@ const loop = new FixedLoop(configJson.fixedHz, (dt) => {
     meter.flash(store.content.tuning.trails.land);
     player.ch.events.emit('eat', { tags: ['dna'], amount: got, pos: { x: at.x, y: at.y, z: at.z } });
   }
-  if (dna.pending > pendingBefore) sfx.event('meterFull');
   if (!run.over) {
     const ore = store.content.tuning.ore.pickup;
     const picked = orePouch.step(dt, { x: at.x, z: at.z });
@@ -1301,9 +1381,9 @@ const loop = new FixedLoop(configJson.fixedHz, (dt) => {
       inventory.refresh();
     }
   }
-  // A pick waits for pops and death throes to finish, so the card never hides what just happened.
-  const dying = actors.some((a) => a !== player && !a.gone && !a.ch.get(HealthComponent).alive);
-  if (dna.offerReady(dt, dying)) openOfferIfDue();
+  // The free pick of a new run opens once the world stands. The Gene Shaper opens on E (X on a pad) beside its machine.
+  if (starterDue && !offer.open && !run.over) openStarter();
+  shaperStep(at);
   run.step(dt);
   if (!run.over) {
     runtime.track(at.x, at.z);
@@ -1427,6 +1507,7 @@ const townCombat: TownCombat = {
     combat.transients.clear();
     hazards.clear();
     dna.reset();
+    starterDue = false;
     oreDrops.clear();
     if (player.gone) player.revive();
     resetPlayer(player.ch); // the town plays the plain weapon: no adaptations or statuses left from a run
@@ -1609,7 +1690,11 @@ declare global {
 }
 window.__hub = { scene: () => scenes.active?.id ?? '', town: save, townScene, mapScene, run: () => runInfo, enabled: hub.on };
 if (hub.on) goTown(false);
-else if (started) minimap.show(true); // ?autostart / ?debug: straight into a run
+else if (started) {
+  minimap.show(true); // ?autostart / ?debug: straight into a run
+  shop.restock();
+  starterDue = starterWanted(); // (only with ?starter there)
+}
 
 // Pause: Esc / P / gamepad Start, and on its own when the tab loses focus. Not during the title card or a pick.
 startOverlay?.setMuted(sfx.muted);
@@ -1802,7 +1887,7 @@ function frame(now: number) {
   const frameDt = Math.min(0.25, (now - last) / 1000);
   last = now;
   sfx.tick(now / 1000); // keeps the audio alive: resumes a suspended context, replaces a stalled one
-  const pausePicks = store.content.tuning.dna.offer.pause && offer.open;
+  const pausePicks = offer.open; // a card screen (the free pick, the Gene Shaper) holds the sim
   startOverlay?.pollPad();
   deathScreen.pollPad(now);
   menus.pollPad(now);
@@ -1890,7 +1975,7 @@ function frame(now: number) {
   hpBar.set(hp.hp, hp.maxHp);
   abilityBar.update(abilitySource, frameDt);
   targetHud(frameDt);
-  meter.set(dna.dna, dna.threshold, dna.pending, dna.level);
+  meter.set(dna.balance, shaperHint());
   systemsHud.render({
     action: action ? `${action.id}:${action.state?.name ?? ''}` : '',
     tags: player.ch.tags.list(),

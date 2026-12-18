@@ -26,6 +26,7 @@ test('a boss kill opens the bloodstream: pick a site for leg 2 (depth 2, same HP
   // a build and a wound that must come along
   await page.evaluate(() => window.__game!.grantPlayer('mitosis'));
   await page.evaluate(() => window.__game!.hurtPlayer(35));
+  await page.evaluate(() => window.__game!.dna.add(17)); // the DNA pouch comes along too
   const hp = await page.evaluate(() => window.__game!.hp());
   const firstSeed = await page.evaluate(() => window.__game!.level().def.seed);
 
@@ -62,6 +63,8 @@ test('a boss kill opens the bloodstream: pick a site for leg 2 (depth 2, same HP
   expect(await page.evaluate(() => window.__game!.hp())).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.__game!.run.time)).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.__game!.owned())).toContain('mitosis');
+  expect(await page.evaluate(() => window.__game!.dna.balance)).toBeGreaterThanOrEqual(17); // carried across the leg
+  await expect(page.locator('.hud-offer')).toBeHidden(); // no free pick on a later leg
   await expect(page.locator('[data-role=run-tag]')).toContainText('Depth 2');
   await page.screenshot({ path: 'test-results/leg-2.png' });
 
@@ -82,7 +85,7 @@ test('from the town: two legs, then death at depth 2 settles the whole chain onc
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
-  await page.goto('./?town');
+  await page.goto('./?town&nostarter');
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   await page.evaluate(() => window.__hub!.town.debugReset());
   await standOnPad(page, 'gate');

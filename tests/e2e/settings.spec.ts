@@ -6,7 +6,7 @@ const settings = (page: import('@playwright/test').Page) => page.evaluate(() => 
 test('title card opens Settings with O and a click; changes persist and the card keeps waiting', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
-  await page.goto('./');
+  await page.goto('./?nostarter');
   await page.waitForFunction(() => window.__game !== undefined);
   await page.locator('[data-row=title-settings]').click();
   await expect(page.locator('.hud-menu-title', { hasText: 'SETTINGS' })).toBeVisible();
@@ -54,7 +54,7 @@ test('pause is a menu: Settings and back, Resume', async ({ page }) => {
 test('pause in a run: Restart run and Back to town ask twice, keyboard only', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
-  await page.goto('./?town');
+  await page.goto('./?town&nostarter');
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   await standOnPad(page, 'gate');
   await page.keyboard.press('KeyE');
@@ -81,7 +81,7 @@ test('pause in a run: Restart run and Back to town ask twice, keyboard only', as
 test('town: Esc opens the pause card (no run to restart or leave), Settings opens, Esc resumes', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
-  await page.goto('./?town');
+  await page.goto('./?town&nostarter');
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   await page.keyboard.press('Escape');
   await expect(page.locator('.hud-menu-title', { hasText: 'PAUSED' })).toBeVisible();

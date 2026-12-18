@@ -85,6 +85,7 @@
     "playerDeath": { "sfx": "player_death" },
     "pickup":     { "sfx": "pickup" },
     "meterFull":  { "sfx": "meter_full" },
+    "shopDeny":   { "sfx": "door_lock", "pitch": 1.5, "volume": 0.6 },
     "cardPick":   { "sfx": "card_pick" },
     "cardAppear": { "sfx": "card_appear" },
     "uiClick":    { "sfx": "ui_click" },

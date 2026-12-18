@@ -621,14 +621,28 @@ export const Dna = z.strictObject({
   magnetRadius: z.number().min(0),
   magnetSpeed: z.number().min(0),
   pickupRadius: z.number().min(0),
-  firstPick: z.number().positive(),
-  growth: z.number().min(1),
   offer: z.strictObject({
     choices: z.number().int().positive(),
     maxRisky: z.number().int().min(0),
-    pause: z.boolean(),
-    /** a pick waits until no death skill is still playing, plus this many seconds (so a pop reads before the card covers it) */
-    afterDeath: z.number().min(0).default(0),
+  }),
+  /** the Gene Shaper (DNA is a currency): what a card costs, and the reroll */
+  shop: z.strictObject({
+    prices: z.strictObject({
+      /** a new adaptation */
+      root: z.number().int().min(0),
+      /** a rank-up: this x the rank the player has now */
+      levelUp: z.number().int().min(0),
+      /** a chain card (adaptations v3; no card is priced as one yet) */
+      chain: z.number().int().min(0),
+    }),
+    reroll: z.strictObject({
+      /** DNA for the first reroll of a level's stock */
+      cost: z.number().int().min(0),
+      /** each further reroll costs this much more */
+      step: z.number().int().min(0),
+    }),
+    /** metres from the machine within which E opens it */
+    reach: z.number().positive(),
   }),
 });
 

@@ -1,4 +1,4 @@
-// DNA economy: drops on the floor, magnet + pickup, the meter, and the "pick 1 of 3" offer.
+// DNA economy: drops on the floor, magnet + pickup, the pouch (a currency spent at the Gene Shaper), and the card pool.
 // Pure (no three, no DOM): main.ts feeds it positions and shows the result. All numbers
 // come from tuning/dna.json, read through a getter so hot reload applies.
 import type { AdaptationDef, Character, CharacterDef, Tuning, Vec3 } from '../../core';
@@ -18,42 +18,20 @@ export interface Owned {
 
 export class DnaSystem {
   readonly drops: DnaDrop[] = [];
-  /** DNA toward the next pick */
-  dna = 0;
-  /** picks already earned (0 = none yet) */
-  level = 0;
-  /** picks earned but not chosen yet */
-  pending = 0;
+  /** DNA in the pouch: the run's currency, spent at the Gene Shaper */
+  balance = 0;
   /** total collected, for the HUD / retro */
   collected = 0;
-  private calm = 0;
 
   constructor(
     private tuning: () => DnaTuning,
     private random: () => number = Math.random,
   ) {}
 
-  /** DNA needed for the next pick. */
-  get threshold(): number {
-    const t = this.tuning();
-    return Math.max(1, Math.round(t.firstPick * t.growth ** this.level));
-  }
-
-  /** New run: no drops, no progress. */
+  /** New run: no drops, an empty pouch. */
   reset(): void {
     this.drops.length = 0;
-    this.dna = this.level = this.pending = this.collected = 0;
-    this.calm = 0;
-  }
-
-  /** Whether a pick may open now: not while a death skill is still playing (`dying`), and `offer.afterDeath` seconds after the last one. Call once per step. */
-  offerReady(dt: number, dying: boolean): boolean {
-    this.calm = dying ? this.tuning().offer.afterDeath : Math.max(0, this.calm - dt);
-    return !dying && this.calm <= 0;
-  }
-
-  get fill(): number {
-    return Math.min(1, this.dna / this.threshold);
+    this.balance = this.collected = 0;
   }
 
   drop(at: Vec3, value: number, color?: string): void {
@@ -84,32 +62,20 @@ export class DnaSystem {
     return got;
   }
 
-  /** Adds DNA; every full meter earns one pick (leftover carries over). */
+  /** Adds DNA to the pouch. */
   add(amount: number): void {
     this.collected += amount;
-    this.dna += amount;
-    while (this.dna >= this.threshold) {
-      this.dna -= this.threshold;
-      this.level++;
-      this.pending++;
-    }
+    this.balance += amount;
   }
 
-  /** Picks actually taken: the earned ones minus those still waiting. */
-  get taken(): number {
-    return this.level - this.pending;
+  canAfford(price: number): boolean {
+    return this.balance >= price;
   }
 
-  /** The run is over: an offer nobody will pick no longer counts. */
-  dropPending(): void {
-    this.level -= this.pending;
-    this.pending = 0;
-  }
-
-  /** Spends one earned pick. False if there was none. */
-  consume(): boolean {
-    if (this.pending <= 0) return false;
-    this.pending--;
+  /** Pays `price` out of the pouch. False (and nothing taken) if it is short. */
+  spend(price: number): boolean {
+    if (price < 0 || this.balance < price) return false;
+    this.balance -= price;
     return true;
   }
 

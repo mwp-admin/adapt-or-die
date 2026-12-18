@@ -10,7 +10,7 @@ test('music crossfades town -> run -> boss (phase 2 lift) -> win sting', async (
   const music = () => page.evaluate(() => window.__game!.music());
   const running = async () => Object.entries((await music()).tracks).filter(([, g]) => g > 0).map(([n]) => n).sort();
 
-  await page.goto('./');
+  await page.goto('./?nostarter');
   await expect(page.locator('.hud-logo')).toBeVisible({ timeout: 30_000 });
   await page.mouse.click(200, 200); // title card -> town (this also unlocks the audio)
   await expect(page.locator('.hud-logo')).toBeHidden();
