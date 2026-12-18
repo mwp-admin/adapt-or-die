@@ -346,7 +346,7 @@ export class DebugPanel {
     const v = a.voices;
     const r = a.refused;
     this.audioEl.replaceChildren(
-      line('audio', `${a.state}${a.stalled > 0.3 ? `  clock stalled ${a.stalled.toFixed(1)}s` : ''}  rebuilt ${a.rebuilds}  resumed ${a.resumes}`, bad || a.stalled > 0.3 ? 'dbg-err' : undefined),
+      line('audio', `${a.state}${a.stalled > 0.3 ? `  clock stalled ${a.stalled.toFixed(1)}s` : ''}  rebuilt ${a.rebuilds}  resumed ${a.resumes}  device events ${a.deviceEvents}`, bad || a.stalled > 0.3 ? 'dbg-err' : undefined),
       line('voices', `sfx ${v.sfx}  music ${v.music}  ambient ${v.ambient}  ·  ducks ${a.ducks} (music x${a.ducked.music.toFixed(2)}, ambient x${a.ducked.ambient.toFixed(2)})`),
       line('last sfx', a.last ? `${a.last.name}  ${a.last.ago.toFixed(1)}s ago` : '—'),
       line('refused', `muted ${r.muted}  locked ${r.locked}  cooldown ${r.cooldown}  cut ${r.stolen}  ·  files ${a.samples.ready} ok ${a.samples.failed} failed  ·  ${a.music.scene}`),

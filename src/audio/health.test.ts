@@ -148,13 +148,40 @@ describe('a stalled audio context', () => {
     run(sfx, ctx(), wall, 3, true);
     expect(made).toHaveLength(3);
   });
-  it('a new output device builds a new context; the clock restarts, so no cooldown or duck carries over', async () => {
+  it('a device-change event while the clock moves changes nothing: no rebuild, no voice stopped, loops and ducks kept', async () => {
+    const { sfx, made, ctx } = await make();
+    let wall = run(sfx, ctx(), 0, 1);
+    expect(sfx.play('boss_roar')).toBe(true);
+    const duck = sfx.duckGain('music');
+    for (let i = 0; i < 6; i++) {
+      ctx().listener!('device'); // macOS / Bluetooth fire these at will
+      wall = run(sfx, ctx(), wall, 2);
+    }
+    expect(made).toHaveLength(1);
+    expect(ctx().closed).toBe(false);
+    expect(ctx().stopped).toBe(0);
+    expect(sfx.generation).toBe(0);
+    expect(sfx.diag().rebuilds).toBe(0);
+    expect(sfx.diag().deviceEvents).toBe(6);
+    expect(sfx.duckGain('music')).toBeLessThanOrEqual(duck + 1);
+  });
+  it('a device-change event on a context whose clock then stands still: replaced within a second', async () => {
+    const { sfx, made, ctx } = await make();
+    const wall = run(sfx, ctx(), 0, 1);
+    ctx().listener!('device');
+    run(sfx, ctx(), wall, 0.4, true);
+    expect(made).toHaveLength(1);
+    run(sfx, ctx(), wall + 0.4, 0.4, true);
+    expect(made).toHaveLength(2);
+    expect(sfx.diag().rebuilds).toBe(1);
+  });
+  it('a new context builds with a clock that restarts, so no cooldown or duck carries over', async () => {
     const { sfx, made, ctx } = await make();
     ctx().t = 100;
     expect(sfx.play('boss_roar')).toBe(true);
     ctx().t += 0.5;
     expect(sfx.duckGain('music')).toBeLessThan(1);
-    ctx().listener!('device');
+    sfx.rebuild(10);
     expect(made).toHaveLength(2);
     expect(made[1]!.t).toBe(0);
     expect(sfx.duckGain('music')).toBe(1);
@@ -166,7 +193,7 @@ describe('a stalled audio context', () => {
     const { sfx, ctx } = await make();
     const ready = sfx.samplesReady;
     expect(ready).toBeGreaterThan(0);
-    ctx().listener!('device');
+    sfx.rebuild(10);
     expect(sfx.samplesReady).toBe(ready);
     expect(sfx.play('kill')).toBe(true);
   });
@@ -240,7 +267,7 @@ describe('the soundscape after a rebuild', () => {
     await tick();
     expect(ctx().loops.length).toBeGreaterThan(0);
     const before = ctx().loops.length;
-    ctx().listener!('device');
+    sfx.rebuild(10);
     expect(made).toHaveLength(2);
     await tick();
     expect(ctx().loops.length).toBeGreaterThanOrEqual(before);
