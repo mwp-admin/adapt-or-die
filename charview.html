@@ -7,6 +7,10 @@
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: #b9633a; }
       canvas { display: block; }
+      .label {
+        position: fixed; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
+        font: 600 15px/1.2 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+      }
       #caption {
         position: fixed; left: 0; right: 0; bottom: 14px; text-align: center; pointer-events: none;
         font: 600 15px/1.2 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
@@ -14,7 +18,11 @@
     </style>
   </head>
   <body>
-    <div id="caption">S1 · sword | spear | bow (left to right)</div>
+    <div id="caption"></div>
+    <script>
+      document.getElementById('caption').textContent =
+        new URLSearchParams(location.search).get('set') === 'v3' ? 'v3 · S1 unarmed | sword | spear | bow (left to right)' : 'S1 · sword | spear | bow (left to right)';
+    </script>
     <script type="module" src="/src/charview/main.ts"></script>
   </body>
 </html>

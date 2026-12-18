@@ -568,6 +568,70 @@
       "status": "approved",
       "file": "public/models/charview/s1_bow.glb",
       "notes": "Shown only on charview.html, not wired into the game. First try, no retries."
+    },
+    {
+      "id": "v3_bean_s1",
+      "type": "model",
+      "class": "hero",
+      "batch": "char-3d-v3",
+      "model": "fal-ai/meshy/v6/image-to-3d",
+      "prompt": "Image-to-3D from art/concept/char/v3/s1_unarmed.png (S1 bean, unarmed, 15k polycount, 2 m tall).",
+      "refs": [
+        "art/concept/char/v3/s1_unarmed.png"
+      ],
+      "falRequestId": "01a28aae-3fd2-7d73-805d-d993e2c18e84",
+      "owner": "ella",
+      "status": "approved",
+      "file": "public/models/style/v3/bean_s1.glb",
+      "notes": "Static mesh, no rig, shown only in charview.html?set=v3, not in the game. ~$0.80 per Meshy v6 call."
+    },
+    {
+      "id": "v3_weapon_sword",
+      "type": "model",
+      "class": "building",
+      "batch": "char-3d-v3",
+      "model": "fal-ai/meshy/v6/image-to-3d",
+      "prompt": "Image-to-3D from art/concept/char/v3/weapon_sword.png (sword, 5k polycount, stood upright (rolled 55 deg), 1.5 m).",
+      "refs": [
+        "art/concept/char/v3/weapon_sword.png"
+      ],
+      "falRequestId": "01a28aae-4391-78f3-890d-d18512a2d202",
+      "owner": "ella",
+      "status": "approved",
+      "file": "public/models/style/v3/weapon_sword.glb",
+      "notes": "Static mesh, no rig, shown only in charview.html?set=v3, not in the game. ~$0.80 per Meshy v6 call. Ingested with the building class because the prop budget (2k tris) is below the 5k polycount asked for."
+    },
+    {
+      "id": "v3_weapon_spear",
+      "type": "model",
+      "class": "building",
+      "batch": "char-3d-v3",
+      "model": "fal-ai/meshy/v6/image-to-3d",
+      "prompt": "Image-to-3D from art/concept/char/v3/weapon_spear.png (spear, 5k polycount, stood upright (rolled 90 deg), 3 m).",
+      "refs": [
+        "art/concept/char/v3/weapon_spear.png"
+      ],
+      "falRequestId": "01a28aae-4885-7622-8901-6d47442b6370",
+      "owner": "ella",
+      "status": "approved",
+      "file": "public/models/style/v3/weapon_spear.glb",
+      "notes": "Static mesh, no rig, shown only in charview.html?set=v3, not in the game. ~$0.80 per Meshy v6 call. Ingested with the building class because the prop budget (2k tris) is below the 5k polycount asked for."
+    },
+    {
+      "id": "v3_weapon_bow",
+      "type": "model",
+      "class": "building",
+      "batch": "char-3d-v3",
+      "model": "fal-ai/meshy/v6/image-to-3d",
+      "prompt": "Image-to-3D from art/concept/char/v3/weapon_bow.png (bow, 5k polycount, 1.4 m).",
+      "refs": [
+        "art/concept/char/v3/weapon_bow.png"
+      ],
+      "falRequestId": "01a28aae-4cf3-7220-af29-b84b3b5e36a7",
+      "owner": "ella",
+      "status": "approved",
+      "file": "public/models/style/v3/weapon_bow.glb",
+      "notes": "Static mesh, no rig, shown only in charview.html?set=v3, not in the game. ~$0.80 per Meshy v6 call. Ingested with the building class because the prop budget (2k tris) is below the 5k polycount asked for."
     }
   ]
 }

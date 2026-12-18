@@ -10,10 +10,20 @@ export interface ViewModel {
   height: number;
   /** Extra yaw (radians) on top of "facing the camera". */
   turn: number;
+  /** Caption under the model (sets with labels only). */
+  label?: string;
 }
 
 export const MODELS: readonly ViewModel[] = [
   { file: 'models/charview/s1_sword.glb', height: 2, turn: 0 },
   { file: 'models/charview/s1_spear.glb', height: 3.2, turn: 0 },
   { file: 'models/charview/s1_bow.glb', height: 2, turn: 0 },
+];
+
+/** ?set=v3: the unarmed S1 bean and the three weapons the Meshy image-to-3d made from the v3 concept images, each on its own and labelled. Heights are the whole bounding box, in metres. */
+export const MODELS_V3: readonly ViewModel[] = [
+  { file: 'models/style/v3/bean_s1.glb', height: 2, turn: 0, label: 'S1 unarmed' },
+  { file: 'models/style/v3/weapon_sword.glb', height: 1.5, turn: 0, label: 'sword' },
+  { file: 'models/style/v3/weapon_spear.glb', height: 3, turn: 0, label: 'spear' },
+  { file: 'models/style/v3/weapon_bow.glb', height: 1.4, turn: 0, label: 'bow' },
 ];
