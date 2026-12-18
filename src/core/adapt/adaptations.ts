@@ -46,7 +46,16 @@ interface ProcState {
 }
 
 const EVENT_SET = new Set<string>(EVENTS);
+/** events nested this deep inside one another (a proc's own event answered by a rule, answered by...) wait for the next frame */
 const MAX_REENTRY = 32;
+
+/** A proc that passed its rolls but found the frame's budget spent: it fires first thing next frame. */
+interface QueuedFire {
+  p: ProcRuntime;
+  ev: GameEvent;
+  depth: number;
+  procTags: string[];
+}
 
 export class Adaptations extends Component {
   private ranks = new Map<string, number>();
@@ -57,6 +66,10 @@ export class Adaptations extends Component {
   private time = 0;
   private tickIn = 1;
   private depthGuard = 0;
+  /** procs fired this frame (config.procBudget); the overflow waits here, oldest first, nothing is dropped */
+  private firedThisFrame = 0;
+  private queuedFires: QueuedFire[] = [];
+  private queuedEvents: { type: string; payload: GameEvent }[] = [];
   private offs: (() => void)[] = [];
 
   constructor(private opts: AdaptationsOptions) {
@@ -76,6 +89,8 @@ export class Adaptations extends Component {
 
   override update(dt: number): void {
     this.time += dt;
+    this.firedThisFrame = 0;
+    this.drainQueues();
     // `tick` once a second, for timed procs ("every 3 s": on tick, every 3). Only when someone listens.
     this.tickIn -= dt;
     if (this.tickIn <= 0) {
@@ -160,7 +175,10 @@ export class Adaptations extends Component {
   // ---- procs ----
 
   private onEvent(type: string, payload: GameEvent): void {
-    if (this.depthGuard >= MAX_REENTRY) return;
+    if (this.depthGuard >= MAX_REENTRY) {
+      this.queuedEvents.push({ type, payload });
+      return;
+    }
     this.depthGuard++;
     try {
       // The game emits cast/landed; jump, dash and land are derived so rules can name them.
@@ -180,11 +198,9 @@ export class Adaptations extends Component {
   private runProcs(type: string, ev: GameEvent): void {
     const depth = ev.depth ?? 0;
     const cfg = this.opts.store.content.config;
-    if (depth >= cfg.maxProcDepth) return;
     for (const p of this.procs) {
       const r = p.rule;
       if (r.on !== type) continue;
-      if (this.isAncestor(p.adaptation, type, ev)) continue; // its own effect (or a descendant) led here: never re-fire an ancestor
       if (r.match && !matchTags(r.match, ev.tags)) continue;
       if (r.target && !(ev.target && matchTags(r.target, (t) => ev.target!.tags.has(t)))) continue;
       const vars = { rank: p.rank };
@@ -201,19 +217,37 @@ export class Adaptations extends Component {
       // Every roll is reported (hit or miss) so the Systems HUD can show "Spore Shot 30% x".
       this.ch.events.emit('procRoll', { adaptation: p.adaptation, on: type, chance, ok, depth });
       if (!ok) continue;
+      if (this.firedThisFrame >= cfg.procBudget) {
+        // over the frame's budget: it still fires (and its cooldown starts now), a frame later
+        this.queuedFires.push({ p, ev, depth, procTags });
+        state.readyAt = this.time + cooldown;
+        continue;
+      }
+      this.firedThisFrame++;
       if (this.fire(p, ev, depth, procTags)) state.readyAt = this.time + cooldown;
     }
   }
 
-  /**
-   * Is `id` already in the event's chain? A proc's own `proc` event is the one exception: that is how a rule of the same adaptation
-   * (a drawback that costs HP per proc) answers it, and it is not a loop.
-   */
-  private isAncestor(id: string, type: string, ev: GameEvent): boolean {
-    const chain = ev.chain;
-    if (!chain?.length) return false;
-    const own = type === 'proc' && ev.adaptation === id && chain[chain.length - 1] === id;
-    return (own ? chain.slice(0, -1) : chain).includes(id);
+  /** Start of a frame: what the last frames could not afford, oldest first, up to the budget; the rest stays queued. */
+  private drainQueues(): void {
+    if (this.queuedEvents.length) {
+      const events = this.queuedEvents;
+      this.queuedEvents = [];
+      for (const e of events) this.onEvent(e.type, e.payload);
+    }
+    if (!this.queuedFires.length) return;
+    const budget = this.opts.store.content.config.procBudget;
+    const fires = this.queuedFires;
+    this.queuedFires = [];
+    for (let i = 0; i < fires.length; i++) {
+      if (this.firedThisFrame >= budget) {
+        this.queuedFires = [...fires.slice(i), ...this.queuedFires];
+        break;
+      }
+      this.firedThisFrame++;
+      const q = fires[i]!;
+      this.fire(q.p, q.ev, q.depth, q.procTags);
+    }
   }
 
   private fire(p: ProcRuntime, ev: GameEvent, depth: number, procTags: string[]): boolean {
@@ -257,9 +291,8 @@ export class Adaptations extends Component {
     else if (r.to === 'nearestEnemy') dest = world.nearestEnemy(this.ch, pos, ev.target)?.pos;
     else if (r.to === 'randomEnemy') dest = random().pos;
     const effect = resolveRank(r.spawn, p.rank) as EffectDef;
-    const chain = [...(ev.chain ?? []), p.adaptation];
-    const init = { ch: this.ch, action: null, vars: { rank: p.rank }, baseTags: ['proc', p.adaptation], depth: depth + 1, chain, origin: { pos, dir, target, ...(dest ? { dest } : {}) } };
-    this.ch.events.emit('proc', { tags: procTags, depth: depth + 1, chain, adaptation: p.adaptation, pos, dir, target });
+    const init = { ch: this.ch, action: null, vars: { rank: p.rank }, baseTags: ['proc', p.adaptation], depth: depth + 1, origin: { pos, dir, target, ...(dest ? { dest } : {}) } };
+    this.ch.events.emit('proc', { tags: procTags, depth: depth + 1, adaptation: p.adaptation, pos, dir, target });
     this.spawn(effect, makeEffectContext(init, effect, this.spawn));
     return true;
   }

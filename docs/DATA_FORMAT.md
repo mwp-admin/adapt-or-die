@@ -11,7 +11,7 @@ data/skills/*.json        every action: swings, jump, dash, slam, stagger, death
 data/adaptations/*.json   rules: proc / mod / rewrite / bind
 data/rooms/*.json         chamber templates: what a level's chambers are built from (section 11)
 data/tuning/*.json        arena, level, packs, dna, camera, gen, sfx (each has its own schema)
-data/config.json          global knobs: inputBuffer 0.12, procScale 0.5, maxProcDepth 2, fixedHz 60, volume 0.6 (master volume of the sound effects, 0..1)
+data/config.json          global knobs: inputBuffer 0.12, procScale 0.5, procBudget 300, fixedHz 60, volume 0.6 (master volume of the sound effects, 0..1)
 ```
 One object per file. `id` must equal the file name. Unknown fields are errors (catches typos).
 **`extends`**: `{ "id": "swing_2", "extends": "swing_1", ... }` deep-merges onto the parent: objects merge by key, arrays merge by index (so `states[1].effects[0].damage` can be changed alone). No chains deeper than 3.
@@ -172,7 +172,7 @@ Order: base, + all adds, × all muls. `chance` clamps to 1.
 
 **bind**: put a skill on a slot. `{ "bind": { "slot": "primary", "airHold": "charged_slam" } }`
 
-**Events** (each carries source tags, target, position, direction, depth, and `chain`: the adaptation ids that led to it): `cast hit kill finisher chargeFull jump land dash damaged eat proc stateStart tick`, plus the ones a spawned effect emits with its own tags so a follow-up can hang on it: `impact` (a `lob` landed), `expire` (a `projectile` ended on range, a wall or a structure instead of a germ, or a `zone` closed; its `onExpire` children spawn there), `apply` (a `status` started, not a refresh; tags = the effect's + the status name), `hop` (a `chain` shot turned to the next germ, `target` = that germ). A germ killed by a status DoT gives a `kill` that also carries the applying effect's tags (depth 0, fresh chain, as before). A proc never fires when its adaptation is already in the event's `chain` (A -> B -> A stops); `config.json` has `maxProcDepth`, `procScale` and `liveCaps` (oldest projectiles / rings / lobs go past the cap).
+**Events** (each carries source tags, target, position, direction, depth): `cast hit kill finisher chargeFull jump land dash damaged eat proc stateStart tick`, plus the ones a spawned effect emits with its own tags so a follow-up can hang on it: `impact` (a `lob` landed), `expire` (a `projectile` ended on range, a wall or a structure instead of a germ, or a `zone` closed; its `onExpire` children spawn there), `apply` (a `status` started, not a refresh; tags = the effect's + the status name), `hop` (a `chain` shot turned to the next germ, `target` = that germ). A germ killed by a status DoT gives a `kill` that also carries the applying effect's tags (depth 0, as before). Chains have no caps: no depth limit, no A -> B -> A block, no limit on live projectiles / rings / lobs. The one guard is `config.json` `procBudget`: at most that many procs fire per frame, the rest wait in a queue and fire next frame (nothing is dropped); `procScale` is the chance multiplier per hop.
 
 **Stacking:** picking again = rank + 1 (per-rank arrays / `rank` var). Proc spawns carry `depth`; procs don't fire at depth ≥ 2; chances × 0.5 per depth (`procScale`, tunable in `data/config.json`). Owned skills are rebuilt as a pure function `base defs + adaptations`, so removing one (debug toggle) is always clean.
 

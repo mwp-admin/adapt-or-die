@@ -315,7 +315,6 @@ const combat = new CombatWorld({
     flashes.push({ holder, age: 0 });
   },
 }, () => store.content.tuning.hitfeel);
-combat.transients.limits = () => store.content.config.liveCaps;
 registerMovementTags(registry, combat);
 registerCombatEffects(registry, combat);
 registerCharge(registry);
