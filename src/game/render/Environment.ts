@@ -11,6 +11,7 @@ import type { SceneTuning } from '../../core/content/schema';
 import { StylePass, activeStyle, styledScene } from './StyleLook';
 import { drawVeins, veinSegments } from './veins';
 import { Bubbles, DriftCells, LightPool, blendLook, makeLook, wetHeight } from './atmosphere';
+import { FloaterSkin, type FloaterKind } from './floaters';
 import { lumpyBox, normalsFromHeight, redCellProfile, rng, tissueField, tissueHeight } from './tissue';
 
 /** An axis-aligned floor rectangle in world metres. */
@@ -115,6 +116,8 @@ export interface EnvironmentOptions {
   lowfx: boolean;
   /** how much wider the pool of light is here (the town is spread out: 1 = the arena) */
   poolScale?: number;
+  /** what drifts through the air (the region's floaters); the town has none to say, so it keeps the red cells */
+  floaters?: () => FloaterKind;
 }
 
 export class Environment {
@@ -153,6 +156,7 @@ export class Environment {
   private bubbles: Bubbles | null = null;
   private pool = new LightPool();
   private poolScale: number;
+  private floaters: () => FloaterKind;
   private look = makeLook();
   private warm = new THREE.Color();
   /** the mood (a key of scene.json `atmosphere.moods`) last asked for, where it is heading (1 in, 0 out) and how far in it is (0..1) */
@@ -182,6 +186,7 @@ export class Environment {
     this.cfg = () => styledScene(o.cfg(), activeStyle()); // ?style=NAME leans the numbers (StyleLook); with none, o.cfg() itself
     this.lowfx = o.lowfx;
     this.poolScale = o.poolScale ?? 1;
+    this.floaters = o.floaters ?? (() => 'cells');
     this.floorBox = o.floor;
     const c = this.cfg();
 
@@ -206,9 +211,9 @@ export class Environment {
     sm.camera.far = 60;
 
     this.buildFloor();
-    if (!this.lowfx) this.life = new Life(this.scene, c.life);
+    if (!this.lowfx) this.life = new Life(this.scene, c.life, this.floaters);
     if (!this.lowfx) this.motes = new Motes(this.scene, c.motes);
-    if (!this.lowfx) this.drift = new DriftCells(this.scene, c.atmosphere.drift);
+    if (!this.lowfx) this.drift = new DriftCells(this.scene, c.atmosphere.drift, this.floaters);
     if (!this.lowfx) this.bubbles = new Bubbles(this.scene, c.atmosphere.bubbles);
     this.buildVeins();
     this.buildComposer();
@@ -390,10 +395,10 @@ export class Environment {
 
     // a data edit to the floor re-bakes the tissue
     if (JSON.stringify(c.floor) !== this.floorKey) this.buildFloor();
-    this.life?.update(dt, c.life, focus, this.camera.position);
+    this.life?.update(dt, c.life, focus, this.camera.position, a.floaters);
     this.motes?.update(dt, c.motes, focus);
     this.updateVeins(dt, c.veins, look.glowScale);
-    this.drift?.update(dt, a.drift, focus, this.camera.position);
+    this.drift?.update(dt, a.drift, focus, this.camera.position, a.floaters);
     this.bubbles?.update(dt, a.bubbles, focus);
     this.applyWet(a.wet);
   }
@@ -756,6 +761,7 @@ function gradientTexture(): THREE.CanvasTexture {
 /** Red blood cells and specks swirling slowly around the arena, drawn with two instanced meshes. */
 class Life {
   private cells: THREE.InstancedMesh;
+  private skin: FloaterSkin;
   private specks: THREE.InstancedMesh;
   private cellState: { r: number; a: number; y: number; bob: number; phase: number; size: number; tilt: THREE.Euler; spin: number; swirl: number }[] = [];
   private speckState: { r: number; a: number; y: number; bob: number; phase: number; swirl: number }[] = [];
@@ -769,11 +775,13 @@ class Life {
   constructor(
     scene: THREE.Scene,
     private cfg: SceneTuning['life'],
+    kind: () => FloaterKind = () => 'cells',
   ) {
     const lathe = new THREE.LatheGeometry(redCellProfile(10).map(([r, y]) => new THREE.Vector2(r, y)), 20);
     lathe.computeVertexNormals();
     this.cells = new THREE.InstancedMesh(lathe, new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.55, emissive: cfg.color, emissiveIntensity: 0.18 }), cfg.cells);
     this.specks = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.07, 0), new THREE.MeshBasicMaterial({ color: cfg.speckColor, transparent: true, opacity: 0.55, depthWrite: false }), cfg.specks);
+    this.skin = new FloaterSkin(this.cells, kind);
     for (const m of [this.cells, this.specks]) {
       m.frustumCulled = false;
       scene.add(m);
@@ -806,8 +814,9 @@ class Life {
   }
 
   /** `focus` is the player, `cam` the camera: a cell between them would hide the fight, so it shrinks away instead. */
-  update(dt: number, cfg: SceneTuning['life'], focus = this.p.set(0, 0, 0), cam = this.p.set(0, 1, 0)): void {
+  update(dt: number, cfg: SceneTuning['life'], focus = this.p.set(0, 0, 0), cam = this.p.set(0, 1, 0), look?: SceneTuning['atmosphere']['floaters']): void {
     this.t += dt;
+    if (look) this.skin.update(dt, look);
     let cx = cam.x - focus.x;
     let cz = cam.z - focus.z;
     const cl = Math.hypot(cx, cz) || 1;
@@ -815,7 +824,7 @@ class Life {
     cz /= cl;
     const fx = focus.x;
     const fz = focus.z;
-    (this.cells.material as THREE.MeshStandardMaterial).color.set(cfg.color);
+    if (this.cells.material instanceof THREE.MeshStandardMaterial) this.cells.material.color.set(cfg.color);
     (this.specks.material as THREE.MeshBasicMaterial).color.set(cfg.speckColor);
     const dir = Math.sign(Math.cos(THREE.MathUtils.degToRad(cfg.directionDeg))) || 1;
     for (let i = 0; i < this.cellState.length; i++) {

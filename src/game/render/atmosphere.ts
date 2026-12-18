@@ -3,6 +3,7 @@
 // Every number is scene.json `atmosphere`, read each frame like the rest of the Environment.
 import * as THREE from 'three';
 import type { SceneTuning } from '../../core/content/schema';
+import { FloaterSkin, type FloaterKind } from './floaters';
 import { redCellProfile, rng } from './tissue';
 
 type Atmosphere = SceneTuning['atmosphere'];
@@ -168,15 +169,18 @@ class Flow {
 /** Red blood cells tumbling through the air above the fight, carried along by the current. One instanced mesh. */
 export class DriftCells extends Flow {
   private mesh: THREE.InstancedMesh;
+  private skin: FloaterSkin;
   private base: { x: number; z: number; y: number; vx: number; vz: number; bob: number; phase: number; size: number; tx: number; ty: number; spin: number }[] = [];
 
-  constructor(scene: THREE.Scene, cfg: Atmosphere['drift']) {
+  /** `kind` says what drifts here (the region's floaters); the cells' look and every number below stay as they are */
+  constructor(scene: THREE.Scene, cfg: Atmosphere['drift'], kind: () => FloaterKind = () => 'cells') {
     super();
     const lathe = new THREE.LatheGeometry(redCellProfile(8).map(([r, y]) => new THREE.Vector2(r, y)), 16);
     lathe.computeVertexNormals();
     const mat = new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.5, emissive: cfg.color, emissiveIntensity: 0.22 });
     this.mesh = new THREE.InstancedMesh(lathe, mat, cfg.count);
     this.mesh.frustumCulled = false;
+    this.skin = new FloaterSkin(this.mesh, kind);
     scene.add(this.mesh);
     const rand = rng(4242);
     for (let i = 0; i < cfg.count; i++) {
@@ -196,14 +200,15 @@ export class DriftCells extends Flow {
     }
   }
 
-  update(dt: number, cfg: Atmosphere['drift'], focus: THREE.Vector3, cam: THREE.Vector3): void {
+  update(dt: number, cfg: Atmosphere['drift'], focus: THREE.Vector3, cam: THREE.Vector3, look?: Atmosphere['floaters']): void {
     this.t += dt;
+    if (look) this.skin.update(dt, look);
     this.aim(focus, cam);
     const span = cfg.radius * 2;
     const heading = THREE.MathUtils.degToRad(cfg.directionDeg);
     const dx = Math.cos(heading);
     const dz = Math.sin(heading);
-    (this.mesh.material as THREE.MeshStandardMaterial).color.set(cfg.color);
+    if (this.mesh.material instanceof THREE.MeshStandardMaterial) this.mesh.material.color.set(cfg.color);
     const n = Math.min(cfg.count, this.base.length);
     this.mesh.count = n;
     for (let i = 0; i < n; i++) {

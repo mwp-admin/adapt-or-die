@@ -25,6 +25,8 @@ export interface RunSetup {
   level: NonNullable<IncursionDef['level']> | null;
   /** the biome's look: the arena leans toward `color` by `mix` */
   tint: NonNullable<IncursionDef['tint']> | null;
+  /** what drifts through the air: red cells, air bubbles or electric clouds */
+  floaters: NonNullable<IncursionDef['floaters']>;
 }
 
 /** With a `siteId` the run takes the site's resources, boss and size; without one the boss is the incursion's rolled one (?autostart, tests). */
@@ -46,6 +48,7 @@ export function runSetup(town: Town, incursionId: string, siteId?: string): RunS
     fightBoss: FIGHTABLE_BOSSES.includes(boss) ? boss : FIGHTABLE_BOSSES[0]!,
     level: inc.level ? siteLevel(inc.level, site?.size ?? 0) : null,
     tint: inc.tint ?? null,
+    floaters: inc.floaters ?? 'cells',
   };
 }
 
