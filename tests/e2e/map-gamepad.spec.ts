@@ -9,11 +9,18 @@ test('body map: the pad walks the sites, A goes, B backs out', async ({ page }) 
     w.__pad = { buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0], connected: true, id: 'fake', index: 0, mapping: 'standard' };
     navigator.getGamepads = () => [w.__pad];
   });
+  // The menus poll the pad once per frame, so a press only counts if it is down on a frame. Hold it across two
+  // real frames (a frame that stalls on a shader compile can be longer than any fixed hold), then let go.
   const tap = async (i: number) => {
-    await page.evaluate((i) => ((window as any).__pad.buttons[i].pressed = true), i);
-    await page.waitForTimeout(250);
-    await page.evaluate((i) => ((window as any).__pad.buttons[i].pressed = false), i);
-    await page.waitForTimeout(150);
+    await page.evaluate(async (i) => {
+      const w = window as any;
+      const frame = () => new Promise((r) => requestAnimationFrame(r));
+      w.__pad.buttons[i].pressed = true;
+      await frame();
+      await frame();
+      w.__pad.buttons[i].pressed = false;
+      await frame();
+    }, i);
   };
   await page.goto('./?town');
   await page.waitForFunction(() => (window as any).__hub?.scene() === 'town');
