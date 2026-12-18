@@ -1610,6 +1610,13 @@ export const Scene = z.strictObject({
       maxHeight: z.number().positive(),
       radius: z.number().positive(),
     }),
+    /** the other things that drift where the red cells do, by a region's `floaters` (data/meta/incursions); same size, count and motion as the cells */
+    floaters: z.strictObject({
+      /** air bubbles: a glass sphere, near clear in the middle, a bright rim and a small glint */
+      bubbles: z.strictObject({ color, opacity: z.number().min(0).max(1), rim: z.number().min(0), glint: z.number().min(0) }),
+      /** electric clouds: soft puffs of light that flicker and crackle; `flicker` is how fast, `depth` how far the glow dips (0..1) */
+      clouds: z.strictObject({ color, opacity: z.number().min(0).max(1), flicker: z.number().min(0), depth: z.number().min(0).max(1) }),
+    }),
     /** how long a mood takes to settle in, seconds */
     fade: z.number().positive(),
     /** looks a place can lean into, by chamber kind (`boss`); each entry is where the plain scene numbers end up */

@@ -112,6 +112,8 @@ export const Incursion = z.strictObject({
   sites: IncursionSites.prefault({}),
   /** the biome's look in a run: the arena's fog, lights, floor and walls lean toward `color` by `mix` (0..1) */
   tint: z.strictObject({ color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color is #rrggbb'), mix: z.number().min(0).max(1) }).optional(),
+  /** what drifts through the air of a run here: red cells (the default), air bubbles or electric clouds (src/game/render/floaters.ts) */
+  floaters: z.enum(['cells', 'bubbles', 'clouds']).optional(),
   text: z.string().optional(),
   /** one line for the hover popup on the body map */
   blurb: z.string().optional(),

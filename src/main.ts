@@ -95,6 +95,7 @@ import { Minimap } from './ui/Minimap';
 import { MapOverlay } from './ui/MapOverlay';
 import { SceneManager, type SceneParams } from './app/SceneManager';
 import { setBiomeTint, tinted } from './game/render/biomeTint';
+import { floaterKind, setFloaters } from './game/render/floaters';
 import { initStyle } from './game/render/StyleLook';
 import { MapScene } from './scenes/MapScene';
 import { prettifyId } from './meta';
@@ -269,6 +270,7 @@ const env = new Environment({
   floor: floorLayout(level, store.content.tuning.dressing),
   cfg: () => tinted(store.content.tuning.scene), // a run's biome leans the look toward its colour (src/game/render/biomeTint)
   lowfx: wantsLowFx(location.search, renderer),
+  floaters: floaterKind, // the run's region: red cells, air bubbles or electric clouds (data/meta/incursions `floaters`)
 });
 
 // Swing arcs: a curved smear (data/tuning/smear.json); any other area vfx is a flat wedge that fades out.
@@ -1319,6 +1321,7 @@ function startNextLeg(incursion: string, siteId: string): void {
   closeBloodstream();
   runInfo = runSetup(save, incursion, siteId);
   setBiomeTint(runInfo.tint);
+  setFloaters(runInfo.floaters);
   run.nextLeg(); // resetLeg: a new level in the site, depth + 1
   runTag.set(runTagText());
   runHud(true);
@@ -1768,6 +1771,7 @@ runTag.set(runTagText());
 function beginRun(params: SceneParams = {}): void {
   runInfo = typeof params.incursion === 'string' ? runSetup(save, params.incursion, typeof params.site === 'string' ? params.site : undefined) : null;
   setBiomeTint(runInfo?.tint ?? null);
+  setFloaters(runInfo?.floaters ?? null);
   runFever = feverScale(store.content.tuning.fever, save.feverOn(store.content.tuning.fever));
   orePouch.yieldMul = runFever.ore;
   applyPerk(true); // before the restart: it refills HP to the perk's max
