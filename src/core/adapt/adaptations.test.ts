@@ -382,3 +382,73 @@ describe('Adaptations: ownership', () => {
     expect(seen).toEqual([{ id: 'mitosis', rank: 1 }, { id: 'mitosis', rank: 0 }]);
   });
 });
+
+describe('Proc guards: depth cap from data, ancestry chain', () => {
+  const adaptation = (id: string, on: string, match: string[], tag: string) => ({
+    id, name: id, desc: '', kind: 'proc', maxRank: 1,
+    rules: [{ proc: { on, ...(match.length ? { match } : {}), spawn: { type: 'ring', tags: [tag] } } }],
+  });
+  /** A: a cast fires ring `ta`; B: a `ta` proc fires ring `tb`; C: a `tb` proc fires ring `tc`; A also listens to `tb`, so A -> B -> A is possible. */
+  const chainFiles = (config: Record<string, unknown> = {}) => ({
+    ...files,
+    'config.json': { ...(files['config.json'] as object), ...config },
+    'data/adaptations/test_a.json': {
+      ...adaptation('test_a', 'cast', ['primary'], 'ta'),
+      rules: [
+        { proc: { on: 'cast', match: ['primary'], spawn: { type: 'ring', tags: ['ta'] } } },
+        { proc: { on: 'proc', match: ['tb'], spawn: { type: 'ring', tags: ['ta'] } } },
+      ],
+    },
+    'data/adaptations/test_b.json': adaptation('test_b', 'proc', ['ta'], 'tb'),
+    'data/adaptations/test_c.json': adaptation('test_c', 'proc', ['tb'], 'tc'),
+  });
+  const rings = (spawned: Spawned[], tag: string) => spawned.filter((s) => s.tags.includes(tag));
+
+  it('config.json carries maxProcDepth and procScale', () => {
+    const f = files['config.json'] as { maxProcDepth: number; procScale: number };
+    expect(f.maxProcDepth).toBe(2);
+    expect(f.procScale).toBe(0.5);
+  });
+
+  it('maxProcDepth from data caps a chain: cast -> A (depth 1) -> B (2) -> C (3)', () => {
+    const run = (maxProcDepth: number) => {
+      const { make, spawned } = setup({ files: chainFiles({ maxProcDepth, procScale: 1 }), adaptations: ['test_a', 'test_b', 'test_c'] });
+      make('player').ch.events.emit('cast', { skill: 'x', tags: ['primary'] });
+      return spawned;
+    };
+    expect([rings(run(1), 'ta').length, rings(run(1), 'tb').length]).toEqual([1, 0]);
+    expect([rings(run(2), 'tb').length, rings(run(2), 'tc').length]).toEqual([1, 0]);
+    expect(rings(run(3), 'tc')).toHaveLength(1);
+  });
+
+  it('A -> B -> A is blocked by the ancestry even when depth would allow it', () => {
+    const { make, spawned } = setup({ files: chainFiles({ maxProcDepth: 9, procScale: 1 }), adaptations: ['test_a', 'test_b'] });
+    make('player').ch.events.emit('cast', { skill: 'x', tags: ['primary'] });
+    expect(rings(spawned, 'ta')).toHaveLength(1); // the cast's own; A's second rule never answers B
+    expect(rings(spawned, 'tb')).toHaveLength(1);
+  });
+
+  it('an unrelated adaptation may still answer the chain (A -> B -> C)', () => {
+    const { make, spawned } = setup({ files: chainFiles({ maxProcDepth: 9, procScale: 1 }), adaptations: ['test_a', 'test_b', 'test_c'] });
+    make('player').ch.events.emit('cast', { skill: 'x', tags: ['primary'] });
+    expect(rings(spawned, 'tc')).toHaveLength(1);
+  });
+
+  it('a blocked ancestor reports no procRoll', () => {
+    const { make } = setup({ files: chainFiles({ maxProcDepth: 9, procScale: 1 }), adaptations: ['test_a', 'test_b'] });
+    const p = make('player');
+    const seen: string[] = [];
+    p.ch.events.on('procRoll', (e) => seen.push((e as { adaptation: string }).adaptation));
+    p.ch.events.emit('cast', { skill: 'x', tags: ['primary'] });
+    expect(seen).toEqual(['test_a', 'test_b']);
+  });
+
+  it('proc events carry the chain: adaptation ids, oldest first', () => {
+    const { make } = setup({ files: chainFiles({ maxProcDepth: 9, procScale: 1 }), adaptations: ['test_a', 'test_b', 'test_c'] });
+    const p = make('player');
+    const chains: (readonly string[] | undefined)[] = [];
+    p.ch.events.on('proc', (e) => chains.push((e as { chain?: readonly string[] }).chain));
+    p.ch.events.emit('cast', { skill: 'x', tags: ['primary'] });
+    expect(chains).toEqual([['test_a'], ['test_a', 'test_b'], ['test_a', 'test_b', 'test_c']]);
+  });
+});

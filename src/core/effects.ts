@@ -28,6 +28,8 @@ export interface GameEvent {
   tags: readonly string[];
   /** how many procs deep this is; procs stop at config.maxProcDepth */
   depth?: number;
+  /** the adaptations that led here, oldest first: a proc whose adaptation is already in it does not fire (A -> B -> A stops) */
+  chain?: readonly string[];
   pos?: Vec3;
   dir?: Vec3;
   /** the hit / killed character */
@@ -43,6 +45,8 @@ export interface EffectInit {
   /** the skill's tags, or `proc` + adaptation id; children inherit them */
   baseTags: readonly string[];
   depth: number;
+  /** adaptation ids of the procs that spawned this, oldest first (empty for a skill's own effects); children inherit it */
+  chain?: readonly string[];
   origin?: EffectOrigin;
 }
 
@@ -76,7 +80,7 @@ export function makeEffectContext(init: EffectInit, def: EffectDef, spawn: Spawn
       for (const child of Array.isArray(defs) ? defs : [defs]) if (effectAllowed(child, init.ch)) spawn(child, makeEffectContext(childInit, child, spawn));
     },
     emit: (type, extra) => {
-      init.ch.events.emit(type, { tags: ctx.tags, depth: init.depth, ...init.origin, ...extra });
+      init.ch.events.emit(type, { tags: ctx.tags, depth: init.depth, chain: init.chain, ...init.origin, ...extra });
     },
   };
   return ctx;
