@@ -12,7 +12,7 @@ test('the weapon is picked at the Armory before the run and stays through it', a
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   const weapon = () => page.evaluate(() => window.__game!.weapon());
 
-  // a fresh save: the sword, and the others locked (the town's digits do not switch to them)
+  // a fresh save: the sword, and the others locked (no digit switches weapons, in town or in a run)
   expect(await weapon()).toBe('sword');
   await page.keyboard.press('Digit3');
   expect(await weapon()).toBe('sword');
@@ -27,6 +27,13 @@ test('the weapon is picked at the Armory before the run and stays through it', a
   await expect(panel.locator('[data-weapon=bow]')).toHaveAttribute('data-state', 'locked');
   await page.keyboard.press('Digit3'); // locked: nothing happens, and the digit does not reach the game either
   expect(await weapon()).toBe('sword');
+
+  // the Armory's levels wait for the World Tree's: Rebuild is off until the Tree is up
+  await expect(panel.locator('[data-role=needs]')).toHaveText('Needs World Tree L1');
+  await expect(panel.locator('[data-role=upgrade]')).toBeDisabled();
+  await page.evaluate(() => window.__hub!.town.debugSetBuilding('tree', 1));
+  await expect(panel.locator('[data-role=needs]')).toHaveCount(0);
+  await expect(panel.locator('[data-role=upgrade]')).toBeEnabled();
 
   // crafted: pick the bow with its key, then the spear with a click
   await page.evaluate(() => window.__hub!.town.debugSetBuilding('armory', 2));

@@ -83,14 +83,12 @@ test('run recap without a town (?autostart): only Retry, and a click on it start
   await page.evaluate(() => window.__game!.killPlayer());
   await expect(page.getByText('DIED', { exact: true })).toBeVisible({ timeout: SLOW });
   await expect(page.locator('[data-row=recap-town]')).toHaveCount(0);
-  // the weapon slots and the ability bar do not show through behind the card
-  await expect(page.locator('.hud-ws')).toBeHidden();
+  // the ability bar does not show through behind the card
   await expect(page.locator('.hud-ab')).toBeHidden();
   await expect(page.locator('.hud-hp')).toBeHidden();
   await page.waitForTimeout(1000);
   await page.locator('[data-row=recap-retry]').click();
   await expect(page.getByText('DIED', { exact: true })).toBeHidden();
-  await expect(page.locator('.hud-ws')).toBeVisible();
   await expect(page.locator('.hud-ab')).toBeVisible();
   await expect(page.locator('.hud-hp')).toBeVisible();
   expect(await page.evaluate(() => window.__game!.run.state)).toBe('playing');

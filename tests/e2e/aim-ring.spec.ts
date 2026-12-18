@@ -44,7 +44,11 @@ test('holding the bow shows the aim line, which grows with the charge and goes o
   page.on('pageerror', (err) => errors.push(err.message));
   await page.goto('./?autostart');
   await page.waitForFunction(() => window.__game !== undefined);
-  await page.keyboard.press('Digit3'); // the bow
+  // the bow, as the Armory would hand it over
+  await page.evaluate(() => {
+    window.__hub!.town.debugSetBuilding('armory', 2);
+    window.__game!.equipWeapon('bow');
+  });
   const vp = page.viewportSize()!; // CI renders small: a fixed point can fall off the page, and the click then never reaches the canvas
   await page.mouse.move(vp.width * 0.7, vp.height * 0.4);
   await page.mouse.down(); // the first click after load is swallowed (it may be the one that focused the page); this one is a tap

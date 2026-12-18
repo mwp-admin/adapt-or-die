@@ -53,15 +53,33 @@ describe('a fresh save', () => {
     expect(t.isUnlocked('weapon', 'spear')).toBe(false);
     expect(t.isUnlocked('medicine', 'antibiotic')).toBe(false);
     t.debugSetAllResources(999);
+    t.debugSetBuilding('tree', 1);
     expect(t.upgradeBuilding('armory')).toEqual({ ok: true });
     expect(t.isUnlocked('weapon', 'spear')).toBe(true);
   });
 });
 
 describe('upgradeView', () => {
+  it('shows the other building a level waits for, and the button is off until it is built', () => {
+    const t = new Town(meta());
+    t.debugSetAllResources(999);
+    const locked = view(t, 'armory');
+    expect(locked.needs).toBe('World Tree L1');
+    expect(locked.canBuy).toBe(false);
+    expect(locked.rows.every((r) => !r.short)).toBe(true); // rich enough: only the requirement holds it
+    // met: no line, the button is live
+    t.upgradeBuilding('tree');
+    expect(view(t, 'armory').needs).toBeUndefined();
+    expect(view(t, 'armory').canBuy).toBe(true);
+    // L2 asks for Tree L2
+    t.upgradeBuilding('armory');
+    expect(view(t, 'armory').needs).toBe('World Tree L2');
+  });
+
   it('lists the next level cost as have/need, in resource order, and flags what is short', () => {
     const t = new Town(meta());
     t.debugSetAllResources(0);
+    t.debugSetBuilding('tree', 1);
     t.add({ oxygen: 6 });
     const v = view(t, 'armory'); // L1: oxygen 6, iron 1
     expect(v.rows.map((r) => [r.id, costText(r), r.short])).toEqual([
@@ -111,6 +129,7 @@ describe('buying L0 -> L3', () => {
   it('refuses when short: nothing is spent and the level stays', () => {
     const t = new Town(meta());
     t.debugSetAllResources(0);
+    t.debugSetBuilding('tree', 1);
     t.add({ oxygen: 5, iron: 1 });
     const before = JSON.stringify(t.state);
     expect(t.upgradeBuilding('armory')).toEqual({ ok: false, reason: 'cantAfford', missing: { oxygen: 1 } });
@@ -120,9 +139,9 @@ describe('buying L0 -> L3', () => {
   it('one building at a time: the others stay ruined', () => {
     const t = new Town(meta());
     t.debugSetAllResources(999);
-    t.upgradeBuilding('armory');
-    expect(t.buildingLevel('armory')).toBe(1);
-    for (const id of t.meta.buildings.keys()) if (id !== 'armory') expect(t.buildingLevel(id)).toBe(0);
+    t.upgradeBuilding('marrow_gym');
+    expect(t.buildingLevel('marrow_gym')).toBe(1);
+    for (const id of t.meta.buildings.keys()) if (id !== 'marrow_gym') expect(t.buildingLevel(id)).toBe(0);
   });
 
   it('writes the save on a purchase and reloads at the new level', () => {
@@ -142,11 +161,11 @@ describe('buying L0 -> L3', () => {
     const t = new Town(meta());
     let n = 0;
     t.onChange(() => n++);
-    t.upgradeBuilding('armory');
+    t.upgradeBuilding('marrow_gym');
     expect(n).toBe(0);
     t.debugSetAllResources(999);
     n = 0;
-    t.upgradeBuilding('armory');
+    t.upgradeBuilding('marrow_gym');
     expect(n).toBe(1);
   });
 });

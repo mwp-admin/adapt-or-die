@@ -1109,7 +1109,7 @@ export type DeathCardTuning = z.infer<typeof DeathCard>;
  * Glyph names are drawn as keys on the keyboard and as pad buttons on a gamepad, following whichever was used last.
  */
 const PROMPT_CONDITIONS = ['always', 'fighting', 'hasSpecial', 'nearPad'] as const;
-const PROMPT_ACTIONS = ['move', 'primary', 'dash', 'secondary', 'special', 'weapon', 'interact'] as const;
+const PROMPT_ACTIONS = ['move', 'primary', 'dash', 'secondary', 'special', 'interact'] as const;
 const PromptDef = z.strictObject({
   /** `any`: wherever the player is first */
   scene: z.enum(['any', 'run', 'town']),
@@ -1121,7 +1121,7 @@ const PromptDef = z.strictObject({
   /** the input that completes the prompt; doing it early (before the prompt shows) skips it for good */
   done: z.enum(PROMPT_ACTIONS),
   text: z.string().min(1),
-  /** glyphs per device; an empty list means the prompt never shows for that device (weapon switching has no pad button) */
+  /** glyphs per device; an empty list means the prompt never shows for that device */
   kb: z.array(z.string().min(1)).default([]),
   pad: z.array(z.string().min(1)).default([]),
   /** seconds on screen when ignored; it then counts as shown */

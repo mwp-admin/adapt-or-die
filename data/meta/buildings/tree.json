@@ -1,6 +1,6 @@
 {
   "id": "tree",
-  "name": "Bloodstream Tree",
+  "name": "World Tree",
   "text": "Opens the body map. Each level opens a new incursion.",
   "levels": [
     {

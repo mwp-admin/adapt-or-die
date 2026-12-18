@@ -1,4 +1,4 @@
-{ "id": "dash", "tags": ["dash"], "priority": 1, "cooldown": 0.6,
+{ "id": "dash", "tags": ["dash"], "priority": 1, "cooldown": 3.0,
   "states": [
     { "name": "dash", "duration": 0.18, "exitOn": ["hitWall"], "steer": 0, "gravity": 0, "face": "move",
       "tags": { "velocity": { "forward": 19, "up": 0, "hold": true, "exitSpeed": "moveSpeed" }, "invulnerable": true, "passThrough": true },

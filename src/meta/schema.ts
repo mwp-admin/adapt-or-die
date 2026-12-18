@@ -46,6 +46,8 @@ export type ResourceDef = z.infer<typeof Resource>;
 /** Level 0 is the ruin (cost must be empty); levels[i] is what it costs to reach level i. */
 const BuildingLevel = z.strictObject({
   cost: Cost.default({}),
+  /** Another building's level that must be reached before this level can be bought, "building_id:level" (the Armory's L2 needs "tree:2"). Works for any building. */
+  requires: requirement.optional(),
   unlocks: z.array(unlock).default([]),
   /** Granted to the stash after every run while the building is at this level. Not cumulative. No building uses it right now. */
   produces: Cost.optional(),

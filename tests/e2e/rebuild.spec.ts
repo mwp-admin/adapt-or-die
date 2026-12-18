@@ -36,6 +36,14 @@ test('rebuild the Armory from the ruin: cost shows have/need with the short one 
 
   // afford it: E buys, the panel moves on to L2's cost, the visual and the save follow
   await page.evaluate(() => window.__hub!.town.add({ iron: 1, glucose: 5 }));
+  // ...but the Armory waits for the World Tree: the panel says so, the button is off and E buys nothing
+  await expect(panel.locator('[data-role=needs]')).toHaveText('Needs World Tree L1');
+  await expect(btn).toBeDisabled();
+  await page.keyboard.press('KeyE');
+  expect(await level()).toBe(0);
+  await page.evaluate(() => window.__hub!.town.debugSetBuilding('tree', 1));
+  await expect(panel.locator('[data-role=needs]')).toHaveCount(0);
+  await expect(btn).toBeEnabled();
   await page.keyboard.press('KeyE');
   await expect.poll(level).toBe(1);
   await expect.poll(saved).toBe(1);
@@ -46,7 +54,10 @@ test('rebuild the Armory from the ruin: cost shows have/need with the short one 
   expect(await page.evaluate(() => window.__hub!.town.resource('glucose'))).toBe(5); // not in the cost: untouched
 
   // the button works with a click too, up to the top; then E closes
-  await page.evaluate(() => window.__hub!.town.debugSetAllResources(999));
+  await page.evaluate(() => {
+    window.__hub!.town.debugSetBuilding('tree', 3);
+    window.__hub!.town.debugSetAllResources(999);
+  });
   await btn.click();
   await expect.poll(level).toBe(2);
   await page.keyboard.press('KeyE');
