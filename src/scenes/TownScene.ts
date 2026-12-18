@@ -10,6 +10,7 @@ import { type Interactable, nearestInteractable } from './interactables';
 import layout from './town.layout.json';
 import { TownInput } from './townInput';
 import { type BuildingSpec, buildTownModel, clampLevel } from './townModel';
+import { loadTownModel, type TownModel } from './townGlb';
 
 /** The town's one floor rectangle, in the shape the level floors use. */
 const townFloor = (): FloorLayout => {
@@ -67,7 +68,9 @@ export class TownScene implements Scene {
   private shadow!: THREE.Mesh;
   private facing = 0;
   private focus = new THREE.Vector3();
-  private buildingViews = new Map<string, { mesh: THREE.Mesh; label: THREE.Sprite; trim: THREE.Mesh; spec: BuildingSpec }>();
+  private buildingViews = new Map<string, { mesh: THREE.Mesh; label: THREE.Sprite; trim: THREE.Mesh; spec: BuildingSpec; glb?: TownModel }>();
+  private gateGroup: THREE.Group | null = null;
+  private gateLabel: THREE.Sprite | null = null;
   private treeView: THREE.Group | null = null;
   private unsubscribe: (() => void) | null = null;
   private nearId: string | null = null;
@@ -192,6 +195,10 @@ export class TownScene implements Scene {
     t.add(this.shadow);
     this.env.markShadows(this.view);
 
+    this.gateGroup = gate;
+    this.gateLabel = gateLabel;
+    void this.loadModels();
+
     this.interactables = this.model.spots.map((s) => ({ ...s, onInteract: () => this.interact.emit('interact', s.id) }));
   }
 
@@ -213,6 +220,10 @@ export class TownScene implements Scene {
       const level = clampLevel(this.ctx.town.buildingLevel(id));
       const k = layout.heightByLevel[level]!;
       v.mesh.userData.level = k;
+      if (v.glb) {
+        this.applyGlbLevel(id, v.glb, v.label, k, level);
+        continue;
+      }
       if (id === layout.tree.id) {
         this.treeView?.scale.setY(k);
         v.label.position.y = layout.tree.height * k + layout.tree.radius * 2.6;
@@ -224,6 +235,59 @@ export class TownScene implements Scene {
       v.trim.position.y = b.h * k + 0.25;
       v.label.position.y = b.h * k + 1.8;
       (v.trim.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.15 + 0.2 * level;
+    }
+  }
+
+  /** Swaps each block-out for its GLB as it arrives (the box stays if the file fails). Collision and pads never change. */
+  private async loadModels(): Promise<void> {
+    const t = this.three;
+    const tr = layout.tree;
+    const jobs: Promise<void>[] = [];
+    const place = (id: string, m: TownModel, x: number, z: number): void => {
+      m.root.position.set(x, 0, z);
+      t.add(m.root);
+      this.env.markShadows(m.root);
+      const v = this.buildingViews.get(id);
+      if (v) {
+        v.glb = m;
+        v.mesh.visible = false;
+        v.trim.visible = false;
+        this.refreshLevels();
+      }
+    };
+    jobs.push(
+      loadTownModel(tr.model, tr.radius * 2.4, tr.radius * 2.4).then((m) => {
+        if (!m) return;
+        this.treeView!.visible = false;
+        place(tr.id, m, tr.x, tr.z);
+      }),
+    );
+    for (const b of layout.buildings) {
+      jobs.push(loadTownModel(b.model, b.w, b.d).then((m) => void (m && place(b.id, m, b.x, b.z))));
+    }
+    const g = layout.gate;
+    jobs.push(
+      loadTownModel(g.model, g.w + 1, 3).then((m) => {
+        if (!m || !this.gateGroup) return;
+        this.gateGroup.visible = false;
+        m.root.position.set(g.x, 0, g.z);
+        t.add(m.root);
+        this.env.markShadows(m.root);
+        this.gateLabel!.position.y = m.height * m.fit + 1.4;
+      }),
+    );
+    await Promise.all(jobs);
+  }
+
+  /** A GLB building grows uniformly with its level (never squashed) and its clay warms with an accent glow. */
+  private applyGlbLevel(id: string, m: TownModel, label: THREE.Sprite, k: number, level: number): void {
+    const grow = 0.78 + 0.22 * ((k - layout.heightByLevel[0]!) / (1 - layout.heightByLevel[0]!));
+    m.root.scale.setScalar(m.fit * grow);
+    label.position.y = m.height * m.fit * grow + 1.4;
+    const accent = new THREE.Color(id === layout.tree.id ? layout.tree.accent : layout.buildings.find((b) => b.id === id)?.accent ?? '#ffffff');
+    for (const mat of m.materials) {
+      mat.emissive.copy(accent);
+      mat.emissiveIntensity = 0.02 + 0.03 * level;
     }
   }
 

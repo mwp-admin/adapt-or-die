@@ -1,15 +1,15 @@
 {
-  "_note": "Block-out town. Metres, x right, z down the screen. Buildings keep one footprint at every level so collision never changes; the look grows with the level (heightByLevel). pad = the glowing ground disc in front of an entrance (centre x/z, radius r): standing on it is what makes E work.",
+  "_note": "Block-out town. Metres, x right, z down the screen. Buildings keep one footprint at every level so collision never changes; the look grows with the level (heightByLevel). pad = the glowing ground disc in front of an entrance (centre x/z, radius r): standing on it is what makes E work. model = a GLB under public/ (src/scenes/townGlb.ts fits it to the footprint; the block-out box shows until it loads or if it fails).",
   "bounds": { "halfX": 19, "halfZ": 14.5 },
   "floor": { "y": 0, "size": [40, 30] },
   "playerStart": { "x": 0, "z": 9 },
   "heightByLevel": [0.45, 0.7, 0.85, 1],
-  "tree": { "id": "tree", "name": "Bloodstream Tree", "x": 0, "z": 0, "radius": 2.6, "height": 7, "color": "#c0392b", "accent": "#2f6fd6", "pad": { "x": 0, "z": 5.2, "r": 2.2 } },
-  "gate": { "id": "gate", "name": "Gate to the body", "x": 0, "z": -12.5, "w": 6, "color": "#6fd", "pad": { "x": 0, "z": -10, "r": 2.8 } },
+  "tree": { "id": "tree", "name": "Bloodstream Tree", "x": 0, "z": 0, "radius": 2.6, "height": 7, "color": "#c0392b", "accent": "#2f6fd6", "pad": { "x": 0, "z": 5.2, "r": 2.2 }, "model": "models/town/tree.glb" },
+  "gate": { "id": "gate", "name": "Gate to the body", "x": 0, "z": -12.5, "w": 6, "color": "#6fd", "pad": { "x": 0, "z": -10, "r": 2.8 }, "model": "models/town/gate.glb" },
   "buildings": [
-    { "id": "armory", "name": "Armory", "x": -13, "z": -8, "w": 8, "d": 7, "h": 5, "color": "#e6dcc4", "accent": "#ff8a1f", "pad": { "x": -7.4, "z": -5.5, "r": 2.2 } },
-    { "id": "adaptation_lab", "name": "Adaptation Lab", "x": 13, "z": -8, "w": 8, "d": 8, "h": 6, "color": "#6a3fb5", "accent": "#5cff7a", "pad": { "x": 7.4, "z": -4.5, "r": 2.2 } },
-    { "id": "marrow_gym", "name": "Marrow Gym", "x": -13, "z": 8, "w": 9, "d": 9, "h": 3.5, "color": "#e8d9b0", "accent": "#8a8f9a", "pad": { "x": -6.9, "z": 5.5, "r": 2.2 } },
-    { "id": "medicine_lab", "name": "Medicine Lab", "x": 13, "z": 8, "w": 9, "d": 7, "h": 4, "color": "#e8872a", "accent": "#ffd23f", "pad": { "x": 6.9, "z": 5.5, "r": 2.2 } }
+    { "id": "armory", "name": "Armory", "x": -13, "z": -8, "w": 8, "d": 7, "h": 5, "color": "#e6dcc4", "accent": "#ff8a1f", "pad": { "x": -7.4, "z": -5.5, "r": 2.2 }, "model": "models/town/armory.glb" },
+    { "id": "adaptation_lab", "name": "Adaptation Lab", "x": 13, "z": -8, "w": 8, "d": 8, "h": 6, "color": "#6a3fb5", "accent": "#5cff7a", "pad": { "x": 7.4, "z": -4.5, "r": 2.2 }, "model": "models/town/lab.glb" },
+    { "id": "marrow_gym", "name": "Marrow Gym", "x": -13, "z": 8, "w": 9, "d": 9, "h": 3.5, "color": "#e8d9b0", "accent": "#8a8f9a", "pad": { "x": -6.9, "z": 5.5, "r": 2.2 }, "model": "models/town/gym.glb" },
+    { "id": "medicine_lab", "name": "Medicine Lab", "x": 13, "z": 8, "w": 9, "d": 7, "h": 4, "color": "#e8872a", "accent": "#ffd23f", "pad": { "x": 6.9, "z": 5.5, "r": 2.2 }, "model": "models/town/medicine.glb" }
   ]
 }
