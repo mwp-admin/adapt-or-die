@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HealthComponent } from '../combat/HealthComponent';
 import { stepCharacter } from '../combat/HitstopComponent';
 import { PhysicsWorld } from '../physics/World';
@@ -66,7 +66,21 @@ describe('pattern + phase picking', () => {
   });
 });
 
+/** The brain rolls its pattern with Math.random: pin it so the fight tests replay the same fight every run. */
+function seedRandom(seed: number) {
+  let a = seed;
+  vi.spyOn(Math, 'random').mockImplementation(() => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  });
+}
+
 describe('the colossus fight', () => {
+  beforeEach(() => seedRandom(1));
+  afterEach(() => vi.restoreAllMocks());
+
   it('announces itself, waits a beat, then walks in and attacks', () => {
     const a = arena(12);
     a.run(0.1);
@@ -94,7 +108,7 @@ describe('the colossus fight', () => {
     expect(a.seen).toContain('colossus_burst');
     expect(a.boss.ch.tags.has('invulnerable')).toBe(true);
     expect(a.boss.rb.stats.moveSpeed).toBeCloseTo(speed * 1.5);
-    a.run(6);
+    a.run(14); // the roar, then a few weighted rolls (seeded, so this is the same fight every run)
     expect(a.seen.some((id) => id === 'colossus_ram' || id === 'colossus_spray')).toBe(true);
   });
 
