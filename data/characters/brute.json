@@ -6,5 +6,6 @@
   "stats": { "maxHp": 140, "moveSpeed": 2.6, "accel": 12, "gravity": 30, "size": 1.8, "poise": 8 },
   "slots": { "primary": { "tap": ["brute_smash"] }, "secondary": { "tap": ["brute_hurl"] } },
   "reactions": { "damaged": "stagger", "death": "die" },
+  "voice": { "hurt": "germ_hurt_big", "death": "kill_big" },
   "dna": 4, "dnaTags": ["slam"],
   "adaptations": [] }

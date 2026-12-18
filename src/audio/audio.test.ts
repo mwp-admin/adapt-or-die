@@ -1,5 +1,7 @@
+import * as fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CONTENT } from '../game/testkit';
+import { Footsteps } from './Footsteps';
 import { type Bus, type SfxBackend, SfxEngine } from './SfxEngine';
 import { intensityFor, loopFile, loopGain, noteHz, Soundscape } from './Soundscape';
 import type { VoicePlan } from './plan';
@@ -456,5 +458,47 @@ describe('recorded music loops', () => {
     sc.update(0.016, { wave: 0, combat: false, playing: true });
     expect(rec.loops).toHaveLength(4);
     expect(sc.loopsPlaying).toBe(true);
+  });
+});
+
+describe('footsteps', () => {
+  const cfg = { stride: 1, minSpeed: 1.5, maxSpeed: 12 };
+  const walk = (f: Footsteps, speed: number, seconds: number, grounded = true) => {
+    let n = 0;
+    for (let i = 0, x = 0; i < seconds * 60; i++) if (f.step(1 / 60, (x += speed / 60), 0, grounded, cfg)) n++;
+    return n;
+  };
+  it('steps once per stride while walking', () => {
+    expect(walk(new Footsteps(), 8, 1)).toBe(8);
+  });
+  it('is silent when standing, slow, airborne or dashing', () => {
+    expect(walk(new Footsteps(), 0, 1)).toBe(0);
+    expect(walk(new Footsteps(), 1, 2)).toBe(0);
+    expect(walk(new Footsteps(), 8, 1, false)).toBe(0);
+    expect(walk(new Footsteps(), 19, 1)).toBe(0);
+  });
+  it('a teleport is not a long stride', () => {
+    const f = new Footsteps();
+    f.step(1 / 60, 0, 0, true, cfg);
+    expect(f.step(1 / 60, 50, 0, true, cfg)).toBe(false);
+  });
+});
+
+describe('recorded sounds', () => {
+  const t = CONTENT.tuning.sfx;
+  it('every file a sample names exists', () => {
+    const missing = Object.values(t.samples).flatMap((s) => s.files).filter((f) => !fs.existsSync(`public/${t.sampleBase}${f}`));
+    expect(missing).toEqual([]);
+  });
+  it('frequent sounds have at least three variants', () => {
+    for (const name of ['swing', 'sword_swing', 'hit', 'hit_heavy', 'kill', 'dash', 'bow_shot', 'germ_hurt', 'step', 'pickup', 'spit', 'armor_clank']) {
+      expect(t.samples[name]?.files.length, name).toBeGreaterThanOrEqual(3);
+    }
+  });
+  it('germ voices, footsteps and town sounds name real sounds', () => {
+    for (const ch of CONTENT.characters.values()) for (const v of [ch.voice.hurt, ch.voice.death]) if (v) expect(t.samples[v] ?? t.presets[v], v).toBeDefined();
+    expect(t.samples[t.footsteps!.sfx]).toBeDefined();
+    expect(t.samples[t.town!.pad]).toBeDefined();
+    expect(t.samples[t.town!.door]).toBeDefined();
   });
 });

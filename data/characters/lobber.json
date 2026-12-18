@@ -6,5 +6,6 @@
   "stats": { "maxHp": 25, "moveSpeed": 2.0, "accel": 14, "gravity": 30, "size": 1 },
   "slots": { "primary": { "tap": ["lob_acid"] } },
   "reactions": { "damaged": "stagger", "death": "die" },
+  "voice": { "hurt": "germ_hurt" },
   "dna": 2, "dnaTags": ["lob", "aoe"],
   "adaptations": [] }

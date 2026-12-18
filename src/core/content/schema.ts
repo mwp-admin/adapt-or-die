@@ -273,6 +273,8 @@ export const Character = z.strictObject({
   }),
   slots: z.partialRecord(z.enum(SLOTS), Slot).default({}),
   reactions: z.strictObject({ damaged: id.optional(), death: id.optional() }).default({}),
+  /** the germ's own voice (sfx names, see tuning/sfx.json): `hurt` when the player lands a hit that does not kill, `death` instead of the generic `kill` event */
+  voice: z.strictObject({ hurt: id.optional(), death: id.optional() }).default({}),
   dna: z.number().min(0).default(0),
   /** what eating this germ teaches the cell ("you become what you eat"): the offer favours adaptations with these tags */
   dnaTags: z.array(typeName).default([]),
@@ -690,6 +692,10 @@ export const Sfx = z.strictObject({
   /** voices playing at once on the other buses */
   busVoices: z.strictObject({ music: z.number().int().positive(), ambient: z.number().int().positive() }).default({ music: 32, ambient: 6 }),
   presets: z.record(id, SfxPreset),
+  /** footsteps: a `sfx` sound every `stride` metres a grounded walker covers at `minSpeed`..`maxSpeed` m/s (a dash is not walking) */
+  footsteps: z.strictObject({ sfx: id, stride: z.number().positive(), minSpeed: z.number().min(0), maxSpeed: z.number().positive() }).optional(),
+  /** town: `pad` plays when you step on an entrance pad, `door` when the gate (start a run) is used */
+  town: z.strictObject({ pad: id, door: id }).optional(),
   /** game event -> sound. Events: kill, hurt, playerDeath, pickup, meterFull, cardPick, waveStart, waveClear, resist */
   events: z.record(typeName, z.strictObject({ sfx: id, pitch: z.number().positive().optional(), volume: z.number().min(0).max(2).optional() })),
 });

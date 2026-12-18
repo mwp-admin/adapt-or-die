@@ -6,4 +6,5 @@
   "stats": { "maxHp": 450, "moveSpeed": 2.0, "accel": 10, "gravity": 30, "size": 1, "poise": 999 },
   "slots": { "primary": { "tap": ["colossus_smash"] }, "secondary": { "tap": ["colossus_stomp"] }, "special": { "tap": ["colossus_spray"] }, "jump": { "tap": ["colossus_ram"] }, "dash": { "tap": ["colossus_burst"] } },
   "reactions": { "death": "die" },
+  "voice": { "death": "kill_big" },
   "dna": 0, "dnaTags": ["blast", "charge"] }
