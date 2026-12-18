@@ -1126,8 +1126,13 @@ function recordRun(won: boolean): void {
 // Not on a straight-into-a-run boot (?autostart, ?debug) or with ?nopreload: tests and the sandbox keep their frame timing.
 let warmup: CharacterWarmup | null = null;
 let nextWarm = 0;
-function warmStep(now: number): void {
-  if (!deferCharacters || !charactersLoaded || now < nextWarm) return;
+let warmed = false; // the last frame ran a warm step, so its length says nothing about the machine
+let calmMs = 16; // smoothed length of the frames that did not
+/** A step compiles shaders in one long frame. Only on a machine that is drawing the town at ~25 fps or better: on a slow one (software GL, a weak laptop) the stall would eat the town's input. */
+function warmStep(now: number, frameDt: number): void {
+  if (!warmed) calmMs += (frameDt * 1000 - calmMs) * 0.2;
+  warmed = false;
+  if (!deferCharacters || !charactersLoaded || now < nextWarm || calmMs > 40) return;
   warmup ??= new CharacterWarmup(
     {
       scene,
@@ -1146,6 +1151,7 @@ function warmStep(now: number): void {
   );
   if (warmup.done) return;
   warmup.step();
+  warmed = true;
   nextWarm = now + 200; // one character, a pause: the town stays playable while the rest warm
 }
 scenes.register(townScene);
@@ -1235,7 +1241,7 @@ function frame(now: number) {
   if (inTown()) {
     // the hub: its own scene and camera; the arena sim below stays frozen
     const alpha = started ? townLoop.advance(frameDt) : 1;
-    warmStep(now);
+    warmStep(now, frameDt);
     perf.render(() => scenes.render(alpha, frameDt));
     if (startOverlay?.open) turntable.render(frameDt);
     soundscape.update(frameDt, { wave: 0, combat: false, playing: false, scene: 'town' }); // the town theme (title card, town, map)
