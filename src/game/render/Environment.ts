@@ -8,6 +8,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { SceneTuning } from '../../core/content/schema';
+import { StylePass, activeStyle, styledScene } from './StyleLook';
 import { drawVeins, veinSegments } from './veins';
 import { Bubbles, DriftCells, LightPool, blendLook, makeLook, wetHeight } from './atmosphere';
 import { lumpyBox, normalsFromHeight, redCellProfile, rng, tissueField, tissueHeight } from './tissue';
@@ -178,14 +179,14 @@ export class Environment {
     this.scene = o.scene;
     this.renderer = o.renderer;
     this.camera = o.camera;
-    this.cfg = o.cfg;
+    this.cfg = () => styledScene(o.cfg(), activeStyle()); // ?style=NAME leans the numbers (StyleLook); with none, o.cfg() itself
     this.lowfx = o.lowfx;
     this.poolScale = o.poolScale ?? 1;
     this.floorBox = o.floor;
     const c = this.cfg();
 
     const r = this.renderer;
-    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMapping = activeStyle() ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping; // the flat style keeps its colours as authored
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMappingExposure = c.renderer.exposure;
     r.shadowMap.enabled = !this.lowfx;
@@ -410,11 +411,19 @@ export class Environment {
   private buildComposer(): void {
     if (this.lowfx) return;
     const size = this.renderer.getSize(new THREE.Vector2());
-    const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
+    const styled = activeStyle() !== null && this.camera instanceof THREE.PerspectiveCamera;
+    const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4, ...(styled ? { depthTexture: new THREE.DepthTexture(size.x, size.y) } : {}) });
     const composer = new EffectComposer(this.renderer, target);
     composer.setPixelRatio(this.renderer.getPixelRatio());
     composer.setSize(size.x, size.y);
     composer.addPass(new RenderPass(this.scene, this.camera));
+    if (styled) {
+      // the flat style: toon ramp + ink, no bloom, no grade (StyleLook.ts)
+      composer.addPass(new StylePass(this.camera as THREE.PerspectiveCamera, activeStyle, () => this.renderer.getPixelRatio()));
+      composer.addPass(new OutputPass());
+      this.composer = composer;
+      return;
+    }
     const b = this.cfg().post.bloom;
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), b.strength, b.radius, b.threshold);
     composer.addPass(this.bloom);
