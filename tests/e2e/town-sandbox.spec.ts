@@ -84,7 +84,7 @@ test('the town has a training dummy that takes hits, dash works, and pads still 
 
   // the digits do nothing in town: the weapon is the Armory's pick
   for (const k of ['Digit2', 'Digit3', 'Digit1']) await page.keyboard.press(k);
-  expect(await page.evaluate(() => window.__game!.weapon())).toBe('sword');
+  expect(await page.evaluate(() => window.__game!.weapon())).toBe('spear');
 
   // left alone it is back to full
   await expect.poll(() => page.evaluate(() => window.__game!.dummy()?.hp), { timeout: SLOW }).toBe(50000);

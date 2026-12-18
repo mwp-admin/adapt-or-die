@@ -1,4 +1,4 @@
-{ "id": "spear", "name": "Spear", "order": 2,
+{ "id": "spear", "name": "Spear", "order": 1, "starter": true,
   "combo": ["spear_thrust_1", "spear_thrust_2", "spear_lunge"], "hold": "spear_charge_thrust", "primaryHoldTime": 0.25,
   "secondary": "harpoon",
   "hud": {"primary": {"icon": "spear", "name": "Thrust"}, "secondary": {"icon": "harpoon", "name": "Harpoon"}},

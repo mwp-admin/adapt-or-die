@@ -50,7 +50,7 @@ describe('a fresh save', () => {
 
   it('keeps every building service off until level 1', () => {
     const t = new Town(meta());
-    expect(t.isUnlocked('weapon', 'spear')).toBe(false);
+    expect(t.isUnlocked('weapon', 'sword')).toBe(false);
     t.debugSetAllResources(999);
     t.debugSetBuilding('tree', 1);
     expect(t.upgradeBuilding('armory')).toEqual({ ok: true });
@@ -173,11 +173,11 @@ describe('buying L0 -> L3', () => {
 });
 
 describe('the weapon list at the Armory', () => {
-  it('a fresh save has the sword equipped and the others locked behind Armory levels', () => {
+  it('a fresh save has the spear equipped and the others locked behind Armory levels', () => {
     const t = new Town(meta());
     expect(weaponRows(t, 'armory').map((w) => [w.id, w.state, w.need])).toEqual([
-      ['sword', 'equipped', undefined],
-      ['spear', 'locked', 'Armory L1'],
+      ['spear', 'equipped', undefined],
+      ['sword', 'locked', 'Armory L1'],
       ['bow', 'locked', 'Armory L2'],
     ]);
     expect(weaponRows(t, 'armory').map((w) => w.key)).toEqual([1, 2, 3]);
@@ -188,7 +188,7 @@ describe('the weapon list at the Armory', () => {
     const m = meta();
     const storage = mem();
     const t = new SaveStore(storage).load(m).town;
-    expect(t.equip('weapon', 'spear')).toBe(false);
+    expect(t.equip('weapon', 'sword')).toBe(false);
     t.debugSetBuilding('armory', 2);
     expect(weaponRows(t, 'armory').map((w) => w.state)).toEqual(['equipped', 'owned', 'owned']);
     expect(t.equip('weapon', 'bow')).toBe(true);
@@ -202,8 +202,8 @@ describe('weapon masteries at the Armory', () => {
     const t = new Town(meta());
     t.debugSetBuilding('armory', 2);
     expect(weaponRows(t, 'armory').map((w) => [w.mastery?.name, w.mastery?.on, w.mastery?.need])).toEqual([
-      ['Cleave', false, 'Armory L3'],
       ['Skewer', false, 'Armory L3'],
+      ['Cleave', false, 'Armory L3'],
       ['Split', false, 'Armory L3'],
     ]);
     t.debugSetBuilding('armory', 3);

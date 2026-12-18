@@ -38,7 +38,7 @@ test('sound starts on the title click; a chamber fight start and a swing play; N
 
   await page.mouse.down();
   await page.mouse.up();
-  await expect.poll(() => page.evaluate(() => window.__game!.sfx.played.sword_swing ?? 0)).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => window.__game!.sfx.played.spear_stab ?? 0)).toBeGreaterThan(0);
 
   // Muted: nothing new plays, and the pause card shows it.
   await page.keyboard.press('KeyN');

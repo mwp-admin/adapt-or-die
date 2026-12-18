@@ -6,7 +6,7 @@
     {
       "cost": {},
       "unlocks": [],
-      "text": "Ruined. Only the starter sword."
+      "text": "Ruined. Only the starter spear."
     },
     {
       "cost": {
@@ -15,9 +15,9 @@
       },
       "requires": "tree:1",
       "unlocks": [
-        "weapon:spear"
+        "weapon:sword"
       ],
-      "text": "Craft the Spear."
+      "text": "Craft the Sword."
     },
     {
       "cost": {

@@ -134,13 +134,13 @@ describe('openWorld preview switch', () => {
 });
 
 describe('town economy', () => {
-  it('fresh town: ruins, empty stash, sword, only Lungs open', () => {
+  it('fresh town: ruins, empty stash, spear, only Lungs open', () => {
     const t = new Town(load());
     expect(t.state.resources).toEqual({});
     expect(t.buildingLevel('armory')).toBe(0);
-    expect(t.unlockedIds('weapon')).toEqual(['sword']);
+    expect(t.unlockedIds('weapon')).toEqual(['spear']);
     expect(t.openIncursions()).toEqual(['lungs']);
-    expect(t.loadout.weapon).toBe('sword');
+    expect(t.loadout.weapon).toBe('spear');
   });
 
   it('upgradeBuilding spends the cost, reports what is missing, and stops at max', () => {
@@ -283,13 +283,13 @@ describe('town economy', () => {
 
   it('equip only unlocked things; the weapon owns its secondary', () => {
     const t = new Town(load());
-    expect(t.equip('weapon', 'spear')).toBe(false);
-    expect(t.weapon().secondary).toBe('heavy_slam');
+    expect(t.equip('weapon', 'sword')).toBe(false);
+    expect(t.weapon().secondary).toBe('harpoon');
     t.debugGive(100);
     t.debugSetBuilding('tree', 1);
     t.upgradeBuilding('armory');
-    expect(t.equip('weapon', 'spear')).toBe(true);
-    expect(t.weapon().secondary).toBe('harpoon');
+    expect(t.equip('weapon', 'sword')).toBe(true);
+    expect(t.weapon().secondary).toBe('heavy_slam');
     expect(t.equip('weapon', 'bow')).toBe(false); // armory L2
   });
 
@@ -531,13 +531,26 @@ describe('save', () => {
     st.resources = { oxygen: 5, unobtainium: 9 };
     st.buildings = { tree: 99, ghost_hut: 2 };
     st.wins = { lungs: 1, atlantis: 3 };
-    st.loadout = { weapon: 'spear', perk: 'haste' }; // nothing built, so not unlocked
+    st.loadout = { weapon: 'sword', perk: 'haste' }; // nothing built, so not unlocked
     const out = readSave(meta, JSON.stringify(st))!;
     expect(out.resources).toEqual({ oxygen: 5 });
     expect(out.buildings.tree).toBe(2);
     expect(out.buildings.ghost_hut).toBeUndefined();
     expect(out.wins).toEqual({ lungs: 1 });
-    expect(out.loadout).toEqual({ weapon: 'sword' });
+    expect(out.loadout).toEqual({ weapon: 'spear' });
+  });
+
+  it('migrates a v7 save: the spear is selected (the sword was the old starter); the sword stays owned from Armory L1', () => {
+    const meta = load();
+    const v7 = { ...Town.freshState(meta), version: 7, loadout: { weapon: 'sword' }, buildings: { ...Town.freshState(meta).buildings, armory: 1 } } as Record<string, unknown>;
+    const out = readSave(meta, JSON.stringify(v7))!;
+    expect(out.version).toBe(SAVE_VERSION);
+    expect(out.loadout).toEqual({ weapon: 'spear' });
+    const t = new Town(meta, out);
+    expect(t.isUnlocked('weapon', 'sword')).toBe(true);
+    expect(t.equip('weapon', 'sword')).toBe(true);
+    const old = { ...Town.freshState(meta), version: 7, loadout: { weapon: 'sword' } } as Record<string, unknown>;
+    expect(new Town(meta, readSave(meta, JSON.stringify(old))!).unlockedIds('weapon')).toEqual(['spear']);
   });
 
   it('migrates a v6 save quietly: the blueprints found or built are dropped, nothing else changes', () => {
@@ -549,13 +562,13 @@ describe('save', () => {
     expect('blueprints' in out).toBe(false);
   });
 
-  it('migrates a v5 save quietly: worn armor and bought Gym levels go, the weapon stays', () => {
+  it('migrates a v5 save quietly: worn armor and bought Gym levels go, the weapon becomes the spear', () => {
     const meta = load();
     const v5 = { ...Town.freshState(meta), version: 5, upgrades: { membrane: 2, cilia: 1 }, loadout: { weapon: 'sword', armor: 'chitin_plate' } } as Record<string, unknown>;
     const out = readSave(meta, JSON.stringify(v5))!;
     expect(out.version).toBe(SAVE_VERSION);
     expect(out).not.toHaveProperty('upgrades');
-    expect(out.loadout).toEqual({ weapon: 'sword' });
+    expect(out.loadout).toEqual({ weapon: 'spear' });
   });
 
   it('the picked perk survives a reload; one the Gym no longer offers is dropped', () => {
@@ -566,9 +579,9 @@ describe('save', () => {
     a.town.pickPerk('haste');
     const b = new SaveStore(s).load(meta);
     expect(b.town.perk()?.id).toBe('haste');
-    expect(b.town.state.loadout).toEqual({ weapon: 'sword', perk: 'haste' });
+    expect(b.town.state.loadout).toEqual({ weapon: 'spear', perk: 'haste' });
     b.town.debugSetBuilding('marrow_gym', 0);
-    expect(new SaveStore(s).load(meta).town.state.loadout).toEqual({ weapon: 'sword' });
+    expect(new SaveStore(s).load(meta).town.state.loadout).toEqual({ weapon: 'spear' });
   });
 
   it('there is no armor anywhere in the data', () => {
@@ -586,7 +599,7 @@ describe('save', () => {
     expect(out.version).toBe(SAVE_VERSION);
     expect(out.best).toEqual({ kills: 0, seconds: 0, depth: 0 });
     expect(out.visits).toEqual({});
-    expect(out.loadout).toEqual({ weapon: 'sword' });
+    expect(out.loadout).toEqual({ weapon: 'spear' });
     expect(out.buildings.tree).toBe(1);
     expect(out.buildings.armory).toBe(0);
   });

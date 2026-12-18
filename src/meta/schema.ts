@@ -217,7 +217,7 @@ export const MetaConfig = z.strictObject({
   keepOnDeath: z.number().min(0).max(1),
   /** stash at a fresh save: enough for the first building after the first run */
   startResources: Cost.default({}),
-  /** unlocks at a fresh save, e.g. ["weapon:sword"] */
+  /** unlocks at a fresh save, e.g. ["weapon:spear"] */
   startUnlocks: z.array(unlock).default([]),
   /** loadout at a fresh save; ids must be unlocked */
   startLoadout: Loadout,
@@ -250,7 +250,7 @@ function legacyFever(v: unknown): unknown {
 }
 
 /** What a save file holds. Bump SAVE_VERSION and add a migration in save.ts when this changes. */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 export const SaveData = z.strictObject({
   version: z.number().int(),
   resources: z.record(id, count),

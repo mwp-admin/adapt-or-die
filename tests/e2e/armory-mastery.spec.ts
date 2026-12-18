@@ -26,11 +26,11 @@ test('the Armory shows each weapon\'s mastery, and it goes on the weapon in the 
   await expect(perk('bow')).toContainText('Armory L3');
   expect(await page.evaluate(() => window.__game!.mastery())).toBe('');
 
-  // L3: lit, and the sword in the hands has Cleave
+  // L3: lit, and the spear in the hands has Skewer
   await page.evaluate(() => window.__hub!.town.debugSetBuilding('armory', 3));
   await expect(perk('bow')).toHaveAttribute('data-state', 'on');
   await expect(perk('bow')).not.toContainText('Armory L3');
-  await page.waitForFunction(() => window.__game!.mastery() === 'sword');
+  await page.waitForFunction(() => window.__game!.mastery() === 'spear');
   await panel.locator('[data-weapon=bow]').click();
   await page.waitForFunction(() => window.__game!.mastery() === 'bow');
   await page.screenshot({ path: 'test-results/armory-mastery.png' });
