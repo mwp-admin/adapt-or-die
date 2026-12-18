@@ -38,7 +38,7 @@ describe('SystemsFeed', () => {
     const { ch, feed } = setup();
     ch.events.emit('adaptationChanged', { id: 'lunge', rank: 2 });
     ch.events.emit('adaptationChanged', { id: 'lunge', rank: 0 });
-    expect(feed.lines.map((l) => l.text)).toEqual(['LUNGE rank 2', 'LUNGE removed']);
+    expect(feed.lines.map((l) => l.text)).toEqual(['LUNGE level 2', 'LUNGE removed']);
   });
 
   it('hides cast by default and shows it when asked', () => {

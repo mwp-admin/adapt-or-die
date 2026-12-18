@@ -513,7 +513,7 @@ export function createSystemsHud() {
       line('');
       line('ADAPTATIONS', '#6fd');
       if (!v.owned.length) line('none yet: kill germs, eat DNA', '#777');
-      for (const o of v.owned) line(`${o.name}  ${'●'.repeat(o.rank)}${'○'.repeat(o.maxRank - o.rank)}  ${o.kind}`);
+      for (const o of v.owned) line(`${o.name}  ${'●'.repeat(o.rank)}${'○'.repeat(Math.max(0, o.maxRank - o.rank))}  ${o.kind}`);
       line('');
       line('EVENTS', '#6fd');
       for (const l of [...v.feed].reverse()) line(l.count > 1 ? `${l.text} ×${l.count}` : l.text, FEED_COLOR[l.kind], l.depth);

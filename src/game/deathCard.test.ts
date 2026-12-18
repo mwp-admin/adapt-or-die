@@ -48,11 +48,11 @@ describe('deathCard', () => {
     expect(m.rows[1]!.text).toContain(cfg.riskyTag);
   });
 
-  it('a shop upgrade has no cap: every level is a lit pip', () => {
+  it('a shop upgrade has no cap: its row shows its level, not a wall of pips', () => {
     const up = ids.find((a) => a.rarity)!;
-    const m = buildDeathCard(cfg, run, [{ id: up.id, rank: 6 }], CONTENT.adaptations);
-    expect(m.rows[0]!.text).toContain(cfg.pipOn.repeat(6));
-    expect(m.rows[0]!.text).not.toContain(cfg.pipOff);
+    const m = buildDeathCard(cfg, run, [{ id: up.id, rank: 12 }], CONTENT.adaptations);
+    expect(m.rows[0]!.text).toBe(`${up.name}  Lv 12`);
+    expect(m.rows[0]!.text).not.toContain(cfg.pipOn);
   });
 
   it('the card says whether the run was won, for its entrance', () => {

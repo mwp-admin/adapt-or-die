@@ -69,11 +69,11 @@ export function buildDeathCard(
   const vars = { time: formatTime(run.time), chambers: run.chambers, total: run.totalChambers, kills: run.kills, dna: run.dna, depth: run.depth ?? 1, adaptations: owned.length, weapon: run.weapon ?? '–' };
   const rows = owned.map(({ id, rank }): DeathCardRow => {
     const def = defs.get(id);
-    // a shop upgrade has no cap: every level is a lit pip
+    // a shop upgrade has no cap: it shows its level, not pips
     const max = def?.rarity ? rank : def?.maxRank ?? rank;
     const risky = def?.risk === 'risky';
     const pips = cfg.pipOn.repeat(Math.min(rank, max)) + cfg.pipOff.repeat(Math.max(0, max - rank));
-    const text = fill(cfg.row, { name: def?.name ?? id, rank, max, pips });
+    const text = fill(def?.rarity && cfg.rowLevel ? cfg.rowLevel : cfg.row, { name: def?.name ?? id, rank, max, pips });
     return { text: risky && cfg.riskyTag ? `${text}  ${cfg.riskyTag}` : text, color: risky ? cfg.riskyColor : cfg.safeColor, risky };
   });
   return {

@@ -1124,6 +1124,8 @@ export const DeathCard = z.strictObject({
   noAdaptations: z.string(),
   /** one row per adaptation: {name} {rank} {max} {pips} */
   row: z.string().min(1),
+  /** one row per shop upgrade (it has no cap, so no pips): {name} {rank}; `row` when absent */
+  rowLevel: z.string().min(1).optional(),
   /** the ore recap under the adaptations: a heading, a row per resource ({name} {kept} {lost} {total}; the second is used when a death left some behind), and the line when none was picked up */
   oreHeading: z.string(),
   oreRow: z.string().min(1),
