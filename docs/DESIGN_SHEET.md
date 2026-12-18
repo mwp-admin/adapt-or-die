@@ -4,7 +4,7 @@ Working document for the owner and the Game Director to discuss and lock. Each p
 game does, read from `data/` on main 3526997) and **Proposal**. Open questions are numbered **Q1, Q2, ...**, each
 with a recommendation. Reply with the number, e.g. "Q3 yes" or "Q5: B".
 
-Status: DRAFT v1, nothing here is locked yet.
+Status: v2. Section 1.2 has the owner's decisions (2026-12-18). Sections 2-4 are still DRAFT, nothing there is locked.
 
 ---
 
@@ -26,44 +26,49 @@ Loot is banked only at home; death keeps 50%.
 So today the loop "earn resources -> upgrade town -> stronger next run" works only through the Tree (new regions) and
 the Armory (new weapons). This is the biggest gap in the game.
 
-### 1.2 Proposal
+### 1.2 Decisions (v2, owner)
 
 One rule for every building: **each level must change the next run in a way you can feel and name.** No level that
 "does nothing yet", and no in-game text for things that don't exist.
 
-**Bloodstream Tree: where you can go**
-- L0: Lungs. L1: Gut. L2: Brain (as now).
-- L3: **Deep start.** You can start a run at Depth 2 (tougher germs, +50% ore per node). Replaces "harder tiers".
-- Every level also adds +1 run site per region on the body map (4-6 -> 5-7 -> ...).
+**Renames:** Bloodstream Tree -> **World Tree**. Marrow Gym -> **Gym**. Adaptation Lab -> **Lab**.
 
-**Armory: what you fight with**
-- L1: Spear. L2: Bow (as now).
-- Armor (Q2): either wire it in (one armor slot, picked in the Armory like weapons) or cut it.
-- L3: **Weapon mastery.** Each weapon gets one mastery perk, e.g. Sword: the 3rd swing sends a short wave. Spear:
-  the flurry's last thrust pierces. Bow: charged shots split on the first wall hit. Exact perks go in the weapons pass.
+**Core loop rules (locked):**
+- **One weapon per run**, picked in the Armory. No 1/2/3 weapon switching, in the run or anywhere else.
+- **One character upgrade per run**, picked in the Gym, the same way.
+- **Dash cooldown is 3 s** by default (was 0.6 s). Dash charges (Gym) now matter.
+- Building upgrades cost resources **and** can require a World Tree level.
 
-**Marrow Gym: who you are (permanent stats)**
-- Keep the five upgrades as they are and **wire them in** (HP, damage, dash charges, move speed, DNA gain).
-- Levels gate which upgrades you can buy (as now). Costs stay data-driven.
+**World Tree: where you can go**
+- L0: Lungs. L1: Gut. L2: Brain (as now). L3: open (Q3).
+- Its level gates the other buildings (see Armory).
 
-**Medicine Lab: an emergency button**
-- Wire medicines in as a **consumable on one key** (R / pad Y). You start each run with doses.
-- L1: Antibiotic, 1 dose. L2: + Adrenaline and Painkiller, pick 1 to carry, 2 doses. L3: 3 doses, +50% duration.
+**Armory: what you fight with (locked)**
+- Upgrading the Armory unlocks weapons: L1 Spear, L2 Bow (as now). The Armory is where you pick the run's weapon.
+- Each Armory level needs resources **and** the matching World Tree level. Default: Armory Ln needs World Tree Ln.
+- L3: open (Q4, weapon mastery). Armor: open (Q2, rec cut).
 
-**Adaptation Lab: shapes your DNA offers** (ties into section 4)
-- L1: **Reroll**: once per run, reroll a DNA offer.
-- L2: **4 choices** per DNA offer instead of 3, and boss parts (4.4) you bring home can be built here.
-- L3: **Seed**: start each run with one adaptation you choose from those you have built.
+**Gym: who you are (locked: one pick per run)**
+- Gym levels unlock character upgrades; you take one into each run. Upgrades change the character: move speed,
+  health, weapon speed, dash charges and more.
+- Proposed list (Q17): L1 Vitality (+30 max HP), Swift (+15% move). L2 Cilia (+1 dash charge), Haste (+15% attack
+  speed). L3 Metabolism (+25% DNA), Thick Membrane (-20% damage taken).
+
+**Lab: what DNA can build (locked direction)**
+- The Lab researches the adaptations your character can meet; research unlocks what you can build with DNA in a run.
+- Exact levels depend on section 4 (the adaptation system, Q11-Q16).
+
+**Medicine Lab: to be replaced (Q18)**
+- Medicines as they are are dropped. What the building becomes is open.
 
 Open questions:
-- **Q1.** Wire Marrow Gym, Medicine Lab and Adaptation Lab in before anything else in this sheet? *Rec: yes, it's
-  the core loop and the content already exists.*
-- **Q2.** Armor: wire it in (an armor slot in the Armory) or cut it? *Rec: cut for now. Fewer systems, and the Gym
-  already covers "tankier".*
-- **Q3.** Tree L3 = Deep start (begin at Depth 2)? *Rec: yes.*
+- **Q2.** Armor: wire it in or cut it? *Rec: cut.*
+- **Q3.** World Tree L3 = Deep start (begin at Depth 2)? *Rec: yes.*
 - **Q4.** Armory L3 = one mastery perk per weapon? *Rec: yes.*
-- **Q5.** Medicine as a key with doses per run? *Rec: yes.*
-- **Q6.** Adaptation Lab levels = reroll / 4 choices / seed? *Rec: yes.*
+- **Q17.** Gym list as above? *Rec: yes.*
+- **Q18.** What replaces the Medicine Lab? *Rec: a **Vault**: raises the share of loot you keep on death
+  (50% -> 65% -> 80% -> 100%). It uses the existing banking rule, no new system.* Other options: a Scout building
+  (reveals more about run sites), or cut it.
 
 ---
 
@@ -271,8 +276,8 @@ Open questions:
 
 ## 5. Suggested build order (after the questions are answered)
 
-1. Wire the town: Gym stats, Medicine key, Lab reroll / 4 choices / seed, blueprints into the DNA pool. Fix region
-   germ text. (Section 1, Q1-Q6.)
+1. Town v2: renames, dash 3 s, one weapon per run from the Armory with World Tree requirements, then the Gym pick,
+   then the Lab and the Medicine Lab replacement. (Section 1.)
 2. Adaptations v2: statuses, conditions, modifiers, new triggers and payloads, power budget. (Section 4.)
 3. Per-region germ mix. (Section 2, Q7.)
 4. Spore Queen, then Gut Worm, then Capsid Prime. (Section 3.)
