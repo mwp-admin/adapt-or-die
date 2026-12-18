@@ -7,7 +7,7 @@ import type { ContentStore } from '../content/loader';
 import type { CharacterDef, EffectDef, ProcDef, SkillDef, SlotDef, SlotName } from '../content/schema';
 import { EVENTS } from '../content/schema';
 import { effectTags, makeEffectContext, type GameEvent, type SpawnEffect, type Vec3 } from '../effects';
-import { num } from '../expr';
+import { num, type Vars } from '../expr';
 import type { Registry } from '../registry';
 import { matchTags } from '../tags';
 import { collectMods, modEffect, modValue, type ResolvedMod } from './mods';
@@ -149,6 +149,11 @@ export class Adaptations extends Component {
     if (!type) throw new Error(`effect type "${def.type}" is not registered`);
     type.spawn(ctx, modEffect(def, ctx.tags, ctx.vars, this.mods, type.defaults));
   };
+
+  /** What `spawn` hands the effect type: `def` with its stats modded and its expressions read at `vars` (the bow's aim preview uses it, so it shows the real numbers). */
+  resolveEffect(def: EffectDef, baseTags: readonly string[], vars: Vars): EffectDef {
+    return modEffect(def, effectTags(def, baseTags), vars, this.mods, this.opts.registry.effects.get(def.type)?.defaults);
+  }
 
   // ---- procs ----
 

@@ -68,6 +68,23 @@ export function wallEntry(b: WallBox, y: number, ox: number, oz: number, nx: num
   return t0;
 }
 
+/**
+ * How far along the segment (ox, oz) -> (nx, nz) at height `y` it first meets any wall box or pillar: 0 to 1, or null when the way is clear.
+ * The one wall rule: a flying shot stops here, and the bow's aim preview draws its line to the same point.
+ */
+export function firstWallEntry(walls: readonly WallBox[], pillars: readonly WallCylinder[], y: number, ox: number, oz: number, nx: number, nz: number): number | null {
+  let best = 2;
+  for (const b of walls) {
+    const t = wallEntry(b, y, ox, oz, nx, nz);
+    if (t !== null && t < best) best = t;
+  }
+  for (const c of pillars) {
+    const t = cylinderEntry(c, y, ox, oz, nx, nz);
+    if (t !== null && t < best) best = t;
+  }
+  return best > 1 ? null : best;
+}
+
 /** A pulled germ stops this far short of the owner's centre, beyond both radii. */
 const PULL_GAP = 0.3;
 
@@ -347,18 +364,10 @@ export class Transients {
 
   /** Pull `p` back to the first wall face its last step crossed; true when it hit one. Germs on the near side of the wall are still hit. */
   private stopAtWall(p: Projectile, ox: number, oz: number): boolean {
-    let best = 2;
-    for (const b of this.walls()) {
-      const t = wallEntry(b, p.y, ox, oz, p.x, p.z);
-      if (t !== null && t < best) best = t;
-    }
-    for (const c of this.pillars()) {
-      const t = cylinderEntry(c, p.y, ox, oz, p.x, p.z);
-      if (t !== null && t < best) best = t;
-    }
-    if (best > 1) return false;
-    p.x = ox + (p.x - ox) * best;
-    p.z = oz + (p.z - oz) * best;
+    const t = firstWallEntry(this.walls(), this.pillars(), p.y, ox, oz, p.x, p.z);
+    if (t === null) return false;
+    p.x = ox + (p.x - ox) * t;
+    p.z = oz + (p.z - oz) * t;
     return true;
   }
 
