@@ -88,4 +88,37 @@ describe('Run', () => {
     expect(p.ac.current).toBeNull();
     expect(p.ch.tags.has('infected')).toBe(false);
   });
+
+  it('a win stops the clock, counts nothing more, and a later death does not turn it into a loss', () => {
+    const { run, step, kill } = setup();
+    step(1);
+    let wins = 0;
+    run.onWin(() => wins++);
+    run.chambers = 3;
+    run.win();
+    run.win(); // once
+    expect(run.state).toBe('won');
+    expect(run.over).toBe(true);
+    expect(run.dead).toBe(false);
+    expect(wins).toBe(1);
+    step(1);
+    run.countKill();
+    expect(run.time).toBeCloseTo(1, 1);
+    expect(run.kills).toBe(0);
+    kill();
+    step(0.5);
+    expect(run.state).toBe('won');
+    run.restart();
+    expect(run.state).toBe('playing');
+    expect(run.chambers).toBe(0);
+    expect(run.over).toBe(false);
+  });
+
+  it('a death first means a win cannot happen', () => {
+    const { run, step, kill } = setup();
+    kill();
+    step(0.5);
+    run.win();
+    expect(run.state).toBe('dead');
+  });
 });

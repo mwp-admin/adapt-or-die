@@ -51,8 +51,8 @@ describe('Tuner', () => {
     expect(store.content.skills.get('dash')!.states[0]!.tags!.velocity).toMatchObject({ forward: 25 });
     tuner.set('swing1.damage', 40);
     expect(store.content.skills.get('swing_1')!.states[1]!.effects![0]).toMatchObject({ damage: 40 });
-    tuner.set('wave.every', 5);
-    expect(store.content.tuning.waves.nextAfter).toBe(5);
+    tuner.set('pack.tell', 1.5);
+    expect(store.content.tuning.packs.spawnTell).toBe(1.5);
   });
 
   it('keeps a wind-up and its telegraph vfx in step', () => {

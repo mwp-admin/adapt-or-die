@@ -11,15 +11,31 @@ import type { SceneTuning } from '../../core/content/schema';
 import { drawVeins, veinSegments } from './veins';
 import { lumpyBox, normalsFromHeight, redCellProfile, rng, tissueField, tissueHeight } from './tissue';
 
-interface FloorBox {
-  size: readonly [number, number];
+/** An axis-aligned floor rectangle in world metres. */
+export interface FloorRect {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+/** The walkable floor: every rectangle (chambers + corridors), and the chambers among them (the ones that get capillaries). */
+export interface FloorLayout {
   y: number;
+  rects: readonly FloorRect[];
+  chambers: readonly FloorRect[];
 }
 interface Box {
   pos: readonly [number, number, number];
   size: readonly [number, number, number];
   kind: string;
+  /** unit XZ direction from a wall toward the floor it encloses (default: toward the origin) */
+  inward?: readonly [number, number];
 }
+
+/** The painted floor tile's `repeat` is tiles across this many metres (the width of the first arena it was tuned on). */
+const FLOOR_REF_WIDTH = 32;
+/** The floor plane reaches this far past the outermost rectangle (the fog hides the rest). */
+const FLOOR_MARGIN = 70;
 
 /** Display-space finish: tinted shadows/highlights, contrast, saturation, and a vignette that fades to a colour. */
 const GradeShader = {
@@ -79,7 +95,7 @@ export interface EnvironmentOptions {
   scene: THREE.Scene;
   renderer: THREE.WebGLRenderer;
   camera: THREE.Camera;
-  floor: FloorBox;
+  floor: FloorLayout;
   cfg: () => SceneTuning;
   lowfx: boolean;
 }
@@ -90,7 +106,7 @@ export class Environment {
   private camera: THREE.Camera;
   private cfg: () => SceneTuning;
   private lowfx: boolean;
-  private floorBox: FloorBox;
+  private floorBox: FloorLayout;
 
   private key = new THREE.DirectionalLight();
   private hemi = new THREE.HemisphereLight();
@@ -109,6 +125,8 @@ export class Environment {
   private floorPhotos = new Map<string, THREE.Texture>();
   private wallMaterials: THREE.MeshStandardMaterial[] = [];
   private rims: THREE.Mesh[] = [];
+  /** everything buildBox added to the scene besides the wall itself: glow strips, shadow strips and their geometry/materials */
+  private boxExtras: { mesh: THREE.Mesh; dispose: { dispose(): void }[] }[] = [];
   private disposables: { dispose(): void }[] = [];
 
   private life: Life | null = null;
@@ -118,7 +136,8 @@ export class Environment {
   private contactMat: THREE.MeshBasicMaterial;
   private aoStrips: THREE.MeshBasicMaterial[] = [];
   private veinKey = '';
-  private veinFloor: THREE.Mesh | null = null;
+  private veinFloors: THREE.Mesh[] = [];
+  private veinFloorTex: THREE.CanvasTexture | null = null;
   private veinWallTex: THREE.CanvasTexture | null = null;
   /** wall materials that carry the vein glow */
   private glowWalls: THREE.MeshStandardMaterial[] = [];
@@ -188,6 +207,30 @@ export class Environment {
       this.addAo(b);
     }
     return m;
+  }
+
+  /** A new level: forget every wall built for the last one (the caller removes the meshes it got from buildBox). */
+  disposeBoxes(): void {
+    for (const e of this.boxExtras) {
+      this.scene.remove(e.mesh);
+      for (const d of e.dispose) d.dispose();
+    }
+    this.boxExtras = [];
+    this.rims = [];
+    this.aoStrips = [];
+    for (const m of this.wallMaterials) {
+      m.map?.dispose();
+      m.dispose();
+    }
+    this.wallMaterials = [];
+    this.glowWalls = [];
+  }
+
+  /** Lays the floor and its capillaries out for a new level. The tissue textures stay; only the plane and the vein sheets move. */
+  setFloor(layout: FloorLayout): void {
+    this.floorBox = layout;
+    this.layFloor();
+    this.placeVeins();
   }
 
   /** Lets everything under `root` cast shadows (call again when parts are added). */
@@ -311,15 +354,15 @@ export class Environment {
   private addAo(b: Box): void {
     const alongX = b.size[0] >= b.size[2];
     const len = alongX ? b.size[0] : b.size[2];
-    const inward = alongX ? -Math.sign(b.pos[2]) : -Math.sign(b.pos[0]);
+    const inward = inwardOf(b, alongX);
     const width = 3.2;
     const mat = new THREE.MeshBasicMaterial({ map: this.gradient(), color: 0x000000, transparent: true, opacity: this.cfg().contact.wallAo, depthWrite: false, fog: false });
     this.aoStrips.push(mat);
     const wx = alongX ? 0 : -inward;
     const wz = alongX ? -inward : 0;
     const geo = new THREE.PlaneGeometry(len, width).rotateX(-Math.PI / 2);
-    this.disposables.push(geo, mat);
     const m = new THREE.Mesh(geo, mat);
+    this.boxExtras.push({ mesh: m, dispose: [geo, mat] });
     m.rotation.y = Math.atan2(-wx, -wz);
     const offset = (alongX ? b.size[2] : b.size[0]) / 2 + width / 2 - 0.3;
     m.position.set(b.pos[0] + (alongX ? 0 : inward * offset), this.floorBox.y + 0.02, b.pos[2] + (alongX ? inward * offset : 0));
@@ -352,22 +395,33 @@ export class Environment {
     const floorTex = paint(v.seed, v.trunks, v.floorColor, v.floorCore, 'transparent');
     // the wall faces are long and low: one square vein map is stretched over each face, with more vessels so it stays busy
     const wallTex = paint(v.seed + 1, Math.round(v.trunks * 1.4), v.wallColor, v.wallCore, '#4a0f20');
-    const [rw, rd] = this.floorBox.size;
-    const mat = new THREE.MeshBasicMaterial({ map: floorTex, transparent: true, opacity: v.floorOpacity, depthWrite: false, fog: false });
-    if (this.veinFloor) {
-      this.scene.remove(this.veinFloor);
-      this.veinFloor.geometry.dispose();
-      (this.veinFloor.material as THREE.MeshBasicMaterial).map?.dispose();
-      (this.veinFloor.material as THREE.Material).dispose();
-    }
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(rw, rd).rotateX(-Math.PI / 2), mat);
-    m.position.y = this.floorBox.y + 0.012;
-    m.renderOrder = 0;
-    this.veinFloor = m;
-    this.scene.add(m);
+    this.veinFloorTex?.dispose();
+    this.veinFloorTex = floorTex;
+    this.placeVeins();
     this.veinWallTex?.dispose();
     this.veinWallTex = wallTex;
     for (const w of this.glowWalls) this.applyWallVeins(w);
+  }
+
+  /** One capillary sheet per chamber (corridors stay plain): the same map stretched over each, turned half round on every other one. */
+  private placeVeins(): void {
+    const v = this.cfg().veins;
+    for (const m of this.veinFloors) {
+      this.scene.remove(m);
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+    }
+    this.veinFloors = [];
+    if (!this.veinFloorTex) return;
+    this.floorBox.chambers.forEach((r, i) => {
+      const mat = new THREE.MeshBasicMaterial({ map: this.veinFloorTex, transparent: true, opacity: v.floorOpacity, depthWrite: false, fog: false });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0).rotateX(-Math.PI / 2), mat);
+      m.position.set((r.x0 + r.x1) / 2, this.floorBox.y + 0.012, (r.z0 + r.z1) / 2);
+      m.rotation.y = (i % 2) * Math.PI;
+      m.renderOrder = 0;
+      this.veinFloors.push(m);
+      this.scene.add(m);
+    });
   }
 
   private applyWallVeins(mat: THREE.MeshStandardMaterial): void {
@@ -415,29 +469,16 @@ export class Environment {
     const map = this.bake(px, res, THREE.SRGBColorSpace);
     const normalMap = this.bake(normalsFromHeight(height, res, c.normalStrength), res, THREE.NoColorSpace);
 
-    const extent = 220;
-    const [rw, rd] = this.floorBox.size;
-    const seg = 110;
-    const geo = new THREE.PlaneGeometry(extent, extent, seg, seg);
-    const pos = geo.attributes.position!;
-    const colors = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) {
-      // 1 inside the room, fading to outsideDim over 8 m beyond its edge
-      const out = Math.max(Math.abs(pos.getX(i)) - rw / 2, Math.abs(pos.getY(i)) - rd / 2, 0);
-      const t = Math.min(1, out / 8);
-      const dim = 1 - (1 - c.outsideDim) * (t * t * (3 - 2 * t));
-      colors.set([dim, dim, dim], i * 3);
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    const reps = extent / c.tileSize;
-    for (const t of [map, normalMap]) t.repeat.set(reps, reps);
+    const geo = this.floorGeometry(c.outsideDim);
+    this.floorSize = this.floorExtent();
+    for (const t of [map, normalMap]) t.repeat.set(this.floorSize.w / c.tileSize, this.floorSize.d / c.tileSize);
 
     const mat = new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1, 1), roughness: c.roughness, vertexColors: true });
     // a painted tile replaces the procedural one once it has loaded; ?lowfx or no texture keeps the procedural floor
     if (c.texture && !this.lowfx) this.applyFloorTexture(mat, c.texture, this.floorKey);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.y = this.floorBox.y;
+    mesh.position.set(this.floorSize.cx, this.floorBox.y, this.floorSize.cz);
     mesh.receiveShadow = !this.lowfx;
 
     if (this.floorMesh) {
@@ -451,12 +492,61 @@ export class Environment {
     this.scene.add(mesh);
   }
 
+  /** Where the floor plane sits: the level's bounds plus a margin the fog hides. */
+  private floorSize = { cx: 0, cz: 0, w: 1, d: 1 };
+  private floorExtent(): { cx: number; cz: number; w: number; d: number } {
+    const rs = this.floorBox.rects;
+    const x0 = Math.min(...rs.map((r) => r.x0)) - FLOOR_MARGIN;
+    const x1 = Math.max(...rs.map((r) => r.x1)) + FLOOR_MARGIN;
+    const z0 = Math.min(...rs.map((r) => r.z0)) - FLOOR_MARGIN;
+    const z1 = Math.max(...rs.map((r) => r.z1)) + FLOOR_MARGIN;
+    return { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 };
+  }
+
+  /** The plane under everything: 1 over the walkable rectangles, fading to `outsideDim` over 8 m beyond them. */
+  private floorGeometry(outsideDim: number): THREE.PlaneGeometry {
+    const ext = this.floorExtent();
+    const seg = (len: number) => Math.min(160, Math.max(24, Math.ceil(len / 2)));
+    const geo = new THREE.PlaneGeometry(ext.w, ext.d, seg(ext.w), seg(ext.d));
+    const pos = geo.attributes.position!;
+    const colors = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      // the plane is laid flat (rotated -90° about X), so its local y is -z in the world
+      const x = ext.cx + pos.getX(i);
+      const z = ext.cz - pos.getY(i);
+      let out = Infinity;
+      for (const r of this.floorBox.rects) out = Math.min(out, Math.max(r.x0 - x, x - r.x1, r.z0 - z, z - r.z1, 0));
+      const t = Math.min(1, out / 8);
+      const dim = 1 - (1 - outsideDim) * (t * t * (3 - 2 * t));
+      colors.set([dim, dim, dim], i * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return geo;
+  }
+
+  /** A new level: move the floor plane and re-dim it, keeping the baked tissue. */
+  private layFloor(): void {
+    if (!this.floorMesh) return;
+    this.floorMesh.geometry.dispose();
+    this.floorMesh.geometry = this.floorGeometry(this.cfg().floor.outsideDim);
+    this.floorSize = this.floorExtent();
+    this.floorMesh.position.set(this.floorSize.cx, this.floorBox.y, this.floorSize.cz);
+    // the tile keeps its size on the ground whatever the plane's: a data edit's key is untouched, so re-derive the repeat
+    const c = this.cfg().floor;
+    for (const t of this.floorTextures) t.repeat.set(this.floorSize.w / c.tileSize, this.floorSize.d / c.tileSize);
+    const m = this.floorMesh.material as THREE.MeshStandardMaterial;
+    if (c.texture && m.map && m.map !== this.floorTextures[0]) {
+      const tile = FLOOR_REF_WIDTH / c.texture.repeat;
+      m.map.repeat.set(this.floorSize.w / tile, this.floorSize.d / tile);
+    }
+  }
+
   private applyFloorTexture(mat: THREE.MeshStandardMaterial, c: NonNullable<SceneTuning['floor']['texture']>, key: string): void {
     const apply = (tex: THREE.Texture): void => {
       if (key !== this.floorKey) return; // the floor was rebuilt since: this material is gone
-      // `repeat` counts tiles across the room's width; the plane is wider than the room
-      const reps = (220 / this.floorBox.size[0]) * c.repeat;
-      tex.repeat.set(reps, reps);
+      // `repeat` counts tiles across FLOOR_REF_WIDTH metres; the plane is much wider
+      const tile = FLOOR_REF_WIDTH / c.repeat;
+      tex.repeat.set(this.floorSize.w / tile, this.floorSize.d / tile);
       mat.map = tex;
       mat.normalMap = null;
       mat.color.set(c.tint);
@@ -496,24 +586,29 @@ export class Environment {
     const c = this.cfg().wall;
     const alongX = b.size[0] >= b.size[2];
     const len = alongX ? b.size[0] : b.size[2];
-    const inward = alongX ? -Math.sign(b.pos[2]) : -Math.sign(b.pos[0]);
+    const inward = inwardOf(b, alongX);
     const width = 1.6;
     const tex = gradientTexture();
-    this.disposables.push(tex);
     const mat = new THREE.MeshBasicMaterial({ map: tex, color: c.rimColor, transparent: true, opacity: c.rimOpacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
     // the gradient runs across the strip: bright at the wall, fading toward the arena. rotateX puts the
     // bright side at -z, then the turn about Y sends it to the wall (w = unit vector toward the wall).
     const wx = alongX ? 0 : -inward;
     const wz = alongX ? -inward : 0;
     const geo = new THREE.PlaneGeometry(len, width).rotateX(-Math.PI / 2);
-    this.disposables.push(geo, mat);
     const m = new THREE.Mesh(geo, mat);
+    this.boxExtras.push({ mesh: m, dispose: [geo, mat, tex] });
     m.rotation.y = Math.atan2(-wx, -wz);
     const offset = (alongX ? b.size[2] : b.size[0]) / 2 + width / 2 - 0.2;
     m.position.set(b.pos[0] + (alongX ? 0 : inward * offset), this.floorBox.y + 0.03, b.pos[2] + (alongX ? inward * offset : 0));
     this.rims.push(m);
     this.scene.add(m);
   }
+}
+
+/** Which way a wall's floor lies along the axis perpendicular to the wall: +1 / -1. A wall without `inward` faces the origin (the single-room case). */
+function inwardOf(b: Box, alongX: boolean): number {
+  if (b.inward) return alongX ? b.inward[1] : b.inward[0];
+  return alongX ? -Math.sign(b.pos[2]) : -Math.sign(b.pos[0]);
 }
 
 function gradientTexture(): THREE.CanvasTexture {

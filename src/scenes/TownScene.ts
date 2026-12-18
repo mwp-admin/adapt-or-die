@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { AppContext, Scene, SceneParams } from '../app/SceneManager';
 import type { ModelDef, SceneTuning } from '../core/content/schema';
 import { IsoCamera, type CameraConfig } from '../game/camera/IsoCamera';
-import { Environment } from '../game/render/Environment';
+import { Environment, type FloorLayout } from '../game/render/Environment';
 import { buildBody } from '../game/render/Model';
 import { Emitter } from '../core/events';
 import { PlayerMover } from './PlayerMover';
@@ -10,6 +10,13 @@ import { type Interactable, nearestInteractable } from './interactables';
 import layout from './town.layout.json';
 import { TownInput } from './townInput';
 import { type BuildingSpec, buildTownModel, clampLevel } from './townModel';
+
+/** The town's one floor rectangle, in the shape the level floors use. */
+const townFloor = (): FloorLayout => {
+  const [w, d] = [layout.floor.size[0]!, layout.floor.size[1]!];
+  const rect = { x0: -w / 2, x1: w / 2, z0: -d / 2, z1: d / 2 };
+  return { y: layout.floor.y, rects: [rect], chambers: [rect] };
+};
 
 export interface TownDeps {
   renderer: THREE.WebGLRenderer;
@@ -108,7 +115,7 @@ export class TownScene implements Scene {
     this.built = true;
     const d = this.deps;
     const t = this.three;
-    this.env = new Environment({ scene: t, renderer: d.renderer, camera: this.iso.camera, floor: { y: layout.floor.y, size: [layout.floor.size[0]!, layout.floor.size[1]!] }, cfg: d.sceneTuning, lowfx: d.lowfx });
+    this.env = new Environment({ scene: t, renderer: d.renderer, camera: this.iso.camera, floor: townFloor(), cfg: d.sceneTuning, lowfx: d.lowfx });
     this.iso.setBounds(layout.bounds.halfX, layout.bounds.halfZ);
 
     // the Tree: a trunk and a crown, red and blue (arteries and veins), blocking its trunk

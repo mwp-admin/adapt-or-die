@@ -51,7 +51,9 @@ export function strike(combat: CombatWorld, ctx: EffectContext, def: EffectDef, 
   const origin = at ?? rb.position;
   // A rect lane is drawn as the thin wedge that covers it.
   const arc = shape.kind === 'arc' ? shape.arc : shape.kind === 'rect' ? (2 * Math.atan2(shape.width / 2, shape.length) * 180) / Math.PI : 360;
-  combat.feel.vfx(def.vfx ?? defaults.vfx, origin, { radius: shapeRadius(shape), arc, yaw: mover.facingAngle, color: def.color });
+  const radius = shapeRadius(shape);
+  combat.feel.vfx(def.vfx ?? defaults.vfx, origin, { radius, arc, yaw: mover.facingAngle, color: def.color });
+  combat.onStrike?.({ owner, origin, radius, arc, facing });
 
   for (const target of def.targets === 'all' ? combat.othersOf(owner) : combat.enemiesOf(owner)) {
     const trb = target.get(RigidbodyComponent);

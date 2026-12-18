@@ -1,11 +1,11 @@
-// One run = player alive until death. Owns the state the HUD and the wave director read
-// (`state`, `time`, `kills`) and the one restart() everything goes through.
+// One run = from the start chamber until the player dies or reaches the boss chamber. Owns the state the HUD and the chamber
+// fights read (`state`, `time`, `kills`, `chambers`) and the one restart() everything goes through.
 // Pure (no three, no DOM): main.ts passes `reset` for the world side (germs, gems, position).
 import { ActionController, Adaptations, type Character, Reactions } from '../core';
 import { HealthComponent } from './combat/HealthComponent';
 import { StatusComponent } from './effects/status';
 
-export type RunState = 'playing' | 'dead';
+export type RunState = 'playing' | 'dead' | 'won';
 
 /** Puts the player back to a fresh start: no action, statuses or adaptations, full HP, alive. */
 export function resetPlayer(ch: Character): void {
@@ -21,6 +21,9 @@ export class Run {
   /** seconds survived this run */
   time = 0;
   kills = 0;
+  /** fought chambers cleared this run */
+  chambers = 0;
+  private onWon: (() => void)[] = [];
   private onDead: (() => void)[] = [];
   private onRestart: (() => void)[] = [];
 
@@ -29,13 +32,31 @@ export class Run {
     private player: Character,
     private reset: () => void,
   ) {
-    // The run is over the moment the player dies (waves stop); the screen waits for the die skill to finish.
-    player.events.on('death', () => (this.state = 'dead'));
-    player.events.on('despawn', () => this.onDead.forEach((f) => f()));
+    // The run is over the moment the player dies (fights stop); the screen waits for the die skill to finish.
+    player.events.on('death', () => {
+      if (this.state === 'playing') this.state = 'dead'; // a win already counted stays a win
+    });
+    player.events.on('despawn', () => this.state === 'dead' && this.onDead.forEach((f) => f()));
   }
 
   get dead(): boolean {
     return this.state === 'dead';
+  }
+
+  /** Dead or won: the fights, the clock and the music stop. */
+  get over(): boolean {
+    return this.state !== 'playing';
+  }
+
+  /** The player reached the boss chamber. Ignored once the run is over (a win after the death throes would be a lie). */
+  win(): void {
+    if (this.state !== 'playing') return;
+    this.state = 'won';
+    this.onWon.forEach((f) => f());
+  }
+
+  onWin(f: () => void): void {
+    this.onWon.push(f);
   }
 
   /** Call once per fixed step. */
@@ -53,7 +74,7 @@ export class Run {
     this.onDead.push(f);
   }
 
-  /** The run was reset: waves start over. */
+  /** The run was reset: a new level starts. */
   onRestarted(f: () => void): void {
     this.onRestart.push(f);
   }
@@ -64,6 +85,7 @@ export class Run {
     this.state = 'playing';
     this.time = 0;
     this.kills = 0;
+    this.chambers = 0;
     this.onRestart.forEach((f) => f());
   }
 }

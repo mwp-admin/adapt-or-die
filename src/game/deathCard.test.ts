@@ -3,7 +3,7 @@ import { CONTENT } from './testkit';
 import { buildDeathCard, fill, formatTime } from './deathCard';
 
 const cfg = CONTENT.tuning.deathcard;
-const run = { time: 125.4, wave: 4, kills: 17, dna: 9 };
+const run = { time: 125.4, won: false, chambers: 3, totalChambers: 5, kills: 17, dna: 9 };
 const ids = [...CONTENT.adaptations.values()];
 
 describe('deathCard', () => {
@@ -18,7 +18,7 @@ describe('deathCard', () => {
     expect(m.rows).toEqual([]);
     expect(m.empty).toBe(cfg.noAdaptations);
     expect(m.stats.join('|')).toContain('2:05');
-    expect(m.stats.join('|')).toContain('Wave 4');
+    expect(m.stats.join('|')).toContain('Chambers cleared 3/5');
     expect(m.stats.join('|')).toContain('17 germs');
     expect(m.stats.join('|')).toContain('9 DNA');
     expect(m.stats.join('|')).not.toMatch(/\{/);
@@ -37,6 +37,11 @@ describe('deathCard', () => {
     expect(m.rows[1]!.risky).toBe(true);
     expect(m.rows[1]!.color).toBe(cfg.riskyColor);
     expect(m.rows[1]!.text).toContain(cfg.riskyTag);
+  });
+
+  it('a won run gets the win headline whatever it owns', () => {
+    expect(buildDeathCard(cfg, { ...run, won: true }, [], CONTENT.adaptations).title).toBe(cfg.win.text);
+    expect(buildDeathCard(cfg, { ...run, won: true }, [{ id: ids[0]!.id, rank: 1 }], CONTENT.adaptations).title).toBe(cfg.win.text);
   });
 
   it('survives an adaptation id the content no longer has (shows the id)', () => {

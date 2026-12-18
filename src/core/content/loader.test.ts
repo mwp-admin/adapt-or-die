@@ -21,7 +21,8 @@ describe('loadContent: real data/', () => {
     expect(content!.characters.size).toBeGreaterThanOrEqual(7);
     expect(content!.adaptations.size).toBeGreaterThanOrEqual(9);
     expect(content!.config.inputBuffer).toBe(0.12);
-    expect(content!.tuning.waves.list.length).toBeGreaterThan(0);
+    expect(Object.keys(content!.tuning.packs.pool).length).toBeGreaterThan(0);
+    expect(content!.rooms.size).toBeGreaterThanOrEqual(4);
   });
 
   it('resolves extends: swing_2 inherits swing_1 and overrides only what it lists', () => {
@@ -89,18 +90,29 @@ describe('loadContent: errors name file, path and reason', () => {
     expect(messages(cyc)).toContain('data/skills/a.json › extends: extends cycle: a → b → a');
   });
 
-  it('waves reference real characters', () => {
+  it('packs reference real characters', () => {
     const r = real();
-    const waves = structuredClone(r['tuning/waves.json']) as { list: Record<string, number>[] };
-    waves.list[0] = { chasr: 3 };
-    expect(messages({ ...r, 'tuning/waves.json': waves })).toEqual(['data/tuning/waves.json › list[0].chasr: unknown character "chasr"']);
+    const packs = structuredClone(r['tuning/packs.json']) as { pool: Record<string, unknown> };
+    packs.pool['chasr'] = packs.pool['chaser'];
+    expect(messages({ ...r, 'tuning/packs.json': packs })).toEqual(['data/tuning/packs.json › pool.chasr: unknown character "chasr"']);
+  });
+
+  it('the level names real combat rooms and a real boss room', () => {
+    const r = real();
+    const level = structuredClone(r['tuning/level.json']) as { rooms: string[]; bossRoom: string };
+    level.rooms = ['open_pillars', 'boss_arena'];
+    level.bossRoom = 'nowhere';
+    expect(messages({ ...r, 'tuning/level.json': level })).toEqual([
+      'data/tuning/level.json › rooms[1]: room "boss_arena" is a boss room, not a combat one',
+      'data/tuning/level.json › bossRoom: unknown room "nowhere"',
+    ]);
   });
 
   it('rooms/ and tuning/camera are validated', () => {
-    const room = { id: 'r', floor: { y: 0, size: [8, 8] }, spawn: [0, 0, 0], boxes: [{ pos: [0, 1, 0], size: [1, 2, 0], kind: 'wall' }] };
-    expect(messages(withFile('rooms/r.json', room))).toEqual(['data/rooms/r.json › boxes[0].size[2]: Too small: expected number to be >0']);
-    const { content } = loadContent(withFile('rooms/r.json', { ...room, boxes: [] }));
-    expect(content!.rooms.get('r')!.dummies).toEqual([]);
+    const room = { id: 'r', kind: 'combat', bounds: { halfX: 3, halfZ: 5 }, spawns: { player: { x: 0, z: 0 }, enemies: [{ x: 1, z: 1 }] } };
+    expect(messages(withFile('rooms/r.json', room))).toEqual(['data/rooms/r.json › bounds.halfX: Too small: expected number to be >=6']);
+    const { content } = loadContent(withFile('rooms/r.json', { ...room, bounds: { halfX: 8, halfZ: 6 } }));
+    expect(content!.rooms.get('r')!.hazards).toEqual([]);
     expect(content!.tuning.camera.fov).toBeGreaterThan(0);
     const cam = { ...(real()['tuning/camera.json'] as object), pitchDeg: 120 };
     expect(messages(withFile('tuning/camera.json', cam))).toHaveLength(1);

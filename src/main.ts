@@ -19,7 +19,8 @@ import { DnaSystem, dropOnDeath } from './game/dna/DnaSystem';
 import { FixedLoop } from './game/FixedLoop';
 import { Run } from './game/run';
 import { AdaptMoment } from './game/adaptMoment';
-import { WaveDirector } from './game/waves';
+import { ChamberFight } from './game/encounter/ChamberFight';
+import { placePack, rollPacks, type PackSpec } from './game/encounter/packs';
 import { AIInput } from './game/input/AIInput';
 import type { InputComponent } from './game/input/Input';
 import { PlayerInput } from './game/input/PlayerInput';
@@ -39,7 +40,10 @@ import { Turntable } from './game/render/Turntable';
 import { buildDeathCard } from './game/deathCard';
 import { alertPulse, blinkHidden, edgeMark, LowHpWarning } from './game/readability';
 import { Hints, type Hint } from './game/hints';
-import { buildWorld } from './game/room';
+import { PhysicsWorld } from './game/physics/World';
+import { inSector } from './game/combat/geometry';
+import { chamberRect, generateLevel, hash, levelFree, LevelRuntime, rng, type Chamber, type LevelDef } from './world/level';
+import { floorLayout, LevelView } from './world/level/LevelView';
 import { type Body, spawnCharacter } from './game/spawn';
 import { equip, WEAPONS } from './game/weapons';
 import { registerCharge } from './game/tags/charge';
@@ -67,11 +71,21 @@ const content = store.content;
 // Authored bodies (`model.glb`) load before anything spawns; a missing file leaves that character procedural.
 await loadGlbs(glbFiles(content.characters.values()));
 const debug = installDebugPanel({ store, files: dataFiles, live: true });
-const room = content.rooms.get('blockout')!;
 const cameraJson = content.tuning.camera;
 const configJson = content.config;
 
-const world = buildWorld(room);
+// One level per run, from a seed: ?seed=N replays one, otherwise every run is new (the seed is on screen in ?debug).
+const params = new URLSearchParams(location.search);
+const seedParam = params.get('seed');
+let forcedSeed: number | null = null;
+const newSeed = (): number => {
+  const seed = forcedSeed ?? (Math.random() * 0xffffffff) >>> 0;
+  forcedSeed = null;
+  return seed;
+};
+let level: LevelDef = generateLevel(content.rooms, content.tuning.level, seedParam !== null ? Number(seedParam) >>> 0 : newSeed());
+const world = new PhysicsWorld();
+world.groundY = 0;
 
 // Sound: procedural WebAudio presets (data/tuning/sfx.json). The context starts on the first click / key.
 const MUTE_KEY = 'adapt-or-die.muted';
@@ -113,7 +127,7 @@ const env = new Environment({
   scene,
   renderer,
   camera: iso.camera,
-  floor: room.floor,
+  floor: floorLayout(level),
   cfg: () => tinted(store.content.tuning.scene), // a run's biome leans the look toward its colour (src/game/render/biomeTint)
   lowfx: wantsLowFx(location.search, renderer),
 });
@@ -176,15 +190,6 @@ if (unknownEffects.length) throw new Error(`data/ uses unregistered effect types
 // A tag with data and no behaviour would silently do nothing (that is how Lunge and Charged Slam went dead).
 const deadTags = missingBehaviours(content, registry.tags.keys());
 if (deadTags.length) throw new Error(`data/ uses tags with no behaviour:\n${deadTags.join('\n')}`);
-
-// --- Room (grey box) ----------------------------------------------------
-const [fw, fd] = room.floor.size;
-const wallMeshes: { mesh: THREE.Mesh; box: (typeof room.boxes)[number] }[] = [];
-room.boxes.forEach((b, i) => {
-  const m = env.buildBox({ pos: b.pos, size: b.size, kind: b.kind }, i);
-  scene.add(m);
-  wallMeshes.push({ mesh: m, box: b });
-});
 
 // --- DNA + adaptation picks ---------------------------------------------
 const dna = new DnaSystem(() => store.content.tuning.dna);
@@ -451,8 +456,7 @@ const playerInput = new PlayerInput({
   cameraYaw: () => iso.yaw,
   cursorGround: () => (cursorSeen ? iso.groundPoint(ndc, player.rb.position.y) : null),
 });
-const player = spawn(content.characters.get('player')!, playerInput, new THREE.Vector3(...room.spawn));
-iso.setBounds(fw / 2, fd / 2);
+const player = spawn(content.characters.get('player')!, playerInput, new THREE.Vector3(level.playerSpawn.x, 0, level.playerSpawn.z));
 iso.snapTo(player.rb.position);
 debug.setPlayer(player.ch);
 
@@ -489,8 +493,80 @@ const syncLook = () => cellLook.set(resolveLooks(player.ad.owned(), store.conten
 player.ch.events.on('adaptationChanged', syncLook);
 store.onChange(syncLook);
 
-// Debug sandbox: same spawn() as the room, so germ brains wired there apply to these too.
-/** The world half of a restart (the player's own reset is `resetPlayer`, called by `Run`). */
+// --- The level: chambers, corridors, doors, hazards, cysts, one germ pack per chamber ----------------------
+const LOCK_SFX = 'waveStart';
+let view: LevelView;
+let runtime: LevelRuntime;
+let packs = new Map<string, PackSpec>();
+let fightNo = 0;
+
+/** Builds everything of `level`: the meshes, the collision, the packs. Call `dropLevel` first when there is a level already. */
+function buildLevel(): void {
+  const tune = store.content.tuning.level;
+  env.setFloor(floorLayout(level));
+  view = new LevelView(level, tune, env, wantsLowFx(location.search, renderer));
+  scene.add(view.group);
+  runtime = new LevelRuntime(level, tune.door.lockInset);
+  runtime.syncPhysics(world);
+  packs = rollPacks(store.content.tuning.packs, level, rng(level.seed ^ hash('packs')));
+  fightNo = 0;
+  iso.setRect(level.bounds);
+  runtime.events.on('enter', ({ chamber, first }) => first && !run.over && startFight(chamber));
+  runtime.events.on('sealed', () => {
+    // the boss chamber closes behind the player. In this step the room is empty and getting in is the win.
+    runtime.syncPhysics(world);
+    view.setLocked((c) => runtime.isLocked(c));
+    sfx.event(LOCK_SFX);
+    if (!run.over) {
+      run.win();
+      winAt = store.content.tuning.deathcard.winDelay;
+    }
+  });
+  runtime.events.on('hazard', ({ hazard, damage }) => {
+    const hp = player.ch.get(HealthComponent);
+    const p = player.rb.position;
+    const away = { x: p.x - hazard.x, z: p.z - hazard.z };
+    const len = Math.hypot(away.x, away.z) || 1;
+    // acid burns over time (no flinch, no stagger); a spike is a hit
+    const acid = hazard.kind === 'acid';
+    hp.damage(damage, { source: null, dir: { x: away.x / len, z: away.z / len }, tags: acid ? ['dot', 'hazard'] : ['hazard'] });
+    if (acid) particles.emit('puddle_tick', { x: p.x, y: p.y + 0.2, z: p.z });
+    else particles.emit('hit', { x: p.x, y: p.y + 0.3, z: p.z }, { color: store.content.tuning.level.hazard.spikes.tip });
+  });
+  runtime.events.on('chest', ({ chest, index, dna: orbs }) => {
+    view.breakChest(index);
+    runtime.syncPhysics(world);
+    const color = store.content.tuning.level.chest.color;
+    particles.emit('pop', { x: chest.x, y: 0.6, z: chest.z }, { color, scale: 1.6 });
+    sfx.event('kill');
+    for (let i = 0; i < orbs; i++) {
+      const a = (i / orbs) * Math.PI * 2 + 0.5;
+      dna.drop({ x: chest.x + Math.cos(a) * 1.1, y: 0.5, z: chest.z + Math.sin(a) * 1.1 }, 1, [], 'cyst', color);
+    }
+  });
+}
+
+/** Takes the old level's meshes, walls and collision out of the world. */
+function dropLevel(): void {
+  runtime.removePhysics(world);
+  view.dispose();
+  env.disposeBoxes();
+}
+
+/** The player has walked into a fighting chamber: the doors close, the pack is ringed onto the floor. */
+function startFight(chamber: Chamber): void {
+  const pack = packs.get(chamber.id);
+  if (!pack || runtime.isCleared(chamber.id)) return;
+  runtime.lock(chamber.id);
+  runtime.syncPhysics(world);
+  view.setLocked((c) => runtime.isLocked(c));
+  const at = player.rb.position;
+  const slots = level.slots.filter((sl) => sl.chamber === chamber.id);
+  const placed = placePack(pack.germs, slots, at, store.content.tuning.packs.minDist, (x, z) => levelFree(level, x, z, 1), Math.random);
+  fight.start(chamber.id, placed, pack.hpMul);
+}
+
+/** The world half of a restart (the player's own reset is `resetPlayer`, called by `Run`): a new level, new fights. */
 const resetWorld = () => {
   clearGerms();
   combat.transients.clear();
@@ -498,11 +574,15 @@ const resetWorld = () => {
   dna.reset();
   forgetRolled();
   feed.lines.length = 0;
-  director.reset();
+  fight.reset();
+  winAt = -1;
   hints.reset();
   pendingHint = null;
+  dropLevel();
+  level = generateLevel(content.rooms, store.content.tuning.level, newSeed());
+  buildLevel();
   player.revive();
-  player.rb.teleport(new THREE.Vector3(...room.spawn));
+  player.rb.teleport(new THREE.Vector3(level.playerSpawn.x, 0, level.playerSpawn.z));
   player.rb.velocity.set(0, 0, 0);
   iso.snapTo(player.rb.position);
   deathScreen.hide();
@@ -514,42 +594,35 @@ run.onRestarted(() => {
   adapting.end();
   soundscape.reset();
 });
+/** seconds until the win summary shows (the boss chamber has just closed); -1 = not winning */
+let winAt = -1;
 
-// Waves (data/tuning/waves.json). Tells are rings on the floor; the germ appears when the tell runs out.
+// Chamber fights (data/tuning/packs.json). Tells are rings on the floor; the germ appears when the tell runs out.
 const germCount = () => actors.filter((a) => a !== player && !a.gone && a.ch.get(HealthComponent).alive).length;
-const director = new WaveDirector(() => store.content.tuning.waves, {
+const fight = new ChamberFight(() => store.content.tuning.packs.spawnTell, {
   spawn(id, x, z, hpMul) {
     const def = content.characters.get(id);
     if (!def) return;
-    const a = spawn(def, new AIInput(), new THREE.Vector3(x, room.floor.y + 0.5, z));
+    const a = spawn(def, new AIInput(), new THREE.Vector3(x, 0.5, z));
     if (hpMul !== 1) a.ch.get(HealthComponent).scaleMax(hpMul);
     player.ch.events.emit('spawn', { target: a.ch, id });
   },
-  pickPoint(minDist) {
-    const [hw, hd] = [fw / 2 - 2, fd / 2 - 2];
-    const at = player.rb.position;
-    for (let i = 0; i < 30; i++) {
-      const x = (Math.random() * 2 - 1) * hw;
-      const z = (Math.random() * 2 - 1) * hd;
-      if (Math.hypot(x - at.x, z - at.z) < minDist) continue;
-      // not inside a platform or pillar (plus a body's width of margin)
-      if (room.boxes.some((b) => b.kind !== 'wall' && Math.abs(x - b.pos[0]) < b.size[0] / 2 + 1 && Math.abs(z - b.pos[2]) < b.size[2] / 2 + 1)) continue;
-      if (director.pending.some((p) => Math.hypot(x - p.x, z - p.z) < 1.5)) continue;
-      return { x, z };
-    }
-    return null;
-  },
   alive: germCount,
-  active: () => !run.dead && !deathScreen.open,
-  waveStart: (wave, total) => {
-    if (!offer.open) banner.show(`WAVE ${wave}`);
-    sfx.event('waveStart');
-    player.ch.events.emit('waveStart', { wave, total });
+  active: () => !run.over && !deathScreen.open,
+  started: (_chamber, total) => {
+    fightNo++;
+    if (!offer.open) banner.show(`CHAMBER ${fightNo}`);
+    sfx.event(LOCK_SFX);
+    player.ch.events.emit('waveStart', { wave: fightNo, total });
   },
-  cleared: (wave) => {
+  cleared: (chamber) => {
+    runtime.clear(chamber);
+    runtime.syncPhysics(world);
+    view.setLocked((c) => runtime.isLocked(c));
+    run.chambers++;
     if (!offer.open) banner.show('CLEARED', '#6fd');
     sfx.event('waveClear');
-    player.ch.events.emit('cleared', { wave });
+    player.ch.events.emit('cleared', { wave: fightNo });
   },
 });
 
@@ -557,9 +630,9 @@ const director = new WaveDirector(() => store.content.tuning.waves, {
 const tellViews = new Map<object, THREE.Mesh>();
 const tellGeo = new THREE.RingGeometry(0.85, 1, 32);
 function syncTells(): void {
-  const total = store.content.tuning.waves.spawnTell;
-  const live = new Set<object>(director.pending);
-  for (const p of director.pending) {
+  const total = store.content.tuning.packs.spawnTell;
+  const live = new Set<object>(fight.pending);
+  for (const p of fight.pending) {
     let m = tellViews.get(p);
     if (!m) {
       m = new THREE.Mesh(tellGeo, new THREE.MeshBasicMaterial({ color: 0xff5577, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
@@ -567,7 +640,7 @@ function syncTells(): void {
       scene.add(m);
       tellViews.set(p, m);
     }
-    m.position.set(p.x, room.floor.y + 0.06, p.z);
+    m.position.set(p.x, 0.06, p.z);
     m.scale.setScalar(0.6 + 1.4 * Math.max(0, p.left / total));
   }
   for (const [key, m] of tellViews) {
@@ -577,36 +650,51 @@ function syncTells(): void {
     tellViews.delete(key);
   }
 }
-run.onDeath(() => {
+
+/** The run summary: the death card, or the win card when the boss chamber was reached. */
+function showSummary(won: boolean): void {
   dna.dropPending();
+  if (hub.on) recordRun(won); // the town keeps the count and the best result, win or death
   const cfg = store.content.tuning.deathcard;
   const owned = player.ad.owned();
   turntable.set(resolveLooks(owned, store.content.adaptations));
   deathScreen.show(
-    buildDeathCard(cfg, { time: run.time, wave: director.wave, kills: run.kills, dna: dna.collected }, owned, store.content.adaptations),
+    buildDeathCard(cfg, { time: run.time, won, chambers: run.chambers, totalChambers: runtime.fightCount, kills: run.kills, dna: dna.collected }, owned, store.content.adaptations),
     cfg.restartText,
     cfg.inputDelay,
     () => (sfx.event('uiClick'), hub.on ? goTown() : run.restart()),
   );
-});
-run.onDeath(() => hub.on && recordRun());
+}
+run.onDeath(() => showSummary(false));
+buildLevel();
+
+// A swing that reaches a cyst chips it; three bursts it into DNA.
+combat.onStrike = (strike) => {
+  if (strike.owner !== player.ch || run.over) return;
+  const { hit } = runtime.hitChests((c) => inSector(strike.origin, strike.facing, strike.radius, strike.arc, c, c.size * 0.6));
+  for (const i of hit) {
+    const c = level.chests[i]!;
+    view.hitChest(i);
+    particles.emit('hit', { x: c.x, y: 0.7, z: c.z }, { color: store.content.tuning.level.chest.color });
+  }
+};
 const clearGerms = () => {
   for (const a of actors.filter((x) => x !== player)) removeActor(a);
 };
 const sandboxSpawn = (id: string) => {
   const def = content.characters.get(id);
   if (!def) return;
-  // The cursor's floor point, kept inside the room; in front of the player if the mouse never entered the canvas.
-  const hit = cursorSeen ? iso.groundPoint(ndc, room.floor.y) : null;
+  // The cursor's floor point if it is free floor; in front of the player otherwise (or if the mouse never entered the canvas).
+  const hit = cursorSeen ? iso.groundPoint(ndc, 0) : null;
   const at = hit ?? new THREE.Vector3(player.rb.position.x, 0, player.rb.position.z + 3);
-  const [hw, hd] = [fw / 2 - 1, fd / 2 - 1];
-  spawn(def, new AIInput(), new THREE.Vector3(THREE.MathUtils.clamp(at.x, -hw, hw), room.floor.y + 0.5, THREE.MathUtils.clamp(at.z, -hd, hd)));
+  const free = levelFree(level, at.x, at.z, 1);
+  spawn(def, new AIInput(), free ? new THREE.Vector3(at.x, 0.5, at.z) : new THREE.Vector3(player.rb.position.x, 0.5, player.rb.position.z + 2));
 };
 debug.setSandbox({
   spawn: sandboxSpawn,
   clear: () => {
     clearGerms();
-    director.pending.length = 0;
+    fight.pending.length = 0;
   },
   restart: () => run.restart(),
   count: () => actors.length,
@@ -616,7 +704,7 @@ debug.setSandbox({
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
   interface Window {
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; director: { update(dt: number): void } };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec> }; teleport(x: number, z: number): void; killGerms(): void; nextSeed(seed: number): void };
   }
 }
 window.__game = {
@@ -634,7 +722,17 @@ window.__game = {
   env,
   particles,
   iso,
-  director,
+  fight,
+  level: () => ({ def: level, runtime, packs }),
+  /** puts the player somewhere (tests and the debug panel); the camera follows by itself */
+  teleport: (x, z) => {
+    player.rb.teleport(new THREE.Vector3(x, 0, z));
+    player.rb.velocity.set(0, 0, 0);
+  },
+  /** every germ dies at once (tests walk a run without fighting it) */
+  killGerms: () => actors.filter((a) => a !== player).forEach((a) => void a.ch.get(HealthComponent).damage(1e6, { source: player.ch, dir: { x: 0, z: 1 }, tags: [] })),
+  /** the next run's level (the one `restart` makes) */
+  nextSeed: (seed) => void (forcedSeed = seed >>> 0),
   playerView: () => {
     let opacity = 1; // the dimmest material: the i-frame blink dims the cell instead of hiding it
     player.view.traverse((o) => {
@@ -669,7 +767,13 @@ const loop = new FixedLoop(configJson.fixedHz, (dt) => {
   const dying = actors.some((a) => a !== player && !a.gone && !a.ch.get(HealthComponent).alive);
   if (dna.offerReady(dt, dying)) openOfferIfDue();
   run.step(dt);
-  director.update(dt);
+  if (!run.over) {
+    runtime.track(at.x, at.z);
+    // an airborne cell clears the floor hazards
+    if (php.alive && at.y < store.content.tuning.level.hazard.reach) runtime.stepHazards(dt, [{ id: 'player', x: at.x, z: at.z, radius: player.rb.radius * 0.7 }]);
+  }
+  fight.update(dt);
+  if (winAt >= 0 && (winAt -= dt) < 0) showSummary(true);
   for (const a of actors.filter((x) => x.gone && x !== player)) removeActor(a);
 });
 
@@ -679,7 +783,6 @@ hud.style.cssText =
 document.body.appendChild(hud);
 
 // Title card: the sim waits for the first click / key / gamepad A. ?autostart (or ?debug) skips it for e2e and the debug panel.
-const params = new URLSearchParams(location.search);
 hud.style.display = params.has('debug') ? 'block' : 'none'; // the developer read-out; the ~ panel has the same and more
 let started = params.has('autostart') || params.has('debug') || params.has('town');
 const startOverlay = started ? null : createStartOverlay(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window, turntable);
@@ -751,9 +854,9 @@ function goTown(): void {
   scenes.go('town');
 }
 /** A run ended: the town keeps the count and the best result (saved at once, so a reload on the death card loses nothing). */
-function recordRun(): void {
+function recordRun(won: boolean): void {
   const result = { kills: run.kills, seconds: run.time };
-  if (runInfo) save.finishRun({ incursion: runInfo.incursion, won: false, loot: {}, boss: runInfo.boss, ...result });
+  if (runInfo) save.finishRun({ incursion: runInfo.incursion, won, loot: {}, boss: runInfo.boss, ...result });
   else save.recordRun(result);
 }
 scenes.register(townScene);
@@ -788,7 +891,7 @@ addEventListener('keydown', (e) => {
   startOverlay?.setMuted(muted);
   pause.setMuted(muted);
 });
-const canPause = (): boolean => started && !inTown() && !offer.open && !run.dead && !deathScreen.open;
+const canPause = (): boolean => started && !inTown() && !offer.open && !run.over && !deathScreen.open;
 addEventListener('keydown', (e) => {
   if (e.repeat || (e.code !== 'Escape' && e.code !== 'KeyP')) return;
   if (pause.open) pause.set(false);
@@ -886,18 +989,19 @@ function frame(now: number) {
   }
   fx.update(frameDt * slow);
   particles.update(frameDt * slow);
-  soundscape.update(frameDt, { wave: director.wave, combat: germCount() > 0 || director.pending.length > 0, playing: started && !run.dead && !deathScreen.open });
+  soundscape.update(frameDt, { wave: run.chambers + (fight.fighting ? 1 : 0), combat: germCount() > 0 || fight.pending.length > 0, playing: started && !run.over && !deathScreen.open });
   cellLook.update(frameDt);
   shake.update(frameDt, iso.shakeOffset); // real time: shake plays through hitstop
   iso.update(frameDt, lerped, playerInput.axis('aim'));
   const fade = cameraJson.wallFade;
   const occ = content.tuning.scene.occlusion;
   const toCam = iso.towardCamera;
-  for (const w of wallMeshes) {
+  for (const w of view.fadeables) {
     const wall = fade && w.box.kind === 'wall' ? wallOpacity(w.box, lerped, toCam, fade) : 1;
     const target = Math.min(wall, occlusionOpacity(w.box, iso.camera.position, lerped, occ));
     fadeWall(w.mesh, target, frameDt, occ.sharpness);
   }
+  view.update(now / 1000, frameDt);
   for (let i = flashes.length - 1; i >= 0; i--) {
     const f = flashes[i]!;
     f.age += frameDt;
@@ -935,7 +1039,7 @@ function frame(now: number) {
     `WASD move · Space dash · mouse aim (gamepad works too)\n` +
     `speed ${Math.hypot(v.x, v.z).toFixed(1)}  vy ${v.y.toFixed(1)}  ${action ? `${action.id}:${action.state?.name ?? ''}` : ''}\n` +
     `tags ${player.ch.tags.list().join(' ')}\n` +
-    `wave ${director.wave}  germs ${germCount()}${director.pending.length ? `  (+${director.pending.length} incoming)` : ''}`;
+    `seed ${level.seed}  chamber ${runtime.chamber?.id ?? '-'}  fights ${run.chambers}/${runtime.fightCount}${runtime.chamber && runtime.isLocked(runtime.chamber.id) ? ' LOCKED' : ''}  germs ${germCount()}${fight.pending.length ? `  (+${fight.pending.length} incoming)` : ''}`;
   const hp = player.ch.get(HealthComponent);
   hpBar.set(hp.hp, hp.maxHp);
   meter.set(dna.dna, dna.threshold, dna.pending, dna.level);

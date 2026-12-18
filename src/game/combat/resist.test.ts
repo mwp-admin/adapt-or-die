@@ -52,10 +52,9 @@ describe('shelled germ', () => {
     expect(hp.maxHp - hp.hp).toBeCloseTo(2.8);
   });
 
-  it('shows up from wave 2, one or two at a time', () => {
-    const list = CONTENT.tuning.waves.list;
-    expect(list[0]!.shelled).toBeUndefined();
-    for (const w of list.slice(1)) expect(w.shelled).toBeGreaterThanOrEqual(1);
-    for (const w of list) expect(w.shelled ?? 0).toBeLessThanOrEqual(2);
+  it('shows up once the path has started, never in the first chambers of a run', () => {
+    const g = CONTENT.tuning.packs.pool['shelled']!;
+    expect(g.from).toBeGreaterThan(0);
+    expect(g.cap).toBeLessThanOrEqual(3);
   });
 });
