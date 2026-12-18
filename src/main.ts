@@ -654,7 +654,7 @@ function syncTells(): void {
 /** The run summary: the death card, or the win card when the boss chamber was reached. */
 function showSummary(won: boolean): void {
   dna.dropPending();
-  if (hub.on) recordRun(); // the town keeps the count and the best result, win or death
+  if (hub.on) recordRun(won); // the town keeps the count and the best result, win or death
   const cfg = store.content.tuning.deathcard;
   const owned = player.ad.owned();
   turntable.set(resolveLooks(owned, store.content.adaptations));
@@ -854,9 +854,9 @@ function goTown(): void {
   scenes.go('town');
 }
 /** A run ended: the town keeps the count and the best result (saved at once, so a reload on the death card loses nothing). */
-function recordRun(): void {
+function recordRun(won: boolean): void {
   const result = { kills: run.kills, seconds: run.time };
-  if (runInfo) save.finishRun({ incursion: runInfo.incursion, won: false, loot: {}, boss: runInfo.boss, ...result });
+  if (runInfo) save.finishRun({ incursion: runInfo.incursion, won, loot: {}, boss: runInfo.boss, ...result });
   else save.recordRun(result);
 }
 scenes.register(townScene);
