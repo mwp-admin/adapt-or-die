@@ -1,6 +1,6 @@
 // The weapons (data/meta/weapons/*.json): each one is a combo, an optional hold and a secondary. `withLoadout` puts one in the player's hands.
 import { z } from 'zod';
-import type { CharacterDef } from '../core';
+import type { CharacterDef, SkillDef } from '../core';
 import { Held, HudAbility } from '../meta/schema';
 import { withLoadout } from './loadout';
 
@@ -53,4 +53,24 @@ export const weaponByIndex = (i: number): WeaponDef | undefined => WEAPONS[i];
  */
 export function equip(def: CharacterDef, base: CharacterDef, weapon: WeaponDef): void {
   Object.assign(def, { slots: withLoadout(base, weapon).slots });
+}
+
+/**
+ * What a weapon's skills are made of, for the upgrade pool: each skill's tags and effect types ("swing", "projectile", "shockwave", "slam"...),
+ * and the same for the LMB skills alone behind a "primary:" prefix ("primary:swing"). A card whose `needs` this kit lacks is not offered.
+ */
+export function weaponKit(weapon: WeaponDef, skills: ReadonlyMap<string, SkillDef>): Set<string> {
+  const kit = new Set<string>();
+  const add = (skillId: string | undefined, prefix: string) => {
+    const skill = skillId ? skills.get(skillId) : undefined;
+    if (!skill) return;
+    const tags = [...skill.tags, ...skill.states.flatMap((st) => (st.effects ?? []).map((e) => e.type))];
+    for (const t of tags) kit.add(prefix + t);
+  };
+  for (const id of [...weapon.combo, weapon.hold]) {
+    add(id, '');
+    add(id, 'primary:');
+  }
+  for (const id of [weapon.secondary, weapon.secondaryHold]) add(id, '');
+  return kit;
 }

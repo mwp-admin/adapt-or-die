@@ -19,7 +19,16 @@ export interface RollOptions {
   avoid?: ReadonlySet<string>;
   /** offer weight of a part with these tags (DnaSystem.weightOf): "you become what you eat" */
   bias?: (tags: readonly string[]) => number;
+  /** the tags the player's kit provides (weapon + owned adaptations): parts whose `needs` it lacks are not rolled. Unset = everything fits. */
+  kit?: ReadonlySet<string>;
 }
+
+/** Whether a kit of tags provides everything in `needs` (no kit = no filtering). */
+export const fits = (needs: readonly string[], kit?: ReadonlySet<string>): boolean => !kit || needs.every((n) => kit.has(n));
+const usable = <T extends { needs: readonly string[] }>(list: readonly T[], kit?: ReadonlySet<string>): readonly T[] => {
+  const ok = list.filter((x) => fits(x.needs, kit));
+  return ok.length ? ok : list;
+};
 
 const INTEGER_STATS = new Set(['count', 'chain', 'pierce', 'bounce']);
 
@@ -63,8 +72,8 @@ function rollOnce(gen: GenDef, id: string, rand: Rand, opts: RollOptions): Rolle
   /** A stronger roll grows a bigger part (scalar sizes only; per-rank arrays are the author's call). */
   const sized = (l: LookDef): LookDef => (typeof l.size === 'number' || l.size === undefined ? { ...l, size: tidy((l.size ?? 1) * Math.min(1.5, Math.max(0.85, strength))) } : l);
   if (isProc) {
-    const trigger = pick(gen.triggers, rand, triggerTags, opts.bias);
-    const payload = pick(gen.payloads, rand, payloadTags, opts.bias);
+    const trigger = pick(usable(gen.triggers, opts.kit), rand, triggerTags, opts.bias);
+    const payload = pick(usable(gen.payloads, opts.kit), rand, payloadTags, opts.bias);
     tags = uniq([...triggerTags(trigger), ...payloadTags(payload)]);
     const power = strength * trigger.power;
     const spawn: Record<string, unknown> = { ...payload.spawn };
@@ -85,7 +94,7 @@ function rollOnce(gen: GenDef, id: string, rand: Rand, opts: RollOptions): Rolle
     desc = `${when}: ${fill(payload.text, { ...first, where: trigger.where, s: first.count === 1 ? '' : 's' })}.`;
     sig = `${trigger.id}+${payload.id}`;
   } else {
-    const boost = pick(gen.boosts, rand, (b) => b.match, opts.bias);
+    const boost = pick(usable(gen.boosts, opts.kit), rand, (b) => b.match, opts.bias);
     tags = uniq(boost.match);
     const per = ranks.map((r) => {
       if (boost.op === 'mul') return Math.round((1 + (boost.value - 1) * strength * r) * 100) / 100;
@@ -100,7 +109,7 @@ function rollOnce(gen: GenDef, id: string, rand: Rand, opts: RollOptions): Rolle
   }
 
   if (risky) {
-    const drawbacks = gen.drawbacks.filter((d) => isProc || !d.procOnly);
+    const drawbacks = usable(gen.drawbacks.filter((d) => isProc || !d.procOnly), opts.kit);
     const d = pick(drawbacks, rand);
     rules.push(JSON.parse(JSON.stringify(d.rule).replaceAll('"SELF"', JSON.stringify(id))) as RuleDef);
     look.push(gen.riskyLook);

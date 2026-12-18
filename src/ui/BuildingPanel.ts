@@ -2,7 +2,7 @@
 // (have/need per resource, short ones red). E / pad A buys, Esc / pad B closes (E / A close too when there is nothing left to buy).
 // Everything shown is read from the building's data (data/meta/buildings) and the resource registry, so new JSON shows up without touching this file.
 import { type BuyResult, type Town, prettifyId } from '../meta';
-import { costText, upgradeView, type CostRow } from './buildingModel';
+import { costText, upgradeView, weaponRows, type CostRow } from './buildingModel';
 import { PadNav, readPads } from './menuModel';
 
 export function div(css: string, text?: string, parent?: HTMLElement): HTMLElement {
@@ -43,15 +43,18 @@ export interface PanelHooks {
   onBuy?: (id: string, result: BuyResult) => void;
   /** 'pad' swaps the key hints to A / B */
   device?: () => 'pad' | 'keyboard';
+  /** a weapon was picked at the building (click or its number key): it is equipped already */
+  onEquip?: (weaponId: string) => void;
 }
 
 /** The panel's content for one building. Pure DOM, no game state beyond `town`; `buy` runs when the button is used. */
-export function buildingPanel(town: Town, buildingId: string, buy?: () => void, device: 'pad' | 'keyboard' = 'keyboard'): HTMLElement {
+export function buildingPanel(town: Town, buildingId: string, buy?: () => void, device: 'pad' | 'keyboard' = 'keyboard', equip?: (weaponId: string) => void): HTMLElement {
   const b = town.meta.buildings.get(buildingId);
   const root = div('min-width:340px;max-width:440px;padding:18px 22px;background:#1a0a12f2;border:2px solid var(--edge,#6fd);border-radius:10px;color:var(--text,#eee);font:600 14px/1.5 var(--hud-body,ui-monospace,monospace);box-shadow:0 8px 40px #000a');
   root.dataset.panel = buildingId;
   const pad = device === 'pad';
   let hint = `${pad ? 'B' : 'Esc'}: close`;
+  let weaponKeys = '';
   if (!b) {
     div('font-size:18px', 'Unknown building', root);
     div('color:#f88', `No building "${buildingId}" in data.`, root);
@@ -70,6 +73,23 @@ export function buildingPanel(town: Town, buildingId: string, buy?: () => void, 
       const what = lv.unlocks.map(unlockText).join(', ') || lv.text || 'Stronger';
       const done = i <= level;
       div(`display:flex;gap:10px;color:${done ? '#7f7' : i === level + 1 ? '#eee' : '#777'}`, undefined, ladder).append(div('width:26px', done ? '✓' : `L${i}`), div('', what));
+    }
+    const weapons = weaponRows(town, b.id);
+    if (weapons.length) {
+      const list = div('margin-top:14px;display:flex;flex-direction:column;gap:5px', undefined, root);
+      list.dataset.role = 'weapons';
+      div('color:var(--dim,#bbb);font-size:12px;letter-spacing:.06em', 'WEAPON FOR THE NEXT RUN', list);
+      for (const w of weapons) {
+        const on = w.state === 'equipped';
+        const row = div(`display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:8px;border:2px solid ${on ? 'var(--gold,#ffd23f)' : '#6a4a54'};background:${on ? '#3a2a0c' : '#241218'};color:${w.state === 'locked' ? '#777' : 'var(--text,#eee)'};cursor:${w.state === 'owned' ? 'pointer' : 'default'}`, undefined, list);
+        row.dataset.weapon = w.id;
+        row.dataset.state = w.state;
+        div('width:18px;color:var(--dim,#999)', String(w.key), row);
+        div('flex:1;font-weight:800', w.name, row);
+        div(`color:${on ? 'var(--gold,#ffd23f)' : '#aaa'};font-size:12px`, on ? 'Equipped' : w.state === 'locked' ? `Locked${w.need ? ` (${w.need})` : ''}` : 'Equip', row);
+        if (w.state === 'owned') row.addEventListener('click', () => equip?.(w.id));
+      }
+      weaponKeys = weapons.map((w) => w.key).join('/');
     }
     const up = upgradeView(town, b.id);
     const box = div('margin-top:14px;display:flex;flex-direction:column;align-items:stretch;gap:8px', undefined, root);
@@ -92,7 +112,7 @@ export function buildingPanel(town: Town, buildingId: string, buy?: () => void, 
       hint = `${pad ? 'A / B' : 'E / Esc'}: close`;
     }
   }
-  div('margin-top:14px;color:var(--dim,#999);font-size:12px', hint, root).dataset.role = 'hint';
+  div('margin-top:14px;color:var(--dim,#999);font-size:12px', weaponKeys ? `${weaponKeys}: weapon · ${hint}` : hint, root).dataset.role = 'hint';
   root.addEventListener('click', (e) => e.stopPropagation());
   return root;
 }
@@ -114,6 +134,12 @@ export class PanelHost {
         e.preventDefault();
         e.stopImmediatePropagation();
         this.close();
+      } else if (/^Digit[1-9]$/.test(e.code)) {
+        const row = weaponRows(this.town, this.current).find((w) => w.key === Number(e.code.slice(5)));
+        if (!row) return;
+        e.preventDefault();
+        e.stopImmediatePropagation(); // the digit picks a weapon here, not under the panel
+        if (row.state === 'owned') this.equipWeapon(row.id);
       } else if (e.code === 'KeyE') {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -154,6 +180,13 @@ export class PanelHost {
     else this.close();
   }
 
+  /** Puts a weapon you own in the loadout for the next run. */
+  equipWeapon(id: string): void {
+    if (!this.town.equip('weapon', id)) return;
+    this.hooks.onEquip?.(id);
+    this.render();
+  }
+
   /** Tries the purchase; the result goes to `onBuy` (sound, effects) and the panel redraws (new level, new cost, new red). */
   buy(): BuyResult | null {
     const id = this.current;
@@ -168,7 +201,7 @@ export class PanelHost {
   }
 
   private render(): void {
-    if (this.current) this.layer.replaceChildren(buildingPanel(this.town, this.current, () => this.buy(), this.hooks.device?.() ?? 'keyboard'));
+    if (this.current) this.layer.replaceChildren(buildingPanel(this.town, this.current, () => this.buy(), this.hooks.device?.() ?? 'keyboard', (id) => this.equipWeapon(id)));
   }
 
   private poll = (now: number): void => {

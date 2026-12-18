@@ -79,6 +79,8 @@ function arena(layout = PROCS) {
 const DRIVE: Record<string, (a: ReturnType<typeof arena>) => void> = {
   hit: (a) => [1, 2, 3].forEach(() => a.tap('primary')),
   swing: (a) => [1, 2, 3].forEach(() => a.tap('primary')),
+  shot_hit: (a) => [1, 2, 3].forEach(() => a.tap('primary')), // the ranged twins of hit / swing fire on the same primary events
+  shoot: (a) => [1, 2, 3].forEach(() => a.tap('primary')),
   finisher: (a) => [1, 2, 3].forEach(() => a.tap('primary')),
   kill: (a) => [1, 2, 3].forEach(() => a.tap('primary')),
   dash: (a) => a.tap('dash'),

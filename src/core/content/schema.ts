@@ -6,6 +6,9 @@ import { ExprError, parseExpr } from '../expr';
 const id = z.string().regex(/^[a-z][a-z0-9_]*$/, 'ids are lowercase words: a-z, 0-9, _');
 const color = z.string().regex(/^#[0-9a-fA-F]{3,8}$/);
 /** code building-block names (effect types, AI brains) may be camelCase */
+/** a tag the player's kit must provide; "primary:swing" is the tag on the LMB skills alone */
+const need = z.string().regex(/^(primary:)?[a-z][a-zA-Z0-9_]*$/, 'a tag, or primary:tag');
+const Needs = z.array(need).default([]);
 const typeName = z.string().regex(/^[a-z][a-zA-Z0-9_]*$/, 'type names are single words');
 const tag = z.string().regex(/^!?[a-zA-Z][a-zA-Z0-9_]*$/, 'tags are single words');
 const tagList = z.array(tag);
@@ -469,6 +472,8 @@ export const Adaptation = z.strictObject({
   maxRank: z.number().int().min(1).default(1),
   /** false = never in the DNA offer (still grantable from the debug panel and tests). */
   offered: z.boolean().default(true),
+  /** tags the player's kit must provide for this to be offered ("swing", "projectile"); empty = fits any weapon */
+  needs: Needs,
   /** "you become what you eat": parts the cell grows while this is owned, bigger with rank. */
   look: Looks.optional(),
   rules: z.array(Rule).min(1),
@@ -725,6 +730,8 @@ export const Gen = z.strictObject({
   roll: z.tuple([z.number().positive(), z.number().positive()]),
   triggers: z.array(z.strictObject({
     id, word: words, text: z.string(), weight: z.number().positive().default(1),
+    /** tags the player's kit must provide for this trigger to be rolled (see Adaptation.needs) */
+    needs: Needs,
     /** how strong a payload is on this trigger (rare triggers hit harder) */
     power: z.number().positive(),
     /** where `at: target` payloads land, for the text: "it" or "you" */
@@ -739,6 +746,7 @@ export const Gen = z.strictObject({
   payloads: z.array(z.strictObject({
     id, word: words, text: z.string(), weight: z.number().positive().default(1),
     dir: z.enum(['aim', 'facing', 'event', 'nearestEnemy']).optional(),
+    needs: Needs,
     /** extra adaptation tags this payload gives a roll (its spawn type and spawn tags always count) */
     tags: z.array(typeName).default([]),
     /** stats scaled by power x roll x rank */
@@ -749,12 +757,14 @@ export const Gen = z.strictObject({
   boosts: z.array(z.strictObject({
     id, word: words, text: z.string(), weight: z.number().positive().default(1),
     match: tagList, stat: z.string(), op: z.enum(['add', 'mul']), value: z.number(),
+    needs: Needs,
     look: Look,
   })).min(1),
   drawbacks: z.array(z.strictObject({
     id, text: z.string(), weight: z.number().positive().default(1),
     /** only on trigger -> effect rolls ("each trigger costs 1 HP") */
     procOnly: z.boolean().default(false),
+    needs: Needs,
     /** a rule; the tag "SELF" is replaced by the rolled adaptation's id */
     rule: Rule,
   })).min(1),
