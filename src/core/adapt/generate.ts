@@ -50,6 +50,8 @@ const payloadTags = (p: Payload) => uniq([p.spawn.type, ...(p.spawn.tags ?? []),
 
 const word = (list: readonly string[], rand: Rand) => list[Math.floor(rand() * list.length)]!;
 const tidy = (v: number) => (Math.abs(v) >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
+/** Germs one arc strikes: the nearest one, then `chain` jumps on (see effects/arc.ts). */
+export const arcGerms = (chain: number): number => chain + 1;
 const fill = (text: string, vals: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (m, k: string) => (k in vals ? String(vals[k]) : m));
 
 /** Rolls one adaptation called `id`. Retries a few times to avoid `opts.avoid`. */
@@ -97,7 +99,7 @@ function rollOnce(gen: GenDef, id: string, rand: Rand, opts: RollOptions): Rolle
     rules.push({ proc: { ...proc, ...(payload.dir ? { dir: payload.dir } : {}), spawn } } as RuleDef);
     look.push(sized({ ...payload.look, ...(picked?.look ?? {}) }));
     name = `${word(payload.word, rand)} · ${trigger.short}`;
-    desc = `${trigger.text}: ${fill(payload.text, { ...first, where: trigger.where, s: first.count === 1 ? '' : 's' })}.`;
+    desc = `${trigger.text}: ${fill(payload.text, { ...first, ...(first.chain !== undefined ? { germs: arcGerms(first.chain) } : {}), where: trigger.where, s: first.count === 1 ? '' : 's' })}.`;
     sig = `${trigger.id}+${payload.id}`;
   } else {
     const boost = pick(usable(gen.boosts, opts.kit), rand);
