@@ -44,6 +44,7 @@ import { Fx } from './game/render/Fx';
 import { DnaOrbs } from './game/render/DnaOrbs';
 import { Particles } from './game/render/Particles';
 import { Hazards } from './game/render/Hazards';
+import { AimRing } from './game/render/AimRing';
 import { Trails } from './game/render/Trails';
 import { Smear } from './game/render/Smear';
 import { aimProjectile, buildProjectile, disposeProjectile } from './game/render/ProjectileLook';
@@ -90,6 +91,7 @@ import { OreDrops } from './game/render/OreDrops';
 import { createOrePouchHud } from './ui/OrePouch';
 import { SettingsStore } from './meta/settings';
 import { createMenus } from './ui/menus';
+import { applyCursorRule, uiNeedsMouse } from './ui/cursorRule';
 import { RunScene } from './scenes/RunScene';
 import { TownScene } from './scenes/TownScene';
 import { TownInput } from './scenes/townInput';
@@ -211,6 +213,9 @@ const scene = new THREE.Scene();
 /** every combat visual (bodies, smears, particles, numbers, drops) hangs under this root: the town hangs it in its own scene while its sandbox is up (src/scenes/townSandbox) */
 const combatRoot = new THREE.Group();
 scene.add(combatRoot);
+/** the white ground ring and direction arrow round the knight: where the skills go (mouse or pad) */
+const aimRing = new AimRing();
+combatRoot.add(aimRing);
 const perf = new PerfProbe(renderer, scene);
 perf.glbLoadMs = glbLoadMs;
 perf.warmPending = () => (warmup ? warmup.pending : -1);
@@ -1580,6 +1585,25 @@ const inventory = createInventory(save, {
 save.onChange(() => inventory.refresh());
 const covered = (): boolean => !started || menus.open || inventory.open || offer.open || deathScreen.open || banner.visible || panels.open || (hub.on && scenes.active?.id === 'map') || (!inTown() && run.over);
 const padInput = attachPromptInput((a) => tips.did(a), covered);
+/** One rule for the mouse: hidden over the game while you play, back whenever a UI needs it (src/ui/cursorRule). The aim ring shows under the same rule, and while the knight lives. */
+function updateAim(alpha: number): void {
+  const needsMouse = uiNeedsMouse({
+    title: !started,
+    menu: menus.open,
+    inventory: inventory.open,
+    offer: offer.open,
+    death: deathScreen.open,
+    panel: panels.open,
+    map: (hub.on && scenes.active?.id === 'map') || bloodstream !== null,
+    recap: !inTown() && run.over,
+  });
+  applyCursorRule(document.body, needsMouse);
+  const p = player.rb;
+  const x = p.prevPosition.x + (p.position.x - p.prevPosition.x) * alpha;
+  const z = p.prevPosition.z + (p.position.z - p.prevPosition.z) * alpha;
+  const alive = player.ch.get(HealthComponent).alive && !player.gone;
+  aimRing.update(x, inTown() ? 0 : world.surfaceBelow(lerped), z, playerInput.axis('aim'), !needsMouse && alive);
+}
 function onboard(dt: number): void {
   const pads = readPads();
   inputDevice.poll(pads);
@@ -1685,6 +1709,7 @@ function frame(now: number) {
     // the hub: its own scene and camera; the arena sim below stays frozen
     const alpha = started ? townLoop.advance(frameDt) : 1;
     warmStep(now, frameDt);
+    updateAim(alpha);
     perf.render(() => scenes.render(alpha, frameDt));
     if (startOverlay?.open) turntable.render(frameDt);
     soundscape.update(frameDt, { wave: 0, combat: false, playing: false, scene: 'town' }); // the town theme (title card, town, map)
@@ -1699,6 +1724,7 @@ function frame(now: number) {
   poseActors(alpha, frameDt * slow, now);
 
   lerped.lerpVectors(player.rb.prevPosition, player.rb.position, alpha);
+  updateAim(alpha);
   playerFx(frameDt * slow, frozen, iso.camera);
   soundscape.update(frameDt, {
     wave: run.chambers + (fight.fighting ? 1 : 0),
