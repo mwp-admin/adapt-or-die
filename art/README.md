@@ -30,3 +30,7 @@ One row per asset in `manifest.json` (`art/tools/manifest.mjs` holds the schema;
 `approved` and `in-game` rows need an existing `file`; a model row's class sets its budget. A GLB in `public/models` that is neither in the manifest nor in `legacy.json` fails CI.
 
 `legacy.json` freezes the models that predate the manifest at their current size: they may only get smaller (several are over today's class budgets, e.g. the 12k-tri germs). When one is replaced, delete its entry; after shrinking one, `node art/tools/art_check.mjs --freeze-legacy` rewrites the file.
+
+## Looking at a batch
+
+`?lineup` (every model side by side, the knight for scale), `npm run art:contact -- --batch germs` (a picture of it to `art/contact/`) and `npm run art:reel -- --group sfx` (sounds in one mp3): see `docs/LINEUP.md`.

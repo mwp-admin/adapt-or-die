@@ -13,7 +13,9 @@
     "art:check": "node art/tools/art_check.mjs",
     "art:ingest": "node art/tools/ingest_glb.mjs",
     "art:audio": "node art/tools/audio_process.mjs",
-    "art:vfx": "node art/tools/vfx_atlas.mjs"
+    "art:vfx": "node art/tools/vfx_atlas.mjs",
+    "art:contact": "node art/tools/contact_sheet.mjs",
+    "art:reel": "node art/tools/audio_reel.mjs"
   },
   "repository": {
     "type": "git",

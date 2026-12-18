@@ -1,0 +1,69 @@
+{
+  "items": [
+    {
+      "id": "bloater",
+      "type": "germ",
+      "batch": "germs",
+      "file": "models/bloater.glb",
+      "w": 2.03,
+      "h": 1.8,
+      "tris": 12000
+    },
+    {
+      "id": "brute",
+      "type": "germ",
+      "batch": "germs",
+      "file": "models/brute.glb",
+      "w": 2.81,
+      "h": 1.89,
+      "tris": 12000
+    },
+    {
+      "id": "chaser",
+      "type": "germ",
+      "batch": "germs",
+      "file": "models/chaser.glb",
+      "w": 1.81,
+      "h": 1.04,
+      "tris": 13176
+    },
+    {
+      "id": "player (scale)",
+      "type": "knight",
+      "batch": "knight",
+      "file": "models/knight_3d.glb",
+      "w": 2.25,
+      "h": 2.2,
+      "tris": 14456
+    },
+    {
+      "id": "lobber",
+      "type": "germ",
+      "batch": "germs",
+      "file": "models/lobber.glb",
+      "w": 1.18,
+      "h": 1.56,
+      "tris": 11996
+    },
+    {
+      "id": "shelled",
+      "type": "germ",
+      "batch": "germs",
+      "file": "models/shelled.glb",
+      "w": 1.32,
+      "h": 1.32,
+      "tris": 11996
+    },
+    {
+      "id": "spitter",
+      "type": "germ",
+      "batch": "germs",
+      "file": "models/spitter.glb",
+      "w": 1.2,
+      "h": 0.96,
+      "tris": 11998
+    }
+  ],
+  "errors": [],
+  "triangles": 87622
+}
