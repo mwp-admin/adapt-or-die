@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { HealthComponent } from '../game/combat/HealthComponent';
 import { PhysicsWorld } from '../game/physics/World';
 import { CONTENT, makeBody, makeCombat } from '../game/testkit';
-import { attachBrain, homeward } from '../game/ai/brains';
+import { attachBrain } from '../game/ai/brains';
 import { RigidbodyComponent } from '../game/RigidbodyComponent';
 import layout from './town.layout.json';
 import { buildTownModel } from './townModel';
@@ -104,7 +104,7 @@ describe('training dummy', () => {
     expect(t.ch.get(HealthComponent).alive).toBe(true);
   });
 
-  it('a swing of the knight shoves it and it walks back to its spot', () => {
+  it('a swing of the knight hurts it but never moves it', () => {
     const fx = makeCombat();
     const world = new PhysicsWorld();
     const player = makeBody(world, new Vector3(at.x, 0, at.z - 1.6), undefined, fx);
@@ -115,16 +115,22 @@ describe('training dummy', () => {
     player.input.setAim(new Vector2(0, 1));
     expect(player.cast('swing_1')).toBeTruthy();
     let far = 0;
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 40; i++) {
       player.run(1 / 30);
       t.run(1 / 30);
       fx.combat.step(1 / 30);
       far = Math.max(far, Math.hypot(rb.position.x - at.x, rb.position.z - at.z));
     }
     expect(hp.hp).toBeLessThan(hp.maxHp); // it took the hit
-    expect(far).toBeGreaterThan(0.1); // and was shoved
-    t.run(5);
-    expect(Math.hypot(rb.position.x - at.x, rb.position.z - at.z)).toBeLessThan(0.2);
+    expect(far).toBeLessThan(1e-6); // and stayed planted
+  });
+
+  it('cannot be pulled either', () => {
+    const fx = makeCombat();
+    const t = makeBody(new PhysicsWorld(), at, def, fx);
+    t.ch.get(RigidbodyComponent).shove({ x: 1, z: 0 }, 3);
+    t.run(1);
+    expect(t.ch.get(RigidbodyComponent).position.x).toBeCloseTo(at.x, 6);
   });
 
   it('never attacks', () => {
@@ -138,15 +144,5 @@ describe('training dummy', () => {
     }
     expect(t.events.filter((e) => e !== 'landed')).toEqual([]);
     expect(player.ch.get(HealthComponent).hp).toBe(player.ch.get(HealthComponent).maxHp);
-  });
-});
-
-describe('homeward', () => {
-  it('points at home, eases off close in and stops at the spot', () => {
-    expect(homeward(3, 0, 0, 0)).toEqual({ x: -1, z: 0 });
-    const near = homeward(0.6, 0, 0, 0);
-    expect(near.x).toBeLessThan(0);
-    expect(Math.hypot(near.x, near.z)).toBeLessThan(1);
-    expect(homeward(0.05, 0, 0, 0)).toEqual({ x: 0, z: 0 });
   });
 });

@@ -73,8 +73,10 @@ export class RigidbodyComponent extends Component {
   /**
    * Knockback: covers `dist` metres along `dir` in `stats.knockTime`, fast first and easing out,
    * then stops dead. Owns horizontal velocity while it runs; a new hit restarts it.
+   * A body with `knockScale` 0 is planted: nothing shoves or pulls it.
    */
   shove(dir: { x: number; z: number }, dist: number): void {
+    if (this.stats.knockScale <= 0) return;
     const time = Math.max(0.01, this.stats.knockTime);
     const len = Math.hypot(dir.x, dir.z);
     if (dist <= 0 || len < 1e-6) return;
