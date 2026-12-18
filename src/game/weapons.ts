@@ -46,7 +46,7 @@ export function parseWeapons(raw: Record<string, unknown>): WeaponDef[] {
 /** Every weapon in `order`. */
 export const WEAPONS: readonly WeaponDef[] = parseWeapons(files).sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.name.localeCompare(b.name));
 
-/** The keys 1, 2, 3... pick a weapon in this order (sword, spear, bow). */
+/** The keys 1, 2, 3... pick a weapon in this order (spear, sword, bow). */
 export const weaponByIndex = (i: number): WeaponDef | undefined => WEAPONS[i];
 
 /**

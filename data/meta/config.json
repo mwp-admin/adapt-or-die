@@ -3,11 +3,11 @@
   "keepOnDeath": 0.5,
   "startResources": {},
   "startUnlocks": [
-    "weapon:sword",
+    "weapon:spear",
     "rarity:common"
   ],
   "startLoadout": {
-    "weapon": "sword"
+    "weapon": "spear"
   },
   "openWorld": true,
   "implementedBosses": [

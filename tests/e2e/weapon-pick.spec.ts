@@ -12,10 +12,10 @@ test('the weapon is picked at the Armory before the run and stays through it', a
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   const weapon = () => page.evaluate(() => window.__game!.weapon());
 
-  // a fresh save: the sword, and the others locked (no digit switches weapons, in town or in a run)
-  expect(await weapon()).toBe('sword');
+  // a fresh save: the spear, and the others locked (no digit switches weapons, in town or in a run)
+  expect(await weapon()).toBe('spear');
   await page.keyboard.press('Digit3');
-  expect(await weapon()).toBe('sword');
+  expect(await weapon()).toBe('spear');
 
   await standOnPad(page, 'armory');
   await page.keyboard.press('KeyE');
@@ -23,10 +23,11 @@ test('the weapon is picked at the Armory before the run and stays through it', a
   await expect(panel).toBeVisible();
   const rows = panel.locator('[data-weapon]');
   await expect(rows).toHaveCount(3);
-  await expect(panel.locator('[data-weapon=sword]')).toHaveAttribute('data-state', 'equipped');
+  await expect(panel.locator('[data-weapon=spear]')).toHaveAttribute('data-state', 'equipped');
+  await expect(panel.locator('[data-weapon=sword]')).toHaveAttribute('data-state', 'locked');
   await expect(panel.locator('[data-weapon=bow]')).toHaveAttribute('data-state', 'locked');
   await page.keyboard.press('Digit3'); // locked: nothing happens, and the digit does not reach the game either
-  expect(await weapon()).toBe('sword');
+  expect(await weapon()).toBe('spear');
 
   // the Armory's levels wait for the World Tree's: Rebuild is off until the Tree is up
   await expect(panel.locator('[data-role=needs]')).toHaveText('Needs World Tree L1');
@@ -35,27 +36,27 @@ test('the weapon is picked at the Armory before the run and stays through it', a
   await expect(panel.locator('[data-role=needs]')).toHaveCount(0);
   await expect(panel.locator('[data-role=upgrade]')).toBeEnabled();
 
-  // crafted: pick the bow with its key, then the spear with a click
+  // crafted: pick the bow with its key, then the sword with a click
   await page.evaluate(() => window.__hub!.town.debugSetBuilding('armory', 2));
   await expect(panel.locator('[data-weapon=bow]')).toHaveAttribute('data-state', 'owned');
   await page.keyboard.press('Digit3');
   await expect(panel.locator('[data-weapon=bow]')).toHaveAttribute('data-state', 'equipped');
   expect(await weapon()).toBe('bow');
-  await panel.locator('[data-weapon=spear]').click();
-  expect(await weapon()).toBe('spear');
-  await expect(panel.locator('[data-weapon=spear]')).toHaveAttribute('data-state', 'equipped');
+  await panel.locator('[data-weapon=sword]').click();
+  expect(await weapon()).toBe('sword');
+  await expect(panel.locator('[data-weapon=sword]')).toHaveAttribute('data-state', 'equipped');
   await page.screenshot({ path: 'test-results/armory-weapons.png' });
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
 
-  // into a run: the spear is in the hands, and the digits no longer switch it
+  // into a run: the sword is in the hands, and the digits no longer switch it
   await page.evaluate(() => window.__hub!.townScene.teleportToPad('gate'));
   await page.keyboard.press('KeyE');
   await goFromMap(page, 'lungs');
   await page.waitForFunction(() => window.__hub?.scene() === 'run', undefined, { timeout: SLOW });
-  expect(await weapon()).toBe('spear');
+  expect(await weapon()).toBe('sword');
   await page.keyboard.press('Digit1');
   await page.keyboard.press('Digit3');
-  expect(await weapon()).toBe('spear');
+  expect(await weapon()).toBe('sword');
   expect(errors, errors.join('\n')).toEqual([]);
 });

@@ -40,6 +40,8 @@ const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string
     const { blueprints: _b, ...rest } = raw;
     return { ...rest, version: 7 };
   },
+  // v7 -> v8: the spear is the starter weapon (the sword is crafted at Armory L1). Every existing save starts with the spear selected; the sword stays owned where the Armory has reached L1.
+  7: (raw) => ({ ...raw, version: 8, loadout: { ...((raw.loadout ?? {}) as Record<string, unknown>), weapon: 'spear' } }),
 };
 
 export type LoadStatus = 'fresh' | 'loaded' | 'reset';

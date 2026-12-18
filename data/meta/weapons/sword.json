@@ -1,4 +1,4 @@
-{ "id": "sword", "name": "Sword", "order": 1, "starter": true,
+{ "id": "sword", "name": "Sword", "order": 2,
   "combo": ["swing_1", "swing_2", "swing_3"],
   "secondary": "heavy_slam", "secondaryHold": "heavy_slam_charged",
   "hud": {"primary": {"icon": "sword", "name": "Slash"}, "secondary": {"icon": "slam", "name": "Slam"}},

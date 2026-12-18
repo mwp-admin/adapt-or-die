@@ -37,7 +37,7 @@ const hp = (t: { ch: Character }) => t.ch.get(HealthComponent).hp;
 const damage = (t: { ch: Character }) => t.ch.get(HealthComponent).maxHp - hp(t);
 
 describe('weapon data', () => {
-  it('has the sword, spear and bow in key order', () => expect(WEAPONS.map((w) => w.id)).toEqual(['sword', 'spear', 'bow']));
+  it('has the spear, sword and bow in key order', () => expect(WEAPONS.map((w) => w.id)).toEqual(['spear', 'sword', 'bow']));
   it('every skill a weapon points to exists', () => {
     for (const w of WEAPONS) {
       for (const id of [...w.combo, w.hold, w.secondary, w.secondaryHold]) if (id) expect(CONTENT.skills.has(id), `${w.id}: ${id}`).toBe(true);
