@@ -16,8 +16,7 @@
   },
   "threat": 1,
   "features": [
-    "air_gust",
-    "alveoli_pillar"
+    "acid_pool"
   ],
   "enemies": [
     "coccus",
@@ -73,7 +72,7 @@
   "text": "Airy, pale blue.",
   "blurb": "Airy and pale blue: a gentle place to start.",
   "info": [
-    "Wide, open chambers with air gusts that push you around and alveoli pillars to hide behind. Germs arrive in loose packs.",
-    "Oxygen ore is everywhere here, iron less so. The first Lung Infection is led by the Colony Colossus."
+    "The shortest levels and the smallest germ packs, so the best place to learn the fight. Acid pools lie in some chambers.",
+    "Coccus, capsid and toxin bloater germs fight here. The first Lung Infection is led by the Colony Colossus."
   ]
 }

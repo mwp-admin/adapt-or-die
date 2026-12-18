@@ -16,8 +16,7 @@
   },
   "threat": 3,
   "features": [
-    "bone_spike",
-    "pillar_lanes"
+    "acid_pool"
   ],
   "enemies": [
     "fluke",
@@ -75,9 +74,9 @@
     "mix": 0.5
   },
   "text": "Violet and folded.",
-  "blurb": "Folded and violet: the deepest, most crowded ground.",
+  "blurb": "Violet and folded: the biggest germ packs.",
   "info": [
-    "The brain runs the whole body, so a germ that gets in here is the hardest to evict. Narrow folds and bone spikes break the fights into short, tight clashes.",
-    "Iron and calcium ore sit along the ridges. The rare amino acids hide deepest, near the stem."
+    "The brain is the hardest ground to hold: the biggest germ packs and the highest threat of the three regions.",
+    "Fluke, coccus, capsid and puffball germs fight here. Acid pools lie in some chambers."
   ]
 }
