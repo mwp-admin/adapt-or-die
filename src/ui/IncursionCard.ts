@@ -89,15 +89,16 @@ function threatDots(n: number): string {
 }
 
 /** The side panel of a region view: what the biome is like, which ore is found there, how hard it is. Always on while inside the region. */
-export function biomePanel(town: Town, incursionId: string, color: string): HTMLElement {
+export function biomePanel(town: Town, incursionId: string, color: string, compact = false): HTMLElement {
   const inc = town.meta.incursions.get(incursionId)!;
-  const root = div(CARD + ';border:2px solid ' + color);
+  // compact (a phone, the card sits under the map): tighter text, the ore in a row, so the whole card fits the screen
+  const root = div(CARD + ';border:2px solid ' + color + (compact ? ';padding:10px 14px;font-size:13px;line-height:1.35' : ''));
   root.dataset.panel = incursionId;
   head(color, inc.name, root, 20);
-  for (const para of inc.info.length ? inc.info : inc.text ? [inc.text] : []) div('margin:8px 0 0;color:var(--dim,#bbb)', para, root).dataset.role = 'info';
-  const grid = div('display:grid;grid-template-columns:78px 1fr;gap:8px 10px;margin-top:12px', undefined, root);
+  for (const para of inc.info.length ? inc.info : inc.text ? [inc.text] : []) div(`margin:${compact ? 5 : 8}px 0 0;color:var(--dim,#bbb)`, para, root).dataset.role = 'info';
+  const grid = div(`display:grid;grid-template-columns:78px 1fr;gap:${compact ? 5 : 8}px 10px;margin-top:${compact ? 8 : 12}px`, undefined, root);
   div(KEY, 'Ore here', grid);
-  const pool = div('display:flex;flex-direction:column;gap:3px', undefined, grid);
+  const pool = div(compact ? 'display:flex;flex-wrap:wrap;gap:3px 12px' : 'display:flex;flex-direction:column;gap:3px', undefined, grid);
   pool.dataset.role = 'pool';
   resourceRows(town, resourcePool(inc), pool);
   div(KEY, 'Threat', grid);

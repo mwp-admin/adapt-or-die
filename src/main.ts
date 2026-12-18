@@ -1328,6 +1328,7 @@ const menus = createMenus({
   settings,
   sound: (kind) => (kind === 'ok' ? sfx.event('uiClick') : void sfx.play('ui_click', { pitch: 1.5, volume: 0.35 })),
   hub: () => hub.on,
+  inTown: () => inTown(),
   canPause: () => canPause(),
   onPause: (open) => {
     if (!open) playerInput.clearStartPress(); // the click / key that resumed is not an attack
@@ -1610,7 +1611,7 @@ addEventListener('keydown', (e) => {
   startOverlay?.setMuted(muted);
   pause.setMuted(muted);
 });
-const canPause = (): boolean => started && !inTown() && !inventory.open && !offer.open && !run.over && !deathScreen.open;
+const canPause = (): boolean => started && (!inTown() || scenes.active?.id === 'town') && !inventory.open && !offer.open && !run.over && !deathScreen.open;
 addEventListener('keydown', (e) => {
   if (e.repeat || (e.code !== 'Escape' && e.code !== 'KeyP')) return;
   if (pause.open) pause.set(false);
@@ -1618,7 +1619,7 @@ addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 // ?autostart / ?debug runs (e2e, bots, tuning) skip the auto-pause: headless and side-by-side windows lose focus.
-const autoPause = (): boolean => !params.has('autostart') && !params.has('debug') && canPause();
+const autoPause = (): boolean => !params.has('autostart') && !params.has('debug') && !inTown() && canPause(); // the town only pauses on Esc / Start
 addEventListener('blur', () => autoPause() && pause.set(true));
 document.addEventListener('visibilitychange', () => document.hidden && autoPause() && pause.set(true));
 

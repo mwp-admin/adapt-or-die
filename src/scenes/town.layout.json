@@ -24,7 +24,7 @@
     "clouds": { "count": 30, "color": "#f6cddb", "opacity": 0.42, "drift": 0.5, "ring": [20, 52], "y": [-17, -3], "size": [14, 32] },
     "chunks": { "count": 10, "color": "#6a4450", "ring": [24, 40], "y": [-14, -2], "size": [1.2, 3.4], "bob": 0.6 }
   },
-  "dummy": {"id": "dummy", "name": "Training dummy", "x": 0, "z": 12, "color": "#d9b36b", "ringRadius": 1.5, "resetAfter": 3},
+  "dummy": {"id": "dummy", "name": "Training dummy", "x": 0, "z": 12, "color": "#d9b36b", "ringRadius": 1.5, "resetAfter": 3, "plateHeight": 4.6},
   "playerStart": { "x": 0, "z": 8 },
   "heightByLevel": [0.45, 0.7, 0.85, 1],
   "glbScaleByLevel": [0, 0.6, 0.8, 1],

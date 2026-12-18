@@ -77,3 +77,28 @@ test('pause in a run: Restart run and Back to town ask twice, keyboard only', as
   await expect(page.locator('.hud-menu-title', { hasText: 'PAUSED' })).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test('town: Esc opens the pause card (no run to restart or leave), Settings opens, Esc resumes', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await page.goto('./?town');
+  await page.waitForFunction(() => window.__hub?.scene() === 'town');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.hud-menu-title', { hasText: 'PAUSED' })).toBeVisible();
+  await expect(page.locator('[data-row="Restart run"]')).toBeHidden();
+  await expect(page.locator('[data-row="Back to town"]')).toBeHidden();
+  await page.locator('[data-row="Settings"]').click();
+  await expect(page.locator('.hud-menu-title', { hasText: 'SETTINGS' })).toBeVisible();
+  await page.keyboard.press('Escape'); // back to the pause card
+  await expect(page.locator('.hud-menu-title', { hasText: 'PAUSED' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.hud-menu-title', { hasText: 'PAUSED' })).toBeHidden();
+  // a building panel keeps its own Esc: it closes the panel, it does not pause
+  await standOnPad(page, 'armory');
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('[data-panel=armory]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-panel=armory]')).toBeHidden();
+  await expect(page.locator('.hud-menu-title', { hasText: 'PAUSED' })).toBeHidden();
+  expect(errors).toEqual([]);
+});

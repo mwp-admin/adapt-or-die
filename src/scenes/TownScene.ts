@@ -270,7 +270,8 @@ export class TownScene implements Scene {
       ring.rotation.x = -Math.PI / 2;
       ring.position.set(dm.x, 0.04, dm.z);
       const plate = new Sign(dm.name, dm.color);
-      plate.place(dm.x, dm.z, 3.4);
+      plate.place(dm.x, dm.z, dm.plateHeight); // above where the damage numbers rise (y 2 to 3.1) ...
+      plate.sprite.renderOrder = 9; // ... and under them (Fx numbers draw at 10), so a hit is never hidden by the plate
       t.add(ring, plate.sprite);
       this.board.add(plate);
     }

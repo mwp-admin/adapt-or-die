@@ -64,7 +64,9 @@ export function buildingPanel(town: Town, buildingId: string, buy?: () => void, 
     const head = div('display:flex;justify-content:space-between;align-items:baseline;gap:16px', undefined, root);
     div('font-size:20px;font-weight:800;letter-spacing:.04em', b.name, head).dataset.role = 'name';
     div('color:var(--gold,#ffd23f)', level === 0 ? 'Ruined' : `Level ${level}/${max}`, head).dataset.role = 'level';
-    const intro = b.levels[level]?.text ?? (level === 0 ? 'Ruined. Rebuild it to bring it back.' : b.text);
+    // the header already says "Ruined" at level 0: the data text's own "Ruined." lead-in is not repeated under it
+    const lead = level === 0 ? (b.levels[0]?.text ?? '').replace(/^Ruined\.?\s*/i, '') : '';
+    const intro = level === 0 ? lead || 'Rebuild it to bring it back.' : b.levels[level]?.text ?? b.text;
     if (intro) div('margin:8px 0 10px;color:var(--dim,#bbb)', intro, root);
     if (b.text && b.text !== intro) div('margin:0 0 10px;color:var(--dim,#bbb)', b.text, root);
     const ladder = div('display:flex;flex-direction:column;gap:3px', undefined, root);

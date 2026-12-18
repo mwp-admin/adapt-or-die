@@ -173,7 +173,9 @@ export interface MenuHooks {
   sound: (kind: 'move' | 'ok') => void;
   /** a run is on and the town exists to go back to */
   hub: () => boolean;
-  /** pause may open now (not on the title card, in the town, on a pick or a death card) */
+  /** the town is up: its pause has no run to restart or leave */
+  inTown?: () => boolean;
+  /** pause may open now (not on the title card, on the body map, on a pick or a death card) */
   canPause: () => boolean;
   /** the pause opened or closed: the game freezes / resumes */
   onPause: (open: boolean) => void;
@@ -237,8 +239,8 @@ export function createMenus(h: MenuHooks) {
     'PAUSED',
     [
       { kind: 'button', label: 'Resume', run: () => setPause(false), primary: true },
-      { kind: 'button', label: 'Restart run', confirm: 'Restart run? Press again', run: () => (setPause(false), h.restart()) },
-      { kind: 'button', label: 'Back to town', confirm: 'Leave the run? Press again', run: () => (setPause(false), h.town()), hidden: () => !h.hub() },
+      { kind: 'button', label: 'Restart run', confirm: 'Restart run? Press again', run: () => (setPause(false), h.restart()), hidden: () => h.inTown?.() === true },
+      { kind: 'button', label: 'Back to town', confirm: 'Leave the run? Press again', run: () => (setPause(false), h.town()), hidden: () => !h.hub() || h.inTown?.() === true },
       { kind: 'button', label: 'Settings', run: openSettings },
     ],
     40,
