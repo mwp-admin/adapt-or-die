@@ -2208,5 +2208,36 @@ export const Aim = z.strictObject({
 });
 export type AimTuning = z.infer<typeof Aim>;
 
-export const TUNING = { aim: Aim, arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, tells: Tells, particles: Particles, dressing: Dressing, weaponfx: WeaponFx, interact: Interact, ore: Ore, chain: Chain, fever: Fever, prompts: Prompts } as const;
+/**
+ * data/tuning/statuses.json: the debuffs a germ can carry (src/game/effects/status.ts). A `status` effect that names one of these takes
+ * its numbers from here unless the effect sets its own; a status that is not listed (the Infection card's `infected`, the acid and lava
+ * puddles) is a plain timed tag with optional damage over time. Each is read on the germ by its particles (src/game/render/StatusLook.ts).
+ */
+const StatusDef = z.strictObject({
+  name: z.string().min(1),
+  /** seconds, when the effect does not say */
+  duration: z.number().positive(),
+  /** damage per second per stack, when the effect does not say */
+  dps: z.number().min(0).default(0),
+  /** every application adds a stack (no cap): the damage is dps x stacks, and the duration refreshes */
+  stacks: z.boolean().default(false),
+  /** chill: the walk slows from x`from` toward 0 over `ramp` s of being affected, then the target is frozen solid (stunned) until it ends. Each repeat application chills `perHit` s further. */
+  slow: z.strictObject({ from: z.number().min(0).max(1), ramp: z.number().positive(), perHit: z.number().min(0) }).optional(),
+  /** shocks: every `every` s the target is stunned for `length` s (it cannot move or cast) */
+  stun: z.strictObject({ every: z.number().positive(), length: z.number().positive() }).optional(),
+  /** each stun burst jumps to every touching ally (within `reach` m of its body) that does not have it yet, for `duration` s */
+  jump: z.strictObject({ reach: z.number().min(0), duration: z.number().positive() }).optional(),
+  /** when the target dies with it, it spreads to every ally within `reach` m, for `duration` s */
+  spreadOnDeath: z.strictObject({ reach: z.number().min(0), duration: z.number().positive() }).optional(),
+  /** how it reads on the germ: a recipe of data/tuning/particles.json emitted at the body every `every` s, in `color` */
+  look: z.strictObject({ recipe: z.string().min(1), every: z.number().positive(), color }),
+});
+export type StatusDefTuning = z.infer<typeof StatusDef>;
+export const Statuses = z.strictObject({
+  id: z.literal('statuses'),
+  statuses: z.record(id, StatusDef),
+});
+export type StatusesTuning = z.infer<typeof Statuses>;
+
+export const TUNING = { statuses: Statuses, aim: Aim, arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, tells: Tells, particles: Particles, dressing: Dressing, weaponfx: WeaponFx, interact: Interact, ore: Ore, chain: Chain, fever: Fever, prompts: Prompts } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };

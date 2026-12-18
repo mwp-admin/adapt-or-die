@@ -5,7 +5,8 @@ import { RigidbodyComponent } from '../RigidbodyComponent';
 import { HealthComponent } from './HealthComponent';
 import { type Projectile, Transients, type WallBox, type WallCylinder } from './Transients';
 import type { FxInfo } from '../render/Fx';
-import type { HitFeelTuning } from '../../core/content/schema';
+import type { HitFeelTuning, StatusesTuning } from '../../core/content/schema';
+import type { StatusHost } from '../effects/status';
 
 /** Look-and-feel sinks. The renderer plugs in; tests record. */
 export interface FeelSink {
@@ -19,7 +20,7 @@ export interface FeelSink {
 }
 
 /** Who is in the fight, plus the feel sinks effects write to. */
-export class CombatWorld implements WorldQueries {
+export class CombatWorld implements WorldQueries, StatusHost {
   readonly characters = new Set<Character>();
 
   /** Projectiles, hitboxes, rings, lobs and zones in play. Call `step` once per fixed tick. */
@@ -31,6 +32,7 @@ export class CombatWorld implements WorldQueries {
     (p) => this.onProjectile?.(p) ?? false,
     () => this.walls?.() ?? [],
     () => this.pillars?.() ?? [],
+    () => this,
   );
 
   /** The level's solid boxes, set by whoever hosts the fight: every projectile ends at the first one it crosses. */
@@ -57,8 +59,12 @@ export class CombatWorld implements WorldQueries {
   /** data/tuning/hitfeel.json, read live so the tune panel and hot reload apply; set by whoever hosts the fight. */
   hitFeel: () => HitFeelTuning;
 
-  constructor(readonly feel: FeelSink, hitFeel: () => HitFeelTuning) {
+  /** data/tuning/statuses.json, read live; set by whoever hosts the fight (without it no status has data: plain timed tags) */
+  statuses: () => StatusesTuning = () => ({ id: 'statuses', statuses: {} });
+
+  constructor(readonly feel: FeelSink, hitFeel: () => HitFeelTuning, statuses?: () => StatusesTuning) {
     this.hitFeel = hitFeel;
+    if (statuses) this.statuses = statuses;
   }
 
   step(dt: number): void {
@@ -80,6 +86,17 @@ export class CombatWorld implements WorldQueries {
     for (const c of this.characters) {
       const h = c.find(HealthComponent);
       if (c !== owner && h?.alive && h.team !== team) out.push(c);
+    }
+    return out;
+  }
+
+  /** Living characters on `ch`'s team, `ch` not included. */
+  alliesOf(ch: Character): Character[] {
+    const team = ch.find(HealthComponent)?.team;
+    const out: Character[] = [];
+    for (const c of this.characters) {
+      const h = c.find(HealthComponent);
+      if (c !== ch && h?.alive && h.team === team) out.push(c);
     }
     return out;
   }

@@ -16,7 +16,7 @@ export function registerCombatEffects(reg: Registry, combat: CombatWorld): void 
   registerShake(reg, combat);
   registerVfx(reg, combat);
   registerSfx(reg, combat);
-  registerStatus(reg);
+  registerStatus(reg, combat);
   registerDamageSelf(reg);
   registerProjectile(reg, combat);
   registerHitbox(reg, combat);
