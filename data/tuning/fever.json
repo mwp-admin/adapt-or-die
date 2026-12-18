@@ -1,20 +1,34 @@
 {
   "id": "fever",
-  "tag": "Fever {level}",
-  "banner": "FEVER {level}",
-  "panelTitle": "FEVER FOR THE NEXT RUN",
+  "tag": "{switches}",
+  "banner": "FEVER",
+  "sep": " + ",
+  "panelTitle": "FEVER SWITCHES FOR THE NEXT RUN",
+  "panelOn": "On",
   "panelOff": "Off",
-  "levels": [
-    { "germHp": 1.25, "ore": 1.5 },
+  "switches": [
     {
+      "id": "hp",
+      "name": "Tough germs",
+      "text": "Germs have +25% HP. Ore +50%.",
+      "heartLevel": 1,
       "germHp": 1.25,
-      "ore": 2,
+      "ore": 0.5
+    },
+    {
+      "id": "elite",
+      "name": "Elites",
+      "text": "Red elite germs appear (x2 HP). Ore +50%.",
+      "heartLevel": 2,
+      "ore": 0.5,
       "elite": { "chance": 0.2, "hp": 2, "damage": 1.5, "size": 1.3, "color": "#ff4a2a", "mix": 0.55 }
     },
     {
-      "germHp": 1.25,
-      "ore": 2.5,
-      "elite": { "chance": 0.2, "hp": 2, "damage": 1.5, "size": 1.3, "color": "#ff4a2a", "mix": 0.55 },
+      "id": "rage",
+      "name": "Boss rage",
+      "text": "The Colossus gains a ranged spray in phase 1. Ore +50%.",
+      "heartLevel": 3,
+      "ore": 0.5,
       "boss": {
         "colony_colossus": {
           "smash": [{ "slot": "special", "weight": 2, "minRange": 4, "maxRange": 14, "gap": 1.4 }]

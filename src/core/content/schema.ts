@@ -2143,12 +2143,19 @@ export type ChainTuning = z.infer<typeof Chain>;
 /** One extra boss attack Fever adds: the same fields as a phase pattern (`slot` is one of the boss character's slots). */
 const FeverBossPattern = z.strictObject({ slot: z.enum(SLOTS), weight: z.number().positive(), minRange: z.number().min(0), maxRange: z.number().positive(), gap: z.number().min(0) });
 
-/** What one Fever level does. Every level lists its full numbers (Fever 2 repeats Fever 1's HP), so one level reads on its own. */
-const FeverLevel = z.strictObject({
+/** What one Fever switch does. Each switch lists its own numbers; the active ones combine (HP multiplies, ore bonuses add, boss attacks stack). */
+const FeverSwitch = z.strictObject({
+  id,
+  /** the Heart panel row, the run banner and the HUD tag */
+  name: z.string(),
+  /** the one-line effect shown under the name */
+  text: z.string(),
+  /** the Heart level that unlocks this switch */
+  heartLevel: z.number().int().min(1),
   /** germ max HP multiplier (1.25 = +25%) */
-  germHp: z.number().min(1),
-  /** ore yield multiplier, applied when a pickup is collected and rounded (1.5 = +50%) */
-  ore: z.number().min(1),
+  germHp: z.number().min(1).default(1),
+  /** ore yield bonus added to x1 when on (0.5 = +50%); applied when a pickup is collected and rounded */
+  ore: z.number().min(0),
   /** elite germs: each germ of a chamber fight is one with this chance */
   elite: z
     .strictObject({
@@ -2165,20 +2172,22 @@ const FeverLevel = z.strictObject({
   /** extra boss attacks: boss id -> phase id -> patterns added to that phase */
   boss: z.record(id, z.record(id, z.array(FeverBossPattern).min(1))).default({}),
 });
-export type FeverLevelTuning = z.infer<typeof FeverLevel>;
+export type FeverSwitchTuning = z.infer<typeof FeverSwitch>;
 
 /**
- * data/tuning/fever.json: the Heart's Fever. `levels[0]` is Fever 1, `levels[1]` Fever 2 and so on; Fever 0 (the default) is the plain game.
- * The Heart building level is the highest Fever you can pick (src/game/fever.ts reads this).
+ * data/tuning/fever.json: the Heart's Fever, a set of independent on/off switches (all off by default = the plain game).
+ * A switch is pickable once the Heart reaches its `heartLevel` (src/game/fever.ts reads this).
  */
 export const Fever = z.strictObject({
   id: z.literal('fever'),
-  levels: z.array(FeverLevel).min(1),
-  /** the run HUD tag and the run-start banner: {level} is the Fever */
+  switches: z.array(FeverSwitch).min(1),
+  /** the run HUD tag ({switches} = the active names joined by `sep`) and the run-start banner (the same list under it) */
   tag: z.string(),
   banner: z.string(),
-  /** the Heart panel's Fever row */
+  sep: z.string(),
+  /** the Heart panel's switch rows */
   panelTitle: z.string(),
+  panelOn: z.string(),
   panelOff: z.string(),
 });
 export type FeverTuning = z.infer<typeof Fever>;

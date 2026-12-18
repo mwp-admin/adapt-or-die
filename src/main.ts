@@ -27,7 +27,7 @@ import { Shop } from './game/shop';
 import { shaperInReach } from './game/shaper';
 import { FixedLoop } from './game/FixedLoop';
 import { Run, resetPlayer } from './game/run';
-import { feverScale, feverText, bossExtras, rollElite, type EliteSpec, type FeverScale } from './game/fever';
+import { feverParam, feverScale, feverText, bossExtras, rollElite, type EliteSpec, type FeverScale } from './game/fever';
 import { Chain, depthScale } from './game/chain';
 import { AdaptMoment } from './game/adaptMoment';
 import { ChamberFight } from './game/encounter/ChamberFight';
@@ -165,7 +165,7 @@ let runInfo: RunSetup | null = null;
 const chain = new Chain();
 const depthNow = () => depthScale(store.content.tuning.chain, chain.depth);
 /** the Heart's Fever this run was started with (fixed until the next run starts): germs, elites, the boss and the ore yield read it */
-let runFever: FeverScale = feverScale(content.tuning.fever, Number(bootQuery.get('fever'))); // ?fever=N for a run that skips the town (?autostart, ?debug); a run from the town takes the Heart's
+let runFever: FeverScale = feverScale(content.tuning.fever, feverParam(content.tuning.fever, bootQuery.get('fever'))); // ?fever=hp,elite,rage (or N = the first N) for a run that skips the town (?autostart, ?debug); a run from the town takes the Heart's
 /** where ore goes in a level: the run's resources (every resource in the sandbox, which has no incursion) */
 const oreSpec = () => ({ tune: store.content.tuning.ore, resources: runInfo?.resources ?? [...getMeta().resources.keys()] });
 let level: LevelDef = generateLevel(content.rooms, content.tuning.level, seedParam !== null ? Number(seedParam) >>> 0 : newSeed(), { tune: content.tuning.ore, resources: [...getMeta().resources.keys()] });
@@ -1147,7 +1147,8 @@ const closeBloodstream = (): void => {
 };
 const depthText = (tpl: string, depth: number): string => fill(tpl, { depth });
 /** "Lung Infection · Alveoli · boss: Colony Colossus", and the depth once the chain is past its first leg. */
-const runTagText = (): string | null => (runInfo ? `${runInfo.name} · boss: ${prettifyId(runInfo.boss)}${chain.depth > 1 ? ` · ${depthText(store.content.tuning.chain.depthTag, chain.depth)}` : ''}${runFever.level > 0 ? ` · ${feverText(store.content.tuning.fever.tag, runFever.level)}` : ''}` : runFever.level > 0 ? feverText(store.content.tuning.fever.tag, runFever.level) : null);
+const feverTag = (): string => feverText(store.content.tuning.fever.tag, runFever.names, store.content.tuning.fever.sep);
+const runTagText = (): string | null => (runInfo ? `${runInfo.name} · boss: ${prettifyId(runInfo.boss)}${chain.depth > 1 ? ` · ${depthText(store.content.tuning.chain.depthTag, chain.depth)}` : ''}${runFever.on.length ? ` · ${feverTag()}` : ''}` : runFever.on.length ? feverTag() : null);
 
 /** The boss is down and the win beat has played: the bloodstream opens, and the player picks the next site or goes home. */
 function endLeg(): void {
@@ -1602,11 +1603,11 @@ runTag.set(runTagText());
 function beginRun(params: SceneParams = {}): void {
   runInfo = typeof params.incursion === 'string' ? runSetup(save, params.incursion, typeof params.site === 'string' ? params.site : undefined) : null;
   setBiomeTint(runInfo?.tint ?? null);
-  runFever = feverScale(store.content.tuning.fever, save.fever);
+  runFever = feverScale(store.content.tuning.fever, save.feverOn(store.content.tuning.fever));
   orePouch.yieldMul = runFever.ore;
   run.restart();
   runTag.set(runTagText());
-  if (runFever.level > 0) banner.show(feverText(store.content.tuning.fever.banner, runFever.level), '#ff6a3a', { sub: runInfo?.name.toUpperCase() ?? '', flash: true });
+  if (runFever.on.length) banner.show(store.content.tuning.fever.banner, '#ff6a3a', { sub: feverTag().toUpperCase(), flash: true });
   runSteps.reset();
   meter.show(true);
   hpBar.show(true);

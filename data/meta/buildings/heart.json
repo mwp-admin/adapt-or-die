@@ -1,12 +1,12 @@
 {
   "id": "heart",
   "name": "Heart",
-  "text": "Raise the Fever: a harder run for bigger rewards.",
+  "text": "Switch on harder runs for bigger rewards.",
   "levels": [
     {
       "cost": {},
       "unlocks": [],
-      "text": "Ruined. No Fever yet."
+      "text": "Ruined. No Fever switches yet."
     },
     {
       "cost": {
@@ -15,7 +15,7 @@
       },
       "requires": "tree:1",
       "unlocks": [],
-      "text": "Fever 1: germs have +25% HP, ore yields +50%."
+      "text": "Switch: Tough germs (germs +25% HP, ore +50%)."
     },
     {
       "cost": {
@@ -24,7 +24,7 @@
       },
       "requires": "tree:2",
       "unlocks": [],
-      "text": "Fever 2: elite germs appear, ore yields +100%."
+      "text": "Switch: Elites (red elite germs, ore +50%)."
     },
     {
       "cost": {
@@ -34,7 +34,7 @@
       },
       "requires": "tree:3",
       "unlocks": [],
-      "text": "Fever 3: the Colossus gains an attack, ore yields +150%."
+      "text": "Switch: Boss rage (the Colossus gains a ranged spray, ore +50%)."
     }
   ]
 }

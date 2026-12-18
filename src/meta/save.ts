@@ -3,7 +3,7 @@
 // (a removed building, a smaller max level, an unlocked weapon that no longer exists) can't corrupt the game.
 import type { MetaContent } from './loader';
 import { SAVE_VERSION, SaveData, type SaveDataT } from './schema';
-import { HEART, Town } from './town';
+import { Town } from './town';
 
 export interface KeyValueStorage {
   getItem(key: string): string | null;
@@ -76,7 +76,7 @@ function sanitise(meta: MetaContent, s: SaveDataT): SaveDataT {
     const inc = meta.incursions.get(id);
     if (inc && list.every((x) => x.region === id && inc.bosses.includes(x.boss) && x.resources.every((r) => meta.resources.has(r)))) sites[id] = list;
   }
-  const fever = Math.min(s.fever, buildings[HEART] ?? 0);
+  const fever = Object.fromEntries(Object.entries(s.fever).filter(([, on]) => on));
   const out: SaveDataT = { ...s, fever, resources, discovered, buildings, upgrades, blueprints, wins, visits, nextBoss, sites, loadout: { ...s.loadout } };
   // Loadout must be unlocked under the sanitised levels; otherwise fall back to the fresh-save loadout.
   const town = new Town(meta, out);
