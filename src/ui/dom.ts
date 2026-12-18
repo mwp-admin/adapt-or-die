@@ -77,7 +77,7 @@ export function createHpBar() {
   return {
     /** hidden while the title card is up */
     show(v: boolean): void {
-      root.style.display = v ? '' : 'none';
+      root.style.display = v ? 'flex' : 'none'; // '' would drop the inline flex: the heart then sat above the bar after the first town visit
     },
     set(hp: number, max: number): void {
       const pct = Math.max(0, Math.min(100, (hp / max) * 100));
@@ -167,7 +167,7 @@ export interface OfferHooks {
 }
 
 export function createOffer(hooks: OfferHooks = {}) {
-  const root = el('div', 'position:fixed;inset:0;background:radial-gradient(ellipse at 50% 50%,#2a0c1acc 0%,#0a0308ee 100%);display:none;align-items:center;justify-content:center;flex-direction:column;gap:22px;font:13px var(--hud-body);color:var(--text)');
+  const root = el('div', 'position:fixed;inset:0;z-index:16;background:radial-gradient(ellipse at 50% 50%,#2a0c1acc 0%,#0a0308ee 100%);display:none;align-items:center;justify-content:center;flex-direction:column;gap:22px;font:13px var(--hud-body);color:var(--text)');
   root.className = 'hud-offer';
   const title = el('div', 'font:48px var(--hud-display);letter-spacing:.2em;color:var(--accent);text-shadow:0 0 22px #7ff0d466,0 3px 0 #0008', root);
   title.textContent = 'ADAPT';
