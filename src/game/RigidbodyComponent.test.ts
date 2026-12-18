@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { box, PhysicsWorld } from './physics/World';
 import { DT, makeBody } from './testkit';
@@ -79,5 +79,46 @@ describe('RigidbodyComponent', () => {
     expect(seen.slice(0, 3)).toEqual([true, true, true]); // within 0.08 s
     expect(seen.at(-1)).toBe(false);
     expect(u.ch.tags.has('airborne')).toBe(true);
+  });
+
+  describe('cylinders', () => {
+    it('slides round a round trunk and stays at its radius, instead of catching on a corner', () => {
+      const world = new PhysicsWorld();
+      world.addCylinder({ x: 0, z: 0, r: 2, minY: 0, maxY: 10 });
+      const t = makeBody(world, new Vector3(4, 0, 3));
+      t.run(0.1);
+      const reach = 2 + t.rb.radius;
+      let minD = Infinity;
+      // walk diagonally at the trunk: a square would stop the knight on its corner
+      for (let i = 0; i < 90; i++) {
+        t.run(DT, () => t.input.setMove(new Vector2(-1, -1).normalize()));
+        const d = Math.hypot(t.rb.position.x, t.rb.position.z);
+        minD = Math.min(minD, d);
+      }
+      expect(minD).toBeGreaterThanOrEqual(reach - 1e-6);
+      expect(minD).toBeLessThan(reach + 0.05); // it did meet the trunk and hugged it
+      expect(t.rb.position.x).toBeLessThan(0); // then carried on past it, not caught
+      expect(t.rb.position.z).toBeLessThan(0);
+      expect(t.count('hitWall')).toBeGreaterThan(0);
+    });
+
+    it('walking straight at the middle of it stops there', () => {
+      const world = new PhysicsWorld();
+      world.addCylinder({ x: 0, z: 0, r: 2, minY: 0, maxY: 10 });
+      const t = makeBody(world, new Vector3(0, 0, 6));
+      t.run(0.1);
+      for (let i = 0; i < 90; i++) t.run(DT, () => t.input.setMove(new Vector2(0, -1)));
+      expect(t.rb.position.z).toBeGreaterThanOrEqual(2 + t.rb.radius - 1e-6);
+      expect(Math.abs(t.rb.position.x)).toBeLessThan(0.05);
+    });
+
+    it('does not touch a body that is above it', () => {
+      const world = new PhysicsWorld();
+      world.addCylinder({ x: 0, z: 0, r: 2, minY: 0, maxY: 1 });
+      const t = makeBody(world, new Vector3(0.5, 3, 0));
+      t.rb.velocity.set(0, 0, 0);
+      t.run(0.02);
+      expect(t.rb.position.x).toBeCloseTo(0.5, 5);
+    });
   });
 });

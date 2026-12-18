@@ -50,7 +50,7 @@ import { Turntable } from './game/render/Turntable';
 import { buildDeathCard } from './game/deathCard';
 import { alertPulse, blinkHidden, edgeMark, LowHpWarning } from './game/readability';
 import { Hints, type Hint } from './game/hints';
-import { PhysicsWorld, type AABB } from './game/physics/World';
+import { PhysicsWorld, type AABB, type Cylinder } from './game/physics/World';
 import { inSector } from './game/combat/geometry';
 import { chamberAt, chamberRect, generateLevel, hash, levelFree, LevelRuntime, minimapRooms, rng, type Chamber, type LevelDef } from './world/level';
 import { floorLayout, LevelView, type LevelFx } from './world/level/LevelView';
@@ -90,7 +90,7 @@ import { createMenus } from './ui/menus';
 import { RunScene } from './scenes/RunScene';
 import { TownScene } from './scenes/TownScene';
 import { TownInput } from './scenes/townInput';
-import { DummyKeeper, townSolids, type TownCombat } from './scenes/townSandbox';
+import { DummyKeeper, townPillars, townSolids, type TownCombat } from './scenes/townSandbox';
 import townLayout from './scenes/town.layout.json';
 import { createPrompt, PanelHost } from './ui/BuildingPanel';
 import { createInventory } from './ui/Inventory';
@@ -1002,6 +1002,7 @@ combat.onStrike = (strike) => {
 };
 // shots stop at the same wall boxes the bodies collide with
 combat.walls = () => world.boxes;
+combat.pillars = () => world.cylinders;
 // the player's arrows and other shots chip them too, and stop there
 combat.onProjectile = (p) => {
   if (p.ctx.ch !== player.ch || run.over) return false;
@@ -1204,6 +1205,7 @@ townInput.padInteract = 2; // X: A is the dash, as in a run
 // The same player, weapons, dash, hits, fx and sfx as a run (this file's sim), played on the town's floor with a training dummy to hit
 // (src/scenes/townSandbox). The town scene hangs `combatRoot` in its own scene while it is up and gives it back when it goes.
 let townSolidBoxes: AABB[] = [];
+let townPillarList: Cylinder[] = [];
 let dummy: { actor: Actor; keeper: DummyKeeper } | null = null;
 const townPlayerAt = new THREE.Vector3();
 /** the cursor aims through the camera on screen: the town's in the town, the run's otherwise */
@@ -1226,6 +1228,7 @@ const townCombat: TownCombat = {
   enter(at) {
     runtime.removePhysics(world); // the last level's walls are not the town's
     townSolidBoxes = townSolids().map((b) => world.add(b));
+    townPillarList = townPillars().map((c) => world.addCylinder(c));
     clearGerms();
     combat.transients.clear();
     hazards.clear();
@@ -1240,6 +1243,8 @@ const townCombat: TownCombat = {
   exit() {
     world.boxes = world.boxes.filter((b) => !townSolidBoxes.includes(b));
     townSolidBoxes = [];
+    world.cylinders = world.cylinders.filter((c) => !townPillarList.includes(c));
+    townPillarList = [];
     if (dummy) removeActor(dummy.actor);
     dummy = null;
     combat.transients.clear();

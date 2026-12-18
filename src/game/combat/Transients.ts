@@ -15,6 +15,35 @@ export interface WallBox {
   max: { x: number; y: number; z: number };
 }
 
+/** A solid upright cylinder shots stop at: PhysicsWorld.cylinders fit it. */
+export interface WallCylinder {
+  x: number;
+  z: number;
+  r: number;
+  minY: number;
+  maxY: number;
+}
+
+/**
+ * How far along the segment (ox, oz) -> (nx, nz) at height `y` it first enters the cylinder: 0 to 1, or null when it never does.
+ * A start inside is not a hit, like `wallEntry`.
+ */
+export function cylinderEntry(c: WallCylinder, y: number, ox: number, oz: number, nx: number, nz: number): number | null {
+  if (y < c.minY || y > c.maxY) return null;
+  const fx = ox - c.x;
+  const fz = oz - c.z;
+  if (fx * fx + fz * fz < c.r * c.r) return null;
+  const dx = nx - ox;
+  const dz = nz - oz;
+  const a = dx * dx + dz * dz;
+  if (a < 1e-12) return null;
+  const b = fx * dx + fz * dz;
+  const disc = b * b - a * (fx * fx + fz * fz - c.r * c.r);
+  if (disc < 0) return null;
+  const t = (-b - Math.sqrt(disc)) / a;
+  return t >= 0 && t <= 1 ? t : null;
+}
+
 /**
  * How far along the segment (ox, oz) -> (nx, nz) at height `y` it first enters `b`: 0 to 1, or null when it never does.
  * A start inside the box is not a hit (a germ pressed to a wall can still shoot away from it).
@@ -196,6 +225,8 @@ export class Transients {
     private readonly structure: (p: Projectile) => boolean = () => false,
     /** the level's solid boxes: a projectile ends at the first one it crosses */
     private readonly walls: () => readonly WallBox[] = () => [],
+    /** the level's solid cylinders, same rule */
+    private readonly pillars: () => readonly WallCylinder[] = () => [],
   ) {}
 
   /** Drop everything in flight (room restart). */
@@ -307,6 +338,10 @@ export class Transients {
     let best = 2;
     for (const b of this.walls()) {
       const t = wallEntry(b, p.y, ox, oz, p.x, p.z);
+      if (t !== null && t < best) best = t;
+    }
+    for (const c of this.pillars()) {
+      const t = cylinderEntry(c, p.y, ox, oz, p.x, p.z);
       if (t !== null && t < best) best = t;
     }
     if (best > 1) return false;
