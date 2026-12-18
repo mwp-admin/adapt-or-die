@@ -57,8 +57,9 @@ for (const [w, h] of [[1280, 720], [1920, 1080]]) {
     });
     expect(boxes.tiles.length).toBeGreaterThan(2);
     const top = Math.min(...boxes.tiles.map((t) => t!.top));
-    expect(boxes.prompt!.bottom).toBeLessThanOrEqual(top);
-    expect(boxes.tip!.bottom).toBeLessThanOrEqual(boxes.prompt!.top); // the tip stacks above the prompt
+    const px = 1; // layout rounds at sub-pixel level on some runners (908.28 vs 908)
+    expect(boxes.prompt!.bottom).toBeLessThanOrEqual(top + px);
+    expect(boxes.tip!.bottom).toBeLessThanOrEqual(boxes.prompt!.top + px); // the tip stacks above the prompt
   });
 }
 
