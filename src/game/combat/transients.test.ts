@@ -40,6 +40,19 @@ describe('projectile', () => {
     expect(fx.combat.transients.projectiles).toHaveLength(0);
   });
 
+  it('ends on a structure the level says it struck (ore, a cyst) and plays its impact sound, without a germ in the way', () => {
+    const { p, targets, fx, run, fire } = arena([[4, 3]]);
+    const seen: number[] = [];
+    fx.combat.onProjectile = (pr) => (seen.push(pr.z), pr.z >= 5);
+    fire(p, { type: 'projectile', damage: 8, speed: 10, range: 16, impactSfx: 'proj_impact' });
+    run(2);
+    expect(seen.length).toBeGreaterThan(1);
+    expect(Math.max(...seen)).toBeLessThan(5.5); // asked every tick, gone the tick it struck
+    expect(fx.combat.transients.projectiles).toHaveLength(0);
+    expect(hp(targets[0]!)).toBe(30);
+    expect(fx.sfx.map((s) => s.name)).toContain('proj_impact');
+  });
+
   it('misses germs off its line and dies at the end of its range', () => {
     const { p, targets, fx, run, fire } = arena([[4, 3]]);
     fire(p, { type: 'projectile', damage: 8, speed: 10, range: 6 });

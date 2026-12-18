@@ -3,7 +3,7 @@ import { InputComponent } from '../input/Input';
 import { MoverComponent } from '../MoverComponent';
 import { RigidbodyComponent } from '../RigidbodyComponent';
 import { HealthComponent } from './HealthComponent';
-import { Transients } from './Transients';
+import { type Projectile, Transients } from './Transients';
 import type { FxInfo } from '../render/Fx';
 import type { HitFeelTuning } from '../../core/content/schema';
 
@@ -28,10 +28,14 @@ export class CombatWorld implements WorldQueries {
     (name) => this.feel.sfx(name, {}),
     () => this.characters,
     () => this.hitFeel(),
+    (p) => this.onProjectile?.(p) ?? false,
   );
 
   /** Called for every sector strike (a swing, a slam) as it lands, so the level can chip what is not a character, like a cyst. */
   onStrike: ((s: { owner: Character; origin: Vec3; radius: number; arc: number; facing: { x: number; y: number } }) => void) | null = null;
+
+  /** Called for every live projectile each tick: return true when it struck something that is not a character (ore, a cyst), which ends it. */
+  onProjectile: ((p: Projectile) => boolean) | null = null;
 
   /** Puts a germ into the world (physics, renderer); set by whoever hosts the fight. Lets skills call for adds (`summon`). */
   summoner?: (who: string, x: number, z: number) => Character | null;
