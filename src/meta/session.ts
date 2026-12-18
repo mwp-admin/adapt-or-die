@@ -7,14 +7,31 @@ import { dataFiles } from '../core/content/dataFiles';
 import type { Town } from './town';
 
 let town: Town | null = null;
+let store: SaveStore | null = null;
 
 /** Lazy singleton. Throws with every data error listed if data/meta is invalid. */
 export function getTown(storage: KeyValueStorage = localStorage): Town {
   if (town) return town;
   const { meta, errors } = loadMeta(metaFiles);
   if (!meta) throw new Error(`data/meta is invalid:\n${errors.map(formatMetaError).join('\n')}`);
-  town = new SaveStore(storage).load(meta).town;
+  store = new SaveStore(storage);
+  // ?reset wipes the save on boot, then leaves the URL so a reload keeps what the page saves afterwards.
+  const params = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
+  if (params.has('reset')) {
+    store.clear();
+    params.delete('reset');
+    const query = params.toString();
+    history.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}${location.hash}`);
+  }
+  town = store.load(meta).town;
   return town;
+}
+
+/** Debug: wipes the stored save and puts the town back to a fresh one (every building ruined). Saved at once. */
+export function resetSave(): void {
+  const t = getTown();
+  store?.clear();
+  t.debugReset();
 }
 
 export function getMeta(): MetaContent {

@@ -79,7 +79,7 @@ import { prettifyId } from './meta';
 import { type RunSetup, runSetup } from './meta/runSetup';
 import { createRunTag } from './ui/IncursionCard';
 import { FixedLoop as HubLoop } from './game/FixedLoop';
-import { getTown } from './meta';
+import { getTown, resetSave } from './meta';
 import { SettingsStore } from './meta/settings';
 import { createMenus } from './ui/menus';
 import { RunScene } from './scenes/RunScene';
@@ -1085,6 +1085,7 @@ startOverlay?.show(() => {
 // ?autostart and ?debug skip the town and drop straight into a run, as before (e2e, sandbox, tuning).
 const hub = { on: !params.has('autostart') && !params.has('debug') };
 const save = getTown();
+debug.setSave({ town: save, reset: resetSave });
 const scenes = new SceneManager({ town: save }, createVeil(), (id) => id !== 'run' || charactersLoaded);
 const panels = new PanelHost(save);
 const prompt = createPrompt();
