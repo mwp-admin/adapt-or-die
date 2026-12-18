@@ -61,6 +61,8 @@ export interface EffectDef {
   onExpire?: EffectDef[];
   /** lobs: what spawns where the shot lands (at the landing point) */
   onGround?: EffectDef[];
+  /** only spawns while the owner's tags match (`"phase_shatter"`, `"!x"`): a boss's later-phase extras */
+  requires?: string[];
   [stat: string]: unknown;
 }
 
@@ -131,6 +133,11 @@ function effectSchema(n: NumSchema): z.ZodType<EffectDef> {
       onHit: z.array(schema).optional(),
       onExpire: z.array(schema).optional(),
       onGround: z.array(schema).optional(),
+      requires: tagList.optional(),
+      /** ring: the wave stands this many metres tall (drawn as a wall, and it is the wave you must dash through); 0 = a flat ring on the floor */
+      height: n.optional(),
+      /** zone: drawn glowing (additive) instead of as a flat puddle (lava) */
+      glow: z.boolean().optional(),
       ...stats,
     }),
   ) as z.ZodType<EffectDef>;
@@ -152,6 +159,8 @@ export const State = z.strictObject({
   interruptible: z.boolean().optional(),
   /** a charge cut short by another action fires this state's effects at once, at the charge reached (a bow looses the arrow); without it an interrupted charge does nothing. Death and errors never fire it. */
   onInterrupt: id.optional(),
+  /** the state is skipped unless the owner's tags match (a boss's later-phase slam at the end of a charge) */
+  requires: tagList.optional(),
   /** body-animation pose this state plays (a key of tuning/anim.json `poses`); defaults to `states[name]` there */
   anim: id.optional(),
   /** behaviour tags with data; `true` for tags without data */
