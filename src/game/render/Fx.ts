@@ -15,6 +15,10 @@ export interface FxInfo extends ShapeSpec {
   tier?: string;
   /** tell_glow: the orb's size, x the tuned size */
   size?: number;
+  /** telegraph: a fan of `count` copies of the shape, `spread` degrees apart and centred on the facing, as a `projectile` effect's shots fly (`yaw` turns one copy: set by the fan itself) */
+  count?: number;
+  spread?: number;
+  yaw?: number;
 }
 
 /** A timed visual with its own cleanup. `t` runs 0..1 over `life`. */
@@ -741,7 +745,14 @@ export class Fx {
    * data/tuning/telegraph.json). Follows the body's turn, flashes white when the strike lands, vanishes if the action is cut.
    */
   private telegraph(b: Bound, ch: Character, info: FxInfo): void {
+    const count = Math.max(1, Math.round(info.count ?? 1));
+    if (count > 1) {
+      // one lane per shot, where each shot flies
+      for (let i = 0; i < count; i++) this.telegraph(b, ch, { ...info, count: 1, yaw: (i - (count - 1) / 2) * (info.spread ?? 0) });
+      return;
+    }
     const duration = info.duration ?? 0.6;
+    const yaw = THREE.MathUtils.degToRad(info.yaw ?? 0);
     const look = this.telegraphLook?.();
     const ac = ch.find(ActionController);
     const action = ac?.current ?? null;
@@ -758,7 +769,7 @@ export class Fx {
     this.scene.add(holder);
     const follow = () => {
       holder.position.set(b.view.position.x, b.view.position.y + 0.06, b.view.position.z);
-      holder.rotation.y = b.view.rotation.y;
+      holder.rotation.y = b.view.rotation.y + yaw;
     };
     follow();
     this.add(

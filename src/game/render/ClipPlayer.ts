@@ -26,11 +26,11 @@ export function skillTime(def: SkillDef): number | null {
   return t > 0 ? t : null;
 }
 
-/** When the skill's blow lands: the start of the first state that has a `swing`, `projectile`, `lob` or `shockwave` effect. Null if it has none or an earlier state's duration is an expression. */
+/** When the skill's blow lands: the start of the first state that has a `swing`, `projectile`, `lob`, `shockwave` or `ring` (a wave) effect. Null if it has none or an earlier state's duration is an expression. */
 export function skillHitTime(def: SkillDef): number | null {
   let t = 0;
   for (const s of def.states) {
-    if (s.effects?.some((e) => e.type === 'swing' || e.type === 'projectile' || e.type === 'lob' || e.type === 'shockwave')) return t;
+    if (s.effects?.some((e) => e.type === 'swing' || e.type === 'projectile' || e.type === 'lob' || e.type === 'shockwave' || e.type === 'ring')) return t;
     if (typeof s.duration !== 'number') return null;
     t += s.duration;
   }
@@ -55,6 +55,29 @@ interface Playing {
 }
 
 const OVERLAY_WEIGHT = 200;
+
+/**
+ * Pins the root bone's floor position (x, z) to the clip's first frame, keeping its height: a clip that travels (the colossus's
+ * ram carries the hips ~6 m forward per loop) would slide the body ahead of its actor and snap it back every cycle. The
+ * root is a position track whose node's parent is not a bone. Done once per clip (the clip object is shared by every body made from the GLB).
+ */
+const pinned = new WeakSet<THREE.AnimationClip>();
+export function pinRootMotion(clip: THREE.AnimationClip, root: THREE.Object3D): void {
+  if (pinned.has(clip)) return;
+  pinned.add(clip);
+  for (const track of clip.tracks) {
+    const [name, prop] = [track.name.slice(0, track.name.lastIndexOf('.')), track.name.slice(track.name.lastIndexOf('.') + 1)];
+    if (prop !== 'position') continue;
+    const node = root.getObjectByName(name);
+    if (!node || (node.parent as THREE.Bone | null)?.isBone) continue;
+    const v = track.values;
+    const [x0, z0] = [v[0]!, v[2]!];
+    for (let i = 0; i < v.length; i += 3) {
+      v[i] = x0;
+      v[i + 2] = z0;
+    }
+  }
+}
 
 export class ClipPlayer {
   readonly mixer: THREE.AnimationMixer;
@@ -187,6 +210,7 @@ export class ClipPlayer {
     const e = { ...cfg.states[key]!, ...((this.file && cfg.files[this.file]?.[key]) || {}) };
     const hitAt = this.file ? cfg.files[this.file]?.[key]?.hit : undefined;
     const clip = this.clips.get(this.clipName(key, cfg.states[key]!))!;
+    if (this.file && cfg.files[this.file]?.[key]?.inPlace) pinRootMotion(clip, this.mixer.getRoot() as THREE.Object3D);
     const action = this.mixer.clipAction(clip);
     action.reset();
     action.enabled = true;

@@ -3,7 +3,6 @@
     { "name": "tell", "duration": 1.0, "steer": 0, "face": "aim",
       "tags": { "velocity": { "forward": 0, "hold": true } },
       "effects": [ { "type": "vfx", "vfx": "swell", "duration": 1.0 },
-                   { "type": "vfx", "vfx": "telegraph", "duration": 1.0, "shape": "rect", "length": 14, "width": 1.6, "tier": "light" },
                    { "type": "vfx", "vfx": "tell_glow", "duration": 1.0, "part": "lobe", "tier": "heavy", "size": 0.7 }, { "type": "sfx", "sfx": "windup_lob", "pitch": 0.7 } ] },
     { "name": "hurl", "duration": 0.35, "steer": 0, "face": "lock",
       "tags": { "velocity": { "forward": 0, "hold": true } },

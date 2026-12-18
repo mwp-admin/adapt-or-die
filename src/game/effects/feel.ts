@@ -46,6 +46,8 @@ export function registerVfx(reg: Registry, combat: CombatWorld): void {
         part: def.part as string | undefined,
         tier: def.tier as string | undefined,
         size: def.size === undefined ? undefined : num(def.size as number, ctx.vars),
+        count: def.count === undefined ? undefined : num(def.count as number, ctx.vars),
+        spread: def.spread === undefined ? undefined : num(def.spread as number, ctx.vars),
       }),
   });
 }

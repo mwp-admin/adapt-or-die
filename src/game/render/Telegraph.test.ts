@@ -178,9 +178,8 @@ describe('telegraph data', () => {
       const shape = telegraphShape({ shape: e.shape as string | undefined, radius: e.radius as number | undefined, arc: e.arc as number | undefined, width: e.width as number | undefined, length: e.length as number | undefined, inner: e.inner as number | undefined, outer: e.outer as number | undefined });
       expect(['arc', 'circle', 'ring', 'rect']).toContain(shape.kind);
     }
-    // the colossus uses every new shape
+    // the colossus's charge and the shooters' lanes use the rect (the ring is still drawn, no attack's area is one now)
     const kinds = new Set(effects.filter((e) => e.shape).map((e) => e.shape));
-    expect(kinds).toContain('ring');
     expect(kinds).toContain('rect');
   });
 });

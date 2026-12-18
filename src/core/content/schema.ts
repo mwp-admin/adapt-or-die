@@ -1296,6 +1296,8 @@ const ClipTiming = z.strictObject({
   /** trims the clip: it freezes here (the rest of the file's clip is a recovery the skill does not have time for) */
   end: z.number().positive().optional(),
   speed: z.number().positive().optional(),
+  /** the clip has root motion (the hips travel across the floor, e.g. a run or a lunge): pin the hips' floor position to the clip's first frame so the body stays under its actor, which the game moves */
+  inPlace: z.boolean().optional(),
 });
 export type ClipTimingDef = z.infer<typeof ClipTiming>;
 
