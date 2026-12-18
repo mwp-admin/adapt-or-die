@@ -155,6 +155,8 @@ export const Weapon = z.strictObject({
   /** skill ids in data/skills: combo steps on tap, alternate on hold */
   combo: z.array(id).min(1),
   hold: id.optional(),
+  /** LMB held this long (s) before the charged attack starts; a release before it is the tap */
+  primaryHoldTime: z.number().positive().optional(),
   /** the weapon owns its secondary (RMB): tap skill, and the charged skill on hold */
   secondary: id,
   secondaryHold: id.optional(),

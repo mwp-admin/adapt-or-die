@@ -221,6 +221,50 @@ describe('SlotController: hold', () => {
   });
 });
 
+describe('SlotController: deferred tap (hold to charge)', () => {
+  const deferred = { primary: { ...withSpin.primary, holdTime: 0.5, deferTap: true } };
+
+  it('holding fires only the hold at holdTime, never the tap first', () => {
+    const { input, tick, ids } = setup({ slots: deferred });
+    input.press('primary');
+    tick(0.45);
+    expect(ids()).toEqual([]);
+    tick(0.1);
+    expect(ids()).toEqual(['spin']);
+  });
+
+  it('a release before holdTime is the tap, fired at the release', () => {
+    const { input, tick, ids } = setup({ slots: deferred });
+    input.press('primary');
+    tick(0.3);
+    expect(ids()).toEqual([]);
+    input.release('primary');
+    tick(0.1);
+    expect(ids()).toEqual(['swing_1']);
+    tick(1);
+    expect(ids()).toEqual(['swing_1']);
+  });
+
+  it('a click inside one tick still fires the tap', () => {
+    const { input, tick, ids } = setup({ slots: deferred });
+    input.tap('primary');
+    tick(0.1);
+    expect(ids()).toEqual(['swing_1']);
+  });
+
+  it('keeps trying while the button is down when the hold finds the knight busy', () => {
+    const { input, tick, ids, ac } = setup({ slots: { primary: { ...deferred.primary, holdTime: 0.05 } } });
+    input.press('dash');
+    tick(0.01);
+    input.press('primary');
+    tick(0.1);
+    expect(ac.current!.id).toBe('dash');
+    expect(ids()).not.toContain('spin');
+    tick(0.5);
+    expect(ids()).toContain('spin');
+  });
+});
+
 describe('SlotController: air variants', () => {
   it('airTap replaces tap while airborne, chosen at press', () => {
     const { input, tick, ids } = setup({ air: true });

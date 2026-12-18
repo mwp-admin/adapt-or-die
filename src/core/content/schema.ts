@@ -166,6 +166,8 @@ export const Slot = z.strictObject({
   airTap: id.optional(),
   airHold: id.optional(),
   holdTime: z.number().positive().optional(),
+  /** with a hold: the tap starts on release (before holdTime) instead of on press, so holding to charge never fires a tap first */
+  deferTap: z.boolean().optional(),
   comboGrace: z.number().min(0).optional(),
   /** grounded only: while the button stays down, keep pressing the tap combo */
   repeat: z.boolean().optional(),

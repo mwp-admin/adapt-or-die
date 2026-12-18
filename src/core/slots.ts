@@ -58,6 +58,8 @@ interface Variant {
   tap: readonly string[];
   hold?: string;
   holdTime: number;
+  /** the tap waits for the release (a hold takes over instead) */
+  deferTap: boolean;
   comboGrace: number;
   combo: boolean;
   repeat: boolean;
@@ -136,7 +138,10 @@ export class SlotController extends Component {
       if (!st.pressed) continue;
       if (input.up(name) || !input.held(name)) {
         st.pressed = false;
-        if (st.active && this.ac.current === st.active) st.active.signal('release');
+        if (st.variant?.deferTap && !st.holdFired && st.variant.tap.length > 0) {
+          // let go before the hold took over: this was a tap
+          if (!this.startTap(name, st)) st.pending = this.opts.inputBuffer ?? 0.12;
+        } else if (st.active && this.ac.current === st.active) st.active.signal('release');
       } else if (st.variant?.hold && !st.holdFired) {
         st.heldFor += dt;
         if (st.heldFor >= st.variant.holdTime - 1e-9) this.fireHold(name, st);
@@ -156,7 +161,7 @@ export class SlotController extends Component {
     st.holdFired = false;
     st.active = null;
     st.pending = null;
-    if (st.variant.tap.length === 0) return;
+    if (st.variant.tap.length === 0 || st.variant.deferTap) return;
     if (!this.startTap(name, st)) st.pending = this.opts.inputBuffer ?? 0.12;
   }
 
@@ -177,9 +182,9 @@ export class SlotController extends Component {
   private variantFor(def: SlotDef): Variant {
     const air = this.airborne() && (def.airTap || def.airHold);
     const base = { holdTime: def.holdTime ?? DEFAULT_HOLD_TIME, comboGrace: def.comboGrace ?? DEFAULT_COMBO_GRACE };
-    if (air) return { ...base, tap: def.airTap ? [def.airTap] : [], hold: def.airHold, combo: false, repeat: false };
+    if (air) return { ...base, tap: def.airTap ? [def.airTap] : [], hold: def.airHold, combo: false, repeat: false, deferTap: false };
     const tap = def.tap ?? [];
-    return { ...base, tap, hold: def.hold, combo: tap.length > 1, repeat: def.repeat === true && tap.length > 0 };
+    return { ...base, tap, hold: def.hold, combo: tap.length > 1, repeat: def.repeat === true && tap.length > 0, deferTap: def.deferTap === true && !!def.hold };
   }
 
   private nextStep(st: SlotState, v: Variant): number {
@@ -208,7 +213,11 @@ export class SlotController extends Component {
     // Only takes over its own press's action; if something else is running, the hold is dropped.
     const own = st.active !== null && this.ac.current === st.active;
     const action = this.begin(v.hold!, [], own);
-    if (!action) return;
+    if (!action) {
+      // a deferred tap has nothing of its own to hand over: keep trying while the button stays down
+      if (v.deferTap) st.holdFired = false;
+      return;
+    }
     st.step = -1;
     this.afterStart(name, st, action);
   }
