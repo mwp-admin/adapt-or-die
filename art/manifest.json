@@ -436,6 +436,90 @@
       "status": "concept",
       "file": "art/concept/char/cell_bow.png",
       "notes": "First try, no retries."
+    },
+    {
+      "id": "char_concept_v2_s1_sword",
+      "type": "concept",
+      "batch": "char-concepts-2",
+      "model": "fal-ai/nano-banana/edit",
+      "prompt": "Redraw the Bean with a clearly smaller head (about 2/3 diameter, head ~1/3 of height), everything else identical.",
+      "refs": [
+        "art/concept/char/bean_sword.png"
+      ],
+      "owner": "ella",
+      "status": "concept",
+      "file": "art/concept/char/v2/s1_sword.png",
+      "notes": "3 model tries (the first two barely shrank the head; the third prompt asked for 2/3 diameter and worked)."
+    },
+    {
+      "id": "char_concept_v2_s1_spear",
+      "type": "concept",
+      "batch": "char-concepts-2",
+      "model": "fal-ai/nano-banana/edit",
+      "prompt": "Same character, same small head: only the weapon changed to a spear.",
+      "refs": [
+        "art/concept/char/v2/s1_sword.png"
+      ],
+      "owner": "ella",
+      "status": "concept",
+      "file": "art/concept/char/v2/s1_spear.png",
+      "notes": "First try."
+    },
+    {
+      "id": "char_concept_v2_s1_bow",
+      "type": "concept",
+      "batch": "char-concepts-2",
+      "model": "fal-ai/nano-banana/edit",
+      "prompt": "Same character, same small head: only the weapon changed to a bow.",
+      "refs": [
+        "art/concept/char/v2/s1_sword.png"
+      ],
+      "owner": "ella",
+      "status": "concept",
+      "file": "art/concept/char/v2/s1_bow.png",
+      "notes": "First try."
+    },
+    {
+      "id": "char_concept_v2_s2_sword",
+      "type": "concept",
+      "batch": "char-concepts-2",
+      "model": "local (sharp, head scaled to 0.58 of S1)",
+      "prompt": "Not generated: the S1 sword image with the head cut out, scaled to 0.58 and pasted back on a redrawn shoulder line. The model's own S2 attempt drew two stacked heads and was discarded.",
+      "refs": [
+        "art/concept/char/v2/s1_sword.png"
+      ],
+      "owner": "ella",
+      "status": "concept",
+      "file": "art/concept/char/v2/s2_sword.png",
+      "notes": "Local edit, no fal cost. 1 discarded model try."
+    },
+    {
+      "id": "char_concept_v2_s2_spear",
+      "type": "concept",
+      "batch": "char-concepts-2",
+      "model": "local (sharp, head scaled to 0.58 of S1)",
+      "prompt": "Not generated: the S1 spear image with the head scaled to 0.58 and pasted back on a redrawn shoulder line.",
+      "refs": [
+        "art/concept/char/v2/s1_spear.png"
+      ],
+      "owner": "ella",
+      "status": "concept",
+      "file": "art/concept/char/v2/s2_spear.png",
+      "notes": "Local edit, no fal cost."
+    },
+    {
+      "id": "char_concept_v2_s2_bow",
+      "type": "concept",
+      "batch": "char-concepts-2",
+      "model": "fal-ai/nano-banana/edit",
+      "prompt": "Same character with the same small head: only the weapon changed to a bow with an arrow nocked.",
+      "refs": [
+        "art/concept/char/v2/s2_sword.png"
+      ],
+      "owner": "ella",
+      "status": "concept",
+      "file": "art/concept/char/v2/s2_bow.png",
+      "notes": "First try. Edit of the local S2 sword."
     }
   ]
 }
