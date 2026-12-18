@@ -188,6 +188,78 @@
       "status": "approved",
       "file": "public/models/style/floor.glb",
       "notes": "floor tile, 2.0 x 1.3 m, 0.135 m thick (flat textured plane is the fallback). Ingested with art:ingest, not wired into the game. approved only so art:check budgets the file; not in-game until the style is locked."
+    },
+    {
+      "id": "style_sfx_swing",
+      "type": "sfx",
+      "batch": "style-pilot",
+      "model": "fal-ai/elevenlabs/sound-effects/v2",
+      "prompt": "cartoon sword swing whoosh, short bright snappy swish, comic game sound effect, dry, no reverb",
+      "refs": [],
+      "owner": "nora",
+      "status": "approved",
+      "file": "public/audio/style/style_swing.mp3",
+      "notes": "sword swing; try 1 of 1; art:audio (mono, -20 dBFS RMS, trimmed). Style pilot, not wired into the game."
+    },
+    {
+      "id": "style_sfx_hit",
+      "type": "sfx",
+      "batch": "style-pilot",
+      "model": "fal-ai/elevenlabs/sound-effects/v2",
+      "prompt": "cartoon thwack, loud punchy boing-pop impact, rubbery slap hit, comic game sound effect, dry, loud",
+      "refs": [],
+      "owner": "nora",
+      "status": "approved",
+      "file": "public/audio/style/style_hit.mp3",
+      "notes": "hit thwack; try 2 of 2 (try 1 \"cartoon impact thwack, bouncy rubbery pop hit...\" came out near-silent, peak -45 dB); art:audio (mono, -20 dBFS RMS, trimmed). Style pilot, not wired into the game."
+    },
+    {
+      "id": "style_sfx_kill",
+      "type": "sfx",
+      "batch": "style-pilot",
+      "model": "fal-ai/elevenlabs/sound-effects/v2",
+      "prompt": "tiny cartoon creature squeak followed by a soft jelly splat, comic, bright, not gory, not realistic, short game sound effect",
+      "refs": [],
+      "owner": "nora",
+      "status": "approved",
+      "file": "public/audio/style/style_kill.mp3",
+      "notes": "germ squeak + splat death; try 1 of 1; art:audio (mono, -20 dBFS RMS, trimmed). Style pilot, not wired into the game."
+    },
+    {
+      "id": "style_sfx_dash",
+      "type": "sfx",
+      "batch": "style-pilot",
+      "model": "fal-ai/elevenlabs/sound-effects/v2",
+      "prompt": "quick cartoon dash whoosh, airy zip with a little bouncy boing, short snappy comic game sound effect, dry",
+      "refs": [],
+      "owner": "nora",
+      "status": "approved",
+      "file": "public/audio/style/style_dash.mp3",
+      "notes": "dash; try 1 of 1; art:audio (mono, -20 dBFS RMS, trimmed). Style pilot, not wired into the game."
+    },
+    {
+      "id": "style_sfx_pickup",
+      "type": "sfx",
+      "batch": "style-pilot",
+      "model": "fal-ai/elevenlabs/sound-effects/v2",
+      "prompt": "rising two-note bright chime pickup, toy xylophone glass tink, cheerful, short game sound effect, dry",
+      "refs": [],
+      "owner": "nora",
+      "status": "approved",
+      "file": "public/audio/style/style_pickup.mp3",
+      "notes": "DNA/ore pickup chime; try 1 of 1; art:audio (mono, -20 dBFS RMS, trimmed). Style pilot, not wired into the game."
+    },
+    {
+      "id": "style_sfx_ui_click",
+      "type": "sfx",
+      "batch": "style-pilot",
+      "model": "fal-ai/elevenlabs/sound-effects/v2",
+      "prompt": "glassy toy xylophone note, one bright 'tink' button press, clear and loud, game UI sound, dry",
+      "refs": [],
+      "owner": "nora",
+      "status": "approved",
+      "file": "public/audio/style/style_ui_click.mp3",
+      "notes": "UI click; try 2 of 2 (try 1 was near-silent, peak -27 dB); art:audio (mono, -20 dBFS RMS, trimmed). Style pilot, not wired into the game."
     }
   ]
 }
