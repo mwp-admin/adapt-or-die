@@ -10,7 +10,8 @@ async function settle(page: import('@playwright/test').Page): Promise<void> {
   }
 }
 
-test('a run is a level: calm start, locked fights that open when cleared, the boss chamber wins, the next run is another level', async ({ page }) => {
+test('a run is a level: calm start, locked fights that open when cleared, killing the boss wins, the next run is another level', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 90_000 : 60_000); // a whole run, boss included, on a software renderer
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -47,9 +48,32 @@ test('a run is a level: calm start, locked fights that open when cleared, the bo
     await expect.poll(() => page.evaluate(() => window.__game!.run.chambers), { timeout: SLOW }).toBe(i + 1);
   }
 
-  // the boss chamber (empty in this step): getting in shuts it and ends the run as a win
+  // the boss chamber: getting in shuts it and wakes the boss; killing it ends the run as a win
   const boss = level.chambers.find((c) => c.kind === 'boss')!;
   await page.evaluate(([x, z]) => window.__game!.teleport(x!, z!), [boss.cx, boss.cz]);
+  await expect.poll(() => page.evaluate(() => window.__game!.level().runtime.sealed), { timeout: SLOW }).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__game!.boss()?.alive), { timeout: SLOW }).toBe(true);
+  expect(await page.evaluate(() => window.__game!.run.state)).toBe('playing');
+  await expect(page.locator('#boss-bar')).toBeVisible();
+  await expect(page.locator('#boss-bar')).toContainText('Colony Colossus');
+  await page.screenshot({ path: 'test-results/boss-phase1.png' });
+  // below half HP: phase 2 shows on the bar
+  await page.evaluate(() => window.__game!.hurtBoss(window.__game!.boss()!.max * 0.55));
+  await expect(page.locator('#boss-bar')).toContainText('Phase 2');
+  await page.screenshot({ path: 'test-results/boss-phase2.png' });
+  // the phase change is an invulnerable roar: keep hitting until it is over
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          window.__game!.hurtBoss(1e6);
+          return window.__game!.boss()!.alive;
+        }),
+      { timeout: SLOW },
+    )
+    .toBe(false);
+  await expect(page.locator('#boss-bar')).toBeHidden();
+  await settle(page); // a pick card from the DNA on the floor pauses the win until it is taken
   await expect(page.getByText('VICTORY', { exact: true })).toBeVisible({ timeout: SLOW });
   expect(await page.evaluate(() => window.__game!.run.state)).toBe('won');
   const stats = page.getByText(/Chambers cleared/);
@@ -128,6 +152,22 @@ test('dying in a level shows the death summary with the chambers line, then a fr
   await page.evaluate(() => window.__game!.killPlayer());
   await expect(page.getByText('DIED', { exact: true })).toBeVisible({ timeout: SLOW });
   await expect(page.getByText(/Chambers cleared 0\//)).toContainText('Chambers cleared 0/');
+  expect(await page.evaluate(() => window.__game!.run.state)).toBe('dead');
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('dying to the boss shows the death summary', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto('./?autostart&seed=7');
+  await page.waitForFunction(() => window.__game !== undefined);
+  const boss = await page.evaluate(() => window.__game!.level().def.chambers.find((c) => c.kind === 'boss')!);
+  await page.evaluate(([x, z]) => window.__game!.teleport(x!, z!), [boss.cx, boss.cz]);
+  await expect.poll(() => page.evaluate(() => window.__game!.boss()?.alive), { timeout: SLOW }).toBe(true);
+  await expect(page.locator('#boss-bar')).toBeVisible();
+  await page.evaluate(() => window.__game!.killPlayer());
+  await expect(page.getByText('DIED', { exact: true })).toBeVisible({ timeout: SLOW });
   expect(await page.evaluate(() => window.__game!.run.state)).toBe('dead');
   expect(errors, errors.join('\n')).toEqual([]);
 });

@@ -81,11 +81,20 @@ function effectSchema(n: NumSchema): z.ZodType<EffectDef> {
       /** projectiles: tail length and width, x the values in tuning/trails.json */
       trailLife: z.number().min(0).optional(),
       trailWidth: z.number().min(0).optional(),
-      /** strikes (swing, shockwave): the zone's shape, the same word for the hitbox and the look (arc | circle | rect) */
-      shape: z.enum(['arc', 'circle', 'rect']).optional(),
-      /** rect strikes: a lane `width` m wide and `length` m long in front of the owner */
+      /** strikes (swing, shockwave) and the telegraph vfx: the zone's shape, the same word for the hitbox and the look (arc | circle | ring | rect) */
+      shape: z.enum(['arc', 'circle', 'ring', 'rect']).optional(),
+      /** rect strikes and telegraphs: a lane `width` m wide and `length` m long in front of the owner */
       width: n.optional(),
       length: n.optional(),
+      /** telegraph vfx: a ring's danger band from `inner` to `outer` (m) */
+      inner: n.optional(),
+      outer: n.optional(),
+      /** hitbox: how far in front of the owner its centre sits */
+      offset: n.optional(),
+      /** summon: the character id to call */
+      who: id.optional(),
+      /** summon: most of its adds alive at once */
+      cap: n.optional(),
       /** projectiles: metres a hit germ is dragged toward the owner (germs with poise are not pulled) */
       pull: n.optional(),
       pitch: n.optional(),
@@ -430,6 +439,45 @@ export const Room = z.strictObject({
   chests: z.array(Chest).max(2).default([]),
 });
 export type RoomDef = z.infer<typeof Room>;
+
+/** One attack a boss may pick: press `slot` when the target is minRange..maxRange away, then rest `gap` s after it ends. */
+export const BossPattern = z.strictObject({
+  slot: z.enum(SLOTS),
+  weight: z.number().positive().default(1),
+  minRange: z.number().min(0).default(0),
+  maxRange: z.number().positive(),
+  gap: z.number().min(0).default(1),
+}).check((ctx) => {
+  if (ctx.value.minRange >= ctx.value.maxRange) ctx.issues.push({ code: 'custom', input: ctx.value, path: ['minRange'], message: 'minRange must be below maxRange' });
+});
+/**
+ * A boss phase starts when HP drops below `hpBelow` (a fraction; the first phase is 1). `enter` is a slot pressed once on
+ * the change (its skill should out-prioritise attacks and set the `invulnerable` tag for its length). `speedMul` scales moveSpeed.
+ */
+export const BossPhase = z.strictObject({
+  id,
+  hpBelow: z.number().gt(0).max(1),
+  enter: z.enum(SLOTS).optional(),
+  speedMul: z.number().positive().default(1),
+  patterns: z.array(BossPattern).min(1),
+});
+/** data/bosses/*.json: pattern lists and phases for a boss character (`character`, whose input is `{ "ai": "boss", "boss": "<id>" }`). */
+export const Boss = z.strictObject({
+  id,
+  character: id,
+  name: z.string().min(1),
+  phases: z.array(BossPhase).min(1),
+}).check((ctx) => {
+  const b = ctx.value;
+  const fail = (path: (string | number)[], message: string) => ctx.issues.push({ code: 'custom', input: b, path, message });
+  b.phases.forEach((p, i) => {
+    if (i === 0 && p.hpBelow !== 1) fail(['phases', 0, 'hpBelow'], 'the first phase must start at 1');
+    if (i > 0 && p.hpBelow >= b.phases[i - 1]!.hpBelow) fail(['phases', i, 'hpBelow'], 'phase thresholds must fall');
+    if (b.phases.findIndex((q) => q.id === p.id) !== i) fail(['phases', i, 'id'], `duplicate phase id "${p.id}"`);
+  });
+});
+export type BossDef = z.infer<typeof Boss>;
+export type BossPhaseDef = z.infer<typeof BossPhase>;
 
 export const Arena = z.strictObject({ id: z.literal('arena'), radius: z.number().positive() });
 

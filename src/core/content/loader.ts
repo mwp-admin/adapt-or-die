@@ -2,8 +2,8 @@
 // Bad data never half-loads: loadContent returns content only when there are no errors.
 import type { z } from 'zod';
 import {
-  Adaptation, Character, Config, Room, Skill, TUNING,
-  type AdaptationDef, type CharacterDef, type ConfigDef, type EffectDef, type RoomDef, type SkillDef, type Tuning,
+  Adaptation, Boss, Character, Config, Room, Skill, TUNING,
+  type AdaptationDef, type BossDef, type CharacterDef, type ConfigDef, type EffectDef, type RoomDef, type SkillDef, type Tuning,
 } from './schema';
 
 export interface ContentError {
@@ -19,6 +19,7 @@ export interface Content {
   skills: Map<string, SkillDef>;
   adaptations: Map<string, AdaptationDef>;
   rooms: Map<string, RoomDef>;
+  bosses: Map<string, BossDef>;
 }
 
 export interface LoadOptions {
@@ -26,7 +27,7 @@ export interface LoadOptions {
   effectTypes?: Iterable<string>;
 }
 
-type Folder = 'characters' | 'skills' | 'adaptations' | 'rooms' | 'tuning' | 'config';
+type Folder = 'characters' | 'skills' | 'adaptations' | 'rooms' | 'bosses' | 'tuning' | 'config';
 const MAX_EXTENDS_DEPTH = 3;
 
 export function formatError(e: ContentError): string {
@@ -40,16 +41,16 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
 
   // 1. Sort files into folders, check ids match file names.
   const raw: Record<Folder, Map<string, { file: string; data: unknown }>> = {
-    characters: new Map(), skills: new Map(), adaptations: new Map(), rooms: new Map(), tuning: new Map(), config: new Map(),
+    characters: new Map(), skills: new Map(), adaptations: new Map(), rooms: new Map(), bosses: new Map(), tuning: new Map(), config: new Map(),
   };
   for (const [fullPath, data] of Object.entries(files)) {
     const rel = fullPath.replace(/^.*?data\//, '');
     const file = `data/${rel}`;
     if (rel.startsWith('meta/')) continue; // town/economy/weapon data: src/meta and src/game/weapons load it
-    const m = /^(?:(characters|skills|adaptations|rooms|tuning)\/)?([^/]+)\.json$/.exec(rel);
+    const m = /^(?:(characters|skills|adaptations|rooms|bosses|tuning)\/)?([^/]+)\.json$/.exec(rel);
     const folder = (m?.[1] ?? (m?.[2] === 'config' ? 'config' : undefined)) as Folder | undefined;
     if (!m || !folder) {
-      err(file, '', 'unexpected file: use characters/, skills/, adaptations/, rooms/, tuning/ or config.json');
+      err(file, '', 'unexpected file: use characters/, skills/, adaptations/, rooms/, bosses/, tuning/ or config.json');
       continue;
     }
     const name = m[2]!;
@@ -93,6 +94,12 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
     if (def) rooms.set(name, def);
   }
 
+  const bosses = new Map<string, BossDef>();
+  for (const [name, { file, data }] of raw.bosses) {
+    const def = parse(Boss, file, data);
+    if (def) bosses.set(name, def);
+  }
+
   const configRaw = raw.config.get('config');
   const config = configRaw ? parse(Config, configRaw.file, configRaw.data) : Config.parse({ id: 'config' });
 
@@ -124,6 +131,22 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
     skillRef(file, 'reactions.death', ch.reactions.death);
     ch.adaptations.forEach((a, i) => {
       if (!adaptations.has(a) && !raw.adaptations.has(a)) err(file, `adaptations[${i}]`, `unknown adaptation "${a}"`);
+    });
+  }
+  for (const [name, b] of bosses) {
+    const file = raw.bosses.get(name)!.file;
+    if (!characters.has(b.character) && !raw.characters.has(b.character)) err(file, 'character', `unknown character "${b.character}"`);
+    const ch = characters.get(b.character);
+    const slots = ch ? Object.keys(ch.slots) : null;
+    if (ch && !(typeof ch.input === 'object' && ch.input.ai === 'boss' && ch.input.boss === name)) {
+      err(file, 'character', `character "${b.character}" must have input { "ai": "boss", "boss": "${name}" }`);
+    }
+    b.phases.forEach((ph, i) => {
+      const check = (path: string, slot: string) => {
+        if (slots && !slots.includes(slot)) err(file, `phases[${i}].${path}`, `character "${b.character}" has no "${slot}" slot`);
+      };
+      if (ph.enter) check('enter', ph.enter);
+      ph.patterns.forEach((p, j) => check(`patterns[${j}].slot`, p.slot));
     });
   }
   for (const [name, ad] of adaptations) {
@@ -203,7 +226,7 @@ export function loadContent(files: Record<string, unknown>, opts: LoadOptions = 
   }
 
   if (errors.length > 0 || !config) return { content: null, errors };
-  return { content: { config, tuning: tuning as Tuning, characters, skills, adaptations, rooms }, errors };
+  return { content: { config, tuning: tuning as Tuning, characters, skills, adaptations, rooms, bosses }, errors };
 }
 
 /** Deep merge for `extends`: objects by key, arrays by index (`{}` keeps the parent's element). */

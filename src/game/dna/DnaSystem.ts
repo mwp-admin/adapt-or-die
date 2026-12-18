@@ -197,10 +197,10 @@ export class DnaSystem {
   }
 }
 
-/** Germs (any team but the player's) leave `def.dna` where they die. Returns the unsubscribe. */
-export function dropOnDeath(dna: DnaSystem, ch: Character, def: Pick<CharacterDef, 'id' | 'team' | 'dna' | 'dnaTags'> & { model?: { color: string } }, position: () => Vec3): () => void {
-  return ch.events.on('death', () => {
-    if (def.team === 'player' || def.dna <= 0) return;
+/** Germs (any team but the player's) leave `def.dna` where they die, unless `skip` says the killing was not the player's doing (a boss's adds dying with it). Returns the unsubscribe. */
+export function dropOnDeath(dna: DnaSystem, ch: Character, def: Pick<CharacterDef, 'id' | 'team' | 'dna' | 'dnaTags'> & { model?: { color: string } }, position: () => Vec3, skip?: (killer: Character | null) => boolean): () => void {
+  return ch.events.on('death', ({ source }) => {
+    if (def.team === 'player' || def.dna <= 0 || skip?.(source)) return;
     const p = position();
     dna.drop({ x: p.x, y: p.y + 0.4, z: p.z }, def.dna, def.dnaTags, def.id, def.model?.color);
   });

@@ -4,6 +4,7 @@ import { registerHitstop, registerSfx, registerShake, registerVfx } from './feel
 import { registerLob, registerZone } from './lob';
 import { registerHitbox, registerProjectile, registerRing } from './projectile';
 import { registerDamageSelf, registerStatus } from './status';
+import { registerSummon } from './summon';
 import { registerShockwave, registerSwing } from './swing';
 
 /** ivy's effect building blocks. Add new types here, never as special cases in skills. */
@@ -21,4 +22,5 @@ export function registerCombatEffects(reg: Registry, combat: CombatWorld): void 
   registerRing(reg, combat);
   registerLob(reg, combat);
   registerZone(reg, combat);
+  registerSummon(reg, combat);
 }
