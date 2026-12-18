@@ -117,6 +117,11 @@ body:has(.hud-prompt.on) .hud-tip{bottom:calc(184px + env(safe-area-inset-bottom
 .hud-tip{bottom:calc(150px + env(safe-area-inset-bottom,0px))!important;max-width:calc(100vw - 112px)!important}
 body:has(.hud-prompt.on) .hud-tip{bottom:calc(204px + env(safe-area-inset-bottom,0px))!important}
 }
+@media (max-width:420px){
+.hud-boss{padding-left:9px;padding-right:9px}
+.hud-boss-name{font-size:12px;letter-spacing:.02em;white-space:normal;line-height:1.05}
+.hud-boss-phase{font-size:9px!important;letter-spacing:.03em!important}
+}
 @keyframes hud-rise{from{opacity:0;transform:translateY(26px) scale(.94)}to{opacity:1;transform:none}}
 @keyframes hud-deal{0%{opacity:0;transform:translateY(46px) rotate(var(--tilt,-4deg)) scale(.86)}60%{opacity:1}100%{opacity:1;transform:none}}
 @keyframes hud-fade{from{opacity:0}to{opacity:1}}
