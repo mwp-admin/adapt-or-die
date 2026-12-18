@@ -76,10 +76,10 @@ test('a run is a level: calm start, locked fights that open when cleared, killin
   await settle(page); // a pick card from the DNA on the floor pauses the win until it is taken
   await expect(page.getByText('VICTORY', { exact: true })).toBeVisible({ timeout: SLOW * 2 });
   expect(await page.evaluate(() => window.__game!.run.state)).toBe('won');
-  const stats = page.getByText(/Chambers cleared/);
-  await expect(stats).toContainText(`Chambers cleared ${fights.length}/${fights.length}`);
-  await expect(stats).toContainText('germs killed');
-  await expect(stats).toContainText(/Time \d+:\d\d/);
+  await expect(page.locator('[data-stat=chambers]')).toContainText(`Chambers cleared ${fights.length}/${fights.length}`);
+  await expect(page.locator('[data-stat=kills]')).toContainText('Germs killed');
+  await expect(page.locator('[data-stat=time]')).toContainText(/Time \d+:\d\d/);
+  await expect(page.locator('[data-stat=weapon]')).toContainText('Weapon');
   await page.screenshot({ path: 'test-results/win-card.png' });
 
   // back to the start in a new level
@@ -151,7 +151,7 @@ test('dying in a level shows the death summary with the chambers line, then a fr
   await page.waitForFunction(() => window.__game !== undefined);
   await page.evaluate(() => window.__game!.killPlayer());
   await expect(page.getByText('DIED', { exact: true })).toBeVisible({ timeout: SLOW });
-  await expect(page.getByText(/Chambers cleared 0\//)).toContainText('Chambers cleared 0/');
+  await expect(page.locator('[data-stat=chambers]')).toContainText('Chambers cleared 0/');
   expect(await page.evaluate(() => window.__game!.run.state)).toBe('dead');
   expect(errors, errors.join('\n')).toEqual([]);
 });

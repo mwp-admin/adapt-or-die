@@ -58,7 +58,14 @@ import { equip, WEAPONS } from './game/weapons';
 import { registerCharge } from './game/tags/charge';
 import { registerMovementTags } from './game/tags/movement';
 import { installHud } from './ui/theme';
-import { createBanner, createDeathScreen, createEdgeArrows, createHpBar, createHurtFlash, createVignette, createMeter, createOffer, createStartOverlay, createSystemsHud, createVeil } from './ui/dom';
+import { createBanner, createEdgeArrows, createHpBar, createHurtFlash, createVignette, createMeter, createOffer, createSystemsHud, createVeil } from './ui/dom';
+import { createDeathScreen } from './ui/RunRecap';
+import { createStartOverlay } from './ui/TitleCard';
+import { InputDevice } from './ui/inputDevice';
+import { Prompts } from './ui/promptModel';
+import { createTips } from './ui/Tips';
+import { attachPromptInput } from './ui/promptInput';
+import { readPads } from './ui/menuModel';
 import { type AbilitySource, createAbilityBar, createWeaponSlots } from './ui/AbilityBar';
 import { SystemsFeed } from './ui/systemsFeed';
 import { BossBar, type BossEventSource } from './ui/BossBar';
@@ -282,7 +289,8 @@ const edgeArrows = createEdgeArrows();
 const lowHp = new LowHpWarning(() => readability().lowHp);
 const playerDef = store.content.characters.get('player')!;
 const turntable = new Turntable(playerDef.model?.radius ?? 0.6, playerDef.model ?? FALLBACK_MODEL, () => store.content.tuning.deathcard.turntable);
-const deathScreen = createDeathScreen(turntable);
+const inputDevice = new InputDevice();
+const deathScreen = createDeathScreen(inputDevice, turntable);
 const banner = createBanner();
 const offer = createOffer({ hover: () => void sfx.play('ui_click', { pitch: 1.5, volume: 0.35 }) });
 const bossBar = new BossBar();
@@ -606,6 +614,8 @@ debug.setPlayer(player.ch);
 const playerLive = content.characters.get('player')!;
 let playerBase = structuredClone(playerLive);
 let weaponIndex = Math.max(0, WEAPONS.findIndex((w) => w.starter));
+/** strikes landed per weapon this run: the recap names the one the run was fought with */
+const weaponUses = new Map<string, number>();
 const weaponSlots = createWeaponSlots();
 const abilityBar = createAbilityBar();
 /** the weapon slots and the ability bar are one piece of HUD: in a run, not in town or under a card */
@@ -783,6 +793,7 @@ const resetWorld = () => {
   bossBar.detach();
   hints.reset();
   pendingHint = null;
+  weaponUses.clear();
   dropLevel();
   level = generateLevel(content.rooms, store.content.tuning.level, newSeed());
   buildLevel();
@@ -866,11 +877,18 @@ function showSummary(won: boolean): void {
   const cfg = store.content.tuning.deathcard;
   const owned = player.ad.owned();
   turntable.set(resolveLooks(owned, store.content.adaptations));
+  const mostUsed = [...weaponUses].reduce<[string, number] | null>((a, b) => (!a || b[1] > a[1] ? b : a), null);
   deathScreen.show(
-    buildDeathCard(cfg, { time: run.time, won, chambers: run.chambers, totalChambers: runtime.fightCount, kills: run.kills, dna: dna.collected }, owned, store.content.adaptations),
-    cfg.restartText,
-    cfg.inputDelay,
-    () => (sfx.event('uiClick'), hub.on ? goTown() : run.restart()),
+    buildDeathCard(cfg, { time: run.time, won, chambers: run.chambers, totalChambers: runtime.fightCount, kills: run.kills, dna: dna.collected, weapon: mostUsed?.[0] ?? WEAPONS[weaponIndex]?.name ?? null }, owned, store.content.adaptations),
+    {
+      retryLabel: cfg.retryLabel,
+      townLabel: cfg.townLabel,
+      hintKb: cfg.hintKb,
+      hintPad: cfg.hintPad,
+      inputDelay: cfg.inputDelay,
+      retry: () => (sfx.event('uiClick'), run.restart(), runSteps.reset()),
+      town: hub.on ? () => (sfx.event('uiClick'), goTown()) : undefined,
+    },
   );
 }
 run.onDeath(() => showSummary(false));
@@ -879,6 +897,8 @@ buildLevel();
 // A swing that reaches a cyst chips it; three bursts it into DNA.
 combat.onStrike = (strike) => {
   if (strike.owner !== player.ch || run.over) return;
+  const used = WEAPONS[weaponIndex]?.name;
+  if (used) weaponUses.set(used, (weaponUses.get(used) ?? 0) + 1);
   const { hit } = runtime.hitChests((c) => inSector(strike.origin, strike.facing, strike.radius, strike.arc, c, c.size * 0.6));
   for (const i of hit) {
     const c = level.chests[i]!;
@@ -1007,6 +1027,9 @@ document.body.appendChild(hud);
 // Title card: the sim waits for the first click / key / gamepad A. ?autostart (or ?debug) skips it for e2e and the debug panel.
 hud.style.display = params.has('debug') ? 'block' : 'none'; // the developer read-out; the ~ panel has the same and more
 let started = params.has('autostart') || params.has('debug') || params.has('town');
+// First-run control prompts (src/ui/promptModel, data/tuning/prompts.json): each shows once, remembered in localStorage, reset in Settings.
+const tips = new Prompts(() => store.content.tuning.prompts, (() => { try { return localStorage; } catch { return null; } })(), () => inputDevice.value);
+const tipsView = createTips(tips, inputDevice);
 // Pause menu and Settings (src/ui/menus): the title card opens Settings too; both keep their own keyboard / pad handling.
 const menus = createMenus({
   settings,
@@ -1019,9 +1042,12 @@ const menus = createMenus({
   restart: () => (run.restart(), runSteps.reset()),
   town: () => goTown(),
   onTitle: () => startOverlay?.open === true,
+  resetTips: () => tips.reset(),
 });
 const pause = menus.pause;
-const startOverlay = started ? null : createStartOverlay(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window, turntable, { open: () => menus.settings.open(), blocked: () => menus.open });
+const startOverlay = started
+  ? null
+  : createStartOverlay(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window, inputDevice, () => store.content.tuning.prompts.controls, turntable, { openSettings: () => menus.settings.open(), blocked: () => menus.open });
 if (startOverlay) turntable.set([]); // the title card shows the plain cell, turning
 if (startOverlay) {
   meter.show(false); // no HP bar / DNA meter behind the title card
@@ -1057,7 +1083,7 @@ const townScene = new TownScene({
   clips: () => store.content.tuning.clips,
   weapon: () => WEAPONS[weaponIndex]?.held,
   input: townInput,
-  prompt: (text) => prompt.set(text),
+  prompt: (text) => prompt.set(text && inputDevice.value === 'pad' ? text.replace(/^E:/, 'A:') : text), // the pad's A is the town's E
   blocked: () => panels.open,
   interact: () => store.content.tuning.interact,
   particles: particleTuning,
@@ -1228,6 +1254,21 @@ function updateReadability(t: number): void {
   }
   edgeArrows.end();
 }
+/** Something is over the game (title, a menu, a card, a banner, the map), so a control prompt steps aside and its clock waits. */
+const covered = (): boolean => !started || menus.open || offer.open || deathScreen.open || banner.visible || panels.open || (hub.on && scenes.active?.id === 'map') || (!inTown() && run.over);
+const padInput = attachPromptInput((a) => tips.did(a), covered);
+function onboard(dt: number): void {
+  const pads = readPads();
+  inputDevice.poll(pads);
+  padInput.poll(pads);
+  const town = hub.on && scenes.active?.id === 'town';
+  tips.update(dt, {
+    scene: town ? 'town' : 'run',
+    blocked: covered(),
+    flags: { always: true, fighting: !town && fight.fighting, hasSpecial: !town && player.ad.slot('special') !== undefined, nearPad: town && townScene.near !== null },
+  });
+  tipsView.sync(covered());
+}
 let last = performance.now();
 
 function frame(now: number) {
@@ -1235,8 +1276,9 @@ function frame(now: number) {
   last = now;
   const pausePicks = store.content.tuning.dna.offer.pause && offer.open;
   startOverlay?.pollPad();
-  deathScreen.pollPad();
+  deathScreen.pollPad(now);
   menus.pollPad(now);
+  onboard(frameDt);
   if (hub.on) scenes.flush();
   if (inTown()) {
     // the hub: its own scene and camera; the arena sim below stays frozen

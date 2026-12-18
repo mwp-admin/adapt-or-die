@@ -11,6 +11,8 @@ export interface RunSummary {
   totalChambers: number;
   kills: number;
   dna: number;
+  /** the weapon the run was mostly fought with (null when nothing was swung) */
+  weapon?: string | null;
 }
 
 export interface DeathCardRow {
@@ -25,7 +27,8 @@ export interface DeathCardModel {
   title: string;
   titleColor: string;
   subtitle: string;
-  stats: string[];
+  /** the recap rows: `id` is a stable hook for tests and styling */
+  stats: { id: string; label: string; value: string }[];
   heading: string;
   rows: DeathCardRow[];
   /** shown instead of rows when the run owned nothing */
@@ -46,7 +49,7 @@ export function buildDeathCard(
   defs: { get(id: string): AdaptationDef | undefined },
 ): DeathCardModel {
   const title = run.won ? cfg.win : cfg.titles.filter((t) => t.minAdaptations <= owned.length).reduce((a, b) => (b.minAdaptations >= a.minAdaptations ? b : a));
-  const vars = { time: formatTime(run.time), chambers: run.chambers, total: run.totalChambers, kills: run.kills, dna: run.dna, adaptations: owned.length };
+  const vars = { time: formatTime(run.time), chambers: run.chambers, total: run.totalChambers, kills: run.kills, dna: run.dna, adaptations: owned.length, weapon: run.weapon ?? '–' };
   const rows = owned.map(({ id, rank }): DeathCardRow => {
     const def = defs.get(id);
     const max = def?.maxRank ?? rank;
@@ -60,7 +63,7 @@ export function buildDeathCard(
     title: title.text,
     titleColor: title.color,
     subtitle: title.subtitle,
-    stats: cfg.stats.map((s) => fill(s, vars)),
+    stats: cfg.stats.map((s) => ({ id: s.id, label: s.label, value: fill(s.value, vars) })),
     heading: cfg.adaptationsHeading,
     rows,
     empty: cfg.noAdaptations,

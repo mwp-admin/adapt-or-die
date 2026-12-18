@@ -10,9 +10,9 @@ test('music crossfades town -> run -> boss (phase 2 lift) -> win sting', async (
   const running = async () => Object.entries((await music()).tracks).filter(([, g]) => g > 0).map(([n]) => n).sort();
 
   await page.goto('./');
-  await expect(page.getByText('ADAPT OR DIE')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.hud-logo')).toBeVisible({ timeout: 30_000 });
   await page.mouse.click(200, 200); // title card -> town (this also unlocks the audio)
-  await expect(page.getByText('ADAPT OR DIE')).toBeHidden();
+  await expect(page.locator('.hud-logo')).toBeHidden();
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   await expect.poll(running, { timeout: 15_000 }).toEqual(['town']);
   expect((await music()).scene).toBe('town');
