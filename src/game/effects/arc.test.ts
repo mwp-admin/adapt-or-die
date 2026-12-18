@@ -149,6 +149,13 @@ describe('arc: every hit is a trigger event', () => {
     a.arc({ chain: 2 });
     expect(a.fx.vfx.filter((v) => v === 'arc_bolt')).toHaveLength(3);
   });
+
+  it('every bolt lands an impact burst on its germ, and plays its variant\'s own sound', () => {
+    const a = arena([[0, 3], [0, 6]]);
+    a.arc({ chain: 1, variant: 'frost' });
+    expect(a.fx.vfx.filter((v) => v === 'arc_hit')).toHaveLength(2);
+    expect(a.fx.sfx.map((x) => x.name)).toContain('arc_frost');
+  });
 });
 
 describe('arc: variants (data/tuning/arc.json)', () => {
@@ -186,7 +193,7 @@ describe('arc: variants (data/tuning/arc.json)', () => {
       const seen: (string | undefined)[] = [];
       const a = arena([[0, 3]]);
       const orig = a.fx.combat.feel.vfx.bind(a.fx.combat.feel);
-      (a.fx.combat.feel as { vfx: unknown }).vfx = (name: string, at: unknown, info: { color?: string }) => (seen.push(info.color), (orig as (...x: unknown[]) => void)(name, at, info));
+      (a.fx.combat.feel as { vfx: unknown }).vfx = (name: string, at: unknown, info: { color?: string }) => (name === 'arc_bolt' && seen.push(info.color), (orig as (...x: unknown[]) => void)(name, at, info));
       a.arc(def);
       return seen;
     };

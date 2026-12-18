@@ -2281,6 +2281,8 @@ const StatusDef = z.strictObject({
   spreadOnDeath: z.strictObject({ reach: z.number().min(0), duration: z.number().positive() }).optional(),
   /** how it reads on the germ: a recipe of data/tuning/particles.json emitted at the body every `every` s, in `color` */
   look: z.strictObject({ recipe: z.string().min(1), every: z.number().positive(), color }),
+  /** the beat a germ gets when the status lands on it: a sound preset (tuning/sfx.json) and a one-off burst of a particles.json recipe in the look's colour */
+  apply: z.strictObject({ sfx: z.string().min(1), recipe: z.string().min(1) }).optional(),
 });
 export type StatusDefTuning = z.infer<typeof StatusDef>;
 export const Statuses = z.strictObject({

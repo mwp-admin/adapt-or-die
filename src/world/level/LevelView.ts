@@ -107,7 +107,7 @@ export class LevelView {
   private doors: DoorView[] = [];
   private chests: ChestView[] = [];
   /** the Gene Shaper's machine (null on a level without one) */
-  private shaper: { helix: THREE.Mesh; glow: THREE.Sprite; glowMat: THREE.SpriteMaterial; ringMat: THREE.MeshBasicMaterial; hot: number } | null = null;
+  private shaper: { helix: THREE.Mesh; glow: THREE.Sprite; glowMat: THREE.SpriteMaterial; ringMat: THREE.MeshBasicMaterial; hot: number; denied: number } | null = null;
   private tex: THREE.Texture[] = [];
   /** the level's own sound and sparkle cues (a door slamming or peeling, a cyst bursting): the caller plays them */
   onFx: ((e: LevelFx) => void) | null = null;
@@ -335,15 +335,49 @@ export class LevelView {
     const ringMat = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.4 });
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.position.y = 0.05;
-    g.add(plinth, vat, helix, glow, ring);
+    // the sign over the vat: the room reads as a shop from across the chamber
+    const signTex = this.signTexture('GENE SHAPER', color);
+    const signMat = new THREE.SpriteMaterial({ map: signTex, transparent: true, depthWrite: false });
+    const sign = new THREE.Sprite(signMat);
+    sign.position.y = 3.1;
+    sign.scale.set(3.2, 0.8, 1);
+    g.add(plinth, vat, helix, glow, ring, sign);
     this.group.add(g);
-    this.shaper = { helix, glow, glowMat, ringMat, hot: 0 };
-    this.disposables.push(plinthGeo, plinthMat, vatGeo, vatMat, helixGeo, helixMat, glowMat, ringGeo, ringMat);
+    this.shaper = { helix, glow, glowMat, ringMat, hot: 0, denied: 0 };
+    this.disposables.push(plinthGeo, plinthMat, vatGeo, vatMat, helixGeo, helixMat, glowMat, ringGeo, ringMat, signMat);
   }
 
   /** The machine flares for a moment (a card was bought). */
   flareShaper(): void {
     if (this.shaper) this.shaper.hot = 1;
+  }
+
+  /** The machine flickers red for a moment (a card was too dear). */
+  denyShaper(): void {
+    if (this.shaper) this.shaper.denied = 1;
+  }
+
+  /** A sign: `text` in `color` on a dark plate, for a sprite. */
+  private signTexture(text: string, color: string): THREE.Texture {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 128;
+    const g = c.getContext('2d')!;
+    g.fillStyle = 'rgba(20,8,16,0.78)';
+    g.beginPath();
+    g.roundRect(6, 6, 500, 116, 18);
+    g.fill();
+    g.strokeStyle = color;
+    g.lineWidth = 4;
+    g.stroke();
+    g.fillStyle = color;
+    g.font = '700 58px ui-monospace, monospace';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, 256, 68);
+    const tex = new THREE.CanvasTexture(c);
+    this.tex.push(tex);
+    return tex;
   }
 
   /** A swing landed on cyst `index`: it squashes and flares, and shakes a little. */
@@ -392,6 +426,11 @@ export class LevelView {
       m.glowMat.opacity = 0.45 + 0.15 * Math.sin(time * 2) + m.hot * 0.5;
       m.glow.scale.setScalar(4 + m.hot * 1.5);
       m.ringMat.opacity = 0.3 + 0.15 * Math.sin(time * 2.6) + m.hot * 0.4;
+      // a denied buy flickers the ring and glow red, then they settle back to the vat's colour
+      m.denied = Math.max(0, m.denied - dt * 2.5);
+      const flick = m.denied > 0 && Math.sin(m.denied * 40) > 0 ? m.denied : 0;
+      m.ringMat.color.set(flick ? '#ff4a4a' : '#7ff0d4');
+      m.glowMat.color.set(flick ? '#ff4a4a' : '#7ff0d4');
     }
     for (const c of this.chests) {
       if (c.state === 'gone') continue;
