@@ -276,6 +276,166 @@
       "status": "approved",
       "file": "public/models/style/knight_meshy_rigged.glb",
       "notes": "Rig pilot, not wired into the game. 24 joints (same names as knight_3d, RightHand present), 8 clips, 15k tris, 554 KB, fal rig time ~56 s. approved only so art:check budgets the file."
+    },
+    {
+      "id": "char_concept_bean_sword",
+      "type": "concept",
+      "batch": "char-concepts",
+      "model": "fal-ai/nano-banana",
+      "prompt": "Main character concept, design A 'bean', wielding a sword. Full body, 3/4 view, flat neutral grey background, simple shape readable at 40 px.",
+      "refs": [],
+      "owner": "hugo",
+      "status": "concept",
+      "file": "art/concept/char/bean_sword.png",
+      "notes": "First try, no retries."
+    },
+    {
+      "id": "char_concept_bean_spear",
+      "type": "concept",
+      "batch": "char-concepts",
+      "model": "fal-ai/nano-banana/edit",
+      "prompt": "Main character concept, design A 'bean', wielding a spear. Full body, 3/4 view, flat neutral grey background, simple shape readable at 40 px. Edit of the bean sword image: same character, only the weapon changed.",
+      "refs": [
+        "art/concept/char/bean_sword.png"
+      ],
+      "owner": "hugo",
+      "status": "concept",
+      "file": "art/concept/char/bean_spear.png",
+      "notes": "First try, no retries."
+    },
+    {
+      "id": "char_concept_bean_bow",
+      "type": "concept",
+      "batch": "char-concepts",
+      "model": "fal-ai/nano-banana/edit",
+      "prompt": "Main character concept, design A 'bean', wielding a bow. Full body, 3/4 view, flat neutral grey background, simple shape readable at 40 px. Edit of the bean sword image: same character, only the weapon changed.",
+      "refs": [
+        "art/concept/char/bean_sword.png"
+      ],
+      "owner": "hugo",
+      "status": "concept",
+      "file": "art/concept/char/bean_bow.png",
+      "notes": "First try, no retries."
+    },
+    {
+      "id": "char_concept_hooded_sword",
+      "type": "concept",
+      "batch": "char-concepts",
+      "model": "fal-ai/nano-banana",
+      "prompt": "Main character concept, design B 'hooded', wielding a sword. Full body, 3/4 view, flat neutral grey background, simple shape readable at 40 px.",
+      "refs": [],
+      "owner": "hugo",
+      "status": "concept",
+      "file": "art/concept/char/hooded_sword.png",
+      "notes": "First try, no retries."
+    },
+    {
+      "id": "char_concept_hooded_spear",
+      "type": "concept",
+      "batch": "char-concepts",
+      "model": "fal-ai/nano-banana/edit",
+      "prompt": "Main character concept, design B 'hooded', wielding a spear. Full body, 3/4 view, flat neutral grey background, simple shape readable at 40 px. Edit of the hooded sword image: same character, only the weapon changed.",
+      "refs": [
+        "art/concept/char/hooded_sword.png"
+      ],
+      "owner": "hugo",
+      "status": "concept",
+      "file": "art/concept/char/hooded_spear.png",
+      "notes": "First try, no retries."
+    },
+    {
+      "id": "char_concept_hooded_bow",
+      "type": "concept",
+      "batch": "char-concepts",
+      "model": "fal-ai/nano-banana/edit",
+      "prompt": "Main character concept, design B 'hooded', wielding a bow. Full body, 3/4 view, flat neutral grey background, simple shape readable at 40 px. Edit of the hooded sword image: same character, only the weapon changed.",
+      "refs": [
+        "art/concept/char/hooded_sword.png"
+      ],
+      "owner": "hugo",
+      "status": "concept",
+      "file": "art/concept/char/hooded_bow.png",
+      "notes": "First try, no retries."
+    },
+    {
+      "id": "char_concept_block_sword",
+      "type": "concept",
+      "batch": "char-concepts",
+      "model": "fal-ai/nano-banana",
+      "prompt": "Main character concept, design C 'block', wielding a sword. Full body, 3/4 view, flat neutral grey background, simple shape readable at 40 px.",
+      "refs": [],
+      "owner": "hugo",
+      "status": "concept",
+      "file": "art/concept/char/block_sword.png",
+      "notes": "First try, no retries."
+    },
+    {
+      "id": "char_concept_block_spear",
+      "type": "concept",
+      "batch": "char-concepts",
+      "model": "fal-ai/nano-banana/edit",
+      "prompt": "Main character concept, design C 'block', wielding a spear. Full body, 3/4 view, flat neutral grey background, simple shape readable at 40 px. Edit of the block sword image: same character, only the weapon changed.",
+      "refs": [
+        "art/concept/char/block_sword.png"
+      ],
+      "owner": "hugo",
+      "status": "concept",
+      "file": "art/concept/char/block_spear.png",
+      "notes": "First try, no retries."
+    },
+    {
+      "id": "char_concept_block_bow",
+      "type": "concept",
+      "batch": "char-concepts",
+      "model": "fal-ai/nano-banana/edit",
+      "prompt": "Main character concept, design C 'block', wielding a bow. Full body, 3/4 view, flat neutral grey background, simple shape readable at 40 px. Edit of the block sword image: same character, only the weapon changed.",
+      "refs": [
+        "art/concept/char/block_sword.png"
+      ],
+      "owner": "hugo",
+      "status": "concept",
+      "file": "art/concept/char/block_bow.png",
+      "notes": "First try, no retries."
+    },
+    {
+      "id": "char_concept_cell_sword",
+      "type": "concept",
+      "batch": "char-concepts",
+      "model": "fal-ai/nano-banana",
+      "prompt": "Main character concept, design D 'cell', wielding a sword. Full body, 3/4 view, flat neutral grey background, simple shape readable at 40 px.",
+      "refs": [],
+      "owner": "hugo",
+      "status": "concept",
+      "file": "art/concept/char/cell_sword.png",
+      "notes": "First try, no retries."
+    },
+    {
+      "id": "char_concept_cell_spear",
+      "type": "concept",
+      "batch": "char-concepts",
+      "model": "fal-ai/nano-banana/edit",
+      "prompt": "Main character concept, design D 'cell', wielding a spear. Full body, 3/4 view, flat neutral grey background, simple shape readable at 40 px. Edit of the cell sword image: same character, only the weapon changed.",
+      "refs": [
+        "art/concept/char/cell_sword.png"
+      ],
+      "owner": "hugo",
+      "status": "concept",
+      "file": "art/concept/char/cell_spear.png",
+      "notes": "First try, no retries."
+    },
+    {
+      "id": "char_concept_cell_bow",
+      "type": "concept",
+      "batch": "char-concepts",
+      "model": "fal-ai/nano-banana/edit",
+      "prompt": "Main character concept, design D 'cell', wielding a bow. Full body, 3/4 view, flat neutral grey background, simple shape readable at 40 px. Edit of the cell sword image: same character, only the weapon changed.",
+      "refs": [
+        "art/concept/char/cell_sword.png"
+      ],
+      "owner": "hugo",
+      "status": "concept",
+      "file": "art/concept/char/cell_bow.png",
+      "notes": "First try, no retries."
     }
   ]
 }
