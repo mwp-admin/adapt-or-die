@@ -72,7 +72,8 @@ export class HealthComponent extends Component {
     if (this.ch.tags.has('invulnerable') && !info.tags.includes('self')) return 0;
     const mul = info.tags.includes('self') ? 1 : resistMul(this.resist, info.tags);
     if (mul <= 0) return 0;
-    const dealt = Math.min(amount * mul, this.hp);
+    // a training dummy (tag `dummy`) can never die: it keeps 1 HP however hard it is hit, and its keeper refills it
+    const dealt = Math.min(amount * mul, this.ch.tags.has('dummy') ? Math.max(0, this.hp - 1) : this.hp);
     this.hp -= dealt;
     this.ch.events.emit('damaged', { amount: dealt, hp: this.hp, mul, ...info });
     if (!this.alive) this.ch.events.emit('death', { source: info.source });
