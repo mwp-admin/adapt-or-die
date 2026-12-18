@@ -14,7 +14,10 @@ test('weapons: switch with 1/2/3, LMB and RMB, tap and hold', async ({ page }) =
   const names = ['SWORD', 'SPEAR', 'BOW'];
   for (const [i, name] of names.entries()) {
     await page.keyboard.press(`Digit${i + 1}`);
-    await expect(page.getByText(`[${i + 1}] ${name}`)).toBeVisible();
+    // the weapon slot for this key is the lit one, and the ability bar shows its icons
+    await expect(page.locator('.hud-ws-on .hud-ws-name')).toHaveText(new RegExp(`^${name}$`, 'i'));
+    await expect(page.locator('.hud-ws-tile').nth(i)).toHaveClass(/hud-ws-on/);
+    await expect(page.locator('.hud-ab-tile[data-slot=primary]')).toBeVisible();
     for (const button of ['left', 'right'] as const) {
       for (const holdMs of [60, 700]) {
         // a fresh germ right in front of the player, tough enough to survive the hit
