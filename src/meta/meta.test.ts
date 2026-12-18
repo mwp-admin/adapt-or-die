@@ -65,6 +65,11 @@ describe('meta data', () => {
     expect(bad({ description: 'Flavour text.' }).join('\n')).toContain('description');
   });
 
+  it('config names the bosses that have a fight, and every one must be a boss in data/meta/bosses', () => {
+    expect(errorsOf((f) => { f['config.json'].implementedBosses = ['ghost']; }).join('\n')).toContain('data/meta/config.json › implementedBosses.0: "ghost" has no data/meta/bosses/ghost.json');
+    expect(errorsOf((f) => { f['config.json'].implementedBosses = []; }).length).toBeGreaterThan(0);
+  });
+
   it('adding a resource is one file: it loads, and a cost can name it at once', () => {
     const f = files() as Record<string, any>;
     f['resources/zinc.json'] = { id: 'zinc', name: 'Zinc', foundIn: 'Anywhere.', icon: 'icons/resources/iron.png', color: '#8899aa', drop: [1, 2] };
@@ -126,10 +131,10 @@ describe('meta data', () => {
 });
 
 describe('openWorld preview switch', () => {
-  it('is on in the shipped data: every incursion is open and every boss can be rolled at tree level 0', () => {
+  it('is on in the shipped data: every incursion is open and every boss that has a fight can be rolled at tree level 0', () => {
     const t = new Town(load(rawFiles()));
     expect(t.openIncursions().sort()).toEqual(['brain', 'gut', 'lungs']);
-    expect(t.unlockedBosses('gut').sort()).toEqual(['capsid_prime', 'colony_colossus', 'gut_worm', 'spore_queen']);
+    expect(t.unlockedBosses('gut')).toEqual(['colony_colossus']);
   });
 
   it('off: the Tree gates the incursions again', () => {
@@ -414,6 +419,7 @@ describe('adaptation lab and armor', () => {
 
   it('boss roll: first visit is firstBoss, then a roll over the unlocked pool, stable until the run is settled', () => {
     const t = real();
+    t.meta.config.implementedBosses = ['colony_colossus', 'capsid_prime', 'spore_queen', 'gut_worm']; // as if all four had a fight
     expect(t.unlockedBosses('lungs')).toEqual(['colony_colossus']); // capsid_prime and spore_queen need tree:1, gut_worm tree:2
     expect(t.bossFor('lungs', () => 0.99)).toBe('colony_colossus');
     t.state.buildings.tree = 2;
@@ -467,13 +473,13 @@ describe('adaptation lab and armor', () => {
     expect(t.resource('amino_acid')).toBe(before + (last.produced.amino_acid ?? 0));
   });
 
-  it('a saved boss that left the pool or is no longer unlocked is dropped on load', () => {
+  it('a saved boss that left the pool, has no fight yet or is no longer unlocked is dropped on load', () => {
     const meta = load();
     const st = Town.freshState(meta);
     st.nextBoss = { lungs: 'gut_worm', gut: 'ghost', nowhere: 'spore_queen' };
     st.visits = { lungs: 2, nowhere: 5 };
     const out = readSave(meta, JSON.stringify(st))!;
-    expect(out.nextBoss).toEqual({ lungs: 'gut_worm' }); // sanitise keeps the pool check; the roll re-checks `requires` (tree:2 not met)
+    expect(out.nextBoss).toEqual({}); // gut_worm is in the pool but has no fight yet; unknown bosses and parts go too
     expect(new Town(meta, out).bossFor('lungs')).toBe('colony_colossus');
     expect(out.visits).toEqual({ lungs: 2 });
   });

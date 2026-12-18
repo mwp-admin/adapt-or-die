@@ -128,8 +128,9 @@ Problems found:
 
 ### 3.1 Now
 
-Only the **Colony Colossus** has a fight. The body map rolls one of four bosses per site (Colossus, Capsid Prime,
-Spore Queen, Gut Worm), but every one of them is fought as the Colossus.
+Only the **Colony Colossus** has a fight. The body map (and every chain leg) rolls only bosses listed in
+`implementedBosses` in data/meta/config.json, so every site shows the Colossus until another fight exists; add a boss
+to that list when its fight is built.
 
 **Colony Colossus**: 900 HP, can't be staggered. 2.4 s intro.
 

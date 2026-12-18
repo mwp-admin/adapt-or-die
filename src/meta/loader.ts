@@ -172,6 +172,9 @@ export function loadMeta(files: Record<string, unknown>, opts: MetaLoadOptions =
     const cf = 'data/meta/config.json';
     for (const r of Object.keys(config.startResources)) if (!maps.resources.has(r)) err(cf, `startResources.${r}`, `unknown resource "${r}"`);
     config.startUnlocks.forEach((u, i) => checkUnlock(u, cf, `startUnlocks.${i}`));
+    config.implementedBosses.forEach((b, i) => {
+      if (!maps.bosses.has(b)) err(cf, `implementedBosses.${i}`, `"${b}" has no data/meta/bosses/${b}.json`);
+    });
     const l = config.startLoadout;
     if (!maps.weapons.has(l.weapon)) err(cf, 'startLoadout.weapon', `unknown weapon "${l.weapon}"`);
     else if (!maps.weapons.get(l.weapon)!.starter && !config.startUnlocks.includes(`weapon:${l.weapon}`)) err(cf, 'startLoadout.weapon', `"${l.weapon}" is not unlocked at start`);
