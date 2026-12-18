@@ -967,13 +967,14 @@ function showSummary(won: boolean): void {
 run.onDeath(() => showSummary(false));
 buildLevel();
 
-// A swing that reaches a cyst chips it; three bursts it into DNA.
-combat.onStrike = (strike) => {
-  if (strike.owner !== player.ch || run.over) return;
-  const used = WEAPONS[weaponIndex]?.name;
-  if (used) weaponUses.set(used, (weaponUses.get(used) ?? 0) + 1);
-  const { hit } = runtime.hitChests((c) => inSector(strike.origin, strike.facing, strike.radius, strike.arc, c, c.size * 0.6));
+// A swing or an arrow that reaches a cyst chips it; three bursts it into DNA. Same for ore nodes.
+type Reach = (at: { x: number; z: number; size: number }) => boolean;
+/** Chip the cysts and ore nodes `reach` says were hit; true if it touched any standing one. */
+const chipStructures = (reach: Reach): boolean => {
+  let struck = false;
+  const { hit } = runtime.hitChests(reach);
   for (const i of hit) {
+    struck = true;
     const c = level.chests[i]!;
     if (!runtime.chests.intact(i)) continue; // the last hit is the burst's, not a chip
     view.hitChest(i);
@@ -981,16 +982,28 @@ combat.onStrike = (strike) => {
     particles.emit(hitFx, { x: c.x, y: 0.7, z: c.z }, { color: store.content.tuning.level.chest.color });
     if (hitSfx) sfx.play(hitSfx);
   }
-  // ... and the same swing chips the ore nodes in reach
   const ore = store.content.tuning.ore;
-  const oreHit = runtime.hitOre((n) => inSector(strike.origin, strike.facing, strike.radius, strike.arc, n, n.size * 0.6));
+  const oreHit = runtime.hitOre(reach);
   for (const i of oreHit.hit) {
+    struck = true;
     const n = level.ore[i]!;
     if (!runtime.ore.intact(i)) continue; // the last hit is the break's, not a chip
     oreView.hit(i);
     particles.emit(ore.hitFx, { x: n.x, y: n.size * 0.55, z: n.z }, { color: resourceDef(n.resource)?.color ?? '#cccccc' });
     if (ore.hitSfx) sfx.play(ore.hitSfx);
   }
+  return struck;
+};
+combat.onStrike = (strike) => {
+  if (strike.owner !== player.ch || run.over) return;
+  const used = WEAPONS[weaponIndex]?.name;
+  if (used) weaponUses.set(used, (weaponUses.get(used) ?? 0) + 1);
+  chipStructures((c) => inSector(strike.origin, strike.facing, strike.radius, strike.arc, c, c.size * 0.6));
+};
+// the player's arrows and other shots chip them too, and stop there
+combat.onProjectile = (p) => {
+  if (p.ctx.ch !== player.ch || run.over) return false;
+  return chipStructures((c) => Math.hypot(c.x - p.x, c.z - p.z) <= c.size * 0.6 + p.size);
 };
 const clearGerms = () => {
   for (const a of actors.filter((x) => x !== player)) removeActor(a);

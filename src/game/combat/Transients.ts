@@ -160,6 +160,8 @@ export class Transients {
     private readonly everyone: () => Iterable<Character> = () => [],
     /** hit-weight tuning for `landHit` (data/tuning/hitfeel.json) */
     private readonly hitFeel: () => HitFeelTuning = () => DEFAULT_HIT_FEEL,
+    /** true when a projectile struck something that is not a character (ore, a cyst): it ends there like on a germ */
+    private readonly structure: (p: Projectile) => boolean = () => false,
   ) {}
 
   /** Drop everything in flight (room restart). */
@@ -244,6 +246,10 @@ export class Transients {
           done = true;
         }
         break;
+      }
+      if (!done && this.structure(p)) {
+        if (typeof p.def.impactSfx === 'string') this.sound(p.def.impactSfx);
+        done = true;
       }
       if (done) this.projectiles.splice(i, 1);
     }
