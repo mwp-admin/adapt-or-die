@@ -74,12 +74,14 @@ export function buildingPanel(town: Town, buildingId: string, buy?: () => void, 
     div('font-size:20px;font-weight:800;letter-spacing:.04em', b.name, head).dataset.role = 'name';
     div('color:var(--gold,#ffd23f)', level === 0 ? 'Ruined' : `Level ${level}/${max}`, head).dataset.role = 'level';
     // the header already says "Ruined" at level 0: the data text's own "Ruined." lead-in is not repeated under it
+    // the Heart's Fever rows below are its list of switches: the level text and the ladder would say the same thing again
+    const feverList = fever ? feverRows(town, b.id, fever.tune) : [];
     const lead = level === 0 ? (b.levels[0]?.text ?? '').replace(/^Ruined\.?\s*/i, '') : '';
-    const intro = level === 0 ? lead || 'Rebuild it to bring it back.' : b.levels[level]?.text ?? b.text;
+    const intro = level === 0 ? lead || 'Rebuild it to bring it back.' : feverList.length ? b.text : b.levels[level]?.text ?? b.text;
     if (intro) div('margin:8px 0 10px;color:var(--dim,#bbb)', intro, root);
     if (b.text && b.text !== intro) div('margin:0 0 10px;color:var(--dim,#bbb)', b.text, root);
     const ladder = div('display:flex;flex-direction:column;gap:3px', undefined, root);
-    for (let i = 1; i <= max; i++) {
+    for (let i = 1; i <= max && !feverList.length; i++) {
       const lv = b.levels[i]!;
       const what = lv.unlocks.map(unlockText).join(', ') || lv.text || 'Stronger';
       const done = i <= level;
@@ -132,7 +134,7 @@ export function buildingPanel(town: Town, buildingId: string, buy?: () => void, 
       });
       perkKeys = pad ? 'D-pad: pick' : `${perkList.map((r) => r.key).join('/')}: pick`;
     }
-    const rows = fever ? feverRows(town, b.id, fever.tune) : [];
+    const rows = feverList;
     if (fever && rows.length) {
       const list = div('margin-top:14px;display:flex;flex-direction:column;gap:5px', undefined, root);
       list.dataset.role = 'fever';
