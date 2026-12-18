@@ -6,7 +6,7 @@ test('dash spam + attacks, then idle: no sliding, control comes back', async ({ 
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/status of 503/.test(m.text())) errors.push(m.text()); }); // a Pages hiccup on a resource is not the game's
   await page.goto('./?autostart');
   await page.locator('canvas').click();
   await page.waitForFunction(() => window.__game !== undefined);
