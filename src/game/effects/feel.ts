@@ -32,8 +32,20 @@ export function registerShake(reg: Registry, combat: CombatWorld): void {
 /** `vfx`: a named look on the owner (flash, swell, pop, streak, dust, telegraph). The renderer knows how to draw it. */
 export function registerVfx(reg: Registry, combat: CombatWorld): void {
   reg.registerEffect('vfx', {
-    spawn: (ctx, def) =>
+    spawn: (ctx, def) => {
+      // a live telegraph re-reads its radius (and the charge) from the action every frame, and lasts until the `until` state starts
+      const live = def.live === true && def.radius !== undefined
+        ? {
+            radiusOf: () => num(def.radius as number, ctx.vars),
+            progressOf: () => ctx.vars.charge ?? 1,
+            ended: () => {
+              const at = ctx.action?.def.states.findIndex((st) => st.name === def.until) ?? -1;
+              return at >= 0 && (ctx.action?.stateIndex ?? 0) >= at;
+            },
+          }
+        : {};
       combat.feel.fx(def.vfx as string, ctx.ch, {
+        ...live,
         duration: def.duration === undefined ? undefined : num(def.duration as number, ctx.vars),
         color: def.color as string | undefined,
         radius: def.radius === undefined ? undefined : num(def.radius as number, ctx.vars),
@@ -48,7 +60,8 @@ export function registerVfx(reg: Registry, combat: CombatWorld): void {
         size: def.size === undefined ? undefined : num(def.size as number, ctx.vars),
         count: def.count === undefined ? undefined : num(def.count as number, ctx.vars),
         spread: def.spread === undefined ? undefined : num(def.spread as number, ctx.vars),
-      }),
+      });
+    },
   });
 }
 

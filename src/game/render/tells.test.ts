@@ -37,6 +37,21 @@ describe('tell data', () => {
   });
 
   // The floor warning is the attack's real hit area, or there is none: a shape that is not where the hit lands teaches the player to stand in the wrong place.
+  // The player's slams: the ring is the shockwave's own radius, and a charged slam's ring grows with the charge it reads.
+  it("the player's slam rings are the radius their shockwave hits", () => {
+    for (const id of ['heavy_slam', 'heavy_slam_charged']) {
+      const s = CONTENT.skills.get(id)!;
+      const fx = s.states.flatMap((st) => st.effects ?? []);
+      const ring = fx.find((e) => e.vfx === 'telegraph')!;
+      const wave = fx.find((e) => e.type === 'shockwave')!;
+      expect(ring.shape, `${id} shape`).toBe(wave.shape ?? 'circle');
+      expect(ring.radius, `${id} radius`).toBe(wave.radius);
+    }
+    const ring = CONTENT.skills.get('heavy_slam_charged')!.states.flatMap((st) => st.effects ?? []).find((e) => e.vfx === 'telegraph')!;
+    expect(ring.live, 'a charged ring follows the charge').toBe(true);
+    expect(ring.until).toBe('impact');
+  });
+
   it('every telegraph is the area its attack hurts', () => {
     const num = (v: unknown, d: number) => (typeof v === 'number' ? v : d);
     for (const s of attacks) {
