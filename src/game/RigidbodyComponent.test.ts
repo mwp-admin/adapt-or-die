@@ -121,4 +121,27 @@ describe('RigidbodyComponent', () => {
       expect(t.rb.position.x).toBeCloseTo(0.5, 5);
     });
   });
+  describe('keepIn', () => {
+    it('never ends a step outside, slides along the edge, and goes back when both axes lead out', () => {
+      const world = new PhysicsWorld();
+      world.keepIn = (x, z) => x < 5 && z < 5;
+      const t = makeBody(world, new Vector3(0, 0, 0));
+      t.run(0.1);
+      for (let i = 0; i < 120; i++) {
+        t.run(DT, () => t.input.setMove(new Vector2(1, 0.5)));
+        expect(world.keepIn(t.rb.position.x, t.rb.position.z)).toBe(true);
+      }
+      expect(t.rb.position.x).toBeGreaterThan(4.5); // it got to the edge
+      expect(t.rb.position.z).toBeGreaterThan(4.5); // and slid along it
+    });
+
+    it('leaves a body that spawned outside alone', () => {
+      const world = new PhysicsWorld();
+      world.keepIn = () => false;
+      const t = makeBody(world, new Vector3(3, 0, 3));
+      t.run(0.1);
+      for (let i = 0; i < 30; i++) t.run(DT, () => t.input.setMove(new Vector2(1, 0)));
+      expect(t.rb.position.x).toBeGreaterThan(3.5);
+    });
+  });
 });

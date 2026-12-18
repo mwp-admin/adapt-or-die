@@ -93,6 +93,9 @@ export function installHud(cfg: HudTuning): void {
 @keyframes hud-boss-notch{0%{transform:scale(1)}20%{transform:scale(2.2,1.3);filter:brightness(3)}100%{transform:none;filter:none}}
 @keyframes hud-boss-ring{0%{box-shadow:inset 0 2px 4px #000a,0 0 0 0 #fffc}100%{box-shadow:inset 0 2px 4px #000a,0 0 0 14px #fff0}}
 @keyframes hud-boss-call{0%{opacity:0;transform:scale(1.8);filter:blur(5px)}18%{opacity:1;transform:none;filter:none}75%{opacity:1}100%{opacity:0;transform:translateY(10px)}}
+/* the "E: ..." prompt sits above the skills row (and its pips); the first-run tip steps up above the prompt while it shows */
+.hud-prompt{bottom:calc(136px + env(safe-area-inset-bottom,0px))}
+body:has(.hud-prompt.on) .hud-tip{bottom:calc(184px + env(safe-area-inset-bottom,0px))!important}
 @media (max-width:960px){
 [data-role=run-tag]{top:42px!important;left:10px!important;max-width:calc(100vw - 134px);box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px!important;padding:4px 9px!important}
 .hud-boss-root{top:84px!important}
@@ -109,7 +112,9 @@ export function installHud(cfg: HudTuning): void {
 .hud-boss-name{font-size:14px;letter-spacing:.04em}
 .hud-boss-phase{font-size:10px!important;letter-spacing:.06em!important}
 .hud-boss-call{font-size:30px}
+.hud-prompt{bottom:calc(156px + env(safe-area-inset-bottom,0px))}
 .hud-tip{bottom:calc(150px + env(safe-area-inset-bottom,0px))!important;max-width:calc(100vw - 112px)!important}
+body:has(.hud-prompt.on) .hud-tip{bottom:calc(204px + env(safe-area-inset-bottom,0px))!important}
 }
 @keyframes hud-rise{from{opacity:0;transform:translateY(26px) scale(.94)}to{opacity:1;transform:none}}
 @keyframes hud-deal{0%{opacity:0;transform:translateY(46px) rotate(var(--tilt,-4deg)) scale(.86)}60%{opacity:1}100%{opacity:1;transform:none}}

@@ -28,6 +28,8 @@ export class PhysicsWorld {
   cylinders: Cylinder[] = [];
   /** Infinite floor at this height; null = no floor. */
   groundY: number | null = 0;
+  /** Where a body's feet may end a step (x, z). When set, a step that would end outside goes back to where the body stood. */
+  keepIn: ((x: number, z: number) => boolean) | null = null;
 
   add(b: AABB): AABB {
     this.boxes.push(b);

@@ -101,7 +101,7 @@ import { applyCursorRule, uiNeedsMouse } from './ui/cursorRule';
 import { RunScene } from './scenes/RunScene';
 import { TownScene } from './scenes/TownScene';
 import { TownInput } from './scenes/townInput';
-import { DummyKeeper, townPillars, townSolids, type TownCombat } from './scenes/townSandbox';
+import { DummyKeeper, townKeepIn, townPillars, townSolids, type TownCombat } from './scenes/townSandbox';
 import townLayout from './scenes/town.layout.json';
 import { createPrompt, PanelHost } from './ui/BuildingPanel';
 import { createInventory } from './ui/Inventory';
@@ -1409,6 +1409,7 @@ const townCombat: TownCombat = {
     runtime.removePhysics(world); // the last level's walls are not the town's
     townSolidBoxes = townSolids().map((b) => world.add(b));
     townPillarList = townPillars().map((c) => world.addCylinder(c));
+    world.keepIn = townKeepIn();
     clearGerms();
     combat.transients.clear();
     hazards.clear();
@@ -1427,6 +1428,7 @@ const townCombat: TownCombat = {
     townSolidBoxes = [];
     world.cylinders = world.cylinders.filter((c) => !townPillarList.includes(c));
     townPillarList = [];
+    world.keepIn = null;
     if (dummy) removeActor(dummy.actor);
     dummy = null;
     combat.transients.clear();
