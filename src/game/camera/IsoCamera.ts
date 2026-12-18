@@ -42,7 +42,7 @@ export class IsoCamera {
   private raycaster = new Raycaster();
   private plane = new Plane(new Vector3(0, 1, 0), 0);
   private offset = new Vector3();
-  private bounds: { x: number; z: number } | null = null;
+  private bounds: { x0: number; x1: number; z0: number; z1: number } | null = null;
 
   constructor(
     aspect: number,
@@ -55,10 +55,15 @@ export class IsoCamera {
     return MathUtils.degToRad(this.cfg.yawDeg);
   }
 
-  /** Keep the view's focus inside a room of half-extents (x, z), plus `boundsMargin`. */
+  /** Keep the view's focus inside a room of half-extents (x, z) centred on the origin, plus `boundsMargin`. */
   setBounds(halfX: number, halfZ: number): void {
+    this.setRect({ x0: -halfX, x1: halfX, z0: -halfZ, z1: halfZ });
+  }
+
+  /** Keep the view's focus inside a rectangle of the world (a whole level), plus `boundsMargin`. */
+  setRect(r: { x0: number; x1: number; z0: number; z1: number }): void {
     const m = this.cfg.boundsMargin ?? 0;
-    this.bounds = { x: halfX + m, z: halfZ + m };
+    this.bounds = { x0: r.x0 - m, x1: r.x1 + m, z0: r.z0 - m, z1: r.z1 + m };
   }
 
   /** Unit XZ direction from the focus toward the camera. */
@@ -96,8 +101,8 @@ export class IsoCamera {
 
   private clampFocus(): void {
     if (!this.bounds) return;
-    this.focus.x = MathUtils.clamp(this.focus.x, -this.bounds.x, this.bounds.x);
-    this.focus.z = MathUtils.clamp(this.focus.z, -this.bounds.z, this.bounds.z);
+    this.focus.x = MathUtils.clamp(this.focus.x, this.bounds.x0, this.bounds.x1);
+    this.focus.z = MathUtils.clamp(this.focus.z, this.bounds.z0, this.bounds.z1);
   }
 
   private apply(): void {

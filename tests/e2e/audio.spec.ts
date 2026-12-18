@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('sound starts on the title click; wave start and a swing play; M mutes', async ({ page }) => {
+test('sound starts on the title click; a chamber fight start and a swing play; M mutes', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -27,6 +27,12 @@ test('sound starts on the title click; wave start and a swing play; M mutes', as
   await page.waitForFunction(() => window.__hub!.scene() === 'map');
   await page.locator('[data-action=go]').click();
   await page.waitForFunction(() => window.__hub!.scene() === 'run');
+  // the start chamber is calm: the chamber-start sound plays when the player walks into the first fight
+  await page.evaluate(() => {
+    const g = window.__game!;
+    const c = g.level().def.chambers.find((x) => x.id === 'c1')!;
+    g.teleport(c.cx, c.cz);
+  });
   await expect.poll(() => page.evaluate(() => window.__game!.sfx.played.wave_start ?? 0), { timeout: process.env.CI ? 45_000 : 15_000 }).toBeGreaterThan(0);
 
   await page.mouse.down();

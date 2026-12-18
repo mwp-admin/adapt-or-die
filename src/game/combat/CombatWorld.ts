@@ -27,6 +27,9 @@ export class CombatWorld implements WorldQueries {
     () => this.characters,
   );
 
+  /** Called for every sector strike (a swing, a slam) as it lands, so the level can chip what is not a character, like a cyst. */
+  onStrike: ((s: { owner: Character; origin: Vec3; radius: number; arc: number; facing: { x: number; y: number } }) => void) | null = null;
+
   constructor(readonly feel: FeelSink) {}
 
   step(dt: number): void {
