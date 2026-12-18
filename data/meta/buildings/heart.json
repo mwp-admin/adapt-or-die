@@ -28,8 +28,8 @@
     },
     {
       "cost": {
-        "iron": 15,
-        "calcium": 12,
+        "iron": 12,
+        "calcium": 10,
         "amino_acid": 1
       },
       "requires": "tree:2",

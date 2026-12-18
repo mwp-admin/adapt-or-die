@@ -6,7 +6,7 @@
   "icon": "icons/resources/calcium.png",
   "color": "#f1ece0",
   "drop": [
-    1,
-    2
+    2,
+    3
   ]
 }

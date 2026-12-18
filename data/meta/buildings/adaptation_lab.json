@@ -30,8 +30,8 @@
     },
     {
       "cost": {
-        "iron": 15,
-        "glucose": 30,
+        "iron": 12,
+        "glucose": 24,
         "amino_acid": 2
       },
       "unlocks": [

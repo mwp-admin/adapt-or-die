@@ -28,8 +28,8 @@
     },
     {
       "cost": {
-        "iron": 20,
-        "calcium": 15,
+        "iron": 16,
+        "calcium": 12,
         "amino_acid": 1
       },
       "unlocks": [],
