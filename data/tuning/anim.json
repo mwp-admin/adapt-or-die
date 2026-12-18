@@ -15,7 +15,7 @@
   "hurt": { "kick": 5.5, "spring": { "freq": 7.5, "damp": 0.16 }, "tilt": 0.25 },
   "states": {
     "windup": "anticipate", "tell": "anticipate", "charge": "anticipate", "swell": "anticipate", "hang": "anticipate",
-    "strike": "strike", "bite": "strike", "smash": "strike", "shoot": "strike", "spin": "strike",
+    "strike": "strike", "thrust1": "strike", "thrust2": "strike", "thrust3": "strike", "thrust4": "strike", "thrust5": "strike", "bite": "strike", "smash": "strike", "shoot": "strike", "spin": "strike",
     "dash": "dash",
     "launch": "crouch",
     "fall": "dive", "impact": "slam",

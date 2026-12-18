@@ -112,6 +112,11 @@ export class SkillAction implements Action {
     if (this.exitNow || this.stateTime >= this.stateDuration - 1e-9) {
       this.exitState();
       this.enterState(this.stateIndex + 1);
+      // a state whose duration comes out 0 (an expression: a flurry thrust the charge did not earn) is passed through now, not a frame later
+      while (!this.ended && !this.done && this.stateDuration <= 0 && !this.exitNow) {
+        this.exitState();
+        this.enterState(this.stateIndex + 1);
+      }
     }
   }
 

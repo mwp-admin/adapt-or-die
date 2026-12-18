@@ -12,9 +12,9 @@ type Node =
   | { k: 'var'; name: ExprVar }
   | { k: 'neg'; a: Node }
   | { k: 'bin'; op: '+' | '-' | '*' | '/'; a: Node; b: Node }
-  | { k: 'call'; fn: 'min' | 'max' | 'clamp'; args: Node[] };
+  | { k: 'call'; fn: 'min' | 'max' | 'clamp' | 'floor'; args: Node[] };
 
-const FN_ARITY = { min: 2, max: 2, clamp: 3 } as const;
+const FN_ARITY = { min: 2, max: 2, clamp: 3, floor: 1 } as const;
 
 export class ExprError extends Error {}
 
@@ -85,7 +85,7 @@ export function parseExpr(src: string): Node {
       return { k: 'call', fn, args };
     }
     if ((EXPR_VARS as readonly string[]).includes(t)) return { k: 'var', name: t as ExprVar };
-    throw new ExprError(`unknown name '${t}' (vars: ${EXPR_VARS.join(', ')}; functions: min, max, clamp)`);
+    throw new ExprError(`unknown name '${t}' (vars: ${EXPR_VARS.join(', ')}; functions: min, max, clamp, floor)`);
   }
 
   const node = sum();
@@ -113,6 +113,7 @@ function evalNode(n: Node, vars: Vars): number {
       const v = n.args.map((x) => evalNode(x, vars));
       if (n.fn === 'min') return Math.min(v[0]!, v[1]!);
       if (n.fn === 'max') return Math.max(v[0]!, v[1]!);
+      if (n.fn === 'floor') return Math.floor(v[0]!);
       return Math.min(Math.max(v[0]!, v[1]!), v[2]!);
     }
   }
