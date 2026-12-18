@@ -41,7 +41,7 @@ test('the town has a training dummy that takes hits, dash works, and pads still 
       { timeout: SLOW },
     )
     .toBeLessThan(50000);
-  // the dummy is shoved by hits but never dies, and it is not an XP / loot source
+  // the dummy never dies and is not shoved, and it is not an XP / loot source
   expect(await page.evaluate(() => window.__hub!.town.state.runs)).toBe(0);
 
   // dash (Space) while walking carries the knight a good way
