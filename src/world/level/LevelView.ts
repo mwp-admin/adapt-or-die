@@ -2,11 +2,13 @@
 // chamber, acid pools, spike beds and the cysts. Walls and pillars come from the Environment (its materials, rim light, wall
 // shadow and fade); this adds what only a level has.
 import * as THREE from 'three';
-import type { LevelTuning } from '../../core/content/schema';
+import type { DressingTuning, LevelTuning } from '../../core/content/schema';
 import { puddleTexture } from '../../game/render/Hazards';
 import { lumpyBox } from '../../game/render/tissue';
 import type { Environment, FloorLayout } from '../../game/render/Environment';
+import { scatterDressing } from './dressing';
 import type { LevelDef } from './generate';
+import { LevelDressing } from './LevelDressing';
 import type { Wall } from './walls';
 
 /** A wall or pillar the camera loop fades when it hides the player: the mesh plus the box the fade tests read. */
@@ -56,12 +58,15 @@ export class LevelView {
   private bubbles: { mesh: THREE.Mesh; x: number; z: number; phase: number; speed: number }[] = [];
   private disposables: { dispose(): void }[] = [];
   private puddle: THREE.CanvasTexture | null = null;
+  /** the props standing in the chambers (none when the level is built without dressing tuning) */
+  readonly dressing: LevelDressing | null;
 
   constructor(
     readonly level: LevelDef,
     private readonly tune: LevelTuning,
     env: Environment,
     lowfx: boolean,
+    dressing?: DressingTuning,
   ) {
     const g = this.group;
     let n = 0;
@@ -72,6 +77,8 @@ export class LevelView {
     for (const d of level.doors) this.addDoor(d.chamber, d.box, n++, lowfx);
     for (const h of level.hazards) g.add(h.kind === 'acid' ? this.acidPool(h, lowfx) : this.spikeBed(h));
     for (const c of level.chests) this.addChest(c);
+    this.dressing = dressing ? new LevelDressing(scatterDressing(level, dressing, lowfx), dressing, env) : null;
+    if (this.dressing) g.add(this.dressing.group);
     this.setLocked(() => false);
   }
 
@@ -202,6 +209,7 @@ export class LevelView {
   dispose(): void {
     for (const d of this.disposables) d.dispose();
     this.puddle?.dispose();
+    this.dressing?.dispose();
     // a wall's or pillar's material and rim light belong to the Environment, which drops them in disposeBoxes; a door's are in `disposables`
     for (const f of this.fadeables) if (f.box.kind !== 'door') f.mesh.geometry.dispose();
     this.group.removeFromParent();

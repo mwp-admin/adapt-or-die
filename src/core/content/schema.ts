@@ -1515,5 +1515,38 @@ export const Particles = z.strictObject({
 });
 export type ParticlesTuning = z.infer<typeof Particles>;
 
-export const TUNING = { arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, particles: Particles } as const;
+/** data/tuning/dressing.json: the props scattered over a level's chambers (src/world/level/dressing.ts, LevelDressing.ts). Looks only: no collision. */
+export const Dressing = z.strictObject({
+  id: z.literal('dressing'),
+  /** props per 100 m2 of chamber floor, by where they stand */
+  density: z.strictObject({ rim: z.number().min(0), floor: z.number().min(0) }),
+  /** a rim prop stands this far (m, its edge to the wall) from the wall, at most `rimDepth` */
+  rimGap: z.number().min(0),
+  rimDepth: z.number().positive(),
+  /** keep-out (m) round a corridor mouth, a door, a hazard, a cyst, a pillar, a spawn slot, the player and boss spot */
+  clearance: z.strictObject({ mouth: z.number().min(0), hazard: z.number().min(0), solid: z.number().min(0), spawn: z.number().min(0), between: z.number().min(0) }),
+  /** share of the count kept on ?lowfx */
+  lowfxCount: z.number().min(0).max(1),
+  props: z
+    .array(
+      z.strictObject({
+        id: id,
+        model: z.string(),
+        /** footprint width, m: [min, max] */
+        size: z.tuple([z.number().positive(), z.number().positive()]),
+        /** relative chance of being picked */
+        weight: z.number().positive(),
+        /** where it may stand: along a wall (`rim`), out on the open floor (`floor`) */
+        where: z.array(z.enum(['rim', 'floor'])).min(1),
+        /** may stand along the camera-side (south) wall, where a tall prop would hide the player */
+        south: z.boolean(),
+        /** a faint glow of the prop's own colour, 0 = none */
+        glow: z.number().min(0).default(0),
+      }),
+    )
+    .min(1),
+});
+export type DressingTuning = z.infer<typeof Dressing>;
+
+export const TUNING = { arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, particles: Particles, dressing: Dressing } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };
