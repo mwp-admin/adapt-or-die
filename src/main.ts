@@ -77,7 +77,7 @@ import { InputDevice } from './ui/inputDevice';
 import { Prompts } from './ui/promptModel';
 import { createTips } from './ui/Tips';
 import { attachPromptInput } from './ui/promptInput';
-import { readPads } from './ui/menuModel';
+import { padReader } from './ui/menuModel';
 import { type AbilitySource, createAbilityBar, createWeaponSlots } from './ui/AbilityBar';
 import { TargetTracker } from './ui/targetModel';
 import { SystemsFeed } from './ui/systemsFeed';
@@ -1695,8 +1695,9 @@ function updateAim(alpha: number): void {
   const lines = previewShots(shot, action.vars, { x, y: p.position.y, z }, { x: f.x, z: f.y }, combat.walls?.() ?? [], combat.pillars?.() ?? [], targets);
   aimPreview.update(lines, targets, floor);
 }
+const readOnboardPads = padReader();
 function onboard(dt: number): void {
-  const pads = readPads();
+  const pads = readOnboardPads();
   inputDevice.poll(pads);
   padInput.poll(pads);
   const town = hub.on && scenes.active?.id === 'town';

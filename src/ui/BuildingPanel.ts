@@ -3,7 +3,7 @@
 // Everything shown is read from the building's data (data/meta/buildings) and the resource registry, so new JSON shows up without touching this file.
 import { type BuyResult, type Town, prettifyId } from '../meta';
 import { costText, upgradeView, weaponRows, type CostRow } from './buildingModel';
-import { PadNav, readPads } from './menuModel';
+import { PadNav, padReader } from './menuModel';
 
 export function div(css: string, text?: string, parent?: HTMLElement): HTMLElement {
   const e = document.createElement('div');
@@ -122,6 +122,7 @@ export class PanelHost {
   private layer: HTMLElement;
   private current: string | null = null;
   private pads = new PadNav();
+  private readPads = padReader();
   private raf = 0;
 
   constructor(private town: Town, private hooks: PanelHooks = {}) {
@@ -162,7 +163,7 @@ export class PanelHost {
     this.current = buildingId;
     this.render();
     this.layer.style.display = 'flex';
-    this.pads.prime(readPads()); // the A that opened the panel must not also buy
+    this.pads.prime(this.readPads()); // the A that opened the panel must not also buy
     cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame(this.poll);
   }
@@ -206,7 +207,7 @@ export class PanelHost {
 
   private poll = (now: number): void => {
     if (!this.current) return;
-    for (const ev of this.pads.poll(now, readPads())) {
+    for (const ev of this.pads.poll(now, this.readPads())) {
       if (ev === 'confirm') this.confirm();
       else if (ev === 'back') this.close();
       if (!this.current) return;

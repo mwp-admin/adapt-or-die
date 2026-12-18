@@ -4,7 +4,7 @@
 import type { DeathCardModel } from '../game/deathCard';
 import { glyphRow } from './glyphs';
 import type { InputDevice } from './inputDevice';
-import { PadNav, readPads } from './menuModel';
+import { PadNav, padReader } from './menuModel';
 import { installOnboardingCss } from './onboardingCss';
 
 const el = (tag: string, cls: string, parent?: HTMLElement): HTMLElement => {
@@ -47,6 +47,7 @@ export function createDeathScreen(device: InputDevice, turntable?: { canvas: HTM
   let focus = 0;
   let readyAt = 0;
   const pads = new PadNav();
+  const readPads = padReader();
 
   const paint = (): void => {
     actions.forEach((a, i) => {

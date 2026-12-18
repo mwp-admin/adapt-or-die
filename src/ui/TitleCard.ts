@@ -1,6 +1,7 @@
 // The title card: logo, tagline, Start / Settings, and the controls for the device in use, over a slow drift of cells.
 // `start` fires once, on a click anywhere, any key, or (via `pollPad`) gamepad A. Settings opens with O, pad Y or its button.
 import type { PromptsTuning } from '../core/content/schema';
+import { padSampler } from '../game/input/padSampler';
 import { glyphRow } from './glyphs';
 import type { InputDevice } from './inputDevice';
 import { installOnboardingCss } from './onboardingCss';
@@ -36,6 +37,7 @@ export interface TitleHooks {
 
 export function createStartOverlay(touch: boolean, device: InputDevice, controls: () => PromptsTuning['controls'], turntable: { canvas: HTMLCanvasElement } | undefined, hooks: TitleHooks) {
   installOnboardingCss();
+  const readPads = padSampler.reader();
   const root = el('div', 'hud-title-card', document.body);
   const bg = el('div', 'hud-title-bg', root);
   for (const [size, left, dur, delay, dx] of CELLS) {
@@ -108,8 +110,9 @@ export function createStartOverlay(touch: boolean, device: InputDevice, controls
     },
     /** Call every frame while open: gamepad A starts the run. */
     pollPad(): void {
-      if (!onStart || typeof navigator === 'undefined' || !navigator.getGamepads) return;
-      for (const p of navigator.getGamepads()) if (p?.connected && p.buttons[0]?.pressed) return go();
+      const pads = readPads(); // read every frame, shown or not, so a tap before the card opens is not kept
+      if (!onStart) return;
+      for (const p of pads) if (p.buttons[0]) return go();
     },
     skip: go,
   };
