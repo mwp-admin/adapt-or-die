@@ -29,6 +29,8 @@ export interface FxInfo extends ShapeSpec {
 
 /** A timed visual with its own cleanup. `t` runs 0..1 over `life`. */
 interface Timed {
+  /** the body whose entry point started it: the body is not reusable until this is done (`busy`) */
+  owner: THREE.Object3D | null;
   age: number;
   life: number;
   tick(t: number, dt: number): void;
@@ -143,6 +145,7 @@ const GERM_HIT_FLASH = { whiteMix: 0.35, peak: 0.5, duration: 0.12 };
  */
 export class Fx {
   private bound = new Map<Character, Bound>();
+  private owning: THREE.Object3D | null = null;
   private timed: Timed[] = [];
   /** characters with a telegraph still winding up (not cut) */
   private telegraphs = new Set<{ ch: Character; live: boolean }>();
@@ -235,7 +238,7 @@ export class Fx {
   }
 
   play(name: string, ch: Character, info: FxInfo): void {
-    const b = this.bound.get(ch);
+    const b = this.own(ch);
     if (!b) return;
     switch (name) {
       case 'flash_white':
@@ -270,7 +273,7 @@ export class Fx {
    * flying the way the hit travelled, and a floating number. Real time, so it plays through hitstop.
    */
   hit(ch: Character, info: HitInfo): void {
-    const b = this.bound.get(ch);
+    const b = this.own(ch);
     if (!b) return;
     const big = info.amount >= BIG_HIT || (info.mul ?? 1) > 1;
     if (info.dir.x || info.dir.z) b.lastDir = { x: info.dir.x, z: info.dir.z };
@@ -296,7 +299,7 @@ export class Fx {
    * flashes and swell timers own the body otherwise.
    */
   setCharge(ch: Character, level: number): void {
-    const b = this.bound.get(ch);
+    const b = this.own(ch);
     if (!b) return;
     if (level <= 0) {
       if (b.charge > 0) {
@@ -311,7 +314,7 @@ export class Fx {
 
   /** A quick pop-out ring of light on the floor under the body: charge reached full. */
   chargeFullPop(ch: Character): void {
-    const b = this.bound.get(ch);
+    const b = this.own(ch);
     if (!b) return;
     const p = b.view.position;
     this.particles?.emit('charge_full', { x: p.x, y: p.y, z: p.z });
@@ -320,7 +323,7 @@ export class Fx {
 
   /** The adapt moment: rings of `color` spreading over the floor from the body, and a flash on it. */
   adaptBurst(ch: Character, color: string, ring: AdaptTuning['ring']): void {
-    const b = this.bound.get(ch);
+    const b = this.own(ch);
     if (!b) return;
     const p = b.view.position;
     this.particles?.emit('adapt', { x: p.x, y: p.y, z: p.z }, { color });
@@ -330,6 +333,7 @@ export class Fx {
   }
 
   update(dt: number): void {
+    this.owning = null;
     const g = this.glow;
     if (g && g.age < g.time) {
       g.age += dt;
@@ -352,7 +356,7 @@ export class Fx {
    * while a flash plays, so the flash reads. Applied at the end of `update`, after the flashes have set the body.
    */
   dim(ch: Character, k: number): void {
-    const b = this.bound.get(ch);
+    const b = this.own(ch);
     if (b) b.dim = Math.min(1, Math.max(0, k));
   }
 
@@ -366,8 +370,20 @@ export class Fx {
     });
   }
 
+  /** The bound body of `ch`; effects added until the next call belong to it. */
+  private own(ch: Character): Bound | undefined {
+    const b = this.bound.get(ch);
+    this.owning = b?.view ?? null;
+    return b;
+  }
+
+  /** Is an effect that writes to `view` (its scale, its materials) still running? A pooled body waits for this before it goes back. */
+  busy(view: THREE.Object3D): boolean {
+    return this.timed.some((t) => t.owner === view);
+  }
+
   private add(life: number, tick: Timed['tick'], end: Timed['end']): Timed {
-    const t: Timed = { age: 0, life: Math.max(0.01, life), tick, end };
+    const t: Timed = { owner: this.owning, age: 0, life: Math.max(0.01, life), tick, end };
     this.timed.push(t);
     return t;
   }
@@ -446,7 +462,7 @@ export class Fx {
 
   /** A tip floated over a germ that follows it for `life` seconds (data/tuning/hints.json), popping in and fading out. */
   hint(ch: Character, text: string, color: string, life: number, size = 1, height = 3.2): void {
-    const b = this.bound.get(ch);
+    const b = this.own(ch);
     if (!b) return;
     const font = '900 52px system-ui, sans-serif';
     const canvas = document.createElement('canvas');

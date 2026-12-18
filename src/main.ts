@@ -40,9 +40,10 @@ import { placePack, rollPacks, type PackSpec } from './game/encounter/packs';
 import { AIInput } from './game/input/AIInput';
 import { BUTTONS, type InputComponent } from './game/input/Input';
 import { PlayerInput } from './game/input/PlayerInput';
-import { buildBody, disposeBody, FALLBACK_MODEL, primaryMaterial, tintBody } from './game/render/Model';
+import { buildBody, disposeBody, FALLBACK_MODEL, primaryMaterial, snapshotMaterials, tintBody } from './game/render/Model';
 import { PerfProbe } from './debug/perf';
 import { CharacterWarmup } from './game/render/Warmup';
+import { Pool, type Pooled } from './game/render/Pool';
 import { glbFiles, loadGlbs } from './game/render/GlbLoader';
 import { Environment, wantsLowFx } from './game/render/Environment';
 import { CellLook, resolveLooks } from './game/render/CellLook';
@@ -247,6 +248,7 @@ combatRoot.add(aimPreview);
 const perf = new PerfProbe(renderer, scene);
 perf.glbLoadMs = glbLoadMs;
 perf.warmPending = () => (warmup ? warmup.pending : -1);
+perf.pool = () => ({ ...lookPool.stats, idle: lookPool.total });
 window.__perf = perf;
 window.__aim = { ring: aimRing, preview: aimPreview };
 const iso = new IsoCamera(innerWidth / innerHeight, cameraJson);
@@ -543,6 +545,8 @@ interface Actor extends Body {
   /** the weapon in the hand, for a GLB with a `handBone` */
   held?: HeldWeapon;
   moveSpeed: number;
+  /** the pooled body this actor wears (everything but the character); it goes back to the pool when the actor is removed */
+  look: Look;
   /** the body breathes (`model.pulse`): called every frame with the clock */
   breathe?: (t: number) => void;
   /** the die skill has finished: a germ in this state is swept out of `actors` */
@@ -562,14 +566,28 @@ let bossActor: Actor | null = null;
 /** which phase the boss is in (index into its phases): the music lifts when it changes */
 let bossPhase = 0;
 
-function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3, elite: EliteSpec | null = null): Actor {
-  const body = spawnCharacter(def, store, registry, input, world, at, combat);
-  if (elite) {
-    // a Fever elite: a bigger body (collision too), tinted before the fx bind so hit flashes fall back to the tint
-    body.rb.stats.radius *= elite.size;
-    body.rb.stats.height *= elite.size;
-  }
-  const r = body.rb.radius;
+/** What a character wears: the body, its soft body and clips, the contact shadow. Built once and reused (see `lookPool`); the character itself is cheap and built per spawn. */
+interface Look extends Pooled {
+  view: THREE.Group;
+  body3d: THREE.Group;
+  cell: THREE.Object3D;
+  cellMat: THREE.MeshStandardMaterial;
+  shadow: THREE.Mesh;
+  anim: Animator;
+  clips?: ClipPlayer;
+  held?: HeldWeapon;
+  /** materials back to how the build left them (a flash, a fade or a pop leaves marks) */
+  restore(): void;
+}
+
+/** Idle looks, per character id (an elite is its own key: its size and tint are built in). */
+const lookPool = new Pool<Look>(() => store.content.tuning.pool.keep);
+store.onChange(() => lookPool.clear()); // a hot-reloaded model or tuning: the idle bodies are stale
+
+const lookKey = (def: CharacterDef, elite: EliteSpec | null): string => (elite ? `${def.id}#${elite.size}/${elite.color}/${elite.mix}` : def.id);
+
+/** Builds a look at body radius `r`: the one place a body, its soft body, clips and shadow are made. */
+function buildLook(def: CharacterDef, r: number, elite: EliteSpec | null): Look {
   const view = new THREE.Group();
   // The hit squash scales this inner group (pivot at the feet), leaving `view` to swell/pop.
   const body3d = new THREE.Group();
@@ -584,8 +602,60 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3, elit
   anim.bindNodes();
   anim.bindJelly(cell);
   const ud = cell.userData as { clips?: THREE.AnimationClip[]; clipRoot?: THREE.Object3D; clipNames?: Record<string, string> };
-  const clips = ud.clips && ud.clipRoot && new ClipPlayer(ud.clipRoot, ud.clips, () => store.content.tuning.clips, ud.clipNames, def.model?.glb?.file);
+  const clips = ud.clips && ud.clipRoot ? new ClipPlayer(ud.clipRoot, ud.clips, () => store.content.tuning.clips, ud.clipNames, def.model?.glb?.file) : undefined;
   const held = ud.clipRoot && def.model?.glb?.handBone ? new HeldWeapon(ud.clipRoot, def.model.glb.handBone) : undefined;
+  const shadow = env.contactShadow(r);
+  const restore = snapshotMaterials(view);
+  return {
+    key: lookKey(def, elite),
+    view,
+    body3d,
+    cell,
+    cellMat,
+    shadow,
+    anim,
+    clips,
+    held,
+    restore,
+    dispose() {
+      clips?.dispose();
+      disposeBody(view);
+      shadow.geometry.dispose();
+    },
+  };
+}
+
+/** A look as new, ready to wait in the pool. */
+function resetLook(look: Look): void {
+  look.restore();
+  look.anim.reset(Math.random());
+  look.clips?.reset();
+  look.cell.scale.setScalar(1);
+  look.view.scale.setScalar(1);
+  look.body3d.scale.setScalar(1);
+  look.view.visible = look.shadow.visible = false;
+}
+
+/** A pooled look of this character, or a new one (a pool miss costs what every spawn used to). */
+function takeLook(def: CharacterDef, r: number, elite: EliteSpec | null): { look: Look; pooled: boolean } {
+  const look = lookPool.take(lookKey(def, elite));
+  if (look) return { look, pooled: true };
+  lookPool.built();
+  return { look: buildLook(def, r, elite), pooled: false };
+}
+
+function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3, elite: EliteSpec | null = null): Actor {
+  const t0 = performance.now();
+  const body = spawnCharacter(def, store, registry, input, world, at, combat);
+  if (elite) {
+    // a Fever elite: a bigger body (collision too), tinted before the fx bind so hit flashes fall back to the tint
+    body.rb.stats.radius *= elite.size;
+    body.rb.stats.height *= elite.size;
+  }
+  const r = body.rb.radius;
+  const { look, pooled } = takeLook(def, r, elite);
+  const { view, shadow, anim, clips, held, cell, cellMat } = look;
+  view.position.copy(body.rb.position); // where the spawn effects (the emerge ring and dust) are drawn: a pooled body still holds its last spot
   combatRoot.add(view);
   fx.bind(body.ch, view);
   if (def.team !== 'player' && !def.tags.includes('dummy')) {
@@ -608,8 +678,8 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3, elit
   }
   if (input instanceof AIInput) attachBrain(input, body.ch, def, combat, { content: () => store.content, extraPatterns: (bossId, phaseId) => bossExtras(runFever, bossId, phaseId) });
 
-  const shadow = env.contactShadow(r);
   combatRoot.add(shadow);
+  view.visible = shadow.visible = true;
 
   const pulse = def.model?.pulse;
   const actor: Actor = {
@@ -625,6 +695,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3, elit
     clips: clips || undefined,
     held,
     moveSpeed: Math.max(0.5, def.stats.moveSpeed),
+    look,
     color: def.model?.color ?? '#cccccc',
     elite: elite?.color,
     gone: false,
@@ -685,6 +756,7 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3, elit
     fx.unbind(body.ch);
     view.visible = shadow.visible = false;
   });
+  perf.spawned(def.id, performance.now() - t0, pooled);
   return actor;
 }
 
@@ -700,9 +772,21 @@ function removeActor(a: Actor): void {
   combat.remove(a.ch);
   fx.unbind(a.ch);
   combatRoot.remove(a.view, a.shadow);
-  a.clips?.dispose();
-  disposeBody(a.view);
-  a.shadow.geometry.dispose();
+  a.off();
+  cooling.push(a.look);
+  settleLooks();
+}
+
+/** Looks whose body an effect (a pop, a flash) is still writing to: they wait here, then go back to the pool. */
+const cooling: Look[] = [];
+function settleLooks(): void {
+  for (let i = cooling.length - 1; i >= 0; i--) {
+    const look = cooling[i]!;
+    if (fx.busy(look.view)) continue;
+    cooling.splice(i, 1);
+    resetLook(look);
+    lookPool.give(look);
+  }
 }
 
 /** The player, a boss and the germs nearest the player cast shadows (data scene.json `renderer.shadowActors`); the rest keep their contact disc. */
@@ -1168,13 +1252,16 @@ const fight = new ChamberFight(() => store.content.tuning.packs.spawnTell, {
 // Spawn tells: a ring that shrinks onto the spot.
 const tellViews = new Map<object, THREE.Mesh>();
 const tellGeo = new THREE.RingGeometry(0.85, 1, 32);
+/** one material for every ring: a wave makes a ring per germ, and a material per ring freed its shader when the wave was over */
+const tellMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide });
 function syncTells(): void {
   const total = store.content.tuning.packs.spawnTell;
   const live = new Set<object>(fight.pending);
+  if (fight.pending.length) tellMat.color.set(store.content.tuning.tells.colors[store.content.tuning.tells.spawn.ring.tier] ?? '#ffb020');
   for (const p of fight.pending) {
     let m = tellViews.get(p);
     if (!m) {
-      m = new THREE.Mesh(tellGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(store.content.tuning.tells.colors[store.content.tuning.tells.spawn.ring.tier] ?? '#ffb020'), transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+      m = new THREE.Mesh(tellGeo, tellMat);
       m.rotation.x = -Math.PI / 2;
       combatRoot.add(m);
       tellViews.set(p, m);
@@ -1185,7 +1272,6 @@ function syncTells(): void {
   for (const [key, m] of tellViews) {
     if (live.has(key)) continue;
     combatRoot.remove(m);
-    (m.material as THREE.Material).dispose();
     tellViews.delete(key);
   }
 }
@@ -1978,6 +2064,7 @@ function playerFx(dt: number, frozen: boolean, cam: THREE.Camera): void {
     pendingHint = null;
   }
   fx.update(dt);
+  settleLooks();
   for (const a of actors) if (a.elite && !a.gone && Math.random() < dt * 3) particles.emit('elite_aura', { x: a.view.position.x, y: a.view.position.y, z: a.view.position.z }, { color: a.elite, scale: a.rb.radius / 0.55 });
   for (const a of actors) if (!a.gone) statusLook.step(dt, { ch: a.ch, x: a.view.position.x, y: a.view.position.y, z: a.view.position.z, mid: a.rb.stats.height / 2 });
   particles.update(dt);

@@ -2176,6 +2176,16 @@ export const Ore = z.strictObject({
 export type OreTuning = z.infer<typeof Ore>;
 
 /**
+ * data/tuning/pool.json: germ bodies are built once and reused (src/game/render/Pool.ts), so a wave spawning builds nothing.
+ * `keep` is how many idle bodies one character holds before a spare is freed.
+ */
+export const PoolTuning = z.strictObject({
+  id: z.literal('pool'),
+  keep: z.number().int().min(1),
+});
+export type PoolTuningDef = z.infer<typeof PoolTuning>;
+
+/**
  * data/tuning/chain.json: a chained run. After a boss falls the player may enter the bloodstream and pick another site, and each leg
  * is harder than the last (src/game/chain.ts). Leg 1 is the plain numbers; every leg after it adds these per leg, in a straight line.
  */
@@ -2335,5 +2345,5 @@ export const Statuses = z.strictObject({
 });
 export type StatusesTuning = z.infer<typeof Statuses>;
 
-export const TUNING = { statuses: Statuses, aim: Aim, arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, style: Style, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, tells: Tells, particles: Particles, dressing: Dressing, weaponfx: WeaponFx, interact: Interact, ore: Ore, chain: Chain, arc: Arc, fever: Fever, prompts: Prompts } as const;
+export const TUNING = { statuses: Statuses, aim: Aim, arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, style: Style, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, tells: Tells, particles: Particles, dressing: Dressing, weaponfx: WeaponFx, interact: Interact, ore: Ore, chain: Chain, pool: PoolTuning, arc: Arc, fever: Fever, prompts: Prompts } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };
