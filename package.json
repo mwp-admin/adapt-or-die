@@ -15,7 +15,8 @@
     "art:audio": "node art/tools/audio_process.mjs",
     "art:vfx": "node art/tools/vfx_atlas.mjs",
     "art:contact": "node art/tools/contact_sheet.mjs",
-    "art:reel": "node art/tools/audio_reel.mjs"
+    "art:reel": "node art/tools/audio_reel.mjs",
+    "art:compare": "node art/tools/stylescene_compare.mjs"
   },
   "repository": {
     "type": "git",
