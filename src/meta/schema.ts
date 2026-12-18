@@ -74,7 +74,7 @@ export const IncursionSites = z.strictObject({
   perSite: z.tuple([z.number().int().min(1).max(5), z.number().int().min(1).max(5)]).refine(([a, b]) => a <= b, 'perSite must be [min, max]').default([2, 3]),
   /** a site is smaller or bigger than the incursion's `level` by up to this many chambers */
   sizeSpread: z.number().int().min(0).max(2).default(1),
-  /** site names, used in order after a shuffle; "Site A, B, C" when the list runs out */
+  /** one name per map spot, in the order of body_map.shapes.json `regions.<id>.sites` (a site is named after the spot it sits on); at least `count` max */
   names: z.array(z.string().min(1)).default([]),
 });
 export type IncursionSitesDef = z.infer<typeof IncursionSites>;

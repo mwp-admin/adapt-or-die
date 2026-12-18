@@ -57,12 +57,15 @@
     ],
     "sizeSpread": 1,
     "names": [
-      "Upper Lobe",
-      "Lower Lobe",
-      "Bronchial Fork",
-      "Alveoli Cluster",
-      "Pleural Edge",
-      "Hilum"
+      "Left upper lobe",
+      "Right upper lobe",
+      "Trachea",
+      "Left lower lobe",
+      "Right lower lobe",
+      "Heart",
+      "Bronchial fork",
+      "Left bronchi",
+      "Right bronchi"
     ]
   },
   "tint": {

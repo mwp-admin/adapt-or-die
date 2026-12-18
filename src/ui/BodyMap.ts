@@ -349,8 +349,8 @@ export class BodyMap {
       : 'position:absolute;inset:0;width:100%;height:100%;user-select:none';
     this.regionPic.append(img);
     const sites = this.town.sitesFor(p.inc.id);
-    sites.forEach((site, i) => {
-      const at = region.sites[i] ?? ([0.5, 0.5] as Pt);
+    sites.forEach((site) => {
+      const at = region.sites[site.slot] ?? ([0.5, 0.5] as Pt);
       this.siteAt.set(site.id, at);
       this.siteEls.set(site.id, this.siteNode(p, site, at));
     });
