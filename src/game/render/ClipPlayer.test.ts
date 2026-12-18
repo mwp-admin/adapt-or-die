@@ -5,7 +5,7 @@ import { SkillAction } from '../../core';
 import { CONTENT, DT, glbClipSeconds, makeBody } from '../testkit';
 import { buildBody, clearGlbs, registerGlb } from './Model';
 import { Animator } from './Animator';
-import { ClipPlayer, skillHitTime, skillTime, type ClipFrame } from './ClipPlayer';
+import { ClipPlayer, pinRootMotion, skillHitTime, skillTime, type ClipFrame } from './ClipPlayer';
 
 const tuning = (): ClipsTuning => CONTENT.tuning.clips;
 const swing = CONTENT.skills.get('swing_1')!;
@@ -265,8 +265,53 @@ describe('a cued clip (the boss entrance)', () => {
   });
 });
 
+describe('root motion (inPlace)', () => {
+  /** Armature > Hips (the root bone) > Spine; the clip carries the hips 5 m along z while raising them, and swings the spine */
+  function skeleton() {
+    const root = new THREE.Group();
+    const armature = new THREE.Object3D();
+    armature.name = 'Armature';
+    const hips = new THREE.Bone();
+    hips.name = 'Hips';
+    const spine = new THREE.Bone();
+    spine.name = 'Spine';
+    root.add(armature);
+    armature.add(hips);
+    hips.add(spine);
+    const clip = new THREE.AnimationClip('ram', 1, [
+      new THREE.VectorKeyframeTrack('Hips.position', [0, 1], [1, 100, 2, 3, 120, 500]),
+      new THREE.VectorKeyframeTrack('Spine.position', [0, 1], [0, 0, 0, 0, 10, 40]),
+    ]);
+    return { root, hips, spine, clip };
+  }
+
+  it('pins the root bone to its first floor position, keeps its height and leaves other bones alone', () => {
+    const { root, clip } = skeleton();
+    pinRootMotion(clip, root);
+    expect(Array.from(clip.tracks[0]!.values)).toEqual([1, 100, 2, 1, 120, 2]);
+    expect(Array.from(clip.tracks[1]!.values)).toEqual([0, 0, 0, 0, 10, 40]);
+  });
+
+  it('a clip entry marked inPlace stays under its body while it plays', () => {
+    const { root, hips, clip } = skeleton();
+    const cfg: ClipsTuning = { ...tuning(), states: { ram: { loop: true, hold: false, fit: false, start: 0, speed: 1, overlay: false } }, files: { 'm.glb': { ram: { inPlace: true } } } };
+    const p = new ClipPlayer(root, [clip], () => cfg, {}, 'm.glb');
+    p.update(0, { speed: 0, grounded: true, skill: { id: 'ram', def: CONTENT.skills.get('swing_1')! } });
+    for (let i = 0; i < 40; i++) p.update(1 / 60, { speed: 0, grounded: true, skill: { id: 'ram', def: CONTENT.skills.get('swing_1')! } });
+    expect(hips.position.z).toBeCloseTo(2, 5);
+    expect(hips.position.x).toBeCloseTo(1, 5);
+    expect(hips.position.y).toBeGreaterThan(100); // the bob stays
+  });
+
+  it('the colossus charge, its brace and its roar are in place; its other clips are left as the file has them', () => {
+    const f = tuning().files['models/colossus.glb']!;
+    for (const k of ['colossus_ram:aim', 'colossus_ram:locked', 'colossus_ram:charge', 'colossus_burst']) expect(f[k]?.inPlace, k).toBe(true);
+    expect(f.colossus_smash?.inPlace).toBeUndefined();
+  });
+});
+
 describe('skillHitTime for the boss', () => {
-  it('a shockwave is the blow of a slam: the smash clip lands with it', () => {
+  it('a shockwave (the roar) or a wave (the slam) is the blow: the clip lands with it', () => {
     expect(skillHitTime(CONTENT.skills.get('colossus_smash')!)).toBeCloseTo(1.3, 5);
     expect(skillHitTime(CONTENT.skills.get('colossus_burst')!)).toBeCloseTo(1.4, 5);
   });

@@ -3,7 +3,7 @@
     { "name": "tell", "duration": 0.7, "steer": 0, "face": "aim",
       "tags": { "velocity": { "forward": 0, "hold": true } },
       "effects": [ { "type": "vfx", "vfx": "swell", "duration": 0.7 },
-                   { "type": "vfx", "vfx": "telegraph", "duration": 0.7, "shape": "arc", "radius": 10, "arc": 36, "tier": "light" },
+                   { "type": "vfx", "vfx": "telegraph", "duration": 0.7, "shape": "rect", "length": 13.27, "width": 0.54, "count": 3, "spread": 18, "tier": "light" },
                    { "type": "vfx", "vfx": "tell_glow", "duration": 0.7, "part": "mouth|head", "tier": "light", "size": 0.6 }, { "type": "sfx", "sfx": "windup_spit", "pitch": 1.2 } ] },
     { "name": "shoot", "duration": 0.4, "steer": 0, "face": "lock",
       "tags": { "velocity": { "forward": 0, "hold": true } },

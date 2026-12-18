@@ -22,7 +22,8 @@ describe('the 3D Colony Colossus', () => {
 
   it('every skill it casts and its death have a clip entry, and timings are for this file', () => {
     const entries = CONTENT.tuning.clips.states;
-    for (const slot of Object.values(def.slots)) for (const id of slot?.tap ?? []) expect(entries[id], id).toBeDefined();
+    // an entry is the skill's own or one per state (`colossus_ram:charge`)
+    for (const slot of Object.values(def.slots)) for (const id of slot?.tap ?? []) expect(Object.keys(entries).some((k) => k === id || k.startsWith(`${id}:`)), id).toBe(true);
     expect(entries[def.reactions.death!]).toBeDefined();
     expect(entries.entrance).toBeDefined();
     expect(Object.keys(CONTENT.tuning.clips.files)).toContain(glb.file);

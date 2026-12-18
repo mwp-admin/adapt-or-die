@@ -4,7 +4,7 @@
       "tags": { "velocity": { "forward": 0, "hold": true } },
       "effects": [ { "type": "vfx", "vfx": "swell", "duration": 1.0 },
                    { "type": "vfx", "vfx": "tell_glow", "duration": 1.0, "part": "Head", "tier": "light", "size": 0.4 },
-                   { "type": "vfx", "vfx": "telegraph", "duration": 1.0, "shape": "circle", "radius": 14, "tier": "light" },
+                   { "type": "vfx", "vfx": "telegraph", "duration": 1.0, "shape": "rect", "length": 14.45, "width": 0.9, "count": 10, "spread": 36, "tier": "light" },
                    { "type": "sfx", "sfx": "windup_boss", "pitch": 1.2 } ] },
     { "name": "shoot", "duration": 0.5, "steer": 0, "face": "lock",
       "tags": { "velocity": { "forward": 0, "hold": true } },

@@ -154,6 +154,19 @@ describe('Fx telegraph', () => {
     expect(scene.children.length).toBe(before);
   });
 
+  it('a fan is one lane per shot, turned by the spread and centred on the facing', () => {
+    const { scene, fx, ch, before } = setup();
+    fx.play('telegraph', ch, { duration: 0.5, shape: 'rect', length: 10, width: 1, count: 3, spread: 18 });
+    expect(scene.children.length).toBe(before + 3);
+    const yaws = [0, 1, 2].map((i) => (scene.children[before + i] as THREE.Group).rotation.y);
+    expect(yaws[0]).toBeCloseTo(-yaws[2]!, 5);
+    expect(yaws[1]).toBeCloseTo(0, 5);
+    expect(Math.abs(yaws[2]! - yaws[1]!)).toBeCloseTo((18 * Math.PI) / 180, 5);
+    fx.update(0.6); // the wind-up runs out, the flash lands
+    fx.update(1);
+    expect(scene.children.length).toBe(before);
+  });
+
   it('a full circle (bloater) has no side strips and the look is optional', () => {
     const { scene, fx, ch, before } = setup();
     fx.play('telegraph', ch, { duration: 0.2, radius: 2, arc: 360 });
