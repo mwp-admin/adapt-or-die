@@ -244,6 +244,26 @@ Open questions (Q11-Q13 from v2 are answered by 4.2; Q14-Q16 still open):
   B. **Slow-mo side cards:** cards slide in at the screen edge, game runs at ~25% until you pick with 1/2/3.
   C. **World pickups:** 3 orbs drop at your feet; walk into one to take it (no menu, but less room for card text).
   *Rec: A (fights are never stopped, and chain cards have text worth reading in a calm moment).*
+  **Answered by 4.6 (owner, v4):** no level-ups at all; DNA is spent at Gene Shaper rooms.
+
+### 4.6 DNA is a currency: the Gene Shaper (owner, v4)
+
+DNA is no longer an XP bar. Germs drop DNA, you carry it as a run currency, and you spend it in **Gene Shaper**
+rooms inside the level to adapt. Combat is never paused; the choice happens in a calm room.
+
+- **Level:** a new room type `shop` (today: start, combat, chest, antechamber, boss). How many per level: Q26.
+- **HUD:** the DNA bar becomes a DNA counter. No level-up pause, no "full bar" moment.
+- **The Gene Shaper:** shows the cards from 4.4 (new root, level up, chain), each with a DNA price. Walk up, press E,
+  buy any you can afford. Stock and prices: Q27.
+- **Town link:** the Adaptation Lab still decides which variants can appear in the shop (4.5).
+
+Questions:
+- **Q26.** Gene Shapers per level? *Rec: 1 in the middle of the level + 1 in the antechamber before the boss.*
+- **Q27.** What it sells? *Rec: 3 cards (Q23 rule applies), prices: new root 10, level up 6 x level, chain 15;
+  reroll for 3 DNA (+3 each time); bought cards are not replaced.*
+- **Q28.** DNA after the run? *Rec: carries across chained legs (chain-runs), lost when you go home or die; the
+  town economy stays on resources.*
+- **Q29.** Free starter pick? *Rec: no; first Gene Shaper is cheap enough that you can always buy one card by then.*
 
 ---
 
@@ -251,7 +271,7 @@ Open questions (Q11-Q13 from v2 are answered by 4.2; Q14-Q16 still open):
 
 1. Town v2: renames, dash 3 s, one weapon per run from the Armory with World Tree requirements, then the Gym pick,
    then the Lab and the Medicine Lab replacement. (Section 1.)
-2. Adaptations v3: the 5 effect types with variants, levels and chains. (Section 4.)
+2. Adaptations v3: the 5 effect types with variants, levels and chains, bought at the Gene Shaper. (Section 4.)
 3. Per-region germ mix. (Section 2, Q7.)
 4. Spore Queen, then Gut Worm, then Capsid Prime. (Section 3.)
 5. Elite germs. (Section 2, Q8.)
