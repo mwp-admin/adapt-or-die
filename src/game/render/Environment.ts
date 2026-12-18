@@ -24,6 +24,17 @@ export interface FloorLayout {
   y: number;
   rects: readonly FloorRect[];
   chambers: readonly FloorRect[];
+  /** the tissue colour at a point, a multiplier on the floor (white = the plain tissue); absent = plain everywhere */
+  tintAt?: (x: number, z: number, out: THREE.Color) => void;
+  /** colour of the capillary sheet of each chamber, in `chambers` order (white = as drawn) */
+  veinTints?: readonly string[];
+}
+
+/** How one wall or pillar leans from the scene's wall colour: toward `color` by `mix`, its vein light coloured `glow`. */
+export interface WallLook {
+  color: THREE.Color;
+  mix: number;
+  glow: THREE.Color;
 }
 interface Box {
   pos: readonly [number, number, number];
@@ -127,6 +138,7 @@ export class Environment {
   /** painted floor textures by url, kept so a data edit doesn't reload them */
   private floorPhotos = new Map<string, THREE.Texture>();
   private wallMaterials: THREE.MeshStandardMaterial[] = [];
+  private wallLooks = new Map<THREE.Material, WallLook>();
   private rims: THREE.Mesh[] = [];
   /** everything buildBox added to the scene besides the wall itself: glow strips, shadow strips and their geometry/materials */
   private boxExtras: { mesh: THREE.Mesh; dispose: { dispose(): void }[] }[] = [];
@@ -144,6 +156,10 @@ export class Environment {
   private mood: string | null = null;
   private moodGoal = 0;
   private moodK = 0;
+  /** the colour the fog and background lean toward in the place the player is in, how far (0..1), and how far it has got */
+  private lean = new THREE.Color();
+  private leanGoal = 0;
+  private leanK = 0;
   private wetNormal: THREE.DataTexture | null = null;
 
   private contactTex: THREE.CanvasTexture;
@@ -201,7 +217,7 @@ export class Environment {
   }
 
   /** A mesh for a room box: walls are lumpy flesh, steps and pillars a calmer version of it. */
-  buildBox(b: Box, index: number): THREE.Mesh {
+  buildBox(b: Box, index: number, look?: WallLook): THREE.Mesh {
     const c = this.cfg().wall;
     const lump = b.kind === 'wall' ? c.lumpiness : c.lumpiness * 0.5;
     const wet = this.cfg().atmosphere.wet;
@@ -215,6 +231,7 @@ export class Environment {
       mat.map.needsUpdate = true;
     }
     this.wallMaterials.push(mat);
+    if (look) this.wallLooks.set(mat, look);
     if (b.kind === 'wall') {
       this.glowWalls.push(mat);
       this.applyWallVeins(mat);
@@ -244,7 +261,15 @@ export class Environment {
       m.dispose();
     }
     this.wallMaterials = [];
+    this.wallLooks.clear();
     this.glowWalls = [];
+  }
+
+  /** Leans the fog and background toward `color` by `mix` in the place the player is in (null = no lean). It settles in over `atmosphere.fade` seconds; `now` skips that. */
+  setLean(color: string | null, mix = 0, now = false): void {
+    if (color) this.lean.set(color);
+    this.leanGoal = color ? mix : 0;
+    if (now) this.leanK = this.leanGoal;
   }
 
   /** Lays the floor and its capillaries out for a new level. The tissue textures stay; only the plane and the vein sheets move. */
@@ -288,6 +313,8 @@ export class Environment {
     const step = dt / a.fade;
     this.moodK = this.moodGoal > this.moodK ? Math.min(this.moodGoal, this.moodK + step) : Math.max(this.moodGoal, this.moodK - step);
     const look = blendLook(this.look, c, this.mood ? a.moods[this.mood] : undefined, this.moodK);
+    this.leanK = this.leanGoal > this.leanK ? Math.min(this.leanGoal, this.leanK + step) : Math.max(this.leanGoal, this.leanK - step);
+    if (this.leanK > 0) look.fogColor.lerp(this.lean, this.leanK);
 
     const fog = this.scene.fog as THREE.Fog;
     fog.color.copy(look.fogColor);
@@ -323,6 +350,8 @@ export class Environment {
 
     for (const m of this.wallMaterials) {
       m.color.set(c.wall.color);
+      const wl = this.wallLooks.get(m);
+      if (wl) m.color.lerp(wl.color, wl.mix);
       if (!this.glowWalls.includes(m) || c.veins.wallGlow === 0) {
         m.emissive.set(c.wall.emissive);
         m.emissiveIntensity = c.wall.emissiveIntensity;
@@ -466,6 +495,8 @@ export class Environment {
     if (!this.veinFloorTex) return;
     this.floorBox.chambers.forEach((r, i) => {
       const mat = new THREE.MeshBasicMaterial({ map: this.veinFloorTex, transparent: true, opacity: v.floorOpacity, depthWrite: false, fog: false });
+      const tint = this.floorBox.veinTints?.[i];
+      if (tint) mat.color.set(tint);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0).rotateX(-Math.PI / 2), mat);
       m.position.set((r.x0 + r.x1) / 2, this.floorBox.y + 0.012, (r.z0 + r.z1) / 2);
       m.rotation.y = (i % 2) * Math.PI;
@@ -479,6 +510,8 @@ export class Environment {
     const v = this.cfg().veins;
     mat.emissiveMap = this.veinWallTex;
     mat.emissive.set('#ffffff');
+    const wl = this.wallLooks.get(mat);
+    if (wl) mat.emissive.copy(wl.glow);
     mat.emissiveIntensity = v.wallGlow;
     mat.needsUpdate = true;
   }
@@ -564,6 +597,7 @@ export class Environment {
     const geo = new THREE.PlaneGeometry(ext.w, ext.d, seg(ext.w), seg(ext.d));
     const pos = geo.attributes.position!;
     const colors = new Float32Array(pos.count * 3);
+    const tint = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
       // the plane is laid flat (rotated -90° about X), so its local y is -z in the world
       const x = ext.cx + pos.getX(i);
@@ -572,7 +606,9 @@ export class Environment {
       for (const r of this.floorBox.rects) out = Math.min(out, Math.max(r.x0 - x, x - r.x1, r.z0 - z, z - r.z1, 0));
       const t = Math.min(1, out / 8);
       const dim = 1 - (1 - outsideDim) * (t * t * (3 - 2 * t));
-      colors.set([dim, dim, dim], i * 3);
+      tint.set(0xffffff);
+      this.floorBox.tintAt?.(x, z, tint);
+      colors.set([dim * tint.r, dim * tint.g, dim * tint.b], i * 3);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     return geo;

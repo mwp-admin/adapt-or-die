@@ -11,13 +11,16 @@ export class LevelDressing {
   private disposed = false;
   private instanced: THREE.InstancedMesh[] = [];
   private materials: THREE.Material[] = [];
+  /** the colour each palette gives a prop */
+  private tints: THREE.Color[];
 
   constructor(
-    spots: readonly DressingSpot[],
+    readonly spots: readonly DressingSpot[],
     private readonly tune: DressingTuning,
     private readonly env: Environment,
     private readonly base = import.meta.env.BASE_URL,
   ) {
+    this.tints = tune.palettes.map((p) => new THREE.Color(p.prop));
     void this.load(spots);
   }
 
@@ -42,6 +45,7 @@ export class LevelDressing {
     const at = new THREE.Matrix4();
     const turn = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
+    const tint = (i: number): THREE.Color => this.tints[i] ?? this.tints[0]!;
     m.root.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       const mat = o.material as THREE.MeshPhysicalMaterial;
@@ -57,6 +61,8 @@ export class LevelDressing {
         at.compose(new THREE.Vector3(s.x, -0.04 * s.size, s.z), turn, new THREE.Vector3(s.size, s.size, s.size)).multiply(o.matrixWorld);
         inst.setMatrixAt(k, at);
       });
+      // the palette of each prop's chamber tints it (white leaves the model as drawn)
+      spots.forEach((s, k) => inst.setColorAt(k, tint(s.palette)));
       inst.castShadow = true;
       inst.receiveShadow = true;
       this.env.markShadows(inst);

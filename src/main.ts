@@ -53,6 +53,7 @@ import { PhysicsWorld } from './game/physics/World';
 import { inSector } from './game/combat/geometry';
 import { chamberAt, chamberRect, generateLevel, hash, levelFree, LevelRuntime, minimapRooms, rng, type Chamber, type LevelDef } from './world/level';
 import { floorLayout, LevelView, type LevelFx } from './world/level/LevelView';
+import type { DressingSpot } from './world/level/dressing';
 import { type Body, spawnCharacter } from './game/spawn';
 import { equip, WEAPONS } from './game/weapons';
 import { registerCharge } from './game/tags/charge';
@@ -202,7 +203,7 @@ const env = new Environment({
   scene,
   renderer,
   camera: iso.camera,
-  floor: floorLayout(level),
+  floor: floorLayout(level, store.content.tuning.dressing),
   cfg: () => tinted(store.content.tuning.scene), // a run's biome leans the look toward its colour (src/game/render/biomeTint)
   lowfx: wantsLowFx(location.search, renderer),
 });
@@ -673,8 +674,9 @@ const DEFAULT_BOSS = 'colony_colossus';
 /** Builds everything of `level`: the meshes, the collision, the packs. Call `dropLevel` first when there is a level already. */
 function buildLevel(): void {
   const tune = store.content.tuning.level;
-  env.setFloor(floorLayout(level));
+  env.setFloor(floorLayout(level, store.content.tuning.dressing));
   env.setMood(null, true);
+  env.setLean(null, 0, true);
   view = new LevelView(level, tune, env, wantsLowFx(location.search, renderer), () => store.content.tuning.interact, store.content.tuning.dressing);
   view.onFx = levelFx;
   scene.add(view.group);
@@ -684,8 +686,8 @@ function buildLevel(): void {
   fightNo = 0;
   iso.setRect(level.bounds);
   runtime.events.on('enter', ({ chamber, first }) => first && !run.over && startFight(chamber));
-  // the boss chamber is darker and lit hot at the rim (scene.json atmosphere.moods.boss)
-  runtime.events.on('enter', ({ chamber }) => env.setMood(chamber.kind));
+  // each room type leans the light (the boss chamber is darker and lit hot at the rim: scene.json atmosphere.moods), each tissue palette the fog
+  runtime.events.on('enter', ({ chamber }) => view.enter(chamber));
   runtime.events.on('sealed', () => {
     // the boss chamber closes behind the player and the boss wakes: killing it is the win
     runtime.syncPhysics(world);
@@ -936,7 +938,7 @@ debug.setSandbox({
 declare global {
   interface Window {
     __perf?: PerfProbe;
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec> }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number> }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; nextSeed(seed: number): void };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec>; dressing: readonly DressingSpot[] }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number> }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; nextSeed(seed: number): void };
   }
 }
 window.__game = {
@@ -955,7 +957,7 @@ window.__game = {
   particles,
   iso,
   fight,
-  level: () => ({ def: level, runtime, packs }),
+  level: () => ({ def: level, runtime, packs, dressing: view.dressing?.spots ?? [] }),
   /** puts the player somewhere (tests and the debug panel); the camera follows by itself */
   teleport: (x, z) => {
     player.rb.teleport(new THREE.Vector3(x, 0, z));

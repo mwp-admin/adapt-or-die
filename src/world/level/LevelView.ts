@@ -8,8 +8,10 @@ import { lumpyBox } from '../../game/render/tissue';
 import type { Environment, FloorLayout } from '../../game/render/Environment';
 import { DoorClock, type DoorFrame } from './doorAnim';
 import { scatterDressing } from './dressing';
-import type { LevelDef } from './generate';
+import type { Chamber, LevelDef } from './generate';
 import { LevelDressing } from './LevelDressing';
+import { roomType } from './roomLook';
+import { RoomPalettes } from './roomPalette';
 import type { Wall } from './walls';
 
 /** A wall or pillar the camera loop fades when it hides the player: the mesh plus the box the fade tests read. */
@@ -66,12 +68,15 @@ const colorOf = (hex: string): THREE.Color => {
 const CHEVRON = 2.2;
 const INWARD = { north: [0, 1], south: [0, -1], east: [-1, 0], west: [1, 0] } as const;
 
-/** The floor of a level as the Environment wants it. */
-export function floorLayout(level: LevelDef): FloorLayout {
+/** The floor of a level as the Environment wants it; with the dressing tuning its chambers take their tissue palettes. */
+export function floorLayout(level: LevelDef, dressing?: DressingTuning): FloorLayout {
+  const palettes = dressing ? new RoomPalettes(level, dressing) : null;
   return {
     y: 0,
     rects: level.floors,
     chambers: level.chambers.map((c) => ({ x0: c.cx - c.halfX, x1: c.cx + c.halfX, z0: c.cz - c.halfZ, z1: c.cz + c.halfZ })),
+    tintAt: palettes?.floorAt,
+    veinTints: palettes?.veinTints(),
   };
 }
 
@@ -113,17 +118,19 @@ export class LevelView {
   private fade: THREE.CanvasTexture | null = null;
   /** the props standing in the chambers (none when the level is built without dressing tuning) */
   readonly dressing: LevelDressing | null;
+  private readonly palettes: RoomPalettes | null;
 
   constructor(
     readonly level: LevelDef,
     private readonly tune: LevelTuning,
-    env: Environment,
+    private readonly env: Environment,
     lowfx: boolean,
     private readonly interact: () => InteractTuning,
     dressing?: DressingTuning,
   ) {
     const g = this.group;
     let n = 0;
+    this.palettes = dressing ? new RoomPalettes(level, dressing) : null;
 
     for (const w of level.walls) this.addBox(env, wallBox(w), n++);
     for (const o of level.obstacles) this.addBox(env, { pos: [o.x, o.h / 2, o.z], size: [o.w, o.h, o.d], kind: 'pillar' }, n++);
@@ -136,8 +143,15 @@ export class LevelView {
     this.setLocked(() => false, true);
   }
 
+  /** The player walked into `c`: the place leans into its room type's mood and its palette's fog. */
+  enter(c: Chamber): void {
+    this.env.setMood(roomType(this.level, c));
+    const fog = this.palettes?.fogOf(c);
+    this.env.setLean(fog?.color ?? null, fog?.mix ?? 0);
+  }
+
   private addBox(env: Environment, b: Fadeable['box'] & { inward?: readonly [number, number] }, index: number): void {
-    const mesh = env.buildBox(b, index);
+    const mesh = env.buildBox(b, index, this.palettes?.wallLook(b.pos[0], b.pos[2], b.kind === 'wall' ? 1 : 0.6));
     this.group.add(mesh);
     this.fadeables.push({ mesh, box: b });
   }
