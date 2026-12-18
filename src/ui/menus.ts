@@ -4,7 +4,7 @@ import type { SettingsStore } from '../meta/settings';
 import { PadNav, keyNav, percent, readPads, stepIndex, stepValue, type Nav } from './menuModel';
 
 type Row =
-  | { kind: 'button'; label: string; run: () => void; /** a first press only arms it: "Restart run" -> this text, a second press runs it */ confirm?: string; hidden?: () => boolean; primary?: boolean }
+  | { kind: 'button'; label: string; run: () => void; /** a first press only arms it: "Restart run" -> this text, a second press runs it */ confirm?: string; /** shown in place of the label after it ran, until the cursor moves */ done?: string; hidden?: () => boolean; primary?: boolean }
   | { kind: 'slider'; label: string; get: () => number; set: (v: number) => void }
   | { kind: 'toggle'; label: string; get: () => boolean; set: (v: boolean) => void };
 
@@ -54,6 +54,8 @@ class Panel {
   private readonly refreshers: (() => void)[] = [];
   private index = 0;
   private armed = -1;
+  /** the button that just ran and shows its `done` text */
+  private flashed = -1;
   shown = false;
 
   constructor(title: string, rows: Row[], z: number, backdrop: string, private readonly sound: (kind: 'move' | 'ok') => void) {
@@ -76,7 +78,7 @@ class Panel {
       node.textContent = row.label;
       node.addEventListener('click', () => (this.focus(i, false), this.activate()));
       this.refreshers.push(() => {
-        node.textContent = this.armed === i && row.confirm ? row.confirm : row.label;
+        node.textContent = this.armed === i && row.confirm ? row.confirm : this.flashed === i && row.done ? row.done : row.label;
         node.classList.toggle('armed', this.armed === i);
       });
       return;
@@ -110,6 +112,7 @@ class Panel {
   show(): void {
     this.shown = true;
     this.armed = -1;
+    this.flashed = -1;
     this.index = this.rows.findIndex((_, i) => !this.hidden(i));
     this.root.style.display = 'flex';
     this.refresh();
@@ -131,6 +134,7 @@ class Panel {
     if (i === this.index) return;
     this.index = i;
     this.armed = -1;
+    this.flashed = -1;
     this.refresh();
     if (tick) this.sound('move');
   }
@@ -146,6 +150,7 @@ class Panel {
     }
     this.armed = -1;
     row.run();
+    if (row.done) (this.flashed = this.index, this.refresh());
   }
 
   handle(nav: Nav): void {
@@ -176,6 +181,8 @@ export interface MenuHooks {
   town: () => void;
   /** the title card is up: Y / O open Settings there */
   onTitle: () => boolean;
+  /** "Show tips again": the first-run control prompts come back */
+  resetTips: () => void;
 }
 
 export function createMenus(h: MenuHooks) {
@@ -191,7 +198,7 @@ export function createMenus(h: MenuHooks) {
   const stack: Panel[] = [];
   const top = (): Panel | undefined => stack[stack.length - 1];
 
-  const settings = new Panel('SETTINGS', [pct('master', 'Master'), pct('sfx', 'Effects'), pct('music', 'Music'), pct('shake', 'Screen shake'), flag('hitstop', 'Hitstop'), flag('numbers', 'Damage numbers'), { kind: 'button', label: 'Back', run: () => back() }], 60, '#0a0308f2', h.sound);
+  const settings = new Panel('SETTINGS', [pct('master', 'Master'), pct('sfx', 'Effects'), pct('music', 'Music'), pct('shake', 'Screen shake'), flag('hitstop', 'Hitstop'), flag('numbers', 'Damage numbers'), { kind: 'button', label: 'Show tips again', done: 'Tips will show again', run: () => h.resetTips() }, { kind: 'button', label: 'Back', run: () => back() }], 60, '#0a0308f2', h.sound);
   settings.foot.innerHTML = '<span class="hud-menu-keys">W / S choose · A / D change · Enter select · Esc back</span>';
   let pauseOpen = false;
   const setPause = (v: boolean): void => {
