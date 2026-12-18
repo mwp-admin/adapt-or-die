@@ -48,6 +48,8 @@ describe('skillHitTime', () => {
 
   it('is null for a skill that does not swing, or whose earlier state is an expression', () => {
     expect(skillHitTime(CONTENT.skills.get('dash')!)).toBeNull();
+    // a shot is the blow of a ranged attack: the spitter's clip lines up with the projectile
+    expect(skillHitTime(CONTENT.skills.get('spit')!)).toBeCloseTo(0.9, 5);
     const expr = { ...swing, states: [{ ...swing.states[0]!, duration: 'charge * 2' }, swing.states[1]!] } as SkillDef;
     expect(skillHitTime(expr)).toBeNull();
   });

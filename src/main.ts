@@ -40,6 +40,8 @@ import { Particles } from './game/render/Particles';
 import { Hazards } from './game/render/Hazards';
 import { Trails } from './game/render/Trails';
 import { Smear } from './game/render/Smear';
+import { aimProjectile, buildProjectile, disposeProjectile } from './game/render/ProjectileLook';
+import { WeaponFx } from './game/render/WeaponFx';
 import { Turntable } from './game/render/Turntable';
 import { buildDeathCard } from './game/deathCard';
 import { alertPulse, blinkHidden, edgeMark, LowHpWarning } from './game/readability';
@@ -78,6 +80,15 @@ const content = store.content;
 // `?oldknight` puts the previous knight (player.json `altModels.oldknight`) on the player, to compare the two; only that body's file is fetched.
 const oldKnight = content.characters.get('player')!.altModels.oldknight;
 if (oldKnight && new URLSearchParams(location.search).has('oldknight')) content.characters.get('player')!.model = oldKnight;
+// `?oldgerms` shows the germs without their code skeletons (the mesh and the procedural pose only), to compare the two looks.
+if (new URLSearchParams(location.search).has('oldgerms')) {
+  for (const c of content.characters.values()) {
+    if (!c.model?.glb?.rig) continue;
+    delete c.model.glb.rig;
+    delete c.model.glb.clipNames;
+    delete c.model.anim; // the rigged germs' lighter soft-body numbers
+  }
+}
 await loadGlbs([
   ...glbFiles(content.characters.values()),
   ...WEAPONS.flatMap((w) => (w.held ? [w.held.file] : [])),
@@ -146,7 +157,8 @@ const env = new Environment({
 
 // Swing arcs: a curved smear (data/tuning/smear.json); any other area vfx is a flat wedge that fades out.
 // Soft additive sprites from the VFX atlas (data/tuning/particles.json): hits, kills, dashes, pickups and the adapt burst.
-const particles = new Particles(scene, store.content.tuning.particles, { lowfx: wantsLowFx(location.search, renderer) });
+// weaponfx.json brings its own recipes (trail flashes, bow looses, arrow impacts); they join the atlas recipes
+const particles = new Particles(scene, { ...store.content.tuning.particles, recipes: { ...store.content.tuning.particles.recipes, ...store.content.tuning.weaponfx.recipes } }, { lowfx: wantsLowFx(location.search, renderer) });
 const fx = new Fx(scene, {
   particles,
   killPop: () => store.content.tuning.killpop,
@@ -160,9 +172,12 @@ const fx = new Fx(scene, {
 if (!wantsLowFx(location.search, renderer)) fx.warm(renderer, iso.camera);
 const trails = new Trails(scene, () => store.content.tuning.trails);
 const smear = new Smear(scene, () => store.content.tuning.smear);
+// The weapon in the hand: blade trails, spear jabs, bow nock and recoil, switch flourish (data/tuning/weaponfx.json)
+const weaponFx = new WeaponFx(scene, () => store.content.tuning.weaponfx, particles, (name) => void sfx.play(name));
 const hints = new Hints(() => store.content.tuning.hints);
 /** a tip waits for the WAVE / CLEARED banner to go before it shows (same screen height) */
 let pendingHint: { ch: Character; hint: Hint } | null = null;
+const viewDir = new THREE.Vector3();
 const flashes: { holder: THREE.Group; age: number }[] = [];
 const FLASH_TIME = 0.18;
 const FLASH_OPACITY = 0.85;
@@ -440,24 +455,27 @@ function removeActor(a: Actor): void {
 }
 
 // Projectiles and rings are drawn straight from the sim lists: one mesh each, created on first sight, dropped when the sim drops them.
-const transientViews = new Map<object, THREE.Mesh>();
+const transientViews = new Map<object, THREE.Object3D>();
 function syncTransients(): void {
   const live = new Set<object>();
-  const mesh = (key: object, make: () => THREE.Mesh) => {
+  const mesh = (key: object, make: () => THREE.Object3D) => {
     live.add(key);
     let m = transientViews.get(key);
     if (!m) transientViews.set(key, (m = make()));
     return m;
   };
   for (const p of combat.transients.projectiles) {
+    const look = typeof p.def.look === 'string' ? store.content.tuning.weaponfx.looks[p.def.look] : undefined;
     const m = mesh(p, () => {
-      const made = new THREE.Mesh(new THREE.SphereGeometry(p.size, 12, 8), new THREE.MeshBasicMaterial({ color: p.color ?? '#ffffff' }));
+      // an effect with a `look` (arrow, harpoon) is drawn as that, pointing along its flight; the rest are glowing balls
+      const made = look ? buildProjectile(look, p.color ?? '#ffffff') : new THREE.Mesh(new THREE.SphereGeometry(p.size, 12, 8), new THREE.MeshBasicMaterial({ color: p.color ?? '#ffffff' }));
       scene.add(made);
       return made;
     });
     m.position.set(p.x, p.y, p.z);
+    if (look) aimProjectile(m, look, p.dir);
     // a homing glob wobbles like jelly
-    m.scale.setScalar(p.homing > 0 ? 1 + 0.12 * Math.sin(p.age * 9) : 1);
+    else m.scale.setScalar(p.homing > 0 ? 1 + 0.12 * Math.sin(p.age * 9) : 1);
   }
   for (const r of combat.transients.rings) {
     if (r.delay > 0) continue;
@@ -472,13 +490,20 @@ function syncTransients(): void {
     });
     m.position.set(r.x, r.y + 0.08, r.z);
     m.scale.setScalar(Math.max(0.01, r.front));
-    (m.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - r.front / r.radius);
+    ((m as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - r.front / r.radius);
   }
   for (const [key, m] of transientViews) {
     if (live.has(key)) continue;
+    // a shot ends in a puff: where it hit, or where its range ran out
+    const shot = key as { kind?: string; def?: { impactFx?: unknown }; range?: number; dir?: { x: number; z: number } };
+    if (shot.kind === 'projectile') {
+      const wf = store.content.tuning.weaponfx.impact;
+      const spent = (shot.range ?? 1) <= 1e-6;
+      const recipe = typeof shot.def?.impactFx === 'string' ? shot.def.impactFx : spent ? wf.minRecipe : wf.recipe;
+      if (recipe) particles.emit(recipe, m.position, { dir: shot.dir });
+    }
     scene.remove(m);
-    m.geometry.dispose();
-    (m.material as THREE.Material).dispose();
+    disposeProjectile(m);
     transientViews.delete(key);
   }
 }
@@ -511,11 +536,13 @@ const playerLive = content.characters.get('player')!;
 let playerBase = structuredClone(playerLive);
 let weaponIndex = Math.max(0, WEAPONS.findIndex((w) => w.starter));
 const weaponLabel = createWeaponLabel();
-const pickWeapon = (i: number) => {
+const pickWeapon = (i: number, flourish = false) => {
   if (!WEAPONS[i]) return;
+  const changed = i !== weaponIndex;
   weaponIndex = i;
   equip(playerLive, playerBase, WEAPONS[i]!);
   player.held?.set(WEAPONS[i]!.held);
+  if (flourish && changed) weaponFx.flourish(player.held, player.rb.position);
   weaponLabel.set(WEAPONS.map((w) => w.name), i);
 };
 pickWeapon(weaponIndex);
@@ -527,7 +554,7 @@ store.onChange((c) => {
 addEventListener('keydown', (e) => {
   const n = /^Digit([1-9])$/.exec(e.code)?.[1];
   // With the debug panel open the digits spawn germs instead.
-  if (n && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !debug.visible) pickWeapon(Number(n) - 1);
+  if (n && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !debug.visible) pickWeapon(Number(n) - 1, true);
 });
 feed.attach(player.ch);
 player.ch.events.on('chargeFull', () => fx.chargeFullPop(player.ch));
@@ -767,7 +794,7 @@ debug.setSandbox({
   },
   restart: () => run.restart(),
   count: () => actors.length,
-  weapons: { list: () => WEAPONS.map((w) => ({ id: w.id, name: w.name })), current: () => WEAPONS[weaponIndex]!.id, pick: (id) => pickWeapon(WEAPONS.findIndex((w) => w.id === id)) },
+  weapons: { list: () => WEAPONS.map((w) => ({ id: w.id, name: w.name })), current: () => WEAPONS[weaponIndex]!.id, pick: (id) => pickWeapon(WEAPONS.findIndex((w) => w.id === id), true) },
 });
 
 // Exposed for the Playwright smoke test and the debug panel.
@@ -1080,6 +1107,15 @@ function frame(now: number) {
   lerped.lerpVectors(player.rb.prevPosition, player.rb.position, alpha);
   const held = player.ac.current as SkillAction | null;
   fx.setCharge(player.ch, held?.vars.charge ?? 0);
+  // after the clips have posed the hand: the weapon's trail, pose, glow and nocked arrows
+  player.view.updateMatrixWorld(true);
+  const face = player.mover.facing;
+  weaponFx.update(frozen ? 0 : frameDt * slow, {
+    held: player.held,
+    facing: { x: face.x, z: face.y },
+    toCamera: viewDir.subVectors(iso.camera.position, player.view.position).normalize(),
+    skill: held?.state ? { token: held, id: held.id, def: held.def, state: held.state.name, progress: held.stateProgress, charge: typeof held.vars.charge === 'number' ? held.vars.charge : 0 } : null,
+  });
   if (pendingHint && !banner.visible) {
     fx.hint(pendingHint.ch, pendingHint.hint.text, pendingHint.hint.color, pendingHint.hint.life, pendingHint.hint.size, pendingHint.hint.height);
     pendingHint = null;

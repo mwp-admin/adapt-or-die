@@ -74,6 +74,10 @@ function effectSchema(n: NumSchema): z.ZodType<EffectDef> {
       vfx: z.string().optional(),
       sfx: id.optional(),
       impactSfx: id.optional(),
+      /** projectiles: how the shot is drawn, a key of tuning/weaponfx.json `looks` (an arrow, a harpoon); default a glowing ball */
+      look: id.optional(),
+      /** projectiles: the particle recipe where it lands, instead of weaponfx.json `impact.recipe` */
+      impactFx: id.optional(),
       /** projectiles: the flight path (default straight); `sine` swings it sideways by `wobble` m at `wobbleHz` */
       path: z.enum(['straight', 'sine']).optional(),
       wobble: z.number().min(0).optional(),
@@ -201,6 +205,59 @@ const ModelBody = z.strictObject({
     .optional(),
 });
 
+/**
+ * A code skeleton for a GLB mesh that has none (game/render/GermRig.ts): the mesh is skinned to a spine chain by position along its
+ * length, and appendages (mandibles, a mouth, a tail, tentacles) are built on it. Sizes are fractions of the body's longest side.
+ * Rotations are degrees in each bone's own frame (+Z along the chain, +Y up): rx nods, ry swings sideways, rz rolls.
+ */
+const RigVec = z.tuple([z.number(), z.number(), z.number()]);
+const RigColor = z.string().regex(/^#[0-9a-fA-F]{3,8}$/);
+/** `[t, rx, ry, rz]`, or `[t, rx, ry, rz, sx, sy, sz]` to scale the bone too */
+const RigKey = z.array(z.number()).min(4).max(7);
+const RigTrack = z.strictObject({
+  /** seconds each bone down a chain trails the one before it (a wave travelling along it) */
+  lag: z.number().default(0),
+  /** amplitude multiplier per bone down the chain */
+  gain: z.number().default(1),
+  /** fraction of the clip each further chain of the group (tentacle 0, 1, 2...) is shifted by */
+  phase: z.number().default(0),
+  /** every odd chain gets ry and rz negated (the right mandible mirrors the left) */
+  mirror: z.boolean().default(false),
+  keys: z.array(RigKey).min(2),
+});
+const RigClip = z.strictObject({
+  duration: z.number().positive(),
+  loop: z.boolean().default(false),
+  tracks: z.partialRecord(z.enum(['root', 'spine', 'lobes', 'jaw', 'mouth', 'tail', 'tentacles']), RigTrack),
+});
+const Rig = z.strictObject({
+  /** bones in the spine, tail end to head end */
+  spine: z.number().int().min(2).max(8).default(4),
+  /** the mesh's side lobes (fins) follow a bone of their own: vertices further out than `from` (body lengths from the middle) start to, and past `to` they follow it fully */
+  lobes: z.strictObject({ from: z.number().positive(), to: z.number().positive() }).optional(),
+  /** two curved mandibles hinged at the front, `dir` is where each points at rest (x mirrored for the second) */
+  jaw: z.strictObject({ length: z.number().positive().default(0.28), width: z.number().positive().default(0.09), dir: RigVec.default([0.5, 0, 1]), color: RigColor.optional() }).optional(),
+  /** a dark mouth on the face, in a lip ring; it opens by scale */
+  mouth: z.strictObject({ size: z.number().positive().default(0.16), dir: RigVec.default([0, 0.25, 1]), color: RigColor.optional(), lip: RigColor.optional() }).optional(),
+  tail: z.strictObject({ bones: z.number().int().min(2).max(8).default(4), length: z.number().positive().default(0.5), width: z.number().positive().default(0.06), dir: RigVec.default([0, 0.15, -1]), color: RigColor.optional() }).optional(),
+  /** `count` tentacles fanned over `arc` degrees about the face, `pitch` degrees below (-) or above (+) the horizon */
+  tentacles: z
+    .strictObject({
+      count: z.number().int().min(1).max(10).default(5),
+      bones: z.number().int().min(2).max(6).default(3),
+      length: z.number().positive().default(0.35),
+      width: z.number().positive().default(0.05),
+      arc: z.number().default(120),
+      pitch: z.number().default(-20),
+      color: RigColor.optional(),
+    })
+    .optional(),
+  /** keyframe clips by name: the locomotion ones (`idle`, `move`) and the skill ids (`bite_lunge`, `stagger`, `die`) */
+  clips: z.record(z.string(), RigClip).default({}),
+});
+export type RigDef = z.infer<typeof Rig>;
+export type RigClipDef = z.infer<typeof RigClip>;
+
 /** A GLB body (game/render/Model.ts): fitted so its longest side spans the body's diameter, then `scale`d, turned by `yaw` and moved by `offset`. */
 const ModelGlb = z.strictObject({
   /** path under the site base, e.g. `models/spitter.glb` */
@@ -222,6 +279,8 @@ const ModelGlb = z.strictObject({
   handBone: z.string().optional(),
   /** tuning/clips.json clip name -> the clip's name in this file, where the file names it differently (`{ "run": "Armature|Run_A" }`) */
   clipNames: z.record(z.string(), z.string()).optional(),
+  /** a code skeleton + keyframe clips for this mesh (game/render/GermRig.ts); the mesh is baked to the body frame, so `yaw` is applied to the geometry */
+  rig: Rig.optional(),
   /** the wet-jelly look (game/render/GlbMaterial.ts): gloss, rim, fake translucency, a pulsing core. Every colour defaults to the character's `model.color`. */
   material: z
     .strictObject({
@@ -1575,6 +1634,75 @@ export const Particles = z.strictObject({
 });
 export type ParticlesTuning = z.infer<typeof Particles>;
 
+/**
+ * data/tuning/weaponfx.json: the feel of the weapon in the player's hand (src/game/render/WeaponFx.ts). Looks only: no number here
+ * changes damage, timing or reach. Per skill id, per state name: where a trail is live, how the weapon is thrown about, what glows,
+ * which arrows are nocked, what bursts and what plays.
+ */
+const wfxState = z.string().min(1);
+const WfxTrailLook = z.strictObject({
+  /** `edge`: a ribbon between two points on the blade (a sweep); `tip`: a camera-facing streak from the tip (a thrust) */
+  mode: z.enum(['edge', 'tip']),
+  /** the ribbon's two points along the weapon, 0 = grip, 1 = tip (`edge` only) */
+  inner: z.number().min(0).max(1).default(0.4),
+  outer: z.number().min(0).max(1.2).default(1),
+  /** metres wide at least (a tip streak is this wide; an edge ribbon never gets thinner) */
+  width: z.number().positive(),
+  /** seconds a point of the tail lives */
+  life: z.number().positive(),
+  color,
+  /** the freshest part of the tail blends toward this */
+  hot: color,
+  opacity: z.number().positive(),
+});
+
+const WfxSkillFx = z.strictObject({
+  /** a key of `trails`, live in the `windows` */
+  trail: z.string().optional(),
+  /** [state, from, to]: the trail records while that state is between those shares of its duration (a wind-up's last part, the strike, the start of the recover) */
+  windows: z.array(z.tuple([wfxState, z.number().min(0).max(1), z.number().min(0).max(1)])).optional(),
+  /** state -> metres the weapon is pushed along its own axis (spring-eased): a spear draws back, then jabs */
+  along: z.record(wfxState, z.number()).optional(),
+  /** state -> metres the weapon is pushed along the aim (a bow recoils) */
+  push: z.record(wfxState, z.number()).optional(),
+  /** state -> [from, to] glow 0..1 over the state's duration, or over the charge when the state is held */
+  glow: z.record(wfxState, z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)])).optional(),
+  glowColor: color.optional(),
+  /** states in which the weapon leaves the hand (a thrown harpoon) */
+  hide: z.array(wfxState).optional(),
+  /** arrows laid on the string while `state` runs (or while the charge builds): `count` fanned `spread` degrees apart as it completes */
+  nock: z
+    .strictObject({ state: wfxState, count: z.number().int().min(1).max(9).default(1), spread: z.number().min(0).default(0), length: z.number().positive(), pull: z.number().min(0), color, hot: color })
+    .optional(),
+  /** where `emit` bursts: 0 = the grip, 1 = the weapon's tip */
+  emitAt: z.number().min(0).max(1).optional(),
+  /** state -> particle recipe (`recipes` here or in particles.json) played at `emitAt` when the state begins, aimed along the facing */
+  emit: z.record(wfxState, z.string()).optional(),
+  /** state -> sfx preset played when the state begins */
+  sfx: z.record(wfxState, z.string()).optional(),
+});
+export const WeaponFx = z.strictObject({
+  id: z.literal('weaponfx'),
+  trails: z.record(z.string(), WfxTrailLook),
+  skills: z.record(z.string(), WfxSkillFx),
+  /** how the weapon is eased toward its pose */
+  spring: z.strictObject({ freq: z.number().positive(), damp: z.number().min(0) }),
+  /** the beat when the weapon is switched: it spins about its own axis and pops, then settles */
+  flourish: z.strictObject({ time: z.number().positive(), spin: z.number(), pop: z.number().min(0), ring: z.string().optional(), sfx: z.string().optional(), color }),
+  /** what a flying projectile looks like by its `look` name: an arrow (slim shaft and head) or the weapon's own mesh */
+  looks: z.record(
+    z.string(),
+    z.strictObject({ model: z.string().optional(), length: z.number().positive(), width: z.number().positive(), scale: z.number().positive().default(1), glow: z.number().min(0).default(0) }),
+  ),
+  /** the puff where a projectile ends (a hit or the end of its range) */
+  impact: z.strictObject({ recipe: z.string(), minRecipe: z.string().optional() }),
+  /** extra particle recipes, merged into the particles.json ones */
+  recipes: z.record(z.string(), z.strictObject({ layers: z.array(ParticleLayer).min(1) })),
+});
+export type WeaponFxTuning = z.infer<typeof WeaponFx>;
+export type WeaponSkillFx = z.infer<typeof WfxSkillFx>;
+export type WeaponTrailLook = z.infer<typeof WfxTrailLook>;
+
 /** data/tuning/dressing.json: the props scattered over a level's chambers (src/world/level/dressing.ts, LevelDressing.ts). Looks only: no collision. */
 export const Dressing = z.strictObject({
   id: z.literal('dressing'),
@@ -1608,5 +1736,5 @@ export const Dressing = z.strictObject({
 });
 export type DressingTuning = z.infer<typeof Dressing>;
 
-export const TUNING = { arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, particles: Particles, dressing: Dressing } as const;
+export const TUNING = { arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, particles: Particles, dressing: Dressing, weaponfx: WeaponFx } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };
