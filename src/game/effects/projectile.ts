@@ -19,6 +19,9 @@ export function originOf(ctx: EffectContext) {
 /** Degrees between arrows when several fly with no spread of their own (e.g. the multishot upgrade on a bow). */
 export const DEFAULT_FAN_DEG = 10;
 
+/** Degrees between a split arrow and the one before it when the def gives no `splitSpread`. */
+export const DEFAULT_SPLIT_DEG = 20;
+
 /** How high above the owner's feet a shot flies: the height walls are tested at. */
 export const PROJECTILE_HEIGHT = 0.6;
 
@@ -30,7 +33,7 @@ export function fanAngles(count: number, spreadDeg: number): number[] {
 
 /**
  * `projectile`: `count` shots fanned `spread` degrees apart, each flying `speed` m/s for `range` m.
- * Hits each germ once; `chain` jumps it on to the nearest germ it has not hit; `pierce` lets it fly through that many germs (99 = all). Mods add to `count`, `chain`, `spread`, `homing`. With `count` > 1 and no spread the shots fan `DEFAULT_FAN_DEG` apart so they never stack.
+ * Hits each germ once; `chain` jumps it on to the nearest germ it has not hit; `pierce` lets it fly through that many germs (99 = all); `split` sends that many more arrows out of its first germ hit (see `splitShot`). Mods add to `count`, `chain`, `spread`, `homing`. With `count` > 1 and no spread the shots fan `DEFAULT_FAN_DEG` apart so they never stack.
  * Looks and flight are data: `path: "sine"` swings it `wobble` m sideways `wobbleHz` times a second, `homing` (deg/s) bends it
  * toward the nearest enemy, `trailLife`/`trailWidth` scale its tail.
  */
@@ -67,6 +70,9 @@ export function registerProjectile(reg: Registry, combat: CombatWorld): void {
           damage: stat(def, ctx, 'damage', 1),
           knockback: stat(def, ctx, 'knockback', 0),
           pull: stat(def, ctx, 'pull', 0),
+          split: Math.round(stat(def, ctx, 'split', 0)),
+          splitSpread: stat(def, ctx, 'splitSpread', DEFAULT_SPLIT_DEG),
+          splitDamage: stat(def, ctx, 'splitDamage', 1),
           color: def.color as string | undefined,
           hit: new Set(),
         });

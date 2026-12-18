@@ -2,6 +2,7 @@
 // Costs and resource names/icons come from data (data/meta/buildings, data/meta/resources), so a new resource shows up on its own.
 import type { FeverTuning } from '../core/content/schema';
 import { HEART, type Town } from '../meta';
+import { MASTERY_ARMORY_LEVEL, masteryOf } from '../meta/schema';
 
 export interface CostRow {
   id: string;
@@ -56,6 +57,8 @@ export interface WeaponRow {
   state: 'equipped' | 'owned' | 'locked';
   /** "Armory L2" for a locked one */
   need?: string;
+  /** its mastery: the perk's name and line, and whether the building's level has switched it on ("Armory L3" in `need` until then) */
+  mastery?: { name: string; text: string; on: boolean; need?: string };
 }
 
 /** The weapons a building crafts (a level lists `weapon:<id>`), in weapon order: equipped, owned (can be equipped) or locked (with where it unlocks). Empty for a building with none. */
@@ -69,7 +72,9 @@ export function weaponRows(town: Town, buildingId: string): WeaponRow[] {
     if (!crafted.has(w.id) && !w.starter) return [];
     const level = b.levels.findIndex((l) => l.unlocks.includes(`weapon:${w.id}`));
     const state = town.weapon().id === w.id ? 'equipped' : town.isUnlocked('weapon', w.id) ? 'owned' : 'locked';
-    return [{ id: w.id, name: w.name, key: i + 1, state, ...(state === 'locked' && level > 0 ? { need: `${b.name} L${level}` } : {}) }];
+    const m = w.mastery;
+    const on = !!m && masteryOf(w, town.buildingLevel(buildingId)) !== undefined;
+    return [{ id: w.id, name: w.name, key: i + 1, state, ...(state === 'locked' && level > 0 ? { need: `${b.name} L${level}` } : {}), ...(m ? { mastery: { name: m.name, text: m.text, on, ...(on ? {} : { need: `${b.name} L${MASTERY_ARMORY_LEVEL}` }) } } : {}) }];
   });
 }
 

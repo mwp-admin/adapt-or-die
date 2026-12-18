@@ -151,6 +151,24 @@ export type HeldDef = z.infer<typeof Held>;
 /** How a button shows on the HUD's ability bar: an icon name (src/ui/icons.ts) and a label. */
 export const HudAbility = z.strictObject({ icon: id, name: z.string().min(1) });
 
+/**
+ * A weapon's mastery, on once the Armory is at L3 and the weapon is in the hands: `skills` lays a partial skill over each skill id it names
+ * (`extends` rules: objects by key, arrays by index, `{}` keeps an element), so the skill keeps its id, clips and sounds.
+ */
+export const Mastery = z.strictObject({
+  name: z.string().min(1),
+  /** one line for the Armory panel */
+  text: z.string().min(1),
+  skills: z.record(id, z.record(z.string(), z.unknown())),
+});
+export type MasteryDef = z.infer<typeof Mastery>;
+
+/** The Armory level that gives every weapon its mastery. */
+export const MASTERY_ARMORY_LEVEL = 3;
+
+/** The perk `weapon` has at this Armory level: its mastery from L3 on, nothing before. */
+export const masteryOf = (weapon: { mastery?: MasteryDef }, armoryLevel: number): MasteryDef | undefined => (armoryLevel >= MASTERY_ARMORY_LEVEL ? weapon.mastery : undefined);
+
 export const Weapon = z.strictObject({
   id,
   name: z.string().min(1),
@@ -172,6 +190,8 @@ export const Weapon = z.strictObject({
   hud: z.strictObject({ primary: HudAbility, secondary: HudAbility }).optional(),
   /** the mesh the knight holds while this weapon is equipped */
   held: Held.optional(),
+  /** the perk the Armory's L3 gives this weapon */
+  mastery: Mastery.optional(),
 });
 export type WeaponDef = z.infer<typeof Weapon>;
 

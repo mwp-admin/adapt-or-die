@@ -1,7 +1,7 @@
 // The weapons (data/meta/weapons/*.json): each one is a combo, an optional hold and a secondary. `withLoadout` puts one in the player's hands.
 import { z } from 'zod';
 import type { CharacterDef, SkillDef } from '../core';
-import { Held, HudAbility } from '../meta/schema';
+import { Held, HudAbility, Mastery } from '../meta/schema';
 import { withLoadout } from './loadout';
 
 const id = z.string().regex(/^[a-z][a-z0-9_]*$/);
@@ -27,6 +27,8 @@ export const Weapon = z.strictObject({
   hud: z.strictObject({ primary: HudAbility, secondary: HudAbility }).optional(),
   /** the mesh in the player's hand (game/render/HeldWeapon.ts) */
   held: Held.optional(),
+  /** the perk the Armory's L3 gives this weapon: skill patches laid over the weapon's skills (see meta/schema Mastery) */
+  mastery: Mastery.optional(),
 });
 export type WeaponDef = z.infer<typeof Weapon>;
 

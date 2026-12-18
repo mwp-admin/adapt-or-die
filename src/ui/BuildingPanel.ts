@@ -96,7 +96,13 @@ export function buildingPanel(town: Town, buildingId: string, buy?: () => void, 
         row.dataset.weapon = w.id;
         row.dataset.state = w.state;
         div('width:18px;color:var(--dim,#999)', String(w.key), row);
-        div('flex:1;font-weight:800', w.name, row);
+        const label = div('flex:1;display:flex;flex-direction:column;gap:2px', undefined, row);
+        div('font-weight:800', w.name, label);
+        if (w.mastery) {
+          const perk = div(`font-size:12px;font-weight:400;color:${w.mastery.on ? 'var(--gold,#ffd23f)' : '#8a7a80'}`, `${w.mastery.name}: ${w.mastery.text}${w.mastery.need ? ` (${w.mastery.need})` : ''}`, label);
+          perk.dataset.role = 'mastery';
+          perk.dataset.state = w.mastery.on ? 'on' : 'off';
+        }
         div(`color:${on ? 'var(--gold,#ffd23f)' : '#aaa'};font-size:12px`, on ? 'Equipped' : w.state === 'locked' ? `Locked${w.need ? ` (${w.need})` : ''}` : 'Equip', row);
         if (w.state === 'owned') row.addEventListener('click', () => equip?.(w.id));
       }

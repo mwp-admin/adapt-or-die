@@ -3,7 +3,7 @@
 // character's event bus and only touches its own skills and effects, so a germ's
 // projectile is never seen by the player's Mitosis.
 import { Component, type Character } from '../character';
-import type { ContentStore } from '../content/loader';
+import { mergeExtends, type ContentStore } from '../content/loader';
 import type { CharacterDef, EffectDef, ProcDef, Rarity, SkillDef, SlotDef, SlotName } from '../content/schema';
 import { EVENTS } from '../content/schema';
 import { effectTags, makeEffectContext, type GameEvent, type SpawnEffect, type Vec3 } from '../effects';
@@ -62,6 +62,8 @@ interface QueuedFire {
 export class Adaptations extends Component {
   private ranks = new Map<string, number>();
   private skills = new Map<string, SkillDef>();
+  /** skill id -> a partial skill laid over the file's (arrays by index, `{}` keeps an element): a weapon mastery, see `setSkillPatches` */
+  private patches: Readonly<Record<string, unknown>> = {};
   private mods: ResolvedMod[] = [];
   private procs: ProcRuntime[] = [];
   private procState = new Map<string, ProcState>();
@@ -143,11 +145,21 @@ export class Adaptations extends Component {
     return buildSlot(name, this.opts.def.slots[name], this.ownedList());
   }
 
+  /**
+   * Lays partial skills over the files' (`extends` rules: objects by key, arrays by index) for everything cast from now on; `{}` takes them off.
+   * The skill keeps its id, so its clips, sounds and tune entries stay. Adaptations apply on top.
+   */
+  setSkillPatches(patches: Readonly<Record<string, unknown>>): void {
+    this.patches = patches;
+    this.rebuild();
+  }
+
   skill(id: string): SkillDef {
     const hit = this.skills.get(id);
     if (hit) return hit;
-    const base = this.opts.store.content.skills.get(id);
-    if (!base) throw new Error(`${this.opts.def.id}: skill "${id}" does not exist`);
+    const file = this.opts.store.content.skills.get(id);
+    if (!file) throw new Error(`${this.opts.def.id}: skill "${id}" does not exist`);
+    const base = id in this.patches ? (mergeExtends(file, this.patches[id]) as SkillDef) : file;
     const built = buildSkill(base, this.ownedList());
     this.skills.set(id, built);
     return built;

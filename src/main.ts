@@ -101,6 +101,7 @@ import { BodyMap } from './ui/BodyMap';
 import { FixedLoop as HubLoop } from './game/FixedLoop';
 import { getMeta, getTown, perkBonuses, resetSave, type PerkDef, type Town } from './meta';
 import { splitLoot } from './meta/town';
+import { masteryOf } from './meta/schema';
 import { OrePouch } from './game/ore/OrePouch';
 import { OreView } from './game/render/OreView';
 import { OreDrops } from './game/render/OreDrops';
@@ -836,9 +837,21 @@ const combatHud = {
 };
 /** once a frame: the last-hit bar follows its germ, and sits right under the boss bar while there is one */
 function targetHud(dt: number): void {
+  syncMastery();
   target.step(dt);
   targetBar.setTop(bossBar.visible ? bossBar.bottom + 8 : null);
   targetBar.set(target.view());
+}
+/** the weapon whose mastery is laid over the player's skills ('' = none) */
+let masteryOn = '';
+/** The Armory's L3 perk of the weapon in the hands goes on (and off) the player's skills. Checked every frame, so a build, a pick or the debug panel all take effect. */
+function syncMastery(): void {
+  const weapon = WEAPONS[weaponIndex]!;
+  const mastery = masteryOf(weapon, save.buildingLevel('armory'));
+  const now = mastery ? weapon.id : '';
+  if (now === masteryOn) return;
+  masteryOn = now;
+  player.ad.setSkillPatches(mastery?.skills ?? {});
 }
 const pickWeapon = (i: number, flourish = false) => {
   if (!WEAPONS[i]) return;
@@ -1318,7 +1331,7 @@ declare global {
     __perf?: PerfProbe;
     /** the aim ring and the bow's aim line (e2e and the debug read-out) */
     __aim?: { ring: AimRing; preview: AimPreview };
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; chain: Chain; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; applyStatus(index: number, status: string): void; statusOf(index: number): { names: string[]; stunned: boolean; stacks: number; speed: number } | null; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec>; dressing: readonly DressingSpot[] }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number>; beds: Record<string, number>; duck: number }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; germ(index: number): { hp: number; max: number; damageMul: number } | null; owned(): string[]; nextSeed(seed: number): void; ore(): { nodes: LevelDef['ore']; intact(index: number): boolean; carried: Record<string, number>; onFloor: number; shown: number; bank(won: boolean): Record<string, number> }; dummy(): { x: number; z: number; hp: number; max: number } | null; weapon(): string; equipWeapon(id: string): boolean };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; chain: Chain; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; applyStatus(index: number, status: string): void; statusOf(index: number): { names: string[]; stunned: boolean; stacks: number; speed: number } | null; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec>; dressing: readonly DressingSpot[] }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number>; beds: Record<string, number>; duck: number }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; germ(index: number): { hp: number; max: number; damageMul: number } | null; owned(): string[]; nextSeed(seed: number): void; ore(): { nodes: LevelDef['ore']; intact(index: number): boolean; carried: Record<string, number>; onFloor: number; shown: number; bank(won: boolean): Record<string, number> }; dummy(): { x: number; z: number; hp: number; max: number } | null; weapon(): string; mastery(): string; equipWeapon(id: string): boolean };
   }
 }
 window.__game = {
@@ -1376,6 +1389,8 @@ window.__game = {
   ore: () => ({ nodes: level.ore, intact: (i) => runtime.ore.intact(i), carried: orePouch.carried, onFloor: orePouch.drops.length, shown: oreDrops.count, bank: (won) => splitLoot(orePouch.carried, won, getMeta().config.keepOnDeath).kept }),
   /** the town's training dummy: where it stands and its health, null outside the town */
   weapon: () => WEAPONS[weaponIndex]!.id,
+  /** the weapon whose Armory L3 mastery is on the player's skills ('' = none) */
+  mastery: () => masteryOn,
   /** what the Armory panel does: puts an unlocked weapon in the save's loadout and in the hands (tests start a run with one) */
   equipWeapon: (id) => {
     const i = WEAPONS.findIndex((w) => w.id === id);
