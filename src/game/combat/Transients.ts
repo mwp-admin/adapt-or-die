@@ -225,6 +225,13 @@ export interface Zone {
 export const ZONE_LINGER = 0.6;
 export const ZONE_SFX_EVERY = 2.4;
 
+/** config.liveCaps */
+export interface LiveCaps {
+  projectiles: number;
+  rings: number;
+  lobs: number;
+}
+
 const CHAIN_RANGE = 8;
 /** Homing shots only see enemies this close. */
 const HOMING_RANGE = 14;
@@ -236,6 +243,9 @@ export class Transients {
   readonly rings: Ring[] = [];
   readonly lobs: Lob[] = [];
   readonly zones: Zone[] = [];
+
+  /** most of each alive at once (config.liveCaps); past it the oldest go. Read live so hot reload applies. */
+  limits: () => LiveCaps = () => ({ projectiles: Infinity, rings: Infinity, lobs: Infinity });
 
   constructor(
     private readonly enemiesOf: (owner: Character) => Character[],
@@ -259,11 +269,20 @@ export class Transients {
   }
 
   step(dt: number): void {
+    this.enforceCaps();
     this.stepProjectiles(dt);
     this.stepHitboxes(dt);
     this.stepRings(dt);
     this.stepLobs(dt);
     this.stepZones(dt);
+  }
+
+  /** Drops the oldest projectiles / rings / lobs beyond the live caps (nothing is emitted for them: they just stop). */
+  enforceCaps(): void {
+    const caps = this.limits();
+    for (const [list, cap] of [[this.projectiles, caps.projectiles], [this.rings, caps.rings], [this.lobs, caps.lobs]] as const) {
+      if (list.length > cap) list.splice(0, list.length - cap);
+    }
   }
 
   private stepLobs(dt: number): void {

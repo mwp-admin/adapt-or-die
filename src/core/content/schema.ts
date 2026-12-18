@@ -482,8 +482,16 @@ export const Config = z.strictObject({
   id: z.literal('config'),
   fixedHz: z.number().int().positive().default(60),
   inputBuffer: z.number().min(0).default(0.12),
+  /** a proc's chance is x this per proc depth: 0.5 = half at the second hop, a quarter at the third (1 = chains are as likely as the first proc) */
   procScale: z.number().min(0).max(1).default(0.5),
-  maxProcDepth: z.number().int().min(0).default(2),
+  /** procs stop at this depth: an event emitted by a proc's own effect is depth + 1 */
+  maxProcDepth: z.number().int().min(0).default(3),
+  /** most projectiles / rings / lobs alive at once; past it the oldest go (chains must not fan out into a wall of shots) */
+  liveCaps: z.strictObject({
+    projectiles: z.number().int().min(1).default(200),
+    rings: z.number().int().min(1).default(64),
+    lobs: z.number().int().min(1).default(100),
+  }).default({ projectiles: 200, rings: 64, lobs: 100 }),
   /** master volume, 0..1 (M mutes everything) */
   volume: z.number().min(0).max(1).default(0.6),
   /** per-bus volume on top of the master: sound effects, the music loop, the ambient bed (heartbeat + blood flow) */

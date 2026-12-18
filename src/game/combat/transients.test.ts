@@ -327,3 +327,32 @@ describe('ring', () => {
     expect(hp(targets[0]!)).toBe(14);
   });
 });
+
+describe('live caps', () => {
+  it('the oldest projectiles, rings and lobs go once more than the cap are alive', () => {
+    const { p, fx, fire } = arena([]);
+    fx.combat.transients.limits = () => ({ projectiles: 3, rings: 2, lobs: 1 });
+    for (let i = 0; i < 5; i++) fire(p, { type: 'projectile', damage: 1, speed: 1, range: 50 }, { dir: { x: 0, y: 0, z: 1 }, pos: { x: i, y: 0, z: 0 } });
+    for (let i = 0; i < 4; i++) fire(p, { type: 'ring', damage: 1, radius: 20, speed: 1 }, { pos: { x: i, y: 0, z: 0 } });
+    for (let i = 0; i < 3; i++) fire(p, { type: 'lob', time: 5 }, { pos: { x: i, y: 0, z: 0 } });
+    fx.combat.step(DT);
+    const t = fx.combat.transients;
+    expect([t.projectiles.length, t.rings.length, t.lobs.length]).toEqual([3, 2, 1]);
+    expect(t.projectiles.map((q) => Math.round(q.x))).toEqual([2, 3, 4]); // the newest stay
+    expect(t.rings.map((r) => r.x)).toEqual([2, 3]);
+    expect(t.lobs[0]!.from.x).toBe(2);
+  });
+
+  it('no limits set = nothing dropped', () => {
+    const { p, fx, fire } = arena([]);
+    for (let i = 0; i < 40; i++) fire(p, { type: 'projectile', damage: 1, speed: 1, range: 50 });
+    fx.combat.step(DT);
+    expect(fx.combat.transients.projectiles).toHaveLength(40);
+  });
+
+  it('data caps are far above what the boss and the player fire today', () => {
+    expect(CONTENT.config.liveCaps.projectiles).toBeGreaterThanOrEqual(100);
+    expect(CONTENT.config.liveCaps.lobs).toBeGreaterThanOrEqual(40);
+    expect(CONTENT.config.liveCaps.rings).toBeGreaterThanOrEqual(30);
+  });
+});

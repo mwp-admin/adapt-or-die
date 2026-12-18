@@ -182,6 +182,7 @@ export class Adaptations extends Component {
     for (const p of this.procs) {
       const r = p.rule;
       if (r.on !== type) continue;
+      if (this.isAncestor(p.adaptation, type, ev)) continue; // its own effect (or a descendant) led here: never re-fire an ancestor
       if (r.match && !matchTags(r.match, ev.tags)) continue;
       if (r.target && !(ev.target && matchTags(r.target, (t) => ev.target!.tags.has(t)))) continue;
       const vars = { rank: p.rank };
@@ -200,6 +201,17 @@ export class Adaptations extends Component {
       if (!ok) continue;
       if (this.fire(p, ev, depth, procTags)) state.readyAt = this.time + cooldown;
     }
+  }
+
+  /**
+   * Is `id` already in the event's chain? A proc's own `proc` event is the one exception: that is how a rule of the same adaptation
+   * (a drawback that costs HP per proc) answers it, and it is not a loop.
+   */
+  private isAncestor(id: string, type: string, ev: GameEvent): boolean {
+    const chain = ev.chain;
+    if (!chain?.length) return false;
+    const own = type === 'proc' && ev.adaptation === id && chain[chain.length - 1] === id;
+    return (own ? chain.slice(0, -1) : chain).includes(id);
   }
 
   private fire(p: ProcRuntime, ev: GameEvent, depth: number, procTags: string[]): boolean {
@@ -225,8 +237,9 @@ export class Adaptations extends Component {
         dir = world.aim(this.ch);
     }
     const effect = resolveRank(r.spawn, p.rank) as EffectDef;
-    const init = { ch: this.ch, action: null, vars: { rank: p.rank }, baseTags: ['proc', p.adaptation], depth: depth + 1, origin: { pos, dir, target: ev.target } };
-    this.ch.events.emit('proc', { tags: procTags, depth: depth + 1, adaptation: p.adaptation, pos, dir, target: ev.target });
+    const chain = [...(ev.chain ?? []), p.adaptation];
+    const init = { ch: this.ch, action: null, vars: { rank: p.rank }, baseTags: ['proc', p.adaptation], depth: depth + 1, chain, origin: { pos, dir, target: ev.target } };
+    this.ch.events.emit('proc', { tags: procTags, depth: depth + 1, chain, adaptation: p.adaptation, pos, dir, target: ev.target });
     this.spawn(effect, makeEffectContext(init, effect, this.spawn));
     return true;
   }
