@@ -259,7 +259,7 @@ export class Town {
   // ---- bosses (rolled per visit) ----------------------------------------------------------------------------
   /** Bosses of the incursion's pool whose `requires` is met, in pool order. */
   unlockedBosses(incursion: string): string[] {
-    return (this.meta.incursions.get(incursion)?.bosses ?? []).filter((b) => this.meets(this.meta.bossMeta.get(b)?.requires));
+    return (this.meta.incursions.get(incursion)?.bosses ?? []).filter((b) => this.meta.config.openWorld || this.meets(this.meta.bossMeta.get(b)?.requires));
   }
   /**
    * The boss of this incursion's next visit. Rolled the first time it is asked (the body map card shows it before Go) and
@@ -302,7 +302,9 @@ export class Town {
   /** An incursion is open when its requirement is met and, if a building level lists it, that level is reached. */
   incursionOpen(id: string): boolean {
     const inc = this.meta.incursions.get(id);
-    if (!inc || !this.meets(inc.requires)) return false;
+    if (!inc) return false;
+    if (this.meta.config.openWorld) return true;
+    if (!this.meets(inc.requires)) return false;
     const gated = [...this.meta.buildings.values()].some((b) => b.levels.some((l) => l.unlocks.includes(`incursion:${id}`)));
     return !gated || this.isUnlocked('incursion', id);
   }

@@ -2,7 +2,7 @@
 // Everything shown is read from the building's data (data/meta/buildings), so a new building in JSON shows up without touching this file.
 import { type Town, prettifyId } from '../meta';
 
-function div(css: string, text?: string, parent?: HTMLElement): HTMLElement {
+export function div(css: string, text?: string, parent?: HTMLElement): HTMLElement {
   const e = document.createElement('div');
   e.style.cssText = css;
   if (text !== undefined) e.textContent = text;

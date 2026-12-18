@@ -6,8 +6,8 @@ export interface AppContext {
   go(scene: SceneId, params?: SceneParams): void;
 }
 
-/** 'town' is the hub, 'run' is the fight (main.ts owns the sim, see scenes/RunScene). 'map' joins in step 2b. */
-export type SceneId = 'town' | 'run';
+/** 'town' is the hub, 'map' is the body map (pick an incursion), 'run' is the fight (main.ts owns the sim, see scenes/RunScene). */
+export type SceneId = 'town' | 'map' | 'run';
 
 /** Passed from one scene to the next, e.g. which incursion the run is. */
 export type SceneParams = Record<string, unknown>;

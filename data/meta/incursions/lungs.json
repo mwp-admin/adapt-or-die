@@ -46,5 +46,9 @@
     "iron": 2,
     "stem_crystal": 1
   },
+  "tint": {
+    "color": "#4fb0ff",
+    "mix": 0.6
+  },
   "text": "Airy, pale blue. Pays Oxygen and Iron."
 }

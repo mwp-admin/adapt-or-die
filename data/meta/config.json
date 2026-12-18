@@ -7,5 +7,6 @@
   ],
   "startLoadout": {
     "weapon": "sword"
-  }
+  },
+  "openWorld": true
 }
