@@ -2,7 +2,7 @@
 // The run loop reads this (level size, biome tint, boss); the hub builds it. Pure data, no DOM, no Three.
 import type { Town } from './town';
 import type { IncursionDef } from './schema';
-import { siteLevel } from './sites';
+import { resourcePool, siteLevel } from './sites';
 
 /** Bosses that have a fight in the game. Every other boss in an incursion's pool is rolled and shown, but the fight is the first one here until step 5. */
 export const FIGHTABLE_BOSSES: readonly string[] = ['colony_colossus'];
@@ -19,7 +19,7 @@ export interface RunSetup {
   boss: string;
   /** the boss the run actually fights: `boss` when it exists in the game, else the first fightable one */
   fightBoss: string;
-  /** the resources this run's ore nodes hold (a run site's list; without a site, the incursion's own) */
+  /** the resources this run's ore nodes hold (a run site's list; without a site, the part's resource pool, which its region card lists) */
   resources: string[];
   /** generated-level size: chambers and side branches are [min, max] (and `packs`, when the data sets it) */
   level: NonNullable<IncursionDef['level']> | null;
@@ -38,7 +38,7 @@ export function runSetup(town: Town, incursionId: string, siteId?: string): RunS
     incursion: inc.id,
     site: site?.id ?? null,
     name: site ? `${inc.name} · ${site.name}` : inc.name,
-    resources: site ? [...site.resources] : Object.keys(inc.loot).filter((r) => town.meta.resources.has(r)),
+    resources: site ? [...site.resources] : resourcePool(inc).filter((r) => town.meta.resources.has(r)),
     biome: inc.biome,
     threat: inc.threat,
     features: [...inc.features],

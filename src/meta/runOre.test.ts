@@ -4,7 +4,7 @@ import { CONTENT } from '../game/testkit';
 import { generateLevel } from '../world/level';
 import { loadMeta } from './loader';
 import { runSetup } from './runSetup';
-import { seededRng } from './sites';
+import { resourcePool, seededRng } from './sites';
 import { Town } from './town';
 
 const meta = () => loadMeta(readDataDir('data/meta')).meta!;
@@ -42,7 +42,8 @@ describe('what a run drops is what its card lists', () => {
     const t = new Town(meta());
     for (const inc of t.meta.incursions.values()) {
       const setup = runSetup(t, inc.id);
-      for (const n of oreOf(setup.resources, 5)) expect(setup.resources).toContain(n.resource);
+      expect(setup.resources, `${inc.id} run list`).toEqual(resourcePool(inc));
+      for (const n of oreOf(setup.resources, 5)) expect(resourcePool(inc)).toContain(n.resource);
     }
   });
 });
