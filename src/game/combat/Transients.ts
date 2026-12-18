@@ -7,6 +7,23 @@ import { RigidbodyComponent } from '../RigidbodyComponent';
 
 type Dir = { x: number; z: number };
 
+/** A pulled germ stops this far short of the owner's centre, beyond both radii. */
+const PULL_GAP = 0.3;
+
+/** Drags `target` up to `metres` toward `owner`, never past touching. Germs with poise are too heavy to pull. */
+export function pullToward(owner: Character, target: Character, metres: number): void {
+  const health = target.get(HealthComponent);
+  if (!health.alive || health.poise > 0) return;
+  const orb = owner.get(RigidbodyComponent);
+  const trb = target.get(RigidbodyComponent);
+  const dx = orb.position.x - trb.position.x;
+  const dz = orb.position.z - trb.position.z;
+  const dist = Math.hypot(dx, dz);
+  const room = dist - orb.radius - trb.radius - PULL_GAP;
+  if (room <= 0) return;
+  trb.shove({ x: dx, z: dz }, Math.min(metres, room));
+}
+
 /** Everything that hits on its own after the effect that made it is gone. Each one carries the context it was spawned with. */
 interface Transient {
   ctx: EffectContext;
@@ -41,6 +58,8 @@ export interface Projectile extends Transient {
   /** tail length and width relative to data/tuning/trails.json */
   trailLife: number;
   trailWidth: number;
+  /** metres the germ it hits is dragged toward the owner (0 = none) */
+  pull: number;
   color?: string;
 }
 
@@ -213,6 +232,7 @@ export class Transients {
         if (Math.hypot(trb.position.x - p.x, trb.position.z - p.z) > p.size + trb.radius) continue;
         p.hit.add(target);
         landHit(p.ctx, p.def, target, p.dir, p.damage, p.knockback);
+        if (p.pull > 0) pullToward(p.ctx.ch, target, p.pull);
         if (typeof p.def.impactSfx === 'string') this.sound(p.def.impactSfx);
         if (p.chain > 0 && this.redirect(p, target)) {
           p.chain--;

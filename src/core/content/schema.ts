@@ -80,6 +80,13 @@ function effectSchema(n: NumSchema): z.ZodType<EffectDef> {
       /** projectiles: tail length and width, x the values in tuning/trails.json */
       trailLife: z.number().min(0).optional(),
       trailWidth: z.number().min(0).optional(),
+      /** strikes (swing, shockwave): the zone's shape, the same word for the hitbox and the look (arc | circle | rect) */
+      shape: z.enum(['arc', 'circle', 'rect']).optional(),
+      /** rect strikes: a lane `width` m wide and `length` m long in front of the owner */
+      width: n.optional(),
+      length: n.optional(),
+      /** projectiles: metres a hit germ is dragged toward the owner (germs with poise are not pulled) */
+      pull: n.optional(),
       pitch: n.optional(),
       volume: n.optional(),
       color: z.string().optional(),
