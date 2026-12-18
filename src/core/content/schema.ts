@@ -100,6 +100,18 @@ function effectSchema(n: NumSchema): z.ZodType<EffectDef> {
       part: z.string().optional(),
       /** vfx tell_glow / telegraph: a colour of the shared danger code in tuning/tells.json `colors` (`light`, `heavy`, `blast`) */
       tier: id.optional(),
+      /** rockfall: rocks spread over the arena (`count`) plus `near` round each enemy, landing `nearMin`..`nearMax` m from it; they start over `stagger` s and keep `lane` m between circles */
+      near: n.optional(),
+      stagger: n.optional(),
+      lane: n.optional(),
+      nearMin: n.optional(),
+      nearMax: n.optional(),
+      /** rockfall: draw the falling shot as a tumbling rock */
+      rock: z.boolean().optional(),
+      /** rockfall (and lobs): the particle recipe where it lands */
+      landVfx: id.optional(),
+      /** rockfall: different `count` / `near` while the owner has this tag (a boss's later phase, `phase_<id>`) */
+      more: z.strictObject({ tag: id, count: z.number().min(0).optional(), near: z.number().min(0).optional() }).optional(),
       /** hitbox: how far in front of the owner its centre sits */
       offset: n.optional(),
       /** summon: the character id to call */

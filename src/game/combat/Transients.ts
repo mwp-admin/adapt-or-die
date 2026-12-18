@@ -168,6 +168,11 @@ export interface Lob {
   /** metres the arc rises above the straight line between the two points */
   arc: number;
   size: number;
+  /** seconds before it starts (a rock rain staggers its rocks): until then it is not in the air and not drawn */
+  delay?: number;
+  /** tail length and width relative to data/tuning/trails.json (a falling rock's tail is thin) */
+  trailLife?: number;
+  trailWidth?: number;
   color?: string;
 }
 
@@ -245,7 +250,14 @@ export class Transients {
   private stepLobs(dt: number): void {
     for (let i = this.lobs.length - 1; i >= 0; i--) {
       const l = this.lobs[i]!;
-      l.age = Math.min(l.time, l.age + dt);
+      let step = dt;
+      if (l.delay !== undefined && l.delay > 0) {
+        l.delay -= dt;
+        if (l.delay > 0) continue;
+        step = -l.delay; // the part of this step that is past the start
+        l.delay = 0;
+      }
+      l.age = Math.min(l.time, l.age + step);
       const s = l.age / l.time;
       l.x = l.from.x + (l.to.x - l.from.x) * s;
       l.z = l.from.z + (l.to.z - l.from.z) * s;

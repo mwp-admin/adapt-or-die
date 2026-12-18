@@ -72,6 +72,8 @@ registerBrain('boss', (self, def, combat, ctx) => {
   let restAfter = 0;
   let wasActing = false;
   let enter: BossPhaseDef['enter'];
+  /** the tag of the phase it is in (`phase_<id>`): an attack reads it to do more in a later phase */
+  let phaseTag: (() => void) | null = null;
   let started = false;
   const status = (): BossStatus => ({ name: bossOf().name, hp: health.hp, max: health.maxHp, phase: Math.max(phase, 0) });
   self.events.on('damaged', () => {
@@ -90,6 +92,8 @@ registerBrain('boss', (self, def, combat, ctx) => {
       const first = phase < 0;
       phase = next;
       const p = boss.phases[phase]!;
+      phaseTag?.();
+      phaseTag = self.tags.add(`phase_${p.id}`);
       rb.stats.moveSpeed = movementStats(def).moveSpeed * p.speedMul;
       if (!first) {
         enter = p.enter;

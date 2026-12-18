@@ -67,8 +67,15 @@ export function lobRadius(lob: Pick<Lob, 'def'>): number {
   return r || 2;
 }
 
+/** A lob that has not started yet (a rock waiting its turn in a rain): nothing of it is drawn. */
+export const waiting = (l: Pick<Lob, 'delay'>): boolean => l.delay !== undefined && l.delay > 0;
+
 interface LobView {
-  shot: THREE.Mesh;
+  shot: THREE.Object3D;
+  /** a rock tumbles as it falls */
+  spin: number;
+  /** a particle recipe where it lands (`landVfx`), sized by the radius */
+  land: { recipe: string; at: { x: number; y: number; z: number }; color?: string; scale: number } | null;
   mark: THREE.Group;
   fill: THREE.Mesh;
   edge: THREE.Mesh;
@@ -95,6 +102,7 @@ export class Hazards {
   private readonly disc = new THREE.CircleGeometry(1, 40);
   private readonly ring = new THREE.RingGeometry(0.93, 1, 48);
   private readonly ball = new THREE.SphereGeometry(1, 14, 10);
+  private readonly rock = new THREE.IcosahedronGeometry(1, 0);
   private readonly quad = new THREE.PlaneGeometry(2, 2);
 
   constructor(
@@ -112,12 +120,18 @@ export class Hazards {
   sync(lobs: readonly Lob[], zones: readonly Zone[], dt: number, time: number): void {
     const liveL = new Set<Lob>();
     for (const l of lobs) {
+      if (waiting(l)) continue; // a rock still waiting to start has no warning yet
       liveL.add(l);
       let v = this.lobs.get(l);
       if (!v) this.lobs.set(l, (v = this.makeLob(l)));
       this.updateLob(l, v, time);
     }
-    for (const [l, v] of this.lobs) if (!liveL.has(l)) (this.lobs.delete(l), this.dropLob(v));
+    for (const [l, v] of this.lobs) {
+      if (liveL.has(l)) continue;
+      this.lobs.delete(l);
+      if (v.land) this.fx?.emit(v.land.recipe, v.land.at, { color: v.land.color, scale: v.land.scale });
+      this.dropLob(v);
+    }
 
     const liveZ = new Set<Zone>();
     for (const z of zones) {
@@ -135,7 +149,10 @@ export class Hazards {
   private makeLob(l: Lob): LobView {
     const hostile = !this.friendly(l);
     const color = hostile ? DANGER : (l.color ?? '#ffffff');
-    const shot = new THREE.Mesh(this.ball, new THREE.MeshBasicMaterial({ color: l.color ?? '#ffffff' }));
+    const rock = l.def.rock === true;
+    const shot = rock
+      ? new THREE.Mesh(this.rock, new THREE.MeshStandardMaterial({ color: l.color ?? '#a39587', roughness: 0.95, flatShading: true }))
+      : new THREE.Mesh(this.ball, new THREE.MeshBasicMaterial({ color: l.color ?? '#ffffff' }));
     shot.scale.setScalar(l.size);
     const radius = lobRadius(l);
     const mark = new THREE.Group();
@@ -148,11 +165,14 @@ export class Hazards {
     mark.position.set(l.to.x, l.to.y + FLOOR_LIFT + 0.02, l.to.z);
     mark.scale.setScalar(radius);
     this.scene.add(shot, mark);
-    return { shot, mark, fill, edge, radius };
+    const recipe = l.def.landVfx;
+    const land = typeof recipe === 'string' ? { recipe, at: { x: l.to.x, y: l.to.y + 0.1, z: l.to.z }, color: l.color, scale: radius / 2 } : null;
+    return { shot, spin: (l.to.x * 7.3 + l.to.z * 3.1) % 6, land, mark, fill, edge, radius };
   }
 
   private updateLob(l: Lob, v: LobView, time: number): void {
     v.shot.position.set(l.x, l.y, l.z);
+    if (l.def.rock === true) v.shot.rotation.set(v.spin + l.age * 3, v.spin * 2 + l.age * 2, 0);
     if (typeof l.def.vfx === 'string') this.fx?.emit(l.def.vfx, { x: l.x, y: l.y, z: l.z }, { color: l.color });
     const p = l.age / l.time;
     // the fill climbs to the full circle as the shot comes down; the edge blinks faster near the end
@@ -163,7 +183,7 @@ export class Hazards {
 
   private dropLob(v: LobView): void {
     this.scene.remove(v.shot, v.mark);
-    (v.shot.material as THREE.Material).dispose();
+    ((v.shot as THREE.Mesh).material as THREE.Material).dispose();
     (v.fill.material as THREE.Material).dispose();
     (v.edge.material as THREE.Material).dispose();
   }

@@ -54,6 +54,17 @@ describe('move', () => {
     expect(side.rz).toBeLessThan(-0.2);
     expect(run(new PoseSolver(), {}, 1).rx).toBeCloseTo(0, 1);
   });
+  it('a charge many times the walking speed leans no further than a hard run (it must not tip over onto the floor)', () => {
+    const s = new PoseSolver();
+    let worst = 0;
+    for (let i = 0; i < 90; i++) worst = Math.max(worst, Math.abs(s.step(1 / 60, cfg, { ...REST, lz: 10 }).rx));
+    const side = new PoseSolver();
+    let worstSide = 0;
+    for (let i = 0; i < 90; i++) worstSide = Math.max(worstSide, Math.abs(side.step(1 / 60, cfg, { ...REST, lx: 7, lz: 7 }).rz));
+    expect(worst).toBeLessThan(0.7);
+    expect(worstSide).toBeLessThan(0.7);
+    expect(worst).toBeGreaterThan(0.3); // still a lean
+  });
   it('squashes on starting and stretches on stopping', () => {
     const s = new PoseSolver();
     run(s, {}, 0.5);

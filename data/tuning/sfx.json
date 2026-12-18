@@ -101,6 +101,11 @@
       { "wave": "triangle", "freq": [2250, 1800], "decay": 0.08, "gain": 0.2 },
       { "wave": "noise", "filter": { "type": "highpass", "freq": 4500 }, "decay": 0.04, "gain": 0.3 }
     ] },
+    "rock_break": { "cooldown": 0.04, "jitter": 0.08, "layers": [
+      { "wave": "sine", "freq": [150, 38], "decay": 0.34, "gain": 0.95 },
+      { "wave": "noise", "filter": { "type": "bandpass", "freq": [3200, 500], "q": 0.8 }, "decay": 0.3, "gain": 0.8 },
+      { "wave": "noise", "filter": { "type": "highpass", "freq": 2400 }, "decay": 0.12, "gain": 0.5 }
+    ] },
     "ore_break": { "cooldown": 0.05, "jitter": 0.06, "layers": [
       { "wave": "noise", "filter": { "type": "bandpass", "freq": [5200, 1400], "q": 1.2 }, "decay": 0.22, "gain": 0.7 },
       { "wave": "sine", "freq": [1800, 700], "decay": 0.2, "gain": 0.35 },
