@@ -18,18 +18,30 @@ export const UNLOCK_KINDS = ['weapon', 'armor', 'medicine', 'incursion'] as cons
 export type UnlockKind = (typeof UNLOCK_KINDS)[number];
 const unlock = z.string().regex(new RegExp(`^(${UNLOCK_KINDS.join('|')}):[a-z][a-z0-9_]*$`), `unlocks read "kind:id", kind is one of ${UNLOCK_KINDS.join(', ')}`);
 
-export const RARITIES = ['common', 'uncommon', 'scarce'] as const;
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color is #rrggbb');
+const publicPath = (ext: string) => z.string().regex(new RegExp(`^(?!/)(?!.*\\.\\.)[\\w./-]+\\.${ext}$`), `a .${ext} path under public/ (no leading slash)`);
 
+/**
+ * One resource = one file in data/meta/resources/<id>.json. Adding a resource means adding that file (and its icon); no code.
+ * Costs, run sites and ore nodes name resources by id; the loader fails on an id with no file here.
+ */
 export const Resource = z.strictObject({
   id,
   name: z.string().min(1),
-  rarity: z.enum(RARITIES),
+  /** place in the inventory grid (low first); ties and missing go by id */
+  order: z.number().int().optional(),
+  /** inventory tooltip: what it is */
+  description: z.string().min(1),
+  /** inventory tooltip: where it is found */
+  foundIn: z.string().min(1),
+  /** inventory icon, a .png under public/ */
+  icon: publicPath('png'),
+  /** the ore node's mesh in runs, a .glb under public/; without it the node is a crystal tinted with `color` */
+  model: publicPath('glb').optional(),
   /** crystal tint in the world and on the HUD */
-  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color is #rrggbb'),
-  /** pickups one broken ore node gives: [min, max] */
-  drop: z.tuple([count.min(1), count.min(1)]).refine(([a, b]) => a <= b, 'drop must be [min, max]').default([1, 3]),
-  /** the ore's 3D model, a .glb under public/ (none = a crystal tinted by `color`) */
-  model: z.string().regex(/^[\w./-]+\.glb$/, 'a .glb path under public/').optional(),
+  color: hexColor,
+  /** pickups an ore node of this resource drops when broken: [min, max], inclusive */
+  drop: z.tuple([count.min(1), count.min(1)]).refine(([a, b]) => a <= b, 'drop must be [min, max]'),
 });
 export type ResourceDef = z.infer<typeof Resource>;
 
@@ -183,7 +195,7 @@ export const Medicine = z.strictObject({
   /** seconds, before Medicine Lab boosts */
   duration: z.number().positive(),
   rules: z.array(Rule).min(1),
-  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color is #rrggbb').optional(),
+  color: hexColor.optional(),
   text: z.string().optional(),
 });
 export type MedicineDef = z.infer<typeof Medicine>;
@@ -223,10 +235,12 @@ export const MetaConfig = z.strictObject({
 export type MetaConfigDef = z.infer<typeof MetaConfig>;
 
 /** What a save file holds. Bump SAVE_VERSION and add a migration in save.ts when this changes. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const SaveData = z.strictObject({
   version: z.number().int(),
   resources: z.record(id, count),
+  /** resource ids the player has ever held. The inventory lists only these; a spent-down resource stays listed at 0. */
+  discovered: z.array(id),
   buildings: z.record(id, count),
   upgrades: z.record(id, count),
   loadout: Loadout,

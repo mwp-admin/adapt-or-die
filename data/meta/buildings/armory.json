@@ -23,7 +23,7 @@
       "cost": {
         "iron": 8,
         "calcium": 6,
-        "stem_crystal": 1
+        "amino_acid": 1
       },
       "unlocks": [
         "weapon:bow",
@@ -35,7 +35,7 @@
       "cost": {
         "iron": 20,
         "calcium": 15,
-        "stem_crystal": 2
+        "amino_acid": 2
       },
       "unlocks": [],
       "text": "Weapon tier 2."

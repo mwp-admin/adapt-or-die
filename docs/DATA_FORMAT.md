@@ -295,3 +295,17 @@ A run is one generated level (`src/world/level`), made fresh from a seed (`?seed
 
 **`data/bosses/<id>.json`:** a boss is a normal character (`input: { "ai": "boss", "boss": "<id>" }`, its attacks in slots) plus this file: `{ id, character, name, phases: [{ id, hpBelow, enter?, speedMul, patterns: [{ slot, weight, minRange, maxRange, gap }] }] }`. The `boss` brain waits a beat, then repeatedly picks a pattern by `weight` among those whose `minRange..maxRange` holds the distance to the cell, presses its `slot`, and rests `gap` s after the action ends (the player's punish window); with none in range it walks in or backs off. A phase starts when HP falls below `hpBelow` (the first is 1, thresholds fall); `enter` is a slot pressed once on the change (give its skill a high `priority` and the `invulnerable` tag: it cuts in as a roar); `speedMul` scales `moveSpeed`. The loader checks the character exists, its input names this boss, and every slot is on it. The boss's own `ch.events` say `bossStart | bossHp | bossPhase | bossDead` `{ name, hp, max, phase }` for the bar (`src/ui/BossBar.ts`). Its adds die with it and count as neither kills nor DNA. `data/tuning/anim.json` `jelly.germs` needs an entry per germ, the boss included.
 
+
+## 12. Resources (`data/meta/resources/<id>.json`)
+One file per resource; the file name is the id. **A new resource = one new file and its icon, no code.** Costs (`buildings`, `upgrades`, `blueprints`), run loot and `config.startResources` name resources by id, and the load fails (`unknown resource "x"`) when an id has no file.
+
+```json
+{ "id": "iron", "name": "Iron", "order": 4, "description": "…", "foundIn": "Liver and Lungs, in rust-red ore veins.",
+  "icon": "icons/resources/iron.png", "model": "models/ore_iron.glb", "color": "#c0583a", "drop": [2, 3] }
+```
+- `description`, `foundIn`: the inventory tooltip (what it is, where it is found).
+- `icon`: a `.png` under `public/` (128 px, transparent). A test checks the file exists.
+- `model`: optional `.glb` under `public/` for the ore node in a run. Without it the node is a crystal tinted with `color`.
+- `drop`: `[min, max]` pickups one ore node of this resource drops when broken (inclusive, min >= 1).
+- `order`: optional place in the inventory grid, low first; otherwise by id.
+- Save (v5): `resources` holds the counts and `discovered` lists the ids ever held. The inventory shows only discovered resources; a spent-down one stays at 0. `Town.discover(id)` marks a run pickup, `Town.discoveredResources()` lists them in order.

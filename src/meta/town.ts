@@ -3,7 +3,7 @@
 // UI and scenes call these methods and subscribe to `onChange`; they never edit `state` themselves.
 import { Emitter } from '../core/events';
 import type { MetaContent } from './loader';
-import type { ArmorDef, BlueprintDef, BonusStat, CostDef, MedicineDef, SaveDataT, UnlockKind, WeaponDef } from './schema';
+import type { ArmorDef, BlueprintDef, BonusStat, CostDef, MedicineDef, ResourceDef, SaveDataT, UnlockKind, WeaponDef } from './schema';
 import { SAVE_VERSION } from './schema';
 
 export type Loadout = SaveDataT['loadout'];
@@ -72,6 +72,7 @@ export class Town {
     return {
       version: SAVE_VERSION,
       resources: { ...c.startResources },
+      discovered: Object.keys(c.startResources),
       buildings: Object.fromEntries([...meta.buildings.keys()].map((id) => [id, 0])),
       upgrades: {},
       blueprints: {},
@@ -109,8 +110,28 @@ export class Town {
     for (const [r, n] of Object.entries(amounts)) {
       if (!this.meta.resources.has(r)) throw new Error(`unknown resource "${r}"`);
       this.state.resources[r] = this.resource(r) + n;
+      if (n > 0) this.markDiscovered(r);
     }
     this.touch();
+  }
+  /** Resources the player has ever held, in inventory order (data `order`, then id). Spent-down ones stay, at 0. */
+  discoveredResources(): ResourceDef[] {
+    return this.state.discovered
+      .map((r) => this.meta.resources.get(r))
+      .filter((r): r is ResourceDef => !!r)
+      .sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.id.localeCompare(b.id));
+  }
+  isDiscovered(id: string): boolean {
+    return this.state.discovered.includes(id);
+  }
+  /** Marks a resource as found without giving any (a run pickup counts the moment it is collected). Ignores unknown ids. */
+  discover(id: string) {
+    if (this.meta.resources.has(id) && this.markDiscovered(id)) this.touch();
+  }
+  private markDiscovered(id: string): boolean {
+    if (this.state.discovered.includes(id)) return false;
+    this.state.discovered.push(id);
+    return true;
   }
   private spend(cost: CostDef) {
     for (const [r, n] of Object.entries(cost)) this.state.resources[r] = this.resource(r) - n;
@@ -364,7 +385,12 @@ export class Town {
     const drop = report.won && bossId ? this.bossDrop(bossId, rng) : null;
     const total: CostDef = {};
     for (const part of [kept, produced]) for (const [r, n] of Object.entries(part)) total[r] = (total[r] ?? 0) + n;
-    for (const [r, n] of Object.entries(total)) this.state.resources[r] = this.resource(r) + n;
+    for (const [r, n] of Object.entries(total)) {
+      this.state.resources[r] = this.resource(r) + n;
+      if (n > 0) this.markDiscovered(r);
+    }
+    // everything picked up in the run was seen, kept or not
+    for (const r of Object.keys(report.loot)) if (this.meta.resources.has(r)) this.markDiscovered(r);
     const blueprints = [...(report.blueprints ?? []), ...(drop ? [drop] : [])].filter((b, i, all) => all.indexOf(b) === i && this.findBlueprint(b));
     this.state.runs += 1;
     this.noteBest(report);

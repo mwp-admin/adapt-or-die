@@ -1,7 +1,10 @@
 {
   "id": "calcium",
+  "order": 5,
   "name": "Calcium",
-  "rarity": "uncommon",
+  "description": "The mineral of bone and teeth. Makes things hard to break.",
+  "foundIn": "Bone, Gut and Brain, in pale crystals.",
+  "icon": "icons/resources/calcium.png",
   "color": "#f1ece0",
   "drop": [
     1,

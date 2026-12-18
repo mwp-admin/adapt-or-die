@@ -1,7 +1,10 @@
 {
   "id": "glucose",
+  "order": 1,
   "name": "Glucose",
-  "rarity": "common",
+  "description": "Sugar the cells burn for quick energy. Everything you build runs on it.",
+  "foundIn": "Everywhere in the body, richest in the Gut.",
+  "icon": "icons/resources/glucose.png",
   "color": "#ffd23f",
   "drop": [
     2,

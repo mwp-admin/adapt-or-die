@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { existsSync } from 'node:fs';
 import { readDataDir } from '../core/content/readDataDir';
 import { formatMetaError, loadMeta, type MetaContent } from './loader';
 import { SAVE_KEY, SaveStore, readSave, type KeyValueStorage } from './save';
+import { SAVE_VERSION } from './schema';
 import { Town, rollRunLoot, spreadLoot, splitLoot } from './town';
 
 const rawFiles = () => readDataDir('data/meta');
@@ -35,6 +37,48 @@ describe('meta data', () => {
     expect(meta.buildings.size).toBe(5);
     expect([...meta.buildings.keys()].sort()).toEqual(['adaptation_lab', 'armory', 'marrow_gym', 'medicine_lab', 'tree']);
     expect(meta.incursions.size).toBe(3);
+  });
+
+  it('every resource has its icon (and ore model, when it names one) under public/', () => {
+    for (const r of load().resources.values()) {
+      expect(existsSync(`public/${r.icon}`), `${r.id}: public/${r.icon}`).toBe(true);
+      if (r.model) expect(existsSync(`public/${r.model}`), `${r.id}: public/${r.model}`).toBe(true);
+    }
+  });
+
+  it('the starter set is the five locked resources, in inventory order', () => {
+    const meta = load();
+    expect([...meta.resources.values()].sort((a, b) => (a.order ?? 99) - (b.order ?? 99)).map((r) => r.id)).toEqual(['glucose', 'oxygen', 'amino_acid', 'iron', 'calcium']);
+    for (const r of meta.resources.values()) expect(r.drop[0]).toBeLessThanOrEqual(r.drop[1]);
+  });
+
+  it('a resource file needs description, foundIn, icon and a drop range; typos fail', () => {
+    const bad = (patch: Record<string, unknown>) => errorsOf((f) => { f['resources/iron.json'] = { ...f['resources/iron.json'], ...patch }; });
+    expect(bad({ icon: '/icons/iron.png' }).join('\n')).toContain('resources/iron.json › icon');
+    expect(bad({ icon: 'icons/iron.jpg' }).join('\n')).toContain('› icon');
+    expect(bad({ model: 'models/ore.png' }).join('\n')).toContain('› model');
+    expect(bad({ drop: [3, 1] }).join('\n')).toContain('drop must be [min, max]');
+    expect(bad({ drop: [0, 1] }).join('\n')).toContain('› drop');
+    expect(bad({ foundIn: '' }).join('\n')).toContain('› foundIn');
+    expect(bad({ colour: '#fff' }).join('\n')).toContain('colour');
+    expect(errorsOf((f) => { const { description: _d, ...rest } = f['resources/iron.json']; f['resources/iron.json'] = rest; }).join('\n')).toContain('› description');
+  });
+
+  it('adding a resource is one file: it loads, and a cost can name it at once', () => {
+    const f = files() as Record<string, any>;
+    f['resources/zinc.json'] = { id: 'zinc', name: 'Zinc', description: 'A trace metal.', foundIn: 'Anywhere.', icon: 'icons/resources/iron.png', color: '#8899aa', drop: [1, 2] };
+    f['upgrades/cilia.json'].levels[0].cost = { zinc: 2 };
+    const meta = load(f);
+    expect(meta.resources.get('zinc')!.drop).toEqual([1, 2]);
+    expect(meta.upgrades.get('cilia')!.levels[0]!.cost).toEqual({ zinc: 2 });
+  });
+
+  it('costs, loot and building output that name an unknown resource fail the load', () => {
+    expect(errorsOf((f) => { f['buildings/armory.json'].levels[1].cost = { unobtainium: 1 }; }).join('\n')).toContain('unknown resource "unobtainium"');
+    expect(errorsOf((f) => { f['incursions/gut.json'].loot.unobtainium = [1, 2]; }).join('\n')).toContain('unknown resource "unobtainium"');
+    expect(errorsOf((f) => { f['blueprints/cytokine_burst.json'].cost = { unobtainium: 1 }; }).join('\n')).toContain('unknown resource "unobtainium"');
+    expect(errorsOf((f) => { f['config.json'].startResources = { unobtainium: 1 }; }).join('\n')).toContain('unknown resource "unobtainium"');
+    expect(errorsOf((f) => { delete f['resources/iron.json']; }).join('\n')).toContain('unknown resource "iron"'); // iron is still named by costs
   });
 
   it('rejects typos, unknown refs and unreachable content with file › path: why', () => {
@@ -192,8 +236,8 @@ describe('town economy', () => {
       expect(l.oxygen).toBeLessThanOrEqual(14);
       expect(l.iron ?? 0).toBeLessThanOrEqual(4);
     }
-    expect(rollRunLoot(meta, 'brain', () => 0).stem_crystal).toBeUndefined();
-    expect(rollRunLoot(meta, 'brain', () => 0.999).stem_crystal).toBe(1);
+    expect(rollRunLoot(meta, 'brain', () => 0).amino_acid).toBeUndefined();
+    expect(rollRunLoot(meta, 'brain', () => 0.999).amino_acid).toBe(1);
     const drops = spreadLoot({ oxygen: 9, iron: 2 }, 4);
     expect(drops).toHaveLength(4);
     const sum: Record<string, number> = {};
@@ -251,7 +295,7 @@ describe('town economy', () => {
   it('pacing: stem crystals gate L2, first L2 lands on run 6-8', () => {
     const meta = load();
     const t = new Town(meta);
-    for (const b of order) expect(JSON.stringify(t.nextBuildingLevel(b)!.cost)).not.toContain('stem_crystal');
+    for (const b of order) expect(JSON.stringify(t.nextBuildingLevel(b)!.cost)).not.toContain('amino_acid');
     const buy = () => {
       for (const b of order) if (t.buildingLevel(b) === 0) t.upgradeBuilding(b);
     };
@@ -370,11 +414,11 @@ describe('adaptation lab, medicine lab and armor', () => {
       const w = t.finishRun({ incursion: 'lungs', won: true, loot: {}, boss: 'spore_queen' });
       expect(w.blueprints.length).toBe(1);
     }
-    const before = t.resource('stem_crystal');
+    const before = t.resource('amino_acid');
     const last = t.finishRun({ incursion: 'lungs', won: true, loot: {}, boss: 'spore_queen' });
     expect(last.blueprints).toEqual([]);
     expect(last.total).toEqual(last.produced);
-    expect(t.resource('stem_crystal')).toBe(before + (last.produced.stem_crystal ?? 0));
+    expect(t.resource('amino_acid')).toBe(before + (last.produced.amino_acid ?? 0));
   });
 
   it('a saved boss that left the pool or is no longer unlocked is dropped on load', () => {
@@ -435,18 +479,18 @@ describe('save', () => {
     expect(b.town.state.best).toEqual({ kills: 12, seconds: 200 });
   });
 
-  it('a v3 save loads as v4: runs kept, best starts empty', () => {
+  it('a v3 save loads as the current version: runs kept, best starts empty', () => {
     const meta = load();
     const { best: _b, ...v3 } = { ...Town.freshState(meta), version: 3, runs: 4 };
     const out = readSave(meta, JSON.stringify(v3))!;
-    expect(out.version).toBe(4);
+    expect(out.version).toBe(SAVE_VERSION);
     expect(out.runs).toBe(4);
     expect(out.best).toEqual({ kills: 0, seconds: 0 });
   });
 
   it('a save from a newer version resets instead of loading', () => {
     const meta = load();
-    expect(readSave(meta, JSON.stringify({ ...Town.freshState(meta), version: 5 }))).toBeNull();
+    expect(readSave(meta, JSON.stringify({ ...Town.freshState(meta), version: SAVE_VERSION + 1 }))).toBeNull();
   });
 
   it('fresh -> autosaves on change -> loads back identical', () => {
@@ -499,13 +543,51 @@ describe('save', () => {
     delete v1.blueprints;
     v1.buildings = { tree: 1, bone_forge: 2, gene_lab: 3 };
     const out = readSave(meta, JSON.stringify(v1))!;
-    expect(out.version).toBe(4);
+    expect(out.version).toBe(SAVE_VERSION);
     expect(out.best).toEqual({ kills: 0, seconds: 0 });
     expect(out.visits).toEqual({});
     expect(out.loadout).toEqual({ weapon: 'sword' });
     expect(out.blueprints).toEqual({});
     expect(out.buildings.tree).toBe(1);
     expect(out.buildings.armory).toBe(0);
+  });
+
+  it('discovered: a fresh town knows its starting stash, add/finishRun/discover widen it', () => {
+    const meta = load();
+    const t = new Town(meta);
+    expect(t.state.discovered).toEqual(Object.keys(meta.config.startResources));
+    t.add({ calcium: 2 });
+    expect(t.isDiscovered('calcium')).toBe(true);
+    expect(t.isDiscovered('iron')).toBe(false);
+    t.discover('iron');
+    t.discover('ghost'); // unknown ids are ignored
+    expect(t.discoveredResources().map((r) => r.id)).toContain('iron');
+    expect(t.discoveredResources().map((r) => r.id)).not.toContain('ghost');
+    // a run pickup is a discovery even when 50% of one rounds to nothing
+    const u = new Town(meta);
+    u.finishRun({ incursion: 'lungs', won: false, loot: { amino_acid: 1 } });
+    expect(u.resource('amino_acid')).toBe(0);
+    expect(u.isDiscovered('amino_acid')).toBe(true);
+  });
+
+  it('discovered resources keep their data order and stay listed at 0 after spending', () => {
+    const meta = load();
+    const t = new Town(meta);
+    t.add({ calcium: 1, glucose: 1, iron: 1 });
+    expect(t.discoveredResources().map((r) => r.id)).toEqual(['glucose', 'oxygen', 'iron', 'calcium'].filter((r) => t.isDiscovered(r)));
+    t.state.resources.calcium = 0;
+    expect(t.discoveredResources().map((r) => r.id)).toContain('calcium');
+  });
+
+  it('a v4 save migrates: held resources count as discovered, unknown ids are dropped, a stale list is sanitised', () => {
+    const meta = load();
+    const { discovered: _d, ...v4 } = { ...Town.freshState(meta), version: 4, resources: { iron: 3, oxygen: 0, stem_crystal: 2 } };
+    const out = readSave(meta, JSON.stringify(v4))!;
+    expect(out.version).toBe(SAVE_VERSION);
+    expect(out.resources).toEqual({ iron: 3, oxygen: 0 });
+    expect(out.discovered).toEqual(['iron']);
+    const v5 = { ...Town.freshState(meta), discovered: ['glucose', 'ghost'], resources: { iron: 1 } };
+    expect(readSave(meta, JSON.stringify(v5))!.discovered.sort()).toEqual(['glucose', 'iron']);
   });
 
   it('a throwing storage never breaks the game', () => {

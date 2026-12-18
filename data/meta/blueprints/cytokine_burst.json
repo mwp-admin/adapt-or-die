@@ -6,7 +6,7 @@
   "cost": {
     "iron": 10,
     "glucose": 14,
-    "stem_crystal": 1
+    "amino_acid": 1
   },
   "requires": "adaptation_lab:3",
   "text": "Special: a nova that burns everything nearby."

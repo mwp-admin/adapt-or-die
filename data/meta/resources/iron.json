@@ -1,7 +1,10 @@
 {
   "id": "iron",
+  "order": 4,
   "name": "Iron",
-  "rarity": "uncommon",
+  "description": "Heavy metal that blood cells carry. Hardens weapons and armor.",
+  "foundIn": "Liver and Lungs, in rust-red ore veins.",
+  "icon": "icons/resources/iron.png",
   "color": "#c0583a",
   "drop": [
     1,
