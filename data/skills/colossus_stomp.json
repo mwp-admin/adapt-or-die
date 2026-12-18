@@ -4,7 +4,7 @@
       "tags": { "velocity": { "forward": 0, "hold": true } },
       "effects": [ { "type": "vfx", "vfx": "tell_glow", "duration": 1.0, "part": "LeftFoot,RightFoot", "tier": "heavy", "size": 0.35 },
                    { "type": "vfx", "vfx": "telegraph", "duration": 1.0, "shape": "circle", "radius": 5.5, "tier": "heavy" },
-                   { "type": "sfx", "sfx": "windup", "pitch": 0.5 } ] },
+                   { "type": "sfx", "sfx": "windup_boss", "pitch": 1.05 } ] },
     { "name": "stomp", "duration": 0.3, "steer": 0, "face": "lock",
       "tags": { "velocity": { "forward": 0, "hold": true } },
       "effects": [ { "type": "shockwave", "targets": "enemies", "tags": ["blast"], "radius": 5.5, "damage": 20, "knockback": 12, "vfx": "shockwave", "color": "#8fe39a" },

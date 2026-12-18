@@ -351,8 +351,8 @@ export const Character = z.strictObject({
   }),
   slots: z.partialRecord(z.enum(SLOTS), Slot).default({}),
   reactions: z.strictObject({ damaged: id.optional(), death: id.optional() }).default({}),
-  /** the germ's own voice (sfx names, see tuning/sfx.json): `hurt` when the player lands a hit that does not kill, `death` instead of the generic `kill` event */
-  voice: z.strictObject({ hurt: id.optional(), death: id.optional() }).default({}),
+  /** the germ's own voice (sfx names, see tuning/sfx.json): `spawn` when it rises into the room, `hurt` when the player lands a hit that does not kill, `death` instead of the generic `kill` event */
+  voice: z.strictObject({ spawn: id.optional(), hurt: id.optional(), death: id.optional() }).default({}),
   dna: z.number().min(0).default(0),
   /** what eating this germ teaches the cell ("you become what you eat"): the offer favours adaptations with these tags */
   dnaTags: z.array(typeName).default([]),
@@ -778,6 +778,17 @@ const SfxSample = z.strictObject({
   /** seconds before it may play again */
   cooldown: z.number().min(0).default(0),
   bus: z.enum(['sfx', 'music', 'ambient']).default('sfx'),
+  /** while it plays, the music and the ambient bed dip: `music` / `ambient` are the gain they sink to (1 = untouched) */
+  duck: z
+    .strictObject({
+      music: z.number().min(0).max(1).default(1),
+      ambient: z.number().min(0).max(1).default(1),
+      /** seconds to sink, to stay down, to come back */
+      attack: z.number().min(0.01).default(0.06),
+      hold: z.number().min(0).default(0.5),
+      release: z.number().positive().default(0.7),
+    })
+    .optional(),
 });
 export const Sfx = z.strictObject({
   id: z.literal('sfx'),
@@ -881,6 +892,30 @@ export const Music = z.strictObject({
       ease: z.number().positive().default(0.8),
       /** seconds to fade out when the run is won or lost, under the sting */
       endEase: z.number().positive().default(0.4),
+    })
+    .optional(),
+  /**
+   * The room bed: recorded loops on the `ambient` bus that follow the chamber the player stands in. A `palette` bed plays in every
+   * chamber of that tissue palette (data/tuning/dressing.json `palettes`, by depth), a `room` bed in chambers of that type (a
+   * tint over the palette's). Beds fade in and out as the player walks from room to room; the town has none.
+   */
+  beds: z
+    .strictObject({
+      base: z.string().default('ambient/'),
+      tracks: z
+        .array(
+          z.strictObject({
+            name: id,
+            file: z.string().min(1),
+            volume: z.number().min(0).max(2).default(1),
+            palette: id.optional(),
+            room: z.enum(['start', 'combat', 'chest', 'antechamber', 'boss']).optional(),
+            /** seconds to fade this bed (default: the set's `ease`) */
+            ease: z.number().positive().optional(),
+          }).refine((t) => (t.palette === undefined) !== (t.room === undefined), { message: 'a bed names either a palette or a room type', path: ['palette'] }),
+        )
+        .min(1),
+      ease: z.number().positive().default(2),
     })
     .optional(),
   /** one-shot stings when the run ends: a sample name (data/tuning/sfx.json `samples`, on the music bus) */

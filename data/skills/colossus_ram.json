@@ -4,7 +4,7 @@
       "tags": { "velocity": { "forward": 0, "hold": true } },
       "effects": [ { "type": "vfx", "vfx": "tell_glow", "duration": 0.95, "part": "Head", "tier": "heavy", "size": 0.4 },
                    { "type": "vfx", "vfx": "telegraph", "duration": 0.95, "shape": "rect", "length": 15, "width": 3.2, "tier": "heavy" },
-                   { "type": "sfx", "sfx": "windup", "pitch": 0.9 } ] },
+                   { "type": "sfx", "sfx": "windup_boss", "pitch": 1.6 } ] },
     { "name": "locked", "duration": 0.35, "steer": 0, "face": "lock",
       "tags": { "velocity": { "forward": 0, "hold": true } } },
     { "name": "charge", "duration": 0.75, "steer": 0, "face": "lock", "exitOn": ["hitTarget"],

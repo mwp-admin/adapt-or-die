@@ -3,7 +3,8 @@
     { "name": "hang", "duration": 0.2, "steer": 0.2, "gravity": 0, "face": "aim",
       "tags": { "velocity": { "up": 0, "forward": 0, "hold": true } } },
     { "name": "fall", "duration": 2, "exitOn": ["landed"], "steer": 0.3,
-      "tags": { "velocity": { "down": 32, "hold": true } } },
+      "tags": { "velocity": { "down": 32, "hold": true } },
+      "effects": [ { "type": "sfx", "sfx": "plunge", "volume": 0.6 } ] },
     { "name": "impact", "duration": 0.2, "steer": 0,
       "effects": [
         { "type": "shockwave", "tags": ["aoe"], "radius": 3, "damage": 15, "knockback": 10, "vfx": "shockwave", "color": "#ffd34d" },

@@ -2,7 +2,7 @@
 // chamber, acid pools, spike beds and the cysts. Walls and pillars come from the Environment (its materials, rim light, wall
 // shadow and fade); this adds what only a level has.
 import * as THREE from 'three';
-import type { DressingTuning, InteractTuning, LevelTuning } from '../../core/content/schema';
+import type { DressingTuning, InteractTuning, LevelTuning, RoomType } from '../../core/content/schema';
 import { puddleTexture } from '../../game/render/Hazards';
 import { lumpyBox } from '../../game/render/tissue';
 import type { Environment, FloorLayout } from '../../game/render/Environment';
@@ -10,7 +10,7 @@ import { DoorClock, type DoorFrame } from './doorAnim';
 import { scatterDressing } from './dressing';
 import type { Chamber, LevelDef } from './generate';
 import { LevelDressing } from './LevelDressing';
-import { roomType } from './roomLook';
+import { chamberPalette, roomType } from './roomLook';
 import { RoomPalettes } from './roomPalette';
 import type { Wall } from './walls';
 
@@ -126,9 +126,10 @@ export class LevelView {
     private readonly env: Environment,
     lowfx: boolean,
     private readonly interact: () => InteractTuning,
-    dressing?: DressingTuning,
+    private readonly dressingTune?: DressingTuning,
   ) {
     const g = this.group;
+    const dressing = dressingTune;
     let n = 0;
     this.palettes = dressing ? new RoomPalettes(level, dressing) : null;
 
@@ -141,6 +142,12 @@ export class LevelView {
     this.dressing = dressing ? new LevelDressing(scatterDressing(level, dressing, lowfx), dressing, env) : null;
     if (this.dressing) g.add(this.dressing.group);
     this.setLocked(() => false, true);
+  }
+
+  /** What `c` is to the ear: its room type and the id of its tissue palette (the room beds follow these). */
+  roomOf(c: Chamber): { type: RoomType; palette: string } {
+    const tune = this.dressingTune;
+    return { type: roomType(this.level, c), palette: tune ? (tune.palettes[chamberPalette(this.level, tune, c)]?.id ?? '') : '' };
   }
 
   /** The player walked into `c`: the place leans into its room type's mood and its palette's fog. */

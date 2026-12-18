@@ -1,9 +1,9 @@
 { "id": "heavy_slam", "tags": ["secondary", "melee", "sword", "slam"], "priority": 1, "cooldown": 2.5,
   "states": [
-    {"name": "windup", "duration": 0.12, "steer": 0, "face": "aim", "tags": {"velocity": {"forward": 0, "hold": true}}, "effects": [{"type": "vfx", "vfx": "telegraph", "duration": 0.34, "shape": "circle", "radius": 3.2, "color": "#c69bff"}, {"type": "sfx", "sfx": "windup", "pitch": 0.7}]},
+    {"name": "windup", "duration": 0.12, "steer": 0, "face": "aim", "tags": {"velocity": {"forward": 0, "hold": true}}, "effects": [{"type": "vfx", "vfx": "telegraph", "duration": 0.34, "shape": "circle", "radius": 3.2, "color": "#c69bff"}, {"type": "sfx", "sfx": "slam_charge"}]},
     {"name": "launch", "duration": 0.14, "steer": 0, "face": "lock", "gravity": 0.2, "tags": {"velocity": {"forward": 0, "up": 9, "hold": false}}},
     {"name": "hang", "duration": 0.06, "steer": 0, "face": "lock", "gravity": 0, "tags": {"velocity": {"forward": 0, "up": 0, "hold": true}}},
-    {"name": "fall", "duration": 0.5, "exitOn": ["landed"], "steer": 0, "face": "lock", "gravity": 1, "tags": {"velocity": {"forward": 0, "down": 34, "hold": true}}},
-    {"name": "impact", "duration": 0.12, "steer": 0, "face": "lock", "tags": {"velocity": {"forward": 0, "hold": true}}, "effects": [{"type": "shockwave", "shape": "circle", "damage": 28, "radius": 3.2, "knockback": 9, "vfx": "shockwave", "color": "#c69bff", "tags": ["aoe"], "onHit": [{"type": "hitstop", "time": 0.09}, {"type": "shake", "amount": 0.2}, {"type": "sfx", "sfx": "hit_heavy"}]}]},
+    {"name": "fall", "duration": 0.5, "exitOn": ["landed"], "steer": 0, "face": "lock", "gravity": 1, "tags": {"velocity": {"forward": 0, "down": 34, "hold": true}}, "effects": [{"type": "sfx", "sfx": "plunge", "volume": 0.6}]},
+    {"name": "impact", "duration": 0.12, "steer": 0, "face": "lock", "tags": {"velocity": {"forward": 0, "hold": true}}, "effects": [{"type": "shockwave", "shape": "circle", "damage": 28, "radius": 3.2, "knockback": 9, "vfx": "shockwave", "color": "#c69bff", "tags": ["aoe"], "onHit": [{"type": "hitstop", "time": 0.09}, {"type": "shake", "amount": 0.2}, {"type": "sfx", "sfx": "hit_heavy"}]}, {"type": "sfx", "sfx": "slam", "volume": 0.8}]},
     {"name": "recover", "duration": 0.3, "steer": 0, "tags": {"velocity": {"forward": 0, "hold": true}}},
     {"name": "follow", "duration": 0.15, "steer": 1, "interruptible": true} ] }

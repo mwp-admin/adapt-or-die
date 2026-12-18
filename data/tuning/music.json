@@ -34,6 +34,15 @@
       {"name": "boss", "file": "music_boss.mp3", "group": "boss", "when": ["boss"], "loopStart": 0, "loopEnd": 15.97, "volume": 0.5, "curve": [[0, 1]]},
       {"name": "boss_p2", "file": "music_boss_p2.mp3", "group": "boss", "when": ["boss"], "phase": 1, "ease": 0.5, "loopStart": 0, "loopEnd": 15.97, "volume": 0.55, "curve": [[0, 1]]}
   ] },
+  "beds": { "base": "ambient/", "ease": 2, "tracks": [
+      {"name": "bed_flesh", "file": "bed_flesh.mp3", "palette": "flesh", "volume": 0.3},
+      {"name": "bed_liver", "file": "bed_liver.mp3", "palette": "liver", "volume": 0.28},
+      {"name": "bed_bruise", "file": "bed_bruise.mp3", "palette": "bruise", "volume": 0.3},
+      {"name": "bed_start", "file": "bed_start.mp3", "room": "start", "volume": 0.25},
+      {"name": "bed_chest", "file": "bed_chest.mp3", "room": "chest", "volume": 0.22},
+      {"name": "bed_ante", "file": "bed_ante.mp3", "room": "antechamber", "volume": 0.3},
+      {"name": "bed_boss", "file": "bed_boss.mp3", "room": "boss", "volume": 0.35}
+  ] },
   "stings": { "won": "sting_win", "dead": "sting_death" },
   "ambient": {
     "heartbeat": { "preset": "bed_beat", "bpm": 56, "volume": 0.5 },

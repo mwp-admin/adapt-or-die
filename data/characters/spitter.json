@@ -34,6 +34,6 @@
   "stats": { "maxHp": 20, "moveSpeed": 2.2, "accel": 14, "gravity": 30, "size": 1 },
   "slots": { "primary": { "tap": ["spit"] }, "secondary": { "tap": ["spit_burst"] } },
   "reactions": { "damaged": "stagger", "death": "die" },
-  "voice": { "hurt": "germ_hurt" },
+  "voice": { "spawn": "spawn", "hurt": "germ_hurt", "death": "die_spitter" },
   "dna": 2, "dnaTags": ["projectile"],
   "adaptations": [] }
