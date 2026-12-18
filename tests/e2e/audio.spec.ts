@@ -1,21 +1,21 @@
 import { expect, test } from '@playwright/test';
 import { goFromMap } from './mapFlow';
 
-test('sound starts on the title click; a chamber fight start and a swing play; M mutes', async ({ page }) => {
+test('sound starts on the title click; a chamber fight start and a swing play; N mutes', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
   await page.goto('./?nostarter');
-  await expect(page.getByText('M: sound ON').first()).toBeVisible();
+  await expect(page.getByText('N: sound ON').first()).toBeVisible();
   expect(await page.evaluate(() => window.__game!.sfx.unlocked)).toBe(false);
 
-  // M toggles on the title card without starting the run.
-  await page.keyboard.press('KeyM');
-  await expect(page.getByText('M: sound OFF (muted)').first()).toBeVisible();
+  // N toggles on the title card without starting the run.
+  await page.keyboard.press('KeyN');
+  await expect(page.getByText('N: sound OFF (muted)').first()).toBeVisible();
   await expect(page.locator('.hud-logo')).toBeVisible();
-  await page.keyboard.press('KeyM');
-  await expect(page.getByText('M: sound ON').first()).toBeVisible();
+  await page.keyboard.press('KeyN');
+  await expect(page.getByText('N: sound ON').first()).toBeVisible();
 
   await page.mouse.click(200, 200);
   await expect(page.locator('.hud-logo')).toBeHidden();
@@ -41,13 +41,13 @@ test('sound starts on the title click; a chamber fight start and a swing play; M
   await expect.poll(() => page.evaluate(() => window.__game!.sfx.played.sword_swing ?? 0)).toBeGreaterThan(0);
 
   // Muted: nothing new plays, and the pause card shows it.
-  await page.keyboard.press('KeyM');
+  await page.keyboard.press('KeyN');
   const before = await page.evaluate(() => JSON.stringify(window.__game!.sfx.played));
   await page.mouse.down();
   await page.mouse.up();
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => JSON.stringify(window.__game!.sfx.played))).toBe(before);
   await page.keyboard.press('Escape');
-  await expect(page.getByText('M: sound OFF (muted)').last()).toBeVisible(); // the pause card
+  await expect(page.getByText('N: sound OFF (muted)').last()).toBeVisible(); // the pause card
   expect(errors).toEqual([]);
 });

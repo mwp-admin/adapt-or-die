@@ -79,7 +79,8 @@ export function buildingPanel(town: Town, buildingId: string, buy?: () => void, 
     const hasSwitches = !!fever && feverRows(town, b.id, fever.tune).length > 0;
     const intro = level === 0 ? lead || 'Rebuild it to bring it back.' : hasSwitches ? b.text : b.levels[level]?.text ?? b.text;
     if (intro) div('margin:8px 0 10px;color:var(--dim,#bbb)', intro, root);
-    if (b.text && b.text !== intro) div('margin:0 0 10px;color:var(--dim,#bbb)', b.text, root);
+    // above Ruined the level's own line says what it does; the building blurb ("Craft weapons.") would only repeat it
+    if (b.text && b.text !== intro && (level === 0 || hasSwitches)) div('margin:0 0 10px;color:var(--dim,#bbb)', b.text, root);
     const ladder = div('display:flex;flex-direction:column;gap:3px', undefined, root);
     for (let i = 1; i <= max; i++) {
       const lv = b.levels[i]!;

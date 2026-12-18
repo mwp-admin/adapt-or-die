@@ -24,9 +24,8 @@ test('DNA is a currency: orbs fill the pouch and nothing pauses or opens by itse
   await expect(page.locator('.hud-offer')).toBeHidden();
   const x0 = await g(page, (game) => game.player.x);
   await page.keyboard.down('KeyD');
-  await page.waitForTimeout(300);
+  await expect.poll(() => g(page, (game) => game.player.x)).not.toBe(x0); // a slow runner needs more than a fixed hold
   await page.keyboard.up('KeyD');
-  expect(await g(page, (game) => game.player.x)).not.toBe(x0);
   await expect(page.locator('.hud-meter')).toContainText('DNA 62');
   expect(errors, errors.join('\n')).toEqual([]);
 });
