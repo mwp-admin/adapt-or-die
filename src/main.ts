@@ -14,7 +14,7 @@ import { hitWeight, playerHitstop } from './game/combat/hitWeight';
 import { HitstopComponent, stepCharacter } from './game/combat/HitstopComponent';
 import { attachBrain } from './game/ai/brains';
 import './game/ai/boss'; // registers the `boss` brain
-import { rollAdaptation } from './core/adapt/generate';
+import { fits, rollAdaptation } from './core/adapt/generate';
 import { registerCombatEffects } from './game/effects';
 import { StatusComponent } from './game/effects/status';
 import { Footsteps } from './audio/Footsteps';
@@ -63,7 +63,7 @@ import { chamberAt, chamberRect, generateLevel, hash, levelFree, LevelRuntime, m
 import { floorLayout, LevelView, type LevelFx } from './world/level/LevelView';
 import type { DressingSpot } from './world/level/dressing';
 import { type Body, spawnCharacter } from './game/spawn';
-import { equip, WEAPONS } from './game/weapons';
+import { equip, WEAPONS, weaponKit } from './game/weapons';
 import { registerCharge } from './game/tags/charge';
 import { registerMovementTags } from './game/tags/movement';
 import { installHud } from './ui/theme';
@@ -358,15 +358,18 @@ function forgetRolled(): void {
 function buildOffer(): AdaptationDef[] {
   const { dna: t, gen } = store.content.tuning;
   const owned = player.ad.owned();
+  // What the weapon in the hands and the adaptations owned can use: a card that needs more (swing boosts on a bow) is not offered.
+  const kit = weaponKit(WEAPONS[weaponIndex]!, store.content.skills);
+  for (const o of owned) for (const tag of store.content.adaptations.get(o.id)?.tags ?? []) kit.add(tag);
   // Rolled ones come back only as rank-ups of what you own.
-  const fixed = dna.offer([...store.content.adaptations.values()].filter((a) => !rolled.has(a.id) || player.ad.rankOf(a.id) > 0), owned);
+  const fixed = dna.offer([...store.content.adaptations.values()].filter((a) => (!rolled.has(a.id) && fits(a.needs, kit)) || player.ad.rankOf(a.id) > 0), owned);
   const out: AdaptationDef[] = [];
   const sigs = new Set<string>();
   let risky = 0;
   while (out.length < t.offer.choices) {
     let def: AdaptationDef | undefined;
     if (!fixed.length || Math.random() < gen.share) {
-      const r = rollAdaptation(gen, `rolled_${++rolls}`, Math.random, { avoid: sigs, allowRisky: risky < t.offer.maxRisky, bias: (tags) => dna.weightOf(tags) });
+      const r = rollAdaptation(gen, `rolled_${++rolls}`, Math.random, { avoid: sigs, allowRisky: risky < t.offer.maxRisky, bias: (tags) => dna.weightOf(tags), kit });
       sigs.add(r.sig);
       def = r.def;
     } else {
@@ -731,7 +734,12 @@ store.onChange((c) => {
 addEventListener('keydown', (e) => {
   const n = /^Digit([1-9])$/.exec(e.code)?.[1];
   // With the debug panel open the digits spawn germs instead.
-  if (n && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !debug.visible) pickWeapon(Number(n) - 1, true);
+  if (!n || e.repeat || e.ctrlKey || e.metaKey || e.altKey || debug.visible) return;
+  // The weapon is picked before the run (the Armory panel, or the digits in town); a run keeps it. ?autostart / ?debug have no town: the digits still switch.
+  if (inTown()) {
+    const w = WEAPONS[Number(n) - 1];
+    if (w && save.equip('weapon', w.id)) pickWeapon(Number(n) - 1, true);
+  } else if (!hub.on && !offer.open) pickWeapon(Number(n) - 1, true);
 });
 const playerSlots = player.ch.get(SlotController);
 const abilitySource: AbilitySource = {
@@ -1169,7 +1177,7 @@ declare global {
     __perf?: PerfProbe;
     /** the aim ring and the bow's aim line (e2e and the debug read-out) */
     __aim?: { ring: AimRing; preview: AimPreview };
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; chain: Chain; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec>; dressing: readonly DressingSpot[] }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number>; beds: Record<string, number>; duck: number }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; germ(index: number): { hp: number; max: number; damageMul: number } | null; owned(): string[]; nextSeed(seed: number): void; ore(): { nodes: LevelDef['ore']; intact(index: number): boolean; carried: Record<string, number>; onFloor: number; shown: number; bank(won: boolean): Record<string, number> }; dummy(): { x: number; z: number; hp: number; max: number } | null };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; chain: Chain; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec>; dressing: readonly DressingSpot[] }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number>; beds: Record<string, number>; duck: number }; hurtBoss(amount: number): void; hurtGerm(index: number, amount: number): void; germ(index: number): { hp: number; max: number; damageMul: number } | null; owned(): string[]; nextSeed(seed: number): void; ore(): { nodes: LevelDef['ore']; intact(index: number): boolean; carried: Record<string, number>; onFloor: number; shown: number; bank(won: boolean): Record<string, number> }; dummy(): { x: number; z: number; hp: number; max: number } | null; weapon(): string };
   }
 }
 window.__game = {
@@ -1213,6 +1221,7 @@ window.__game = {
   /** the run's ore: the nodes, which still stand, what the pouch holds, the pickups on the floor (and drawn) */
   ore: () => ({ nodes: level.ore, intact: (i) => runtime.ore.intact(i), carried: orePouch.carried, onFloor: orePouch.drops.length, shown: oreDrops.count, bank: (won) => splitLoot(orePouch.carried, won, getMeta().config.keepOnDeath).kept }),
   /** the town's training dummy: where it stands and its health, null outside the town */
+  weapon: () => WEAPONS[weaponIndex]!.id,
   dummy: () => {
     if (!dummy) return null;
     const h = dummy.actor.ch.get(HealthComponent);
@@ -1328,6 +1337,11 @@ startOverlay?.show(() => {
 const hub = { on: !params.has('autostart') && !params.has('debug') };
 const save = getTown();
 debug.setSave({ town: save, reset: resetSave });
+{
+  // the weapon the save went home with (the Armory's pick) is the one in the hands
+  const saved = WEAPONS.findIndex((w) => w.id === save.loadout.weapon);
+  if (saved >= 0 && saved !== weaponIndex) pickWeapon(saved);
+}
 debug.setAudio(() => ({ ...sfx.diag(), music: soundscape.status() }));
 const scenes = new SceneManager({ town: save }, createVeil(), (id) => id !== 'run' || charactersLoaded);
 const panels = new PanelHost(save, {
@@ -1337,6 +1351,7 @@ const panels = new PanelHost(save, {
     sfx.play(result.ok ? build.sfx : build.denySfx);
     if (result.ok) townScene.celebrate(id);
   },
+  onEquip: (id) => pickWeapon(WEAPONS.findIndex((w) => w.id === id), true),
 });
 const prompt = createPrompt();
 const townInput = new TownInput();

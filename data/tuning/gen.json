@@ -9,9 +9,13 @@
   "riskyLook": { "part": "glow", "color": "#ff3355" },
   "roll": [0.85, 1.25],
   "triggers": [
-    { "id": "hit", "look": { "at": "front" }, "word": ["Contact", "Striking", "Barbed"], "text": "When a swing hits", "where": "it", "power": 0.8, "weight": 1.2,
+    { "id": "hit", "needs": ["primary:swing"], "look": { "at": "front" }, "word": ["Contact", "Striking", "Barbed"], "text": "When a swing hits", "where": "it", "power": 0.8, "weight": 1.2,
       "proc": { "on": "hit", "match": ["primary"], "chance": 0.3, "at": "target" } },
-    { "id": "swing", "look": { "at": "front" }, "word": ["Flicking", "Restless", "Spitting"], "text": "When you swing", "where": "you", "power": 0.8,
+    { "id": "shot_hit", "needs": ["primary:projectile"], "look": { "at": "front" }, "word": ["Piercing", "Striking", "Barbed"], "text": "When a shot hits", "where": "it", "power": 0.8, "weight": 1.2,
+      "proc": { "on": "hit", "match": ["primary"], "chance": 0.3, "at": "target" } },
+    { "id": "swing", "needs": ["primary:swing"], "look": { "at": "front" }, "word": ["Flicking", "Restless", "Spitting"], "text": "When you swing", "where": "you", "power": 0.8,
+      "proc": { "on": "cast", "match": ["primary"], "chance": 0.3, "at": "self" } },
+    { "id": "shoot", "needs": ["primary:projectile"], "look": { "at": "front" }, "word": ["Flicking", "Restless", "Spitting"], "text": "When you shoot", "where": "you", "power": 0.8,
       "proc": { "on": "cast", "match": ["primary"], "chance": 0.3, "at": "self" } },
     { "id": "finisher", "look": { "at": "front" }, "word": ["Crushing", "Climax", "Final"], "text": "On your combo finisher", "where": "you", "power": 1.6,
       "proc": { "on": "finisher", "at": "self" } },
@@ -42,13 +46,13 @@
       "spawn": { "type": "projectile", "tags": ["needle"], "damage": 4, "count": 5, "spread": 16, "speed": 24, "size": 0.16, "range": 9, "color": "#ff9f43" } }
   ],
   "boosts": [
-    { "id": "wide_swings", "look": { "part": "halo", "color": "#ffe08a", "size": 1.15 }, "word": ["Broad Membrane", "Sweeping Cilia", "Wide Reach"], "text": "Swings are {n}% wider",
+    { "id": "wide_swings", "needs": ["swing"], "look": { "part": "halo", "color": "#ffe08a", "size": 1.15 }, "word": ["Broad Membrane", "Sweeping Cilia", "Wide Reach"], "text": "Swings are {n}% wider",
       "match": ["swing"], "stat": "arc", "op": "mul", "value": 1.3 },
-    { "id": "long_swings", "look": { "part": "spikes", "color": "#ffe08a", "count": 3, "size": 1.5, "at": "front" }, "word": ["Long Pseudopod", "Extended Reach"], "text": "Swings reach {n}% further",
+    { "id": "long_swings", "needs": ["swing"], "look": { "part": "spikes", "color": "#ffe08a", "count": 3, "size": 1.5, "at": "front" }, "word": ["Long Pseudopod", "Extended Reach"], "text": "Swings reach {n}% further",
       "match": ["swing"], "stat": "radius", "op": "mul", "value": 1.2 },
-    { "id": "heavy_swings", "look": { "part": "glow", "color": "#ff5a3f" }, "word": ["Dense Cytoplasm", "Heavy Hitter"], "text": "Swings deal {n}% more damage",
+    { "id": "heavy_swings", "needs": ["swing"], "look": { "part": "glow", "color": "#ff5a3f" }, "word": ["Dense Cytoplasm", "Heavy Hitter"], "text": "Swings deal {n}% more damage",
       "match": ["swing"], "stat": "damage", "op": "mul", "value": 1.25 },
-    { "id": "shove", "look": { "part": "bumps", "color": "#cfd8dc", "count": 3, "size": 1.3, "at": "front" }, "word": ["Shove Reflex", "Bulldozer"], "text": "Swings knock germs back {n}% harder",
+    { "id": "shove", "needs": ["swing"], "look": { "part": "bumps", "color": "#cfd8dc", "count": 3, "size": 1.3, "at": "front" }, "word": ["Shove Reflex", "Bulldozer"], "text": "Swings knock germs back {n}% harder",
       "match": ["swing"], "stat": "knockback", "op": "mul", "value": 1.5, "weight": 0.6 },
     { "id": "proc_chance", "look": { "part": "orbs", "color": "#ffd23f", "count": 2, "size": 0.8 }, "word": ["Hair Trigger", "Twitchy Receptors"], "text": "Chance-based triggers are {n}% more likely",
       "match": ["proc"], "stat": "chance", "op": "mul", "value": 1.35, "weight": 0.7 },
@@ -56,9 +60,9 @@
       "match": ["proc"], "stat": "damage", "op": "mul", "value": 1.3, "weight": 0.7 },
     { "id": "proc_area", "look": { "part": "halo", "color": "#ff7a3f", "size": 1.3 }, "word": ["Swollen Vacuoles", "Big Bang"], "text": "Triggered blasts and rings are {n}% bigger",
       "match": ["proc"], "stat": "radius", "op": "mul", "value": 1.3, "weight": 0.6 },
-    { "id": "multishot", "look": { "part": "bumps", "color": "#ff9ecb", "count": 3, "size": 1.2, "at": "top" }, "word": ["Budding", "Split Ends"], "text": "+{n} projectile{s} on every shot",
+    { "id": "multishot", "needs": ["projectile"], "look": { "part": "bumps", "color": "#ff9ecb", "count": 3, "size": 1.2, "at": "top" }, "word": ["Budding", "Split Ends"], "text": "+{n} projectile{s} on every shot",
       "match": ["projectile"], "stat": "count", "op": "add", "value": 1, "weight": 0.6 },
-    { "id": "chain", "look": { "part": "orbs", "color": "#c58cff", "count": 3, "size": 0.7 }, "word": ["Nerve Net", "Synaptic Link"], "text": "Projectiles chain to {n} more germ{s}",
+    { "id": "chain", "needs": ["projectile"], "look": { "part": "orbs", "color": "#c58cff", "count": 3, "size": 0.7 }, "word": ["Nerve Net", "Synaptic Link"], "text": "Projectiles chain to {n} more germ{s}",
       "match": ["projectile"], "stat": "chain", "op": "add", "value": 1, "weight": 0.6 }
   ],
   "drawbacks": [
@@ -68,7 +72,7 @@
       "rule": { "proc": { "on": "damaged", "match": ["!self"], "at": "self", "spawn": { "type": "damageSelf", "tags": ["drawback"], "damage": 3 } } } },
     { "id": "dash_cost", "text": "each dash costs 2 HP",
       "rule": { "proc": { "on": "dash", "at": "self", "spawn": { "type": "damageSelf", "tags": ["drawback"], "damage": 2 } } } },
-    { "id": "weak_swings", "text": "your swings deal 20% less damage",
+    { "id": "weak_swings", "needs": ["swing"], "text": "your swings deal 20% less damage",
       "rule": { "mod": { "match": ["swing"], "mul": { "damage": 0.8 } } } }
   ]
 }

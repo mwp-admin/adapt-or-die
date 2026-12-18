@@ -43,3 +43,28 @@ export function upgradeView(town: Town, id: string): UpgradeView | null {
 
 /** "have/need" as the panel shows it. */
 export const costText = (r: CostRow): string => `${r.have}/${r.need}`;
+
+export interface WeaponRow {
+  id: string;
+  name: string;
+  /** its number key in the panel (1-based, the weapon order) */
+  key: number;
+  state: 'equipped' | 'owned' | 'locked';
+  /** "Armory L2" for a locked one */
+  need?: string;
+}
+
+/** The weapons a building crafts (a level lists `weapon:<id>`), in weapon order: equipped, owned (can be equipped) or locked (with where it unlocks). Empty for a building with none. */
+export function weaponRows(town: Town, buildingId: string): WeaponRow[] {
+  const b = town.meta.buildings.get(buildingId);
+  if (!b) return [];
+  const crafted = new Set(b.levels.flatMap((l) => l.unlocks).filter((u) => u.startsWith('weapon:')).map((u) => u.slice('weapon:'.length)));
+  if (!crafted.size) return [];
+  const all = [...town.meta.weapons.values()].sort((a, c) => (a.order ?? 99) - (c.order ?? 99) || a.name.localeCompare(c.name));
+  return all.flatMap((w, i): WeaponRow[] => {
+    if (!crafted.has(w.id) && !w.starter) return [];
+    const level = b.levels.findIndex((l) => l.unlocks.includes(`weapon:${w.id}`));
+    const state = town.weapon().id === w.id ? 'equipped' : town.isUnlocked('weapon', w.id) ? 'owned' : 'locked';
+    return [{ id: w.id, name: w.name, key: i + 1, state, ...(state === 'locked' && level > 0 ? { need: `${b.name} L${level}` } : {}) }];
+  });
+}

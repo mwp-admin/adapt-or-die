@@ -3,7 +3,7 @@ import { readDataDir } from '../core/content/readDataDir';
 import { loadMeta, type MetaContent } from '../meta/loader';
 import { SAVE_KEY, SaveStore, type KeyValueStorage } from '../meta/save';
 import { Town } from '../meta/town';
-import { costText, upgradeView } from './buildingModel';
+import { costText, upgradeView, weaponRows } from './buildingModel';
 
 const meta = (): MetaContent => {
   const { meta: m, errors } = loadMeta(readDataDir('data/meta'));
@@ -148,5 +148,30 @@ describe('buying L0 -> L3', () => {
     n = 0;
     t.upgradeBuilding('armory');
     expect(n).toBe(1);
+  });
+});
+
+describe('the weapon list at the Armory', () => {
+  it('a fresh save has the sword equipped and the others locked behind Armory levels', () => {
+    const t = new Town(meta());
+    expect(weaponRows(t, 'armory').map((w) => [w.id, w.state, w.need])).toEqual([
+      ['sword', 'equipped', undefined],
+      ['spear', 'locked', 'Armory L1'],
+      ['bow', 'locked', 'Armory L2'],
+    ]);
+    expect(weaponRows(t, 'armory').map((w) => w.key)).toEqual([1, 2, 3]);
+    expect(weaponRows(t, 'tree')).toEqual([]);
+  });
+
+  it('a crafted weapon can be equipped, a locked one cannot, and the pick is saved', () => {
+    const m = meta();
+    const storage = mem();
+    const t = new SaveStore(storage).load(m).town;
+    expect(t.equip('weapon', 'spear')).toBe(false);
+    t.debugSetBuilding('armory', 2);
+    expect(weaponRows(t, 'armory').map((w) => w.state)).toEqual(['equipped', 'owned', 'owned']);
+    expect(t.equip('weapon', 'bow')).toBe(true);
+    expect(weaponRows(t, 'armory').map((w) => w.state)).toEqual(['owned', 'owned', 'equipped']);
+    expect(new SaveStore(storage).load(m).town.weapon().id).toBe('bow');
   });
 });
