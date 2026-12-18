@@ -28,17 +28,6 @@
         "incursion:brain"
       ],
       "text": "Opens Brain Siege."
-    },
-    {
-      "cost": {
-        "oxygen": 40,
-        "iron": 20,
-        "glucose": 40,
-        "calcium": 20,
-        "amino_acid": 3
-      },
-      "unlocks": [],
-      "text": "Harder incursion tiers."
     }
   ]
 }

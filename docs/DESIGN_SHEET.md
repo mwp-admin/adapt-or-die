@@ -18,7 +18,7 @@ Loot is banked only at home; death keeps 50%.
 
 | Building | L1 | L2 | L3 | Works in a run today? |
 |---|---|---|---|---|
-| Bloodstream Tree | Opens Gut (10 O2, 2 Fe) | Opens Brain (16 Glu, 8 Ca, 1 AA) | "Harder incursion tiers" (40 O2, 20 Fe, 40 Glu, 20 Ca, 3 AA) | L1/L2 yes. L3 does nothing. |
+| Bloodstream Tree | Opens Gut (10 O2, 2 Fe) | Opens Brain (16 Glu, 8 Ca, 1 AA) | (removed: the Tree stops at L2) | Yes. |
 | Armory | Spear + Chitin Plate (6 O2, 1 Fe) | Bow + Spiked Membrane (8 Fe, 6 Ca, 1 AA) | "Weapon tier 2" (20 Fe, 15 Ca, 2 AA) | Weapons yes. **Armor no** (never applied). L3 does nothing. |
 | Marrow Gym | Membrane (+20 HP/lvl) + Enzymes (+10% dmg/lvl) | Cilia (+1 dash charge) + Flagellum (+5% move) | Metabolism (+15% DNA) | **No.** Upgrades can be bought and saved, but the run never reads them. |
 | Heart | Switch Tough germs: germs +25% HP, ore +50% (8 O2, 8 Glu) | Switch Elites: elite germs, ore +50% (6 Fe, 4 Ca) | Switch Boss rage: the Colossus gains an attack, ore +50% (15 Fe, 12 Ca, 1 AA) | Yes: the Fever switches are set in the Heart panel (data/tuning/fever.json). |

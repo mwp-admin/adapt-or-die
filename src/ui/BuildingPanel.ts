@@ -167,7 +167,7 @@ export function buildingPanel(town: Town, buildingId: string, buy?: () => void, 
       box.appendChild(btn);
       hint = `${key}: ${up.verb.toLowerCase()} · ${hint}`;
     } else if (up?.kind === 'maxed') {
-      div('text-align:center;color:#7f7;font-weight:800;letter-spacing:.06em', 'Fully rebuilt', box).dataset.role = 'maxed';
+      div('text-align:center;color:#7f7;font-weight:800;letter-spacing:.06em', 'MAX', box).dataset.role = 'maxed';
       hint = `${pad ? 'A / B' : 'E / Esc'}: close`;
     }
   }

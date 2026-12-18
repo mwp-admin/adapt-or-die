@@ -21,7 +21,7 @@ test('the Heart: flip Fever switches in its panel (click and arrows), they are s
   await expect(panel.locator('[data-role=name]')).toHaveText('Heart');
   await expect(panel.locator('[data-role=fever]')).toHaveCount(0);
   await page.evaluate(() => {
-    window.__hub!.town.debugSetBuilding('tree', 3);
+    window.__hub!.town.debugSetBuilding('tree', 2);
     window.__hub!.town.debugSetBuilding('heart', 2);
   });
   const rows = panel.locator('[data-role=fever] [data-fever]');

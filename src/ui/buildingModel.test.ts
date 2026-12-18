@@ -24,7 +24,7 @@ describe('data: rebuild costs', () => {
   it('every level above 0 costs materials from the resource registry, and nothing else', () => {
     const m = meta();
     for (const b of m.buildings.values()) {
-      expect(b.levels.length, `${b.id} has L0..L3`).toBe(4);
+      expect(b.levels.length, `${b.id} has L0..L3 (the World Tree stops at L2)`).toBe(b.id === 'tree' ? 3 : 4);
       expect(Object.keys(b.levels[0]!.cost), `${b.id} L0 is the ruin, free`).toEqual([]);
       for (const lv of b.levels.slice(1)) {
         expect(Object.keys(lv.cost).length, `${b.id} level costs something`).toBeGreaterThan(0);
@@ -111,7 +111,7 @@ describe('buying L0 -> L3', () => {
   it('takes exactly the cost, one level per purchase, then stops', () => {
     const t = new Town(meta());
     t.debugSetAllResources(999);
-    t.debugSetBuilding('tree', 3); // each Gym level needs the same World Tree level
+    t.debugSetBuilding('tree', 2); // each Gym level needs the same World Tree level (L3 waits for L2: the Tree stops there)
     for (let level = 0; level < 3; level++) {
       const v = view(t, 'marrow_gym');
       expect(v.verb).toBe(level === 0 ? 'Rebuild' : 'Upgrade');

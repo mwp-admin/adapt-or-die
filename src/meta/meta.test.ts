@@ -96,11 +96,11 @@ describe('meta data', () => {
     expect(errorsOf((f) => (f['incursions/lungs.json'].firstBoss = 'gut_worm', f['incursions/lungs.json'].bosses = ['spore_queen']))).toContain('data/meta/incursions/lungs.json › firstBoss: "gut_worm" is not in the boss pool');
     expect(errorsOf((f) => (f['bosses/gut_worm.json'].blueprintTier = 2))).toContain('data/meta/bosses/gut_worm.json: set exactly one of "blueprint" or "blueprintTier"');
     expect(errorsOf((f) => (f['bosses/spore_queen.json'] = { id: 'spore_queen', blueprintTier: 2 }))).toEqual([]); // a tier with no blueprint yet is fine, the drop falls back
-    expect(errorsOf((f) => (f['bosses/spore_queen.json'].requires = 'tree:9'))).toContain('data/meta/bosses/spore_queen.json › requires: tree only has levels 0-3');
+    expect(errorsOf((f) => (f['bosses/spore_queen.json'].requires = 'tree:9'))).toContain('data/meta/bosses/spore_queen.json › requires: tree only has levels 0-2');
     expect(errorsOf((f) => delete f['weapons/bow.json'].secondary)[0]).toMatch(/weapons\/bow.json › secondary/);
     expect(errorsOf((f) => (f['buildings/tree.json'].levels[1].cost.oxigen = 5))).toContain('data/meta/buildings/tree.json › levels.1.cost: unknown resource "oxigen"');
     expect(errorsOf((f) => (f['incursions/lungs.json'].colour = 'x'))[0]).toMatch(/incursions\/lungs.json/);
-    expect(errorsOf((f) => (f['incursions/lungs.json'].requires = 'tree:9'))).toContain('data/meta/incursions/lungs.json › requires: tree only has levels 0-3');
+    expect(errorsOf((f) => (f['incursions/lungs.json'].requires = 'tree:9'))).toContain('data/meta/incursions/lungs.json › requires: tree only has levels 0-2');
     expect(errorsOf((f) => (f['incursions/gut.json'].id = 'other'))).toContain('data/meta/incursions/gut.json › id: must equal the file name "gut" (got "other")');
     expect(errorsOf((f) => (f['buildings/armory.json'].levels[0].cost = { iron: 1 }))[0]).toMatch(/level 0 is the ruin/);
     expect(errorsOf((f) => (f['weapons/spear.json'].craft = { building: 'armory', level: 2 }))[0]).toMatch(/does not list "weapon:spear"/);
@@ -154,7 +154,7 @@ describe('town economy', () => {
 
   it('upgradeBuilding spends the cost, reports what is missing, and stops at max', () => {
     const t = new Town(load());
-    t.debugSetBuilding('tree', 3); // the Armory's levels wait for the World Tree's (below)
+    t.debugSetBuilding('tree', 2); // the Armory's levels wait for the World Tree's (below)
     expect(t.upgradeBuilding('armory')).toEqual({ ok: false, reason: 'cantAfford', missing: { oxygen: 6, iron: 1 } });
     t.add({ oxygen: 8, iron: 1 });
     expect(t.upgradeBuilding('armory')).toEqual({ ok: true });
@@ -195,15 +195,41 @@ describe('town economy', () => {
     expect(t.upgradeBuilding('armory')).toEqual({ ok: false, reason: 'locked' });
     expect(JSON.stringify(t.state)).toBe(before);
     expect(t.buildingLevel('armory')).toBe(0);
-    for (const n of [1, 2, 3]) {
+    for (const n of [1, 2]) {
       expect(t.upgradeBuilding('tree')).toEqual({ ok: true });
       expect(t.buildingRequirement('armory')).toBeNull();
       expect(t.upgradeBuilding('armory')).toEqual({ ok: true });
       expect(t.buildingLevel('armory')).toBe(n);
-      // the next Armory level needs the next Tree level (until maxed)
-      expect(t.buildingRequirement('armory')?.text).toBe(n < 3 ? `World Tree L${n + 1}` : undefined);
+      // the next Armory level needs the next Tree level (until the Tree stops)
+      expect(t.buildingRequirement('armory')?.text).toBe(n < 2 ? `World Tree L${n + 1}` : undefined);
     }
+    // the Tree stops at L2, so Armory L3 needs only Tree L2
+    expect(t.buildingLevel('tree')).toBe(2);
+    expect(t.upgradeBuilding('armory')).toEqual({ ok: true });
+    expect(t.buildingLevel('armory')).toBe(3);
     expect(t.upgradeBuilding('armory')).toEqual({ ok: false, reason: 'maxed' });
+  });
+
+  it('the World Tree stops at L2: no L3, nothing to buy at L2, a save with Tree L3 loads at L2, and every L3 is reachable', () => {
+    const t = new Town(load());
+    t.debugGive(1000);
+    expect(t.meta.buildings.get('tree')!.levels).toHaveLength(3);
+    expect(t.maxBuildingLevel('tree')).toBe(2);
+    expect(t.upgradeBuilding('tree')).toEqual({ ok: true });
+    expect(t.upgradeBuilding('tree')).toEqual({ ok: true });
+    expect(t.upgradeBuilding('tree')).toEqual({ ok: false, reason: 'maxed' });
+    expect(t.nextBuildingLevel('tree')).toBeNull();
+    t.debugSetBuilding('tree', 3);
+    expect(t.buildingLevel('tree')).toBe(2);
+    // no building asks for more than the Tree can give
+    for (const b of t.meta.buildings.values()) for (const lv of b.levels) if (lv.requires) expect(Number(lv.requires.split(':')[1]), `${b.id} ${lv.requires}`).toBeLessThanOrEqual(2);
+    for (const id of ['armory', 'heart', 'marrow_gym']) {
+      for (let i = 0; i < 3; i++) expect(t.upgradeBuilding(id), `${id} L${i + 1}`).toEqual({ ok: true });
+      expect(t.buildingLevel(id)).toBe(3);
+    }
+    const st = Town.freshState(t.meta);
+    st.buildings = { tree: 3 };
+    expect(readSave(t.meta, JSON.stringify(st))!.buildings.tree).toBe(2);
   });
 
   it('the requirement field is generic: any building level can name any building', () => {
@@ -256,7 +282,7 @@ describe('town economy', () => {
   it('Gym L1/L2/L3 each offer two perks and need World Tree L1/L2/L3', () => {
     const m = load();
     const gym = m.buildings.get('marrow_gym')!;
-    expect(gym.levels.slice(1).map((l) => l.requires)).toEqual(['tree:1', 'tree:2', 'tree:3']);
+    expect(gym.levels.slice(1).map((l) => l.requires)).toEqual(['tree:1', 'tree:2', 'tree:2']);
     for (const lv of [1, 2, 3]) expect(m.perks.size && [...m.perks.values()].filter((p) => p.requires === `marrow_gym:${lv}`)).toHaveLength(2);
     const t = new Town(m);
     t.debugGive(500);
@@ -588,7 +614,7 @@ describe('save', () => {
     st.blueprints = { acid_grenade: 'found', spore_shot: 'built', ghost_bp: 'built' };
     const out = readSave(meta, JSON.stringify(st))!;
     expect(out.resources).toEqual({ oxygen: 5 });
-    expect(out.buildings.tree).toBe(3);
+    expect(out.buildings.tree).toBe(2);
     expect(out.buildings.ghost_hut).toBeUndefined();
     expect(out.wins).toEqual({ lungs: 1 });
     expect(out.loadout).toEqual({ weapon: 'sword' });
@@ -692,7 +718,7 @@ describe('save', () => {
     const { town } = new SaveStore(s).load(meta);
     town.debugGive();
     town.debugUnlockAll();
-    expect(town.buildingLevel('tree')).toBe(3);
+    expect(town.buildingLevel('tree')).toBe(2);
     town.debugReset();
     expect(JSON.parse(s.getItem(SAVE_KEY)!)).toEqual(Town.freshState(meta));
   });
