@@ -2,8 +2,8 @@
   "states": [
     { "name": "roar", "duration": 1.4, "steer": 0, "face": "lock",
       "tags": { "invulnerable": true, "velocity": { "forward": 0, "hold": true } },
-      "effects": [ { "type": "vfx", "vfx": "flash_red", "duration": 1.4 },
-                   { "type": "vfx", "vfx": "telegraph", "duration": 1.4, "shape": "circle", "radius": 7.5, "color": "#ffffff" },
+      "effects": [ { "type": "vfx", "vfx": "tell_glow", "duration": 1.4, "part": "Head,Spine02", "tier": "blast", "size": 0.4 },
+                   { "type": "vfx", "vfx": "telegraph", "duration": 1.4, "shape": "circle", "radius": 7.5, "tier": "blast" },
                    { "type": "sfx", "sfx": "boss_roar" } ] },
     { "name": "blast", "duration": 0.4, "steer": 0, "face": "lock",
       "tags": { "invulnerable": true, "velocity": { "forward": 0, "hold": true } },

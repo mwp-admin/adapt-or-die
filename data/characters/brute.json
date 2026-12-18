@@ -33,7 +33,7 @@
         } }}, "anim": {"poses": {"anticipate": {"stretch": -0.08, "shift": -0.1, "tremble": 0.02}, "strike": {"stretch": 0.22, "shift": 0.15}, "flinch": {"stretch": -0.08}}, "jelly": {"germs": {"brute": {"breath": {"amount": 0.04}, "wobble": {"amount": 0.05}, "move": {"stretch": 0.05, "drag": 0.1}, "tell": {"swell": 0.08, "shiver": {"amount": 0.02}}, "hit": {"shear": 0.25, "squish": 0.4}, "sway": {"amount": 0.05}}}}}, "parts": [{"part": "pore", "size": 0.2, "color": "#10200c"}]},
   "stats": { "maxHp": 140, "moveSpeed": 2.6, "accel": 12, "gravity": 30, "size": 1.8, "poise": 8 },
   "slots": { "primary": { "tap": ["brute_smash"] }, "secondary": { "tap": ["brute_hurl"] } },
-  "reactions": { "damaged": "stagger", "death": "die" },
+  "reactions": { "damaged": "stagger", "death": "die_heavy" },
   "voice": { "hurt": "germ_hurt_big", "death": "kill_big" },
   "dna": 4, "dnaTags": ["slam"],
   "adaptations": [] }

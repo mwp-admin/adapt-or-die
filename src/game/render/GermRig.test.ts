@@ -69,7 +69,7 @@ describe.each(RIGGED)('%s rig', (id) => {
     const have = new Set(clips.map((c) => c.name));
     expect(glb.clipNames).toEqual({ run: 'move' });
     const def = CONTENT.characters.get(id)!;
-    for (const k of ['idle', 'move', ...Object.values(def.reactions).filter(Boolean)]) expect(have.has(k), k).toBe(true);
+    for (const k of ['idle', 'move', ...Object.values(def.reactions).filter(Boolean)]) expect(have.has(CONTENT.tuning.clips.states[k]?.clip ?? k), k).toBe(true); // a skill may play another's clip (`die_heavy` plays `die`)
     for (const slot of Object.values(def.slots)) for (const skill of slot?.tap ?? []) expect(have.has(skill), skill).toBe(true);
     for (const c of clips) expect(CONTENT.tuning.clips.states[c.name] ?? CONTENT.tuning.clips.states.run).toBeDefined();
   });

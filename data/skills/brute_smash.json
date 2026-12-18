@@ -2,12 +2,12 @@
   "states": [
     { "name": "tell", "duration": 1.1, "steer": 0, "face": "aim",
       "tags": { "velocity": { "forward": 0, "hold": true } },
-      "effects": [ { "type": "vfx", "vfx": "flash_red", "duration": 1.1 },
+      "effects": [ { "type": "vfx", "vfx": "tell_glow", "duration": 1.1, "part": "lobe", "tier": "heavy", "size": 0.7 },
                    { "type": "vfx", "vfx": "swell", "duration": 1.1 },
-                   { "type": "vfx", "vfx": "telegraph", "duration": 1.1, "radius": 3.4, "arc": 140, "color": "#ff3030" } , { "type": "sfx", "sfx": "windup_slam" } ] },
+                   { "type": "vfx", "vfx": "telegraph", "duration": 1.1, "radius": 3.4, "arc": 140, "tier": "heavy" } , { "type": "sfx", "sfx": "windup_slam" } ] },
     { "name": "smash", "duration": 0.25, "steer": 0, "face": "lock",
       "tags": { "velocity": { "forward": 0, "hold": true } },
-      "effects": [ { "type": "swing", "radius": 3.4, "arc": 140, "damage": 22, "knockback": 12, "color": "#ff3030" },
+      "effects": [ { "type": "swing", "radius": 3.4, "arc": 140, "damage": 22, "knockback": 12, "color": "#ff6a10" },
                    { "type": "shake", "amount": 0.35 }, { "type": "sfx", "sfx": "slam", "pitch": 0.8, "volume": 0.7 } ] },
     { "name": "recover", "duration": 1.0, "steer": 0,
       "tags": { "velocity": { "forward": 0, "hold": true } } } ] }

@@ -16,6 +16,7 @@
     "hurt": { "fit": true, "fade": 0.04 },
     "stagger": { "fit": true, "fade": 0.04 },
     "die": { "hold": true, "fade": 0.05 },
+    "die_heavy": { "clip": "die", "hold": true, "fade": 0.05 },
     "bite_lunge": { "fit": true, "fade": 0.1 },
     "spit": { "fit": true, "fade": 0.1 },
     "spit_burst": { "fit": true, "fade": 0.1 },

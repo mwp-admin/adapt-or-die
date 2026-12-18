@@ -2,8 +2,8 @@
   "states": [
     { "name": "tell", "duration": 1.0, "steer": 0, "face": "aim",
       "tags": { "velocity": { "forward": 0, "hold": true } },
-      "effects": [ { "type": "vfx", "vfx": "flash_red", "duration": 1.0 },
-                   { "type": "vfx", "vfx": "telegraph", "duration": 1.0, "shape": "circle", "radius": 5.5, "color": "#8fe39a" },
+      "effects": [ { "type": "vfx", "vfx": "tell_glow", "duration": 1.0, "part": "LeftFoot,RightFoot", "tier": "heavy", "size": 0.35 },
+                   { "type": "vfx", "vfx": "telegraph", "duration": 1.0, "shape": "circle", "radius": 5.5, "tier": "heavy" },
                    { "type": "sfx", "sfx": "windup", "pitch": 0.5 } ] },
     { "name": "stomp", "duration": 0.3, "steer": 0, "face": "lock",
       "tags": { "velocity": { "forward": 0, "hold": true } },

@@ -1,0 +1,9 @@
+{ "id": "die_heavy", "tags": ["death"], "priority": 10, "cooldown": 0,
+  "states": [
+    { "name": "inflate", "duration": 0.35, "steer": 0, "face": "lock",
+      "tags": { "invulnerable": true },
+      "effects": [ { "type": "vfx", "vfx": "flash_white", "duration": 0.35 }, { "type": "shake", "amount": 0.15 } ] },
+    { "name": "die", "duration": 0.4, "steer": 0, "face": "lock",
+      "tags": { "invulnerable": true },
+      "effects": [ { "type": "vfx", "vfx": "pop" }, { "type": "vfx", "vfx": "gibs" }, { "type": "vfx", "vfx": "kill_pop" },
+                   { "type": "shake", "amount": 0.45 }, { "type": "sfx", "sfx": "slam", "pitch": 0.8, "volume": 0.6 } ] } ] }
