@@ -1,4 +1,33 @@
 {
   "version": 1,
-  "assets": []
+  "assets": [
+    {
+      "id": "scene_room",
+      "type": "concept",
+      "batch": "style",
+      "model": "fal-ai/nano-banana/edit",
+      "prompt": "Lungs room mid-fight, knight swing + 5 germs of 2 kinds + ore + props + door + hit VFX, B1 clean cel, no HUD. 3 edits: (1) lineup + today layout, (2) remove HUD / flatten floor and walls, (3) organic cell tiles + flat magenta walls (kept). Full prompts in the PR.",
+      "refs": [
+        "art/themes/comic-v/b1/lineup.png",
+        "art/ref/layout_today_room.png"
+      ],
+      "owner": "theo",
+      "status": "concept",
+      "notes": "file art/concept/scene_room.png; 3 nano-banana/edit calls (~$0.12)"
+    },
+    {
+      "id": "scene_town",
+      "type": "concept",
+      "batch": "style",
+      "model": "fal-ai/nano-banana/edit",
+      "prompt": "Hub town floating island: World Tree, Armory, Heart, Gym, gate, knight, ore, B1 clean cel, no HUD. 1 call, lineup + scene_room as refs.",
+      "refs": [
+        "art/themes/comic-v/b1/lineup.png",
+        "art/concept/scene_room.png"
+      ],
+      "owner": "theo",
+      "status": "concept",
+      "notes": "file art/concept/scene_town.png; 1 nano-banana/edit call (~$0.04); the Gym sign carries a few letters, the 3D version has no text"
+    }
+  ]
 }
