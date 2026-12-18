@@ -1,7 +1,7 @@
 import type { Character, EffectContext, EffectDef } from '../../core';
 import { PROJECTILE_HEIGHT } from '../effects/projectile';
 import { StatusComponent } from '../effects/status';
-import { landHit } from '../effects/swing';
+import { landHit, passesThrough } from '../effects/swing';
 import type { HitFeelTuning } from '../../core/content/schema';
 import { DEFAULT_HIT_FEEL } from './hitWeight';
 import { HealthComponent } from './HealthComponent';
@@ -326,7 +326,7 @@ export class Transients {
       const inside = z.targets === 'all' ? this.everyone() : this.enemiesOf(owner);
       for (const target of inside) {
         const health = target.find(HealthComponent);
-        if (!health?.alive) continue;
+        if (!health?.alive || passesThrough(z.ctx, target)) continue;
         const trb = target.find(RigidbodyComponent);
         if (!trb || Math.hypot(trb.position.x - z.x, trb.position.z - z.z) > z.radius + trb.radius * 0.5) continue;
         const comp = target.find(StatusComponent) ?? target.add(new StatusComponent());
@@ -357,7 +357,7 @@ export class Transients {
       /** it ended on a germ: that is a `hit`, not an `expire` */
       let spent = false;
       for (const target of this.enemiesOf(p.ctx.ch)) {
-        if (p.hit.has(target)) continue;
+        if (p.hit.has(target) || passesThrough(p.ctx, target)) continue;
         const trb = target.get(RigidbodyComponent);
         if (Math.hypot(trb.position.x - p.x, trb.position.z - p.z) > p.size + trb.radius) continue;
         p.hit.add(target);
@@ -460,7 +460,7 @@ export class Transients {
       const cx = orb.position.x + f.x * h.offset;
       const cz = orb.position.z + f.z * h.offset;
       for (const target of this.enemiesOf(owner)) {
-        if (h.hit.has(target)) continue;
+        if (h.hit.has(target) || passesThrough(h.ctx, target)) continue;
         const trb = target.get(RigidbodyComponent);
         if (Math.hypot(trb.position.x - cx, trb.position.z - cz) > h.radius + trb.radius) continue;
         h.hit.add(target);
@@ -488,6 +488,12 @@ export class Transients {
         const dz = trb.position.z - r.z;
         const dist = Math.hypot(dx, dz);
         if (dist - trb.radius > r.front) continue;
+        if (passesThrough(r.ctx, target)) {
+          // the front is on a dashing target: it passes through them, with no push, stagger or slow, and is spent on them (they
+          // dodged it). A wave that has not reached them yet is left alone above, and lands if the dash ends before it arrives
+          r.hit.add(target);
+          continue;
+        }
         r.hit.add(target);
         landHit(r.ctx, r.def, target, dist > 1e-6 ? { x: dx / dist, z: dz / dist } : { x: 0, z: 1 }, r.damage, r.knockback, this.hitFeel());
       }

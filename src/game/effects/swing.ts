@@ -23,8 +23,18 @@ export function shapeOf(def: EffectDef, d: Pick<StrikeDefaults, 'radius' | 'arc'
   return kind === 'circle' || arc >= 360 ? { kind: 'circle', radius } : { kind: 'arc', radius, arc };
 }
 
+/**
+ * True when `target` passes through this effect: it has the `invulnerable` tag (dash i-frames, hurt i-frames, slam armor), unless the
+ * effect is `self` damage (a cost, not a hit). Hit loops skip such a target WITHOUT marking it hit, so a shot or wave that is still
+ * there when the tag ends can still land; and a skipped target gets no knockback, stagger, status or slow either.
+ */
+export function passesThrough(ctx: EffectContext, target: Character): boolean {
+  return target.tags.has('invulnerable') && !ctx.tags.includes('self');
+}
+
 /** One hit on one target: damage, knockback (beaten by the target's poise), `hitTarget` (exitOn), `hit`/`kill` for adaptations, then `onHit` children. */
 export function landHit(ctx: EffectContext, def: EffectDef, target: Character, dir: { x: number; z: number }, damage: number, knockback: number, hitFeel: HitFeelTuning): void {
+  if (passesThrough(ctx, target)) return;
   const owner = ctx.ch;
   const trb = target.get(RigidbodyComponent);
   const health = target.get(HealthComponent);

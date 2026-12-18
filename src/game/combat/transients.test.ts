@@ -328,6 +328,78 @@ describe('ring', () => {
   });
 });
 
+describe('a dashing (invulnerable) player passes through everything hostile', () => {
+  /** a germ at z=6 firing back along -Z at the player at the origin */
+  const spit = { pos: { x: 0, y: 0, z: 6 }, dir: { x: 0, y: 0, z: -1 } };
+
+  it('germ spit flies on through the dash: not eaten, not marked hit, and lands once the dash is over', () => {
+    const { p, targets, fx, run, fire } = arena([[0, 6]]);
+    const maxHp = p.ch.get(HealthComponent).maxHp;
+    const dash = p.ch.tags.add('invulnerable');
+    fire(targets[0]!, { type: 'projectile', damage: 8, speed: 10, size: 0.3, range: 20 }, spit);
+    run(0.6); // the shot is on the cell now (z ~ 0)
+    expect(hp(p)).toBe(maxHp);
+    expect(fx.combat.transients.projectiles).toHaveLength(1); // still flying
+    expect(fx.combat.transients.projectiles[0]!.hit.has(p.ch)).toBe(false);
+    dash();
+    run(0.3); // the dash ended while the shot was still inside the cell's reach
+    expect(hp(p)).toBe(maxHp - 8);
+  });
+
+  it('a spit that leaves the dashing cell behind flies to the end of its range', () => {
+    const { p, targets, fx, run, fire } = arena([[0, 6]]);
+    p.ch.tags.add('invulnerable');
+    fire(targets[0]!, { type: 'projectile', damage: 8, speed: 10, size: 0.3, range: 14 }, spit);
+    run(0.9);
+    expect(fx.combat.transients.projectiles).toHaveLength(1);
+    expect(fx.combat.transients.projectiles[0]!.z).toBeLessThan(-2);
+    run(1);
+    expect(fx.combat.transients.projectiles).toHaveLength(0);
+    expect(hp(p)).toBe(p.ch.get(HealthComponent).maxHp);
+  });
+
+  it('a slam ring gives no push to a dashing cell; it lands if the dash ends before the front arrives, not if the front reached the cell during the dash', () => {
+    const slam = (endDashAt: number) => {
+      const { p, targets, run, fire } = arena([[0, 8]]);
+      const dash = p.ch.tags.add('invulnerable');
+      fire(targets[0]!, { type: 'ring', radius: 12, speed: 8, damage: 8, knockback: 6, height: 1 }, { pos: { x: 0, y: 0, z: 8 }, dir: { x: 0, y: 0, z: -1 } });
+      run(endDashAt);
+      expect(p.rb.position.z).toBeCloseTo(0, 5); // no push while it is on, or just past, the cell
+      expect(p.rb.velocity.length()).toBeCloseTo(0, 5);
+      expect(hp(p)).toBe(p.ch.get(HealthComponent).maxHp);
+      dash();
+      run(1);
+      return hp(p);
+    };
+    const full = CONTENT.characters.get('player')!.stats!.maxHp!;
+    expect(slam(0.5)).toBe(full - 8); // front at 4 m of 8: the dash ended first, the wave still comes and hits
+    expect(slam(1.0)).toBe(full); // front at 8 m: it went through the dashing cell, which dodged it
+    expect(slam(1.6)).toBe(full);
+  });
+
+  it('a lunge hitbox neither hurts nor shoves a dashing cell', () => {
+    const { p, targets, run, fire, fx } = arena([[0, 0.9]]);
+    const g = targets[0]!;
+    p.ch.tags.add('invulnerable');
+    fire(g, { type: 'hitbox', radius: 1.2, duration: 0.3, damage: 10, knockback: 8 }, { pos: { x: 0, y: 0, z: 0.9 }, dir: { x: 0, y: 0, z: -1 } });
+    run(0.4);
+    expect(p.rb.position.z).toBeCloseTo(0, 5);
+    expect(hp(p)).toBe(p.ch.get(HealthComponent).maxHp);
+    expect(fx.combat.transients.hitboxes).toHaveLength(0);
+  });
+
+  it('a lava / acid pool puts no status or slow on a dashing cell, and does once the dash ends', () => {
+    const { p, targets, run, fire } = arena([[0, 6]]);
+    const dash = p.ch.tags.add('invulnerable');
+    fire(targets[0]!, { type: 'zone', radius: 2, duration: 3, dps: 6, slow: 0.5, status: 'acid' }, { pos: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: 1 } });
+    run(0.5);
+    expect(p.ch.tags.has('acid')).toBe(false);
+    dash();
+    run(0.2);
+    expect(p.ch.tags.has('acid')).toBe(true);
+  });
+});
+
 describe('live caps', () => {
   it('the oldest projectiles, rings and lobs go once more than the cap are alive', () => {
     const { p, fx, fire } = arena([]);
