@@ -1817,5 +1817,67 @@ export const Dressing = z.strictObject({
 });
 export type DressingTuning = z.infer<typeof Dressing>;
 
-export const TUNING = { arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, tells: Tells, particles: Particles, dressing: Dressing, weaponfx: WeaponFx } as const;
+/**
+ * data/tuning/interact.json: how the things you walk up to look and react (src/world/level/doorAnim.ts, LevelView, render/DnaOrbs,
+ * scenes/padLook.ts). Looks and sound only: nothing here changes what a door, cyst, pad or orb does.
+ */
+export const Interact = z.strictObject({
+  id: z.literal('interact'),
+  /** the plugs that close a chamber's corridor mouths: they slam shut hot, and when the chamber is cleared turn cool and peel apart */
+  door: z.strictObject({
+    hot: color,
+    cool: color,
+    /** emissive strength while shut, and while it is turning cool */
+    glow: z.number().min(0),
+    glowOpen: z.number().min(0),
+    /** seconds: the plug closing, waiting before it opens (the clear sting plays), turning cool, then peeling away */
+    closeTime: z.number().positive(),
+    openDelay: z.number().min(0),
+    turnTime: z.number().positive(),
+    peelTime: z.number().positive(),
+    /** how far each half slides while peeling, as a share of its own length */
+    slide: z.number().min(0),
+    /** a glowing strip of chevrons left on the floor where a door opened, pointing out of the chamber: seconds, brightness, length down the corridor (m) */
+    path: z.strictObject({ time: z.number().min(0), opacity: z.number().min(0).max(1), length: z.number().positive() }),
+    /** recipes at the doorway: shut / opened */
+    closeFx: z.string(),
+    openFx: z.string(),
+    /** sfx preset on the slam (empty = none) */
+    closeSfx: id.optional(),
+  }),
+  /** the cysts: how they crack and burst */
+  chest: z.strictObject({
+    /** seconds the sac swells before it bursts, and how much (x) */
+    swell: z.number().positive(),
+    swellScale: z.number().min(1),
+    /** the colour the sac flashes to on a hit */
+    flash: color,
+    hitFx: z.string(),
+    burstFx: z.string(),
+    hitSfx: id.optional(),
+    burstSfx: id.optional(),
+    /** the soft light inside the sac: size (m) and opacity */
+    core: z.strictObject({ size: z.number().positive(), opacity: z.number().min(0).max(1) }),
+  }),
+  /** loot flying out of a burst: seconds in the air, the arc's height (m) */
+  launch: z.strictObject({ time: z.number().positive(), height: z.number().min(0), landFx: z.string().optional() }),
+  /** a DNA orb: how long it grows in, a soft ring on the floor under it, and the sparkle where it is picked up */
+  orb: z.strictObject({ growTime: z.number().min(0), shadow: z.strictObject({ size: z.number().positive(), opacity: z.number().min(0).max(1) }), collectFx: z.string() }),
+  /** town pads: a rising ripple always, and a column of light and motes while stood on */
+  pad: z.strictObject({
+    ripple: z.strictObject({ period: z.number().positive(), opacity: z.number().min(0).max(1) }),
+    column: z.strictObject({ height: z.number().positive(), opacity: z.number().min(0).max(1) }),
+    enterFx: z.string(),
+    moteFx: z.string(),
+    /** motes per second while stood on */
+    moteRate: z.number().min(0),
+  }),
+  /** the gate: the swirling membrane in the arch (size in metres, the arch's centre height) and the motes drawn into it */
+  gate: z.strictObject({ width: z.number().positive(), height: z.number().positive(), y: z.number(), inner: color, outer: color, rim: color, speed: z.number(), opacity: z.number().min(0).max(1), moteFx: z.string(), moteRate: z.number().min(0) }),
+  /** extra particle recipes, merged into the particles.json ones */
+  recipes: z.record(z.string(), z.strictObject({ layers: z.array(ParticleLayer).min(1) })),
+});
+export type InteractTuning = z.infer<typeof Interact>;
+
+export const TUNING = { arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, tells: Tells, particles: Particles, dressing: Dressing, weaponfx: WeaponFx, interact: Interact } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };

@@ -1,0 +1,1124 @@
+{
+  "id": "interact",
+  "door": {
+    "hot": "#d81a3e",
+    "cool": "#5ff3ff",
+    "glow": 0.7,
+    "glowOpen": 2.6,
+    "closeTime": 0.26,
+    "openDelay": 0.3,
+    "turnTime": 0.22,
+    "peelTime": 0.55,
+    "slide": 0.9,
+    "path": {
+      "time": 4.5,
+      "opacity": 0.55,
+      "length": 7
+    },
+    "closeFx": "door_close",
+    "openFx": "door_open",
+    "closeSfx": "door_lock"
+  },
+  "chest": {
+    "swell": 0.1,
+    "swellScale": 1.35,
+    "flash": "#fff2d8",
+    "hitFx": "cyst_hit",
+    "burstFx": "cyst_burst",
+    "hitSfx": "cyst_hit",
+    "burstSfx": "cyst_burst",
+    "core": {
+      "size": 2.6,
+      "opacity": 0.55
+    }
+  },
+  "launch": {
+    "time": 0.42,
+    "height": 1.7,
+    "landFx": "orb_land"
+  },
+  "orb": {
+    "growTime": 0.18,
+    "shadow": {
+      "size": 0.9,
+      "opacity": 0.35
+    },
+    "collectFx": "orb_collect"
+  },
+  "pad": {
+    "ripple": {
+      "period": 2.2,
+      "opacity": 0.5
+    },
+    "column": {
+      "height": 4.2,
+      "opacity": 0.4
+    },
+    "enterFx": "pad_enter",
+    "moteFx": "pad_mote",
+    "moteRate": 7
+  },
+  "gate": {
+    "width": 3.7,
+    "height": 4.9,
+    "y": 2.55,
+    "inner": "#9ff4ff",
+    "outer": "#0b8aa8",
+    "rim": "#6fd",
+    "speed": 0.7,
+    "opacity": 0.6,
+    "moteFx": "portal_mote",
+    "moteRate": 9
+  },
+  "recipes": {
+    "cyst_hit": {
+      "layers": [
+        {
+          "frame": "flash",
+          "count": 1,
+          "height": 0.6,
+          "life": 0.1,
+          "size": [
+            1.2,
+            1.5
+          ],
+          "sizeEnd": 2.0,
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            1.0,
+            0
+          ]
+        },
+        {
+          "frame": [
+            "drop",
+            "orb"
+          ],
+          "solid": true,
+          "count": [
+            4,
+            6
+          ],
+          "height": 0.6,
+          "radius": 0.3,
+          "life": [
+            0.3,
+            0.5
+          ],
+          "speed": [
+            2,
+            5
+          ],
+          "lift": [
+            2,
+            5
+          ],
+          "gravity": -22,
+          "size": [
+            0.14,
+            0.26
+          ],
+          "sizeEnd": 0.06,
+          "color": [
+            "$",
+            "$"
+          ],
+          "alpha": [
+            1,
+            1,
+            0
+          ]
+        },
+        {
+          "frame": "shard",
+          "count": [
+            2,
+            3
+          ],
+          "height": 0.6,
+          "life": [
+            0.2,
+            0.35
+          ],
+          "speed": [
+            4,
+            8
+          ],
+          "lift": [
+            1,
+            3
+          ],
+          "gravity": -16,
+          "size": [
+            0.2,
+            0.3
+          ],
+          "sizeEnd": 0.05,
+          "rot": [
+            0,
+            360
+          ],
+          "spin": [
+            -200,
+            200
+          ],
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            1.5,
+            0
+          ]
+        },
+        {
+          "frame": "puff",
+          "count": [
+            1,
+            2
+          ],
+          "height": 0.5,
+          "life": [
+            0.2,
+            0.3
+          ],
+          "speed": [
+            0.5,
+            1.5
+          ],
+          "drag": 3,
+          "size": [
+            0.5,
+            0.7
+          ],
+          "sizeEnd": [
+            1.0,
+            1.3
+          ],
+          "color": [
+            "$",
+            "$"
+          ],
+          "alpha": [
+            0.7,
+            0
+          ]
+        }
+      ]
+    },
+    "cyst_burst": {
+      "layers": [
+        {
+          "frame": "flash",
+          "count": 1,
+          "height": 0.6,
+          "life": 0.16,
+          "size": 3.0,
+          "sizeEnd": 5.5,
+          "color": [
+            "#ffffff",
+            "#fff2d8"
+          ],
+          "alpha": [
+            1.2,
+            0
+          ]
+        },
+        {
+          "frame": "burst",
+          "count": 1,
+          "height": 0.6,
+          "life": 0.24,
+          "size": 1.0,
+          "sizeEnd": 3.6,
+          "rot": [
+            0,
+            360
+          ],
+          "spin": [
+            -80,
+            80
+          ],
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            1.6,
+            0
+          ]
+        },
+        {
+          "frame": "ring",
+          "count": 1,
+          "flat": true,
+          "height": 0.07,
+          "life": 0.36,
+          "size": 0.8,
+          "sizeEnd": 6.5,
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            1.4,
+            0
+          ]
+        },
+        {
+          "frame": "membrane",
+          "count": 1,
+          "flat": true,
+          "height": 0.09,
+          "life": 0.5,
+          "size": 1.2,
+          "sizeEnd": 3.8,
+          "spin": [
+            -50,
+            50
+          ],
+          "color": [
+            "$",
+            "$"
+          ],
+          "alpha": [
+            1.2,
+            0.6,
+            0
+          ]
+        },
+        {
+          "frame": "shard",
+          "count": [
+            10,
+            14
+          ],
+          "height": 0.6,
+          "life": [
+            0.35,
+            0.6
+          ],
+          "speed": [
+            4,
+            9
+          ],
+          "lift": [
+            2,
+            6
+          ],
+          "gravity": -20,
+          "size": [
+            0.5,
+            0.8
+          ],
+          "sizeEnd": 0.08,
+          "rot": [
+            0,
+            360
+          ],
+          "spin": [
+            -300,
+            300
+          ],
+          "color": [
+            "#ffffff",
+            "$",
+            "$"
+          ],
+          "alpha": [
+            1.6,
+            1.2,
+            0
+          ]
+        },
+        {
+          "frame": [
+            "drop",
+            "orb"
+          ],
+          "solid": true,
+          "count": [
+            16,
+            22
+          ],
+          "height": 0.6,
+          "radius": 0.3,
+          "life": [
+            0.45,
+            0.8
+          ],
+          "speed": [
+            3,
+            7
+          ],
+          "lift": [
+            3,
+            8
+          ],
+          "gravity": -24,
+          "size": [
+            0.32,
+            0.55
+          ],
+          "sizeEnd": 0.08,
+          "color": [
+            "$",
+            "$"
+          ],
+          "alpha": [
+            1,
+            1,
+            0
+          ]
+        },
+        {
+          "frame": [
+            "splat",
+            "splat_b"
+          ],
+          "solid": true,
+          "count": 1,
+          "flat": true,
+          "height": 0.06,
+          "life": 3.0,
+          "size": 2.0,
+          "sizeEnd": 3.0,
+          "rot": [
+            0,
+            360
+          ],
+          "color": [
+            "$",
+            "$"
+          ],
+          "shade": 0.7,
+          "alpha": [
+            1,
+            1,
+            0.8,
+            0
+          ]
+        },
+        {
+          "frame": [
+            "splat",
+            "splat_b"
+          ],
+          "solid": true,
+          "count": [
+            3,
+            4
+          ],
+          "flat": true,
+          "height": 0.07,
+          "radius": [
+            0.6,
+            1.4
+          ],
+          "delay": [
+            0.05,
+            0.2
+          ],
+          "life": 2.4,
+          "size": [
+            0.4,
+            0.8
+          ],
+          "sizeEnd": [
+            0.8,
+            1.3
+          ],
+          "rot": [
+            0,
+            360
+          ],
+          "color": [
+            "$",
+            "$"
+          ],
+          "shade": 0.6,
+          "alpha": [
+            1,
+            0.9,
+            0
+          ]
+        },
+        {
+          "frame": "star",
+          "count": [
+            8,
+            11
+          ],
+          "height": 0.6,
+          "radius": 0.3,
+          "delay": [
+            0.1,
+            0.3
+          ],
+          "life": [
+            0.5,
+            0.9
+          ],
+          "speed": [
+            0.5,
+            1.6
+          ],
+          "lift": [
+            1.5,
+            3.5
+          ],
+          "gravity": -3,
+          "size": [
+            0.45,
+            0.7
+          ],
+          "sizeEnd": 0,
+          "spin": [
+            -160,
+            160
+          ],
+          "color": [
+            "#ffffff",
+            "#ffe9a8"
+          ],
+          "alpha": [
+            1.7,
+            1.2,
+            0
+          ]
+        },
+        {
+          "frame": "puff",
+          "count": [
+            3,
+            4
+          ],
+          "height": 0.5,
+          "life": [
+            0.35,
+            0.55
+          ],
+          "speed": [
+            0.5,
+            2
+          ],
+          "drag": 3,
+          "size": [
+            0.8,
+            1.1
+          ],
+          "sizeEnd": [
+            1.9,
+            2.5
+          ],
+          "spin": [
+            -60,
+            60
+          ],
+          "color": [
+            "$",
+            "#ffffff"
+          ],
+          "alpha": [
+            0.9,
+            0.4,
+            0
+          ]
+        }
+      ]
+    },
+    "orb_land": {
+      "layers": [
+        {
+          "frame": "ring_thin",
+          "count": 1,
+          "flat": true,
+          "height": 0.06,
+          "life": 0.28,
+          "size": 0.3,
+          "sizeEnd": 1.4,
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            1.2,
+            0
+          ]
+        },
+        {
+          "frame": "star",
+          "count": [
+            2,
+            3
+          ],
+          "height": 0.2,
+          "life": [
+            0.2,
+            0.35
+          ],
+          "speed": [
+            0.5,
+            1.2
+          ],
+          "lift": [
+            1,
+            2
+          ],
+          "size": [
+            0.2,
+            0.3
+          ],
+          "sizeEnd": 0,
+          "spin": [
+            -120,
+            120
+          ],
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            1.4,
+            0
+          ]
+        }
+      ]
+    },
+    "orb_collect": {
+      "layers": [
+        {
+          "frame": "orb",
+          "count": 1,
+          "height": 0.2,
+          "life": 0.2,
+          "size": 1.2,
+          "sizeEnd": 3.2,
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            1.6,
+            0
+          ]
+        },
+        {
+          "frame": "star",
+          "count": [
+            6,
+            8
+          ],
+          "height": 0.2,
+          "radius": 0.1,
+          "life": [
+            0.3,
+            0.5
+          ],
+          "speed": [
+            2,
+            4
+          ],
+          "lift": [
+            1,
+            3.5
+          ],
+          "gravity": -3,
+          "size": [
+            0.4,
+            0.62
+          ],
+          "sizeEnd": 0,
+          "spin": [
+            -200,
+            200
+          ],
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            2.2,
+            0
+          ]
+        },
+        {
+          "frame": "ring_thin",
+          "count": 1,
+          "flat": true,
+          "height": 0.06,
+          "life": 0.25,
+          "size": 0.3,
+          "sizeEnd": 2.4,
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            1.2,
+            0
+          ]
+        }
+      ]
+    },
+    "door_close": {
+      "layers": [
+        {
+          "frame": "flash",
+          "count": 1,
+          "height": 1.2,
+          "life": 0.14,
+          "size": 3.0,
+          "sizeEnd": 5.0,
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            1.0,
+            0
+          ]
+        },
+        {
+          "frame": "ring",
+          "count": 1,
+          "flat": true,
+          "height": 0.07,
+          "life": 0.3,
+          "size": 0.8,
+          "sizeEnd": 5.5,
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            1.3,
+            0
+          ]
+        },
+        {
+          "frame": [
+            "puff",
+            "spores"
+          ],
+          "count": [
+            6,
+            9
+          ],
+          "height": 0.2,
+          "radius": [
+            0.2,
+            1.4
+          ],
+          "life": [
+            0.3,
+            0.5
+          ],
+          "speed": [
+            1,
+            2.5
+          ],
+          "lift": [
+            0.2,
+            0.8
+          ],
+          "drag": 4,
+          "size": [
+            0.8,
+            1.1
+          ],
+          "sizeEnd": [
+            1.8,
+            2.4
+          ],
+          "spin": [
+            -50,
+            50
+          ],
+          "rot": [
+            0,
+            360
+          ],
+          "color": [
+            "$",
+            "#aa3040"
+          ],
+          "alpha": [
+            0.7,
+            0
+          ]
+        },
+        {
+          "frame": "spark",
+          "count": [
+            8,
+            11
+          ],
+          "height": 1.0,
+          "radius": [
+            0.2,
+            1.4
+          ],
+          "life": [
+            0.2,
+            0.35
+          ],
+          "speed": [
+            3,
+            7
+          ],
+          "lift": [
+            0,
+            2.5
+          ],
+          "gravity": -14,
+          "drag": 2,
+          "size": [
+            0.3,
+            0.45
+          ],
+          "sizeEnd": 0.04,
+          "stretch": 0.07,
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            1.6,
+            0
+          ]
+        }
+      ]
+    },
+    "door_open": {
+      "layers": [
+        {
+          "frame": "flash",
+          "count": 1,
+          "height": 1.2,
+          "life": 0.2,
+          "size": 1.6,
+          "sizeEnd": 3.0,
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            0.28,
+            0
+          ]
+        },
+        {
+          "frame": "ring_thin",
+          "count": 1,
+          "flat": true,
+          "height": 0.07,
+          "life": 0.55,
+          "size": 1.0,
+          "sizeEnd": 6.5,
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            1.0,
+            0
+          ]
+        },
+        {
+          "frame": "membrane",
+          "count": 1,
+          "flat": true,
+          "height": 0.1,
+          "life": 0.6,
+          "size": 1.4,
+          "sizeEnd": 4.6,
+          "spin": [
+            -40,
+            40
+          ],
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            0.8,
+            0.4,
+            0
+          ]
+        },
+        {
+          "frame": [
+            "wisp",
+            "spores"
+          ],
+          "count": [
+            5,
+            7
+          ],
+          "height": 0.3,
+          "radius": [
+            0.2,
+            1.5
+          ],
+          "life": [
+            0.6,
+            1.0
+          ],
+          "lift": [
+            0.8,
+            2.2
+          ],
+          "drag": 1,
+          "size": [
+            0.8,
+            1.2
+          ],
+          "sizeEnd": [
+            1.6,
+            2.2
+          ],
+          "spin": [
+            -40,
+            40
+          ],
+          "rot": [
+            0,
+            360
+          ],
+          "color": [
+            "$",
+            "#1f8fb0"
+          ],
+          "alpha": [
+            0.8,
+            0.5,
+            0
+          ]
+        },
+        {
+          "frame": "star",
+          "count": [
+            7,
+            10
+          ],
+          "height": 1.0,
+          "radius": [
+            0.2,
+            1.5
+          ],
+          "delay": [
+            0,
+            0.15
+          ],
+          "life": [
+            0.4,
+            0.7
+          ],
+          "speed": [
+            0.5,
+            1.5
+          ],
+          "lift": [
+            1.5,
+            3.5
+          ],
+          "gravity": -2,
+          "size": [
+            0.4,
+            0.65
+          ],
+          "sizeEnd": 0,
+          "spin": [
+            -160,
+            160
+          ],
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            1.7,
+            0
+          ]
+        }
+      ]
+    },
+    "pad_enter": {
+      "layers": [
+        {
+          "frame": "ring",
+          "count": 1,
+          "flat": true,
+          "height": 0.08,
+          "life": 0.4,
+          "size": 1.0,
+          "sizeEnd": 6.5,
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            1.4,
+            0
+          ]
+        },
+        {
+          "frame": "ring_thin",
+          "count": 1,
+          "flat": true,
+          "height": 0.09,
+          "life": 0.55,
+          "size": 0.8,
+          "sizeEnd": 4.0,
+          "delay": 0.08,
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            1.2,
+            0
+          ]
+        },
+        {
+          "frame": "star",
+          "count": [
+            6,
+            9
+          ],
+          "height": 0.1,
+          "radius": [
+            0.2,
+            1.6
+          ],
+          "life": [
+            0.5,
+            0.9
+          ],
+          "lift": [
+            1.5,
+            3.5
+          ],
+          "gravity": -1,
+          "size": [
+            0.4,
+            0.65
+          ],
+          "sizeEnd": 0,
+          "spin": [
+            -160,
+            160
+          ],
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            1.6,
+            0
+          ]
+        }
+      ]
+    },
+    "pad_mote": {
+      "layers": [
+        {
+          "frame": [
+            "star",
+            "spores"
+          ],
+          "count": 1,
+          "height": 0.1,
+          "radius": [
+            0.1,
+            1.8
+          ],
+          "life": [
+            0.9,
+            1.5
+          ],
+          "lift": [
+            0.8,
+            1.8
+          ],
+          "size": [
+            0.26,
+            0.45
+          ],
+          "sizeEnd": 0,
+          "spin": [
+            -90,
+            90
+          ],
+          "rot": [
+            0,
+            360
+          ],
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            1.3,
+            1,
+            0
+          ]
+        }
+      ]
+    },
+    "portal_mote": {
+      "layers": [
+        {
+          "frame": [
+            "star",
+            "spores",
+            "wisp"
+          ],
+          "count": 1,
+          "height": [
+            0.3,
+            4.2
+          ],
+          "radius": [
+            0.2,
+            2.4
+          ],
+          "life": [
+            1.0,
+            1.8
+          ],
+          "lift": [
+            0.2,
+            0.9
+          ],
+          "size": [
+            0.2,
+            0.4
+          ],
+          "sizeEnd": 0,
+          "spin": [
+            -90,
+            90
+          ],
+          "rot": [
+            0,
+            360
+          ],
+          "color": [
+            "#ffffff",
+            "$"
+          ],
+          "alpha": [
+            1.3,
+            1,
+            0
+          ]
+        }
+      ]
+    }
+  }
+}
