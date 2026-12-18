@@ -14,19 +14,30 @@ describe('town layout', () => {
     expect(ids).toEqual([...meta.buildings.keys()].sort());
   });
 
-  it('every building door is reachable: not inside any collider, and the start is clear', () => {
+  it('every pad is reachable: not inside any collider, and the start is clear', () => {
     const m = buildTownModel();
     const inside = (x: number, z: number) => m.boxes.some((b) => Math.abs(x - b.x) < b.hx && Math.abs(z - b.z) < b.hz) || m.circles.some((c) => Math.hypot(x - c.x, z - c.z) < c.r);
     expect(inside(layout.playerStart.x, layout.playerStart.z)).toBe(false);
-    for (const b of layout.buildings) expect(inside(b.door.x, b.door.z), b.id).toBe(false);
-    expect(inside(layout.gate.x, layout.gate.z)).toBe(false);
+    for (const b of layout.buildings) expect(inside(b.pad.x, b.pad.z), b.id).toBe(false);
+    expect(inside(layout.gate.pad.x, layout.gate.pad.z)).toBe(false);
+    expect(inside(layout.tree.pad.x, layout.tree.pad.z)).toBe(false);
   });
 
-  it('walking from the start into a building door range finds that building', () => {
-    const m = buildTownModel();
-    const b = layout.buildings[0]!;
-    expect(nearestInteractable(m.spots.map((s) => ({ ...s, onInteract: () => {} })), b.door.x, b.door.z)?.id).toBe(b.id);
-    expect(nearestInteractable(m.spots.map((s) => ({ ...s, onInteract: () => {} })), layout.playerStart.x, layout.playerStart.z)).toBeNull();
+  it('standing on a pad finds its building; just off the pad finds nothing; the start is on no pad', () => {
+    const spots = buildTownModel().spots.map((s) => ({ ...s, onInteract: () => {} }));
+    for (const b of layout.buildings) {
+      expect(nearestInteractable(spots, b.pad.x, b.pad.z)?.id).toBe(b.id);
+      expect(nearestInteractable(spots, b.pad.x + b.pad.r * 0.9, b.pad.z)?.id).toBe(b.id);
+      expect(nearestInteractable(spots, b.pad.x, b.pad.z + b.pad.r + 0.3)).toBeNull();
+    }
+    expect(nearestInteractable(spots, layout.gate.pad.x, layout.gate.pad.z)?.id).toBe('gate');
+    expect(nearestInteractable(spots, layout.tree.pad.x, layout.tree.pad.z)?.id).toBe('tree');
+    expect(nearestInteractable(spots, layout.playerStart.x, layout.playerStart.z)).toBeNull();
+  });
+
+  it('pads do not overlap, so only one is ever under the player', () => {
+    const s = buildTownModel().spots;
+    for (let i = 0; i < s.length; i++) for (let j = i + 1; j < s.length; j++) expect(Math.hypot(s[i]!.x - s[j]!.x, s[i]!.z - s[j]!.z), `${s[i]!.id}/${s[j]!.id}`).toBeGreaterThan(s[i]!.radius + s[j]!.radius);
   });
 
   it('a building blocks the walker', () => {

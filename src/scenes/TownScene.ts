@@ -35,11 +35,19 @@ export interface TownDeps {
 
 const PLAYER_SPEED = 7;
 const PLAYER_RADIUS = 0.6;
+const PAD_IDLE = 0.32;
+
+interface Pad {
+  group: THREE.Group;
+  disc: THREE.MeshBasicMaterial;
+  rim: THREE.MeshBasicMaterial;
+  phase: number;
+}
 
 /**
  * The hub: a block-out town on the prototype's floor and lights (its own Environment, same tuning).
- * Buildings are lumpy flesh boxes that grow with their level; E at a door fires `interact` with the building id,
- * E at the gate fires it with 'gate'. What happens then is the caller's business (panel, start run).
+ * Buildings are lumpy flesh boxes that grow with their level; a glowing pad on the ground in front of each entrance (and the gate) is where to stand: E on a pad fires `interact` with the building id,
+ * on the gate's pad it fires it with 'gate'. What happens then is the caller's business (panel, start run).
  */
 export class TownScene implements Scene {
   readonly id = 'town' as const;
@@ -63,6 +71,8 @@ export class TownScene implements Scene {
   private treeView: THREE.Group | null = null;
   private unsubscribe: (() => void) | null = null;
   private nearId: string | null = null;
+  private pads = new Map<string, Pad>();
+  private clock = 0;
 
   constructor(private deps: TownDeps) {
     this.iso = new IsoCamera(innerWidth / innerHeight, deps.camera);
@@ -110,6 +120,11 @@ export class TownScene implements Scene {
   teleport(x: number, z: number): void {
     this.mover.reset(x, z);
   }
+  /** Test/debug: stand in the middle of a building's (or the gate's) pad. */
+  teleportToPad(id: string): void {
+    const s = this.model.spots.find((p) => p.id === id);
+    if (s) this.mover.reset(s.x, s.z);
+  }
 
   private build(): void {
     this.built = true;
@@ -130,6 +145,7 @@ export class TownScene implements Scene {
     const treeLabel = label(tr.name);
     treeLabel.position.set(tr.x, tr.height + tr.radius * 2.6, tr.z);
     t.add(tree, treeLabel);
+    this.addPad(tr.id, tr.pad, tr.accent);
     this.treeView = tree;
     this.buildingViews.set(tr.id, { mesh: trunk, label: treeLabel, trim: crown, spec: undefined as never });
 
@@ -143,6 +159,7 @@ export class TownScene implements Scene {
       const sprite = label(b.name);
       sprite.position.set(b.x, b.h + 1.8, b.z);
       t.add(mesh, trim, sprite);
+      this.addPad(b.id, b.pad, b.accent);
       this.buildingViews.set(b.id, { mesh, label: sprite, trim, spec: b });
     });
 
@@ -164,6 +181,7 @@ export class TownScene implements Scene {
     const gateLabel = label(g.name);
     gateLabel.position.set(g.x, 6.6, g.z);
     t.add(gate, gateLabel);
+    this.addPad(g.id, g.pad, g.color);
 
     // the player: the arena's knight, standing still (the walk is a slide for now)
     const pr = this.deps.player.radius;
@@ -175,6 +193,18 @@ export class TownScene implements Scene {
     this.env.markShadows(this.view);
 
     this.interactables = this.model.spots.map((s) => ({ ...s, onInteract: () => this.interact.emit('interact', s.id) }));
+  }
+
+  /** The ground pad of one entrance: a soft disc and a bright rim in the accent colour, always visible, livelier while stood on. */
+  private addPad(id: string, pad: { x: number; z: number; r: number }, color: string): void {
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(pad.r, 48), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: PAD_IDLE, depthWrite: false }));
+    const rim = new THREE.Mesh(new THREE.RingGeometry(pad.r * 0.9, pad.r, 48), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false }));
+    const g = new THREE.Group();
+    g.add(disc, rim);
+    g.rotation.x = -Math.PI / 2;
+    g.position.set(pad.x, 0.04, pad.z);
+    this.three.add(g);
+    this.pads.set(id, { group: g, disc: disc.material as THREE.MeshBasicMaterial, rim: rim.material as THREE.MeshBasicMaterial, phase: this.pads.size * 1.3 });
   }
 
   /** A building's look follows its level: same footprint, taller and brighter as it is rebuilt. */
@@ -211,11 +241,19 @@ export class TownScene implements Scene {
   }
 
   private promptFor(id: string, label: string): string {
-    if (id === layout.gate.id) return 'E: go through the gate (start a run)';
+    if (id === layout.gate.id) return `E: ${label} (start a run)`;
     return `E: ${label} (level ${this.ctx.town.buildingLevel(id)})`;
   }
 
   render(alpha: number, dt: number): void {
+    this.clock += dt;
+    for (const [id, p] of this.pads) {
+      const on = id === this.nearId;
+      const w = Math.sin(this.clock * (on ? 7 : 2) + p.phase) * 0.5 + 0.5;
+      p.disc.opacity = on ? 0.55 + 0.25 * w : PAD_IDLE + 0.08 * w;
+      p.rim.opacity = on ? 1 : 0.55 + 0.25 * w;
+      p.group.scale.setScalar(on ? 1 + 0.04 * w : 1);
+    }
     const p = this.mover.at(alpha);
     this.view.position.set(p.x, 0, p.z);
     this.view.rotation.y = this.facing;
