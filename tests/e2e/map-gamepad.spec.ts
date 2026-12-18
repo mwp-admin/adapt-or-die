@@ -27,10 +27,14 @@ test('body map: the pad walks the sites, A goes, B backs out', async ({ page }) 
   await page.evaluate(() => (window as any).__hub.townScene.teleportToPad('gate'));
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => (window as any).__hub.scene() === 'map');
+  await expect(page.locator('[data-action=back]')).toHaveText('Back to town (Esc)');
   const first = await page.evaluate(() => (window as any).__hub.mapScene.view.selectedId);
   await tap(15); // D-pad right: the next site
   await expect.poll(() => page.evaluate(() => (window as any).__hub.mapScene.view.selectedId)).not.toBe(first);
   await expect(page.getByText('D-pad: site')).toBeVisible();
+  // a pad was the last input: the Back button shows B, not Esc
+  await expect(page.locator('[data-action=back] .hud-pad')).toHaveText('B');
+  await expect(page.locator('[data-action=back]')).not.toContainText('Esc');
   await tap(1); // B: back to the town
   await page.waitForFunction(() => (window as any).__hub.scene() === 'town');
   await page.evaluate(() => (window as any).__hub.townScene.teleportToPad('gate'));
