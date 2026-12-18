@@ -396,6 +396,9 @@ export type ModelDef = NonNullable<CharacterDef['model']>;
 
 export const EVENTS = [
   'cast', 'hit', 'kill', 'finisher', 'chargeFull', 'jump', 'land', 'dash', 'damaged', 'eat', 'proc', 'stateStart', 'tick',
+  // what a spawned effect does on its own, emitted with its tags so a rule can hang a follow-up on it:
+  // a lob landed, a projectile / zone ended without a hit, a status was applied, a chain shot hopped to the next germ
+  'impact', 'expire', 'apply', 'hop',
 ] as const;
 
 const Proc = z.strictObject({

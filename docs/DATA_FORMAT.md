@@ -170,7 +170,7 @@ Order: base, + all adds, × all muls. `chance` clamps to 1.
 
 **bind**: put a skill on a slot. `{ "bind": { "slot": "primary", "airHold": "charged_slam" } }`
 
-**Events** (each carries source tags, target, position, direction, depth): `cast hit kill finisher chargeFull jump land dash damaged eat proc stateStart`.
+**Events** (each carries source tags, target, position, direction, depth, and `chain`: the adaptation ids that led to it): `cast hit kill finisher chargeFull jump land dash damaged eat proc stateStart tick`, plus the ones a spawned effect emits with its own tags so a follow-up can hang on it: `impact` (a `lob` landed), `expire` (a `projectile` ended on range, a wall or a structure instead of a germ, or a `zone` closed; its `onExpire` children spawn there), `apply` (a `status` started, not a refresh; tags = the effect's + the status name), `hop` (a `chain` shot turned to the next germ, `target` = that germ). A germ killed by a status DoT gives a `kill` that also carries the applying effect's tags (depth 0, fresh chain, as before). A proc never fires when its adaptation is already in the event's `chain` (A -> B -> A stops); `config.json` has `maxProcDepth`, `procScale` and `liveCaps` (oldest projectiles / rings / lobs go past the cap).
 
 **Stacking:** picking again = rank + 1 (per-rank arrays / `rank` var). Proc spawns carry `depth`; procs don't fire at depth ≥ 2; chances × 0.5 per depth (`procScale`, tunable in `data/config.json`). Owned skills are rebuilt as a pure function `base defs + adaptations`, so removing one (debug toggle) is always clean.
 

@@ -1,4 +1,5 @@
 import type { Character, EffectContext, EffectDef } from '../../core';
+import { PROJECTILE_HEIGHT } from '../effects/projectile';
 import { StatusComponent } from '../effects/status';
 import { landHit } from '../effects/swing';
 import type { HitFeelTuning } from '../../core/content/schema';
@@ -303,6 +304,7 @@ export class Transients {
       if (s < 1) continue;
       this.lobs.splice(i, 1);
       if (typeof l.def.impactSfx === 'string') this.sound(l.def.impactSfx);
+      l.ctx.emit('impact', { pos: { ...l.to }, dir: { x: l.dir.x, y: 0, z: l.dir.z } });
       if (l.def.onGround) l.ctx.spawn(l.def.onGround, { pos: { ...l.to }, dir: { x: l.dir.x, y: 0, z: l.dir.z } });
     }
   }
@@ -313,6 +315,7 @@ export class Transients {
       z.time -= dt;
       if (z.time <= 0) {
         this.zones.splice(i, 1);
+        this.expire(z.ctx, z.def, { x: z.x, y: z.y, z: z.z }, { x: 0, y: 0, z: 1 });
         continue;
       }
       if (z.sfx && (z.sfxIn -= dt) <= 0) {
@@ -327,7 +330,7 @@ export class Transients {
         const trb = target.find(RigidbodyComponent);
         if (!trb || Math.hypot(trb.position.x - z.x, trb.position.z - z.z) > z.radius + trb.radius * 0.5) continue;
         const comp = target.find(StatusComponent) ?? target.add(new StatusComponent());
-        comp.apply(z.status, ZONE_LINGER, z.dps * (health.team === 'player' ? z.playerMul : 1), owner, z.slow, true);
+        comp.apply(z.status, ZONE_LINGER, z.dps * (health.team === 'player' ? z.playerMul : 1), owner, z.slow, true, z.ctx);
       }
     }
   }
@@ -351,6 +354,8 @@ export class Transients {
       // a wall on the way ends the shot at its face, however fast it flies (the segment is swept, not just the end point)
       const wall = this.stopAtWall(p, ox, oz);
       let done = p.range <= 1e-6;
+      /** it ended on a germ: that is a `hit`, not an `expire` */
+      let spent = false;
       for (const target of this.enemiesOf(p.ctx.ch)) {
         if (p.hit.has(target)) continue;
         const trb = target.get(RigidbodyComponent);
@@ -366,8 +371,9 @@ export class Transients {
         }
         if (p.chain > 0 && this.redirect(p, target)) {
           p.chain--;
+          p.ctx.emit('hop', { target: this.hopTarget, pos: { x: p.x, y: 0, z: p.z }, dir: { x: p.dir.x, y: 0, z: p.dir.z } });
         } else {
-          done = true;
+          done = spent = true;
         }
         break;
       }
@@ -379,8 +385,17 @@ export class Transients {
         if (typeof p.def.impactSfx === 'string') this.sound(p.def.impactSfx);
         done = true;
       }
-      if (done) this.projectiles.splice(i, 1);
+      if (done) {
+        this.projectiles.splice(i, 1);
+        if (!spent) this.expire(p.ctx, p.def, { x: p.x, y: p.y - PROJECTILE_HEIGHT, z: p.z }, { x: p.dir.x, y: 0, z: p.dir.z });
+      }
     }
+  }
+
+  /** An effect ended without having struck anything (a shot out of range or against a wall, a pool that ran out): `expire` goes out with its tags, and its `onExpire` children spawn where it ended. */
+  private expire(ctx: EffectContext, def: EffectDef, pos: { x: number; y: number; z: number }, dir: { x: number; y: number; z: number }): void {
+    ctx.emit('expire', { pos, dir });
+    if (def.onExpire) ctx.spawn(def.onExpire, { pos, dir });
   }
 
   /** Pull `p` back to the first wall face its last step crossed; true when it hit one. Germs on the near side of the wall are still hit. */
@@ -410,6 +425,9 @@ export class Transients {
     p.dir = { x: Math.sin(a), z: Math.cos(a) };
   }
 
+  /** the germ the last `redirect` aimed at (the `hop` event names it) */
+  private hopTarget: Character | undefined;
+
   /** Aim a projectile at the nearest enemy it has not hit yet; false when there is none in range. */
   private redirect(p: Projectile, from: Character): boolean {
     let best: Character | null = null;
@@ -424,6 +442,7 @@ export class Transients {
     const pos = best.get(RigidbodyComponent).position;
     p.dir = { x: (pos.x - p.x) / bestD, z: (pos.z - p.z) / bestD };
     p.range = Math.max(p.range, bestD + 1);
+    this.hopTarget = best;
     return true;
   }
 
