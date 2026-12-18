@@ -13,6 +13,7 @@ class Ctx implements SfxBackend {
   t = 0;
   ctxState = 'running';
   resumes = 0;
+  nudges = 0;
   closed = false;
   stopped = 0;
   shots: { path: string; delay: number }[] = [];
@@ -28,6 +29,9 @@ class Ctx implements SfxBackend {
   }
   resume() {
     this.resumes++;
+  }
+  nudge() {
+    this.nudges++;
   }
   state() {
     return this.ctxState;
@@ -123,6 +127,26 @@ describe('a stalled audio context', () => {
     expect(made[0]!.closed).toBe(true);
     expect(sfx.diag().rebuilds).toBe(1);
     expect(sfx.generation).toBe(1);
+  });
+  it('is first asked to stop and resume, once, and replaced only if it stays stuck', async () => {
+    const { sfx, made, ctx } = await make();
+    const wall = run(sfx, ctx(), 0, 1);
+    const w = run(sfx, ctx(), wall, 0.7, true);
+    expect(ctx().nudges).toBe(1);
+    expect(made).toHaveLength(1);
+    run(sfx, ctx(), w, 3, true);
+    expect(made[0]!.nudges).toBe(1);
+    expect(made).toHaveLength(2);
+    expect(sfx.events().some((e) => e.kind === 'stall' && /stop and resume/.test(e.why))).toBe(true);
+  });
+  it('a nudge that wakes the clock keeps the context', async () => {
+    const { sfx, made, ctx } = await make();
+    let wall = run(sfx, ctx(), 0, 1);
+    wall = run(sfx, ctx(), wall, 0.7, true);
+    run(sfx, ctx(), wall, 3);
+    expect(ctx().nudges).toBe(1);
+    expect(made).toHaveLength(1);
+    expect(sfx.diag().rebuilds).toBe(0);
   });
   it('is not replaced when its clock never started (no output device at all)', async () => {
     const { sfx, made, ctx } = await make();

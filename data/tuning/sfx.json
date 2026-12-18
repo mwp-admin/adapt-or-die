@@ -74,7 +74,7 @@
     "armor_clank": {"files": ["armor_clank.mp3", "enamel_hurt_1.mp3", "enamel_hurt_3.mp3"], "volume": 0.85, "pitchJitter": 0.08, "cooldown": 0.08},
     "ui_click": {"files": ["ui_click.mp3", "ui_click_1.mp3", "ui_click_2.mp3"], "volume": 0.6, "pitchJitter": 0.04, "cooldown": 0.03}
   },
-  "maxVoices": 12,
+  "maxVoices": 24,
   "jitter": 0.06,
   "volumeJitter": 0.1,
   "footsteps": {"sfx": "step", "stride": 1.15, "minSpeed": 1.5, "maxSpeed": 12},

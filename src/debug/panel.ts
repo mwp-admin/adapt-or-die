@@ -349,7 +349,11 @@ export class DebugPanel {
       line('audio', `${a.state}${a.stalled > 0.3 ? `  clock stalled ${a.stalled.toFixed(1)}s` : ''}  rebuilt ${a.rebuilds}  resumed ${a.resumes}  device events ${a.deviceEvents}`, bad || a.stalled > 0.3 ? 'dbg-err' : undefined),
       line('voices', `sfx ${v.sfx}  music ${v.music}  ambient ${v.ambient}  ·  ducks ${a.ducks} (music x${a.ducked.music.toFixed(2)}, ambient x${a.ducked.ambient.toFixed(2)})`),
       line('last sfx', a.last ? `${a.last.name}  ${a.last.ago.toFixed(1)}s ago` : '—'),
-      line('refused', `muted ${r.muted}  locked ${r.locked}  cooldown ${r.cooldown}  cut ${r.stolen}  ·  files ${a.samples.ready} ok ${a.samples.failed} failed  ·  ${a.music.scene}`),
+      line('refused', `muted ${r.muted}  locked ${r.locked}  cooldown ${r.cooldown}  cut ${r.stolen} (heard ${r.heard})  ·  files ${a.samples.ready} ok ${a.samples.failed} failed  ·  ${a.music.scene}`),
+      line('limiter', `now -${a.limiter.now.toFixed(1)} dB  ·  worst -${a.limiter.max.toFixed(1)} dB`, a.limiter.now >= 6 ? 'dbg-err' : undefined),
+      ...(a.events.length === 0
+        ? [line('quiet log', '— (nothing went silent)')]
+        : a.events.map((e, i) => line(i === 0 ? 'quiet log' : '', `${e.ago.toFixed(1)}s ago  ${e.kind}  ${e.why}${e.n > 1 ? `  x${e.n}` : ''}`, e.kind === 'rebuild' || e.kind === 'silent' ? 'dbg-err' : undefined))),
     );
   }
 

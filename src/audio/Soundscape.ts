@@ -192,7 +192,7 @@ export class Soundscape {
       if (!have) {
         if (!wanted) continue;
         if (!e.settled(path)) void e.fetch(path);
-        const handle = e.buffer(path) ? e.startLoop(path, 0) : null;
+        const handle = e.buffer(path) ? e.startLoop(path, 0, undefined, 'ambient') : null;
         if (!handle) continue;
         this.beds.set(t.name, { handle, quiet: 0 });
         handle.setGain(goal, t.ease ?? set.ease);

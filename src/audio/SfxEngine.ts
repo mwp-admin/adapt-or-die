@@ -7,8 +7,11 @@ export interface SfxBackend {
   now(): number;
   /** `gain` is the master volume, 0..1 */
   setMaster(gain: number): void;
-  play(plan: VoicePlan): { stop(): void };
+  /** `bus` says where it is mixed: only the sound effects go through the limiter; the music and the ambient bed bypass it, so a pile-up of effects cannot pump them */
+  play(plan: VoicePlan, bus?: Bus): { stop(): void };
   resume(): void;
+  /** Wakes a context that says "running" while its clock stands still (stop and start again). Backends without one omit it. */
+  nudge?(): void;
   /** The audio context's state ('running', 'suspended', 'interrupted', 'closed'); backends without a context omit it (always running). */
   state?(): string;
   /** `onChange` runs when the context changes state or the output device changes; returns the unsubscribe. */
@@ -18,11 +21,13 @@ export interface SfxBackend {
   /** Fetches and decodes a sound file (a path under the site root); null when it can't. Backends without files omit the three below. */
   load?(path: string): Promise<SampleBuffer | null>;
   /** One-shot: `rate` is the playback speed (= pitch), `gain` is linear. `seconds` is how long it lasts (at that rate). */
-  playSample?(buf: SampleBuffer, o: { rate: number; gain: number; delay: number }): { stop(): void };
+  playSample?(buf: SampleBuffer, o: { rate: number; gain: number; delay: number; bus?: Bus }): { stop(): void };
   /** The loudest sample of the latest block of output, 0..1 (the debug read of how close the mix is to clipping). */
   level?(): number;
+  /** How many dB the master limiter is pulling the mix down right now (0 = not touching it). */
+  reduction?(): number;
   /** A looping sample whose gain can be eased. */
-  loop?(buf: SampleBuffer, gain: number, region?: { start?: number; end?: number }): LoopHandle;
+  loop?(buf: SampleBuffer, gain: number, region?: { start?: number; end?: number }, bus?: Bus): LoopHandle;
 }
 
 /** A decoded sound; opaque to the engine. */
@@ -57,6 +62,33 @@ const RESUME_EVERY = 1;
 /** Least seconds between two rebuilds (a device that is truly gone must not make the engine thrash). */
 const REBUILD_EVERY = 5;
 
+/** Seconds of near-silent output (with something meant to be sounding) before the ring log says so. */
+const SILENT_SECONDS = 1.5;
+/** The master limiter pulling the mix down by this many dB counts as pumping; the ring log notes how long it lasted. */
+const LIMITER_DB = 6;
+/** A sound cut with at least this many seconds still to ring is a cut worth noting. */
+const AUDIBLE_CUT = 0.25;
+/** A gap between two frames at least this long is a hitch worth noting (the stall verdict ignores gaps of 0.5 s and more). */
+const HITCH_SECONDS = 0.25;
+/** Seconds a file that failed to load waits before its next try, one entry per try (a flaky connection must not cost the session its music). */
+const RETRY_AFTER = [2, 5, 12, 30, 60, 120];
+/** Seconds after a context starts in which the limiter's reading means nothing (it starts out reporting a deep cut on silence). */
+const LIMITER_WARMUP = 2;
+/** How many events the ring log keeps. */
+const RING = 60;
+
+export type AudioEventKind = 'rebuild' | 'state' | 'device' | 'stall' | 'hitch' | 'cut' | 'duck' | 'limiter' | 'sample' | 'silent';
+
+/** One "the sound went quiet, or might have" moment: when (the wall clock, seconds), what kind, and the reason in words. */
+export interface AudioEvent {
+  at: number;
+  kind: AudioEventKind;
+  why: string;
+  /** how many times this same thing happened within a second of each other (a crowd of cuts is one line) */
+  n: number;
+  key?: string;
+}
+
 /** What the debug panel shows of the audio: the context, the voices per bus, the ducks, the last sound, why sounds were refused. */
 export interface AudioDiag {
   /** the context's state, or 'locked' before the first gesture, 'none' without audio */
@@ -77,9 +109,13 @@ export interface AudioDiag {
   /** the last sound effect that started (music and the ambient bed don't count), and how many audio-clock seconds ago */
   last: { name: string; ago: number } | null;
   /** sounds refused or cut, by reason */
-  refused: { muted: number; locked: number; cooldown: number; stolen: number };
+  refused: { muted: number; locked: number; cooldown: number; stolen: number; /** of the cut ones, how many still had a quarter second or more to ring */ heard: number };
   /** sample files decoded / failed */
   samples: { ready: number; failed: number };
+  /** the master limiter's pull on the mix right now, in dB (0 = none), and the most it pulled since the page loaded */
+  limiter: { now: number; max: number };
+  /** the last few ring-log events, newest first (`ago` in seconds) */
+  events: { ago: number; kind: AudioEventKind; why: string; n: number }[];
 }
 
 export interface SfxOptions {
@@ -97,6 +133,7 @@ export interface SfxOptions {
 
 /** One sound holding the music and the ambient bed down: sinks over `attack`, stays `hold`, comes back over `release`. */
 interface Duck {
+  name: string;
   at: number;
   attack: number;
   hold: number;
@@ -107,7 +144,10 @@ interface Duck {
 
 interface Voice {
   bus: Bus;
+  name: string;
   key?: string;
+  /** audio-clock second the voice starts sounding (a scheduled note is later than now) */
+  start: number;
   end: number;
   stop(): void;
 }
@@ -128,6 +168,8 @@ export class SfxEngine {
   /** decoded files by path; null = tried and failed (the synth plays instead) */
   private readonly buffers = new Map<string, SampleBuffer | null>();
   private readonly loading = new Set<string>();
+  /** files that failed to load, and when (wall seconds) the next try is due */
+  private readonly retries = new Map<string, { tries: number; at: number }>();
   private readonly lastFile = new Map<string, number>();
   private readonly ducks: Duck[] = [];
   /** bumped whenever the backend is replaced: whatever holds nodes of the old one (loops) must start over */
@@ -144,7 +186,19 @@ export class SfxEngine {
   private clockMoved = false;
   private stalled = 0;
   private last: { name: string; at: number } | null = null;
-  private readonly refused = { muted: 0, locked: 0, cooldown: 0, stolen: 0 };
+  private readonly refused = { muted: 0, locked: 0, cooldown: 0, stolen: 0, heard: 0 };
+  private readonly ring: AudioEvent[] = [];
+  /** the loops now running and the gain each was last asked for (the ring log's "something should be audible") */
+  private readonly loops = new Set<{ gain: number }>();
+  private stalledSince = -1;
+  private nudged = false;
+  private silentFor = 0;
+  private silentLogged = false;
+  private lastLevelAt = -Infinity;
+  private limiting: { since: number; max: number } | null = null;
+  private duckEp: { since: number; min: number } | null = null;
+  private limiterNow = 0;
+  private limiterMax = 0;
 
   constructor(private readonly opts: SfxOptions) {
     this.muted = opts.muted ?? false;
@@ -185,6 +239,9 @@ export class SfxEngine {
         if (why === 'device') {
           this.deviceEvents++;
           this.deviceAt = this.lastWall;
+          this.note('device', 'output device change reported');
+        } else {
+          this.note('state', `context ${this.backend?.state?.() ?? 'running'}`);
         }
         this.kick();
       }) ?? null;
@@ -201,6 +258,11 @@ export class SfxEngine {
     if (!backend) return;
     const gap = wall - this.lastWall;
     this.lastWall = wall;
+    if (gap >= HITCH_SECONDS && gap < 1e6) this.note('hitch', `frame took ${gap.toFixed(2)}s`);
+    this.retryLoads(wall);
+    this.watchLimiter(backend, wall);
+    this.watchOutput(backend, gap);
+    this.watchDuckEpisode(backend.now());
     const state = backend.state?.() ?? 'running';
     if (state !== 'running') {
       this.stalled = 0;
@@ -214,20 +276,91 @@ export class SfxEngine {
     if (clock !== this.clock) {
       this.clockMoved = this.clock >= 0; // the first reading is only a baseline
       this.clock = clock;
+      if (this.stalledSince >= 0) this.note('stall', `clock moved again after ${(wall - this.stalledSince).toFixed(1)}s`);
+      this.stalledSince = -1;
       this.stalled = 0;
+      this.nudged = false;
     } else if (gap < 0.5) {
       // (a long gap between frames is a hidden tab or a hitch, not a verdict)
       this.stalled += gap;
+      if (this.stalled >= 0.3 && this.stalledSince < 0) {
+        this.stalledSince = wall - this.stalled;
+        this.nudged = false;
+        this.note('stall', 'audio clock stands still');
+      }
+      // first try to wake it (an idle output stream, a "running" context that lost its device); only a context that stays stuck is replaced
+      if (this.stalledSince >= 0 && !this.nudged && this.clockMoved) {
+        this.nudged = true;
+        this.resumes++;
+        this.note('stall', 'asked the stuck context to stop and resume');
+        if (backend.nudge) backend.nudge();
+        else backend.resume();
+      }
       const limit = wall - this.deviceAt <= DEVICE_WINDOW ? DEVICE_STALL_SECONDS : STALL_SECONDS;
-      if (this.clockMoved && this.stalled >= limit) this.rebuild(wall);
+      if (this.clockMoved && this.stalled >= limit) this.rebuild(wall, `clock stood still ${this.stalled.toFixed(1)}s`);
+    }
+  }
+
+  /** The master limiter: notes an episode of it pulling the mix down hard (what makes music and ambience duck under a big fight). */
+  private watchLimiter(backend: SfxBackend, wall: number): void {
+    const db = backend.now() < LIMITER_WARMUP ? 0 : (backend.reduction?.() ?? 0);
+    this.limiterNow = db;
+    this.limiterMax = Math.max(this.limiterMax, db);
+    if (this.limiting) {
+      this.limiting.max = Math.max(this.limiting.max, db);
+      if (db < LIMITER_DB / 2) {
+        this.note('limiter', `pulled the mix down ${this.limiting.max.toFixed(0)} dB for ${(wall - this.limiting.since).toFixed(1)}s`);
+        this.limiting = null;
+      }
+    } else if (db >= LIMITER_DB) {
+      this.limiting = { since: wall, max: db };
+    }
+  }
+
+  /**
+   * The output itself: with a context running, not muted, and a loop up or a sound playing, the meter must read something.
+   * Near-silence for a moment is the dropout, whatever caused it, and is noted once per episode.
+   */
+  private watchOutput(backend: SfxBackend, gap: number): void {
+    if (!backend.level || this.muted || (backend.state?.() ?? 'running') !== 'running') {
+      this.silentFor = 0;
+      this.silentLogged = false;
+      return;
+    }
+    const now = backend.now();
+    const loud = [...this.loops].some((l) => l.gain > 0.02) || this.voices.some((v) => v.end > now && v.start <= now);
+    if (!loud || backend.level() > 0.0005) {
+      this.silentFor = 0;
+      this.silentLogged = false;
+      return;
+    }
+    this.silentFor += gap < 0.5 ? gap : 0;
+    if (this.silentFor >= SILENT_SECONDS && !this.silentLogged) {
+      this.silentLogged = true;
+      this.note('silent', `output is silent (${this.active} voices, ${this.loops.size} loops, music duck x${this.duckGain('music').toFixed(2)}, clock ${this.stalled > 0 ? 'still' : 'moving'})`);
+    }
+  }
+
+  /** The music held down by ducks: one note per stretch, with how long it lasted and how low it went (a chain of kills can hold it down for long). */
+  private watchDuckEpisode(now: number): void {
+    const g = Math.min(this.duckGain('music'), this.duckGain('ambient')); // (this also drops the ducks that are over)
+    if (g < 0.95) {
+      this.duckEp = this.duckEp ? { ...this.duckEp, min: Math.min(this.duckEp.min, g) } : { since: now, min: g };
+    } else if (this.duckEp) {
+      const len = now - this.duckEp.since;
+      if (len >= 1) this.note('duck', `music and ambience held down to x${this.duckEp.min.toFixed(2)} for ${len.toFixed(1)}s`);
+      this.duckEp = null;
     }
   }
 
   /** Throws the audio context away and builds a new one; the decoded files are kept. Rate-limited; `tick` calls it only for a stalled clock. */
-  rebuild(wall = this.lastWall): void {
+  rebuild(wall = this.lastWall, why = 'asked for'): void {
     const old = this.backend;
     if (!old || wall - this.lastRebuild < REBUILD_EVERY) return;
     this.lastRebuild = wall;
+    this.note('rebuild', `new audio context: ${why}; ${this.voices.length} voices and ${this.loops.size} loops dropped`);
+    this.stalledSince = -1;
+    this.loops.clear();
     this.rebuilds++;
     this.stalled = 0;
     this.clock = -1;
@@ -257,6 +390,25 @@ export class SfxEngine {
     this.backend?.resume();
   }
 
+  /** Notes a moment the sound went quiet (or might have), newest last. The debug panel shows the last few; `events()` has them all. */
+  private note(kind: AudioEventKind, why: string, key?: string): void {
+    const at = Number.isFinite(this.lastWall) ? this.lastWall : 0;
+    const prev = this.ring[this.ring.length - 1];
+    if (key !== undefined && prev?.key === key && at - prev.at < 1) {
+      prev.n++;
+      prev.at = at;
+      prev.why = why;
+      return;
+    }
+    this.ring.push({ at, kind, why, n: 1, key });
+    if (this.ring.length > RING) this.ring.shift();
+  }
+
+  /** The whole ring log, oldest first (tests and the debug probes). */
+  events(): readonly AudioEvent[] {
+    return this.ring;
+  }
+
   private refuse(why: 'cooldown'): false {
     this.refused[why]++;
     return false;
@@ -281,6 +433,8 @@ export class SfxEngine {
       last: this.last ? { name: this.last.name, ago: now - this.last.at } : null,
       refused: { ...this.refused },
       samples: { ready: bufs.filter(Boolean).length, failed: bufs.filter((b) => b === null).length },
+      limiter: { now: this.limiterNow, max: this.limiterMax },
+      events: this.ring.slice(-5).reverse().map((e) => ({ ago: Math.max(0, (Number.isFinite(this.lastWall) ? this.lastWall : 0) - e.at), kind: e.kind, why: e.why, n: e.n })),
     };
   }
 
@@ -291,16 +445,45 @@ export class SfxEngine {
     for (const s of Object.values(t.samples)) for (const f of s.files) this.fetch(t.sampleBase + f);
   }
 
-  /** Fetches one file once; resolves with its buffer, or null if it could not be loaded. */
+  /** Fetches one file once; resolves with its buffer, or null if it could not be loaded (it is tried again later: see `tick`). */
   fetch(path: string): Promise<SampleBuffer | null> {
     const have = this.buffers.get(path);
     if (have !== undefined) return Promise.resolve(have);
     if (!this.backend?.load || this.loading.has(path)) return Promise.resolve(null);
+    return this.load(path);
+  }
+
+  private load(path: string): Promise<SampleBuffer | null> {
     this.loading.add(path);
-    return this.backend.load(path).then(
-      (b) => (this.buffers.set(path, b), this.loading.delete(path), b),
-      () => (this.buffers.set(path, null), this.loading.delete(path), null),
+    const failed = (why: string): null => {
+      this.buffers.set(path, null);
+      this.loading.delete(path);
+      const tries = (this.retries.get(path)?.tries ?? 0) + 1;
+      const wait = RETRY_AFTER[tries - 1];
+      if (wait !== undefined) this.retries.set(path, { tries, at: (Number.isFinite(this.lastWall) ? this.lastWall : 0) + wait });
+      else this.retries.delete(path);
+      this.note('sample', `${path} ${why}${wait !== undefined ? `; trying again in ${wait}s` : '; given up'}`);
+      return null;
+    };
+    return this.backend!.load!(path).then(
+      (b) => {
+        if (!b) return failed('did not load (not found)');
+        this.buffers.set(path, b);
+        this.loading.delete(path);
+        this.retries.delete(path);
+        return b;
+      },
+      (err: unknown) => failed(`did not load: ${err instanceof Error ? err.message : String(err)}`),
     );
+  }
+
+  /** Tries the files that failed again once their wait is over; one that comes back replaces the failure (the music then picks it up). */
+  private retryLoads(wall: number): void {
+    for (const [path, r] of this.retries) {
+      if (wall < r.at || this.loading.has(path)) continue;
+      r.at = Infinity; // (until this try says how it went)
+      void this.load(path);
+    }
   }
 
   /** The loaded buffer for a file, or null while it is loading or if it failed. */
@@ -319,11 +502,23 @@ export class SfxEngine {
   }
 
   /** Starts a looping file (music). Null until it has loaded, or without a backend. */
-  startLoop(path: string, gain: number, region?: { start?: number; end?: number }): LoopHandle | null {
+  startLoop(path: string, gain: number, region?: { start?: number; end?: number }, bus: Bus = 'music'): LoopHandle | null {
     const buf = this.buffers.get(path);
     if (!this.backend?.loop || !buf) return null;
     this.backend.setMaster(this.opts.volume());
-    return this.backend.loop(buf, gain, region);
+    const handle = this.backend.loop(buf, gain, region, bus);
+    const mine = { gain };
+    this.loops.add(mine);
+    return {
+      setGain: (g, ease) => {
+        mine.gain = g;
+        handle.setGain(g, ease);
+      },
+      stop: () => {
+        this.loops.delete(mine);
+        handle.stop();
+      },
+    };
   }
 
   /** The volume control of a bus (what loops multiply their gain by). */
@@ -418,15 +613,15 @@ export class SfxEngine {
     const bus = preset.bus;
     const cap = bus === 'sfx' ? t.maxVoices : t.busVoices[bus];
     this.voices.splice(0, this.voices.length, ...this.voices.filter((v) => v.end > now));
-    for (let own = this.voices.filter((v) => v.bus === bus); own.length >= cap; ) this.steal(own.shift()!);
+    for (let own = this.voices.filter((v) => v.bus === bus); own.length >= cap; ) this.steal(this.quietest(own), `${bus} bus full (${cap})`);
     backend.setMaster(this.opts.volume());
     const plan = planVoice(preset, pitch, volume);
     if (o.delay) {
       for (const l of plan.layers) l.start += o.delay;
       plan.duration += o.delay;
     }
-    const handle = backend.play(plan);
-    this.voices.push({ bus, end: now + plan.duration, stop: () => handle.stop() });
+    const handle = backend.play(plan, bus);
+    this.voices.push({ bus, name, start: now + (o.delay ?? 0), end: now + plan.duration, stop: () => handle.stop() });
     if (bus === 'sfx') this.last = { name, at: now + (o.delay ?? 0) };
     this.played[name] = (this.played[name] ?? 0) + 1;
     return true;
@@ -464,24 +659,40 @@ export class SfxEngine {
     const key = `sample:${name}`;
     const cap = def.bus === 'sfx' ? t.maxVoices : t.busVoices[def.bus];
     this.voices.splice(0, this.voices.length, ...this.voices.filter((v) => v.end > now));
-    for (const [match, max] of [[(v: Voice) => v.key === key, def.maxVoices], [(v: Voice) => v.bus === def.bus, cap]] as const) {
+    for (const [match, max, why] of [[(v: Voice) => v.key === key, def.maxVoices, `${name} has ${def.maxVoices} at a time`], [(v: Voice) => v.bus === def.bus, cap, `${def.bus} bus full (${cap})`]] as const) {
       // (counted fresh for each limit: the first one's steal must not be stolen again by the second)
-      for (const own = this.voices.filter(match); own.length >= max; ) this.steal(own.shift()!);
+      for (const own = this.voices.filter(match); own.length >= max; ) this.steal(this.quietest(own), why);
     }
     backend.setMaster(this.opts.volume());
     const delay = o.delay ?? 0;
-    if (def.duck) this.ducks.push({ at: now + delay, ...def.duck });
-    const handle = backend.playSample!(pick.buf!, { rate, gain, delay });
-    this.voices.push({ bus: def.bus, key, end: now + delay + pick.buf!.seconds / rate, stop: () => handle.stop() });
+    if (def.duck) {
+      this.ducks.push({ name, at: now + delay, ...def.duck });
+    }
+    const handle = backend.playSample!(pick.buf!, { rate, gain, delay, bus: def.bus });
+    this.voices.push({ bus: def.bus, name, key, start: now + delay, end: now + delay + pick.buf!.seconds / rate, stop: () => handle.stop() });
     if (def.bus === 'sfx') this.last = { name, at: now + delay };
     this.played[name] = (this.played[name] ?? 0) + 1;
     return true;
   }
 
-  /** Cuts the oldest voice of a full bus or sound to make room. */
-  private steal(old: Voice): void {
+  /**
+   * The voice a full bus gives up: the one nearest its end (it is the quietest already, and cutting it costs the least),
+   * not the oldest, which may be a long telegraph or roar that still has a second to ring. Removes it from `own`.
+   */
+  private quietest(own: Voice[]): Voice {
+    let at = 0;
+    for (let i = 1; i < own.length; i++) if (own[i]!.end < own[at]!.end) at = i;
+    return own.splice(at, 1)[0]!;
+  }
+
+  /** Cuts a voice of a full bus or sound to make room. */
+  private steal(old: Voice, why: string): void {
     old.stop();
     this.refused.stolen++;
+    const now = this.backend?.now() ?? 0;
+    // (a sound that had all but finished, or not yet begun, is no audible cut)
+    if (old.end - now >= AUDIBLE_CUT && old.start <= now) this.refused.heard++;
+    if (old.end - now >= AUDIBLE_CUT && old.start <= now) this.note('cut', `${old.name} (${old.bus}) cut ${(now - old.start).toFixed(1)}s in, ${(old.end - now).toFixed(1)}s left: ${why}`, `cut:${old.name}`);
     const at = this.voices.indexOf(old);
     if (at >= 0) this.voices.splice(at, 1);
   }
