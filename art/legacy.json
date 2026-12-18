@@ -119,9 +119,29 @@
     "bytes": 95136,
     "tex": 512
   },
+  "public/models/town/armory.glb": {
+    "tris": 14000,
+    "bytes": 228920,
+    "tex": 1024
+  },
   "public/models/town/gate.glb": {
     "tris": 10000,
     "bytes": 97356,
+    "tex": 1024
+  },
+  "public/models/town/gym.glb": {
+    "tris": 14000,
+    "bytes": 115444,
+    "tex": 1024
+  },
+  "public/models/town/heart.glb": {
+    "tris": 14000,
+    "bytes": 186876,
+    "tex": 1024
+  },
+  "public/models/town/lab.glb": {
+    "tris": 14000,
+    "bytes": 169416,
     "tex": 1024
   },
   "public/models/town/tree.glb": {
