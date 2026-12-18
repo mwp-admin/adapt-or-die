@@ -399,6 +399,8 @@ function instantiate(glb: GlbDef, src: GlbSource, r: number, color: string): THR
   inner.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     o.geometry.userData.shared = true;
+    // an authored skinned mesh moves by its clips: the soft-body jelly works on mesh-local positions, which a skin's bone scale would blow up
+    if (o instanceof THREE.SkinnedMesh && !rigged) o.userData.noJelly = true;
     const from = o.material as THREE.Material;
     // glTF can ask for a Physical/Basic material; Fx and CellLook flash and tint Standard ones
     let m = from instanceof THREE.MeshStandardMaterial ? from.clone() : new THREE.MeshStandardMaterial({ color: (from as THREE.MeshBasicMaterial).color, map: (from as THREE.MeshBasicMaterial).map });

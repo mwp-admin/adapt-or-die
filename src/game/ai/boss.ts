@@ -68,7 +68,7 @@ registerBrain('boss', (self, def, combat, ctx) => {
   const ac = self.get(ActionController);
   const rb = self.get(RigidbodyComponent);
   let phase = -1;
-  let gap = 1;
+  let gap = bossOf().intro;
   let restAfter = 0;
   let wasActing = false;
   let enter: BossPhaseDef['enter'];

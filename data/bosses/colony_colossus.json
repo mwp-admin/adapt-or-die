@@ -1,4 +1,4 @@
-{ "id": "colony_colossus", "character": "colony_colossus", "name": "Colony Colossus",
+{ "id": "colony_colossus", "character": "colony_colossus", "name": "Colony Colossus", "intro": 2.4,
   "phases": [
     { "id": "smash", "hpBelow": 1, "speedMul": 1,
       "patterns": [ { "slot": "primary", "weight": 3, "minRange": 3, "maxRange": 16, "gap": 1.8 },

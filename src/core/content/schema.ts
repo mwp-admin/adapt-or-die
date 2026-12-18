@@ -542,6 +542,8 @@ export const Boss = z.strictObject({
   id,
   character: id,
   name: z.string().min(1),
+  /** seconds the boss stands still after it appears, before its first move (its entrance clip plays) */
+  intro: z.number().min(0).default(1),
   phases: z.array(BossPhase).min(1),
 }).check((ctx) => {
   const b = ctx.value;
