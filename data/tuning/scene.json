@@ -87,6 +87,36 @@
     "bubbles": { "count": 70, "color": "#ff9ab8", "opacity": 0.22, "size": [0.04, 0.12], "rise": 0.45, "maxHeight": 4.5, "radius": 18 },
     "fade": 1.4,
     "moods": {
+      "start": {
+        "fog": { "color": "#3a1224", "near": 20, "far": 62 },
+        "keyScale": 1.08,
+        "hemiScale": 1.1,
+        "rim": { "color": "#ffa0b8", "scale": 1 },
+        "pool": { "radius": 5.6, "edgeDark": 0.4 },
+        "wallRim": { "color": "#ff8aa0", "opacity": 0.26 },
+        "glowScale": 0.9,
+        "vignette": 0.5
+      },
+      "chest": {
+        "fog": { "color": "#32180c", "near": 18, "far": 56 },
+        "keyScale": 1.05,
+        "hemiScale": 1,
+        "rim": { "color": "#ffc060", "scale": 1.4 },
+        "pool": { "radius": 5.4, "edgeDark": 0.36 },
+        "wallRim": { "color": "#ffb04a", "opacity": 0.32 },
+        "glowScale": 1.1,
+        "vignette": 0.6
+      },
+      "antechamber": {
+        "fog": { "color": "#1c0710", "near": 14, "far": 48 },
+        "keyScale": 0.9,
+        "hemiScale": 0.9,
+        "rim": { "color": "#ff4a3a", "scale": 1.6 },
+        "pool": { "radius": 5.4, "edgeDark": 0.22 },
+        "wallRim": { "color": "#ff5a3a", "opacity": 0.4 },
+        "glowScale": 1.35,
+        "vignette": 0.7
+      },
       "boss": {
         "fog": { "color": "#14040c", "near": 10, "far": 40 },
         "keyScale": 0.55,

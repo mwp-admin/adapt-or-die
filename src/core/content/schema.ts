@@ -1830,6 +1830,12 @@ export type WeaponFxTuning = z.infer<typeof WeaponFx>;
 export type WeaponSkillFx = z.infer<typeof WfxSkillFx>;
 export type WeaponTrailLook = z.infer<typeof WfxTrailLook>;
 
+/** What a chamber is for, as its minimap icon tells it: home, a fight, a cyst, the fight before the boss, the boss. */
+export const ROOM_TYPES = ['start', 'combat', 'chest', 'antechamber', 'boss'] as const;
+export type RoomType = (typeof ROOM_TYPES)[number];
+const RoomTypeEnum = z.enum(ROOM_TYPES);
+const RoomSet = z.strictObject({ density: z.number().min(0), weights: z.record(id, z.number().min(0)) });
+
 /** data/tuning/dressing.json: the props scattered over a level's chambers (src/world/level/dressing.ts, LevelDressing.ts). Looks only: no collision. */
 export const Dressing = z.strictObject({
   id: z.literal('dressing'),
@@ -1838,6 +1844,8 @@ export const Dressing = z.strictObject({
   /** a rim prop stands this far (m, its edge to the wall) from the wall, at most `rimDepth` */
   rimGap: z.number().min(0),
   rimDepth: z.number().positive(),
+  /** a landmark stands this much (m) further in from the wall than the small props, so more of it is on screen from the room's middle */
+  landmarkInset: z.number().min(0),
   /** keep-out (m) round a corridor mouth, a door, a hazard, a cyst, a pillar, a spawn slot, the player and boss spot */
   clearance: z.strictObject({ mouth: z.number().min(0), hazard: z.number().min(0), solid: z.number().min(0), spawn: z.number().min(0), between: z.number().min(0) }),
   /** share of the count kept on ?lowfx */
@@ -1857,9 +1865,36 @@ export const Dressing = z.strictObject({
         south: z.boolean(),
         /** a faint glow of the prop's own colour, 0 = none */
         glow: z.number().min(0).default(0),
+        /** stands only in these room types (default: every one) */
+        rooms: z.array(RoomTypeEnum).min(1).optional(),
+        /** the one big prop of a room type: placed once on the back wall at this footprint (m), and `size` above is its small kin scattered in the same room */
+        landmark: z.strictObject({ room: RoomTypeEnum, size: z.tuple([z.number().positive(), z.number().positive()]) }).optional(),
       }),
     )
     .min(1),
+  /** the tissue sets: a chamber takes the set whose `from` its place along the main path (0 entrance .. 1 boss) has reached. The first has `from` 0. */
+  palettes: z
+    .array(
+      z.strictObject({
+        id: id,
+        from: z.number().min(0).max(1),
+        /** multiplies the floor colour */
+        floor: color,
+        /** capillary sheet colour on the floor (multiplies the vein map) */
+        veins: color,
+        /** the walls lean this far (0..1) toward `wall`; `glow` colours their vein light (white = the vein map as drawn) */
+        wall: z.strictObject({ color, mix: z.number().min(0).max(1), glow: color }),
+        /** the fog and background lean toward this colour while the player is in a chamber of the set */
+        fog: z.strictObject({ color, mix: z.number().min(0).max(1) }),
+        /** multiplies the colour of every prop (white = as modelled) */
+        prop: color,
+        /** relative chance of a prop id on top of the room type's (missing = 1) */
+        weights: z.record(id, z.number().min(0)),
+      }),
+    )
+    .min(1),
+  /** the dressing set of each room type: a density multiplier and a relative chance per prop id (missing = 1, 0 = never) */
+  rooms: z.strictObject({ start: RoomSet, combat: RoomSet, chest: RoomSet, antechamber: RoomSet, boss: RoomSet }),
 });
 export type DressingTuning = z.infer<typeof Dressing>;
 

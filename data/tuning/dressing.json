@@ -3,6 +3,7 @@
   "density": { "rim": 5, "floor": 0.8 },
   "rimGap": 0.15,
   "rimDepth": 2.6,
+  "landmarkInset": 3.2,
   "clearance": { "mouth": 2.2, "hazard": 1, "solid": 0.8, "spawn": 1.2, "between": 0.5 },
   "lowfxCount": 0.5,
   "props": [
@@ -10,6 +11,23 @@
     { "id": "membrane", "model": "models/level/membrane.glb", "size": [0.8, 1.5], "weight": 3, "where": ["rim", "floor"], "south": true, "glow": 0.08 },
     { "id": "bubbles", "model": "models/level/bubbles.glb", "size": [0.7, 1.3], "weight": 2, "where": ["rim", "floor"], "south": true, "glow": 0.04 },
     { "id": "bone_shards", "model": "models/level/bone.glb", "size": [0.8, 1.5], "weight": 2, "where": ["rim"], "south": false, "glow": 0 },
-    { "id": "polyp", "model": "models/level/polyp.glb", "size": [0.9, 1.6], "weight": 2, "where": ["rim"], "south": false, "glow": 0.03 }
-  ]
+    { "id": "polyp", "model": "models/level/polyp.glb", "size": [0.9, 1.6], "weight": 2, "where": ["rim"], "south": false, "glow": 0.03 },
+    { "id": "lymph_pods", "model": "models/level/lm_start.glb", "size": [0.7, 1.1], "weight": 2, "where": ["rim", "floor"], "south": true, "glow": 0.12, "rooms": ["start"], "landmark": { "room": "start", "size": [3.6, 4.0] } },
+    { "id": "muscle_column", "model": "models/level/lm_combat.glb", "size": [0.8, 1.2], "weight": 2, "where": ["rim"], "south": false, "glow": 0.02, "rooms": ["combat"], "landmark": { "room": "combat", "size": [2.8, 3.2] } },
+    { "id": "lipid_nest", "model": "models/level/lm_chest.glb", "size": [0.8, 1.2], "weight": 3, "where": ["rim", "floor"], "south": true, "glow": 0.2, "rooms": ["chest"], "landmark": { "room": "chest", "size": [3.2, 3.6] } },
+    { "id": "rib_arch", "model": "models/level/lm_antechamber.glb", "size": [1.0, 1.6], "weight": 3, "where": ["rim"], "south": false, "glow": 0, "rooms": ["antechamber"], "landmark": { "room": "antechamber", "size": [5.0, 5.6] } },
+    { "id": "tumour", "model": "models/level/lm_boss.glb", "size": [1.0, 1.6], "weight": 2, "where": ["rim"], "south": false, "glow": 0.25, "rooms": ["boss"], "landmark": { "room": "boss", "size": [6.0, 7.0] } }
+  ],
+  "palettes": [
+    { "id": "flesh", "from": 0, "floor": "#ffffff", "veins": "#ffffff", "wall": { "color": "#b04058", "mix": 0, "glow": "#ffffff" }, "fog": { "color": "#2a0d1c", "mix": 0 }, "prop": "#ffffff", "weights": {} },
+    { "id": "liver", "from": 0.34, "floor": "#e8a080", "veins": "#ffc890", "wall": { "color": "#8a3a2a", "mix": 0.6, "glow": "#ffb070" }, "fog": { "color": "#2c1208", "mix": 0.6 }, "prop": "#e8b090", "weights": { "bubbles": 1.6, "polyp": 1.5, "membrane": 0.8 } },
+    { "id": "bruise", "from": 0.7, "floor": "#9480e0", "veins": "#c8a0ff", "wall": { "color": "#54307c", "mix": 0.7, "glow": "#b890ff" }, "fog": { "color": "#180a2c", "mix": 0.65 }, "prop": "#b8a0e0", "weights": { "bone_shards": 1.8, "vein_clump": 1.5, "bubbles": 0.6 } }
+  ],
+  "rooms": {
+    "start": { "density": 0.7, "weights": { "bone_shards": 0.2, "polyp": 0.5, "bubbles": 1.5, "membrane": 1.4 } },
+    "combat": { "density": 1, "weights": {} },
+    "chest": { "density": 1, "weights": { "bubbles": 1.8, "membrane": 1.4, "bone_shards": 0.3 } },
+    "antechamber": { "density": 1.25, "weights": { "bone_shards": 2.2, "polyp": 1.4, "vein_clump": 1.5, "bubbles": 0.5 } },
+    "boss": { "density": 1.4, "weights": { "bone_shards": 2.4, "vein_clump": 2, "polyp": 1.2, "bubbles": 0.3, "membrane": 0.5 } }
+  }
 }
