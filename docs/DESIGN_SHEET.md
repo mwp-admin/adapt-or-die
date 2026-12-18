@@ -238,6 +238,12 @@ Open questions (Q11-Q13 from v2 are answered by 4.2; Q14-Q16 still open):
 - **Q21.** Level cap per effect? *Rec: 5.*
 - **Q22.** Chain depth cap? *Rec: 3 links.*
 - **Q23.** At least 1 of the 3 offers builds on what you own? *Rec: yes.*
+- **Q24.** (owner: the level-up pause interrupts play, make it fluid.) How do offers appear? Options:
+  A. **Bank + pick on room clear:** a full DNA bar banks a pick (HUD pip + sound, no pause). The 3 cards open by
+     themselves when the room is cleared; a key opens them early with the game slowed to ~25%.
+  B. **Slow-mo side cards:** cards slide in at the screen edge, game runs at ~25% until you pick with 1/2/3.
+  C. **World pickups:** 3 orbs drop at your feet; walk into one to take it (no menu, but less room for card text).
+  *Rec: A (fights are never stopped, and chain cards have text worth reading in a calm moment).*
 
 ---
 
