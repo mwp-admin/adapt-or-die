@@ -1,7 +1,7 @@
 import type { AppContext, Scene, SceneParams } from '../app/SceneManager';
 import { BodyMap } from '../ui/BodyMap';
 
-/** Body map: a marker per incursion in data; zoom into one and pick a run site, Go. The UI lives in src/ui/BodyMap; this scene just hosts it over the canvas. */
+/** Body map: hover shapes per incursion in data; click one to go into its picture, click a run site to start the run. The UI lives in src/ui/BodyMap; this scene just hosts it over the canvas. */
 export class MapScene implements Scene {
   readonly id = 'map' as const;
   readonly label = 'Body map';

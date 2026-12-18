@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { goFromMap } from './mapFlow';
+import { enterRegion, goFromMap, hoverPart } from './mapFlow';
 
 const SLOW = process.env.CI ? 45_000 : 15_000;
 
@@ -91,26 +91,42 @@ test('the gate opens the body map: three body parts with different cards; Esc ba
   await page.waitForFunction(() => window.__hub!.scene() === 'map');
   await expect(page.locator('[data-incursion]')).toHaveCount(3);
 
-  const cards: Record<string, { threat: string; size: string }> = {};
+  // hover a body part: it lights up and a small popup tells about it (name, ore, boss); nothing needs a click first
+  const cards: Record<string, { threat: string }> = {};
   for (const id of ['lungs', 'gut', 'brain']) {
-    await page.locator(`[data-incursion=${id}]`).click();
-    const card = page.locator(`[data-card=${id}]`);
-    await expect(card).toBeVisible();
-    cards[id] = { threat: (await card.locator('[data-role=threat]').textContent())!, size: (await card.locator('[data-role=size]').textContent())! };
+    await hoverPart(page, id);
+    const pop = page.locator(`[data-popup=${id}]`);
+    await expect(pop).toBeVisible();
+    await expect(pop.locator('[data-role=blurb]')).not.toHaveText('');
+    expect(await pop.locator('[data-resource]').count()).toBeGreaterThanOrEqual(2);
+    await expect(pop.locator('[data-role=boss]')).not.toHaveText('');
+    cards[id] = { threat: (await pop.locator('[data-role=threat]').textContent())! };
   }
   expect(new Set(Object.values(cards).map((c) => c.threat)).size).toBe(3);
-  expect(new Set(Object.values(cards).map((c) => c.size)).size).toBeGreaterThan(1);
+  await expect(page.locator('[data-action=zoom],[data-action=go]')).toHaveCount(0); // no click-then-button
 
-  // zoom into Lungs: 4-6 sites, the first fights the Colony Colossus (the first Lungs visit); Esc zooms out, a second Esc leaves the map
-  await page.locator('[data-incursion=lungs]').click();
-  await page.locator('[data-card=lungs] [data-action=zoom]').click();
-  await expect(page.locator('[data-site]').first()).toBeVisible();
+  // click Lungs: straight into its picture. A biome panel tells about it, 4-6 sites sit on it, the first fights the Colony Colossus (the first Lungs visit)
+  await enterRegion(page, 'lungs');
+  const panel = page.locator('[data-panel=lungs]');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('[data-role=info]').first()).not.toHaveText('');
+  expect(await panel.locator('[data-resource]').count()).toBeGreaterThanOrEqual(2);
   expect(await page.locator('[data-site]').count()).toBeGreaterThanOrEqual(4);
   expect(await page.locator('[data-site]').count()).toBeLessThanOrEqual(6);
-  await expect(page.locator('[data-card-site] [data-role=boss]')).toHaveText('Colony Colossus');
+  await page.locator('[data-site]').first().hover();
+  await expect(page.locator('[data-popup-site] [data-role=boss]')).toHaveText('Colony Colossus');
+  // Esc goes back to the body, a second Esc leaves the map
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-site]')).toHaveCount(0);
+  await expect(page.locator('[data-panel=lungs]')).toHaveCount(0);
   await expect(page.locator('[data-incursion=gut]')).toBeVisible();
+  // right-click and the small arrow also go back to the body
+  await enterRegion(page, 'lungs');
+  await page.locator('[data-panel=lungs] [data-role=name]').click({ button: 'right' });
+  await expect(page.locator('[data-site]')).toHaveCount(0);
+  await enterRegion(page, 'lungs');
+  await page.locator('[data-action=back-body]').click();
+  await expect(page.locator('[data-site]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => window.__hub!.scene() === 'town');
   await expect(page.locator('#map')).toHaveCount(0);
@@ -150,14 +166,12 @@ test('run sites: a card lists every resource from the start; the site is kept on
   const sitesOf = (id: string) => page.evaluate((id) => window.__hub!.town.sitesFor(id).map((s) => `${s.name}|${s.boss}|${s.resources.join(',')}`), id);
 
   await openMap();
-  await page.locator('[data-incursion=gut]').click();
-  await page.locator('[data-card=gut] [data-action=zoom]').click();
+  await enterRegion(page, 'gut');
   const nodes = page.locator('[data-site]');
-  await expect(nodes.first()).toBeVisible();
   const before = await sitesOf('gut');
   expect(await nodes.count()).toBe(before.length);
-  await nodes.nth(1).click();
-  const card = page.locator('[data-card-site]');
+  await nodes.nth(1).hover(); // the popup shows on hover; a click would start the run
+  const card = page.locator('[data-popup-site]');
   const rows = card.locator('[data-resource]');
   expect(await rows.count()).toBe(before[1]!.split('|')[2]!.split(',').length); // all of the site's resources, no "?"
   expect(await rows.count()).toBeGreaterThanOrEqual(2);
@@ -169,12 +183,10 @@ test('run sites: a card lists every resource from the start; the site is kept on
   await page.waitForFunction(() => window.__hub?.scene() === 'town');
   expect(await sitesOf('gut')).toEqual(before);
 
-  // Go carries the site into the run
+  // the click carries the site into the run
   await openMap();
-  await page.locator('[data-incursion=gut]').click();
-  await page.locator('[data-card=gut] [data-action=zoom]').click();
-  await nodes.nth(1).click();
-  await page.locator('[data-action=go]').click();
+  await enterRegion(page, 'gut');
+  await nodes.nth(1).click(); // clicking the site starts the run
   await page.waitForFunction(() => window.__hub!.scene() === 'run');
   const setup = await page.evaluate(() => window.__hub!.run()!);
   expect(setup.site).toBe(await page.evaluate(() => window.__hub!.town.sitesFor('gut')[1]!.id));

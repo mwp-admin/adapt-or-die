@@ -1,5 +1,5 @@
 {
-  "_note": "Pix. Body map screen for the Tree. Image public/assets/ui/body_map.jpg (1024x1024, no text/markers baked in; draw markers + labels in code). Marker positions are normalised 0..1 from the image's top-left. Match `incursion` to the incursion id in data. Zoom: picking a body part scales the image by `zoom` around its marker (clamped to the image), and its run sites sit on `siteSlots` (stage fractions 0..1; the first N slots for N sites, so at least src/meta MAX_SITES of them).",
+  "_note": "Pix. Body map screen. Image public/assets/ui/body_map.jpg (1024x1024, no text/markers baked in). Hover shapes, colours and site anchors live in body_map.shapes.json. `spare`: a spot (stage fractions 0..1) for an incursion that has no shape there, drawn as an ellipse of `spareRadius`; `siteSlots`: the site anchors of a region that has none (at least src/meta MAX_SITES).",
   "image": "assets/ui/body_map.jpg",
   "aspect": 1,
   "safeArea": {
@@ -9,29 +9,6 @@
     "h": 0.9
   },
   "background": "#1c1a44",
-  "markers": [
-    {
-      "incursion": "lungs",
-      "x": 0.57,
-      "y": 0.29,
-      "color": "#4aa8e8",
-      "note": "right lung (viewer's right)"
-    },
-    {
-      "incursion": "gut",
-      "x": 0.51,
-      "y": 0.57,
-      "color": "#f2b52a",
-      "note": "intestines"
-    },
-    {
-      "incursion": "brain",
-      "x": 0.5,
-      "y": 0.115,
-      "color": "#b79af0",
-      "note": "head (image crops at the neck, marker sits on the head stub)"
-    }
-  ],
   "spare": [
     {
       "x": 0.43,
@@ -49,7 +26,6 @@
       "note": "stomach/liver area"
     }
   ],
-  "zoom": 2.2,
   "siteSlots": [
     {
       "x": 0.3,
@@ -75,5 +51,9 @@
       "x": 0.46,
       "y": 0.8
     }
+  ],
+  "spareRadius": [
+    0.06,
+    0.06
   ]
 }
