@@ -44,8 +44,16 @@ export function styledScene(cfg: SceneTuning, look: StyleLookTuning | null): Sce
       rim: { ...l.rim, intensity: s.rim },
       back: { ...l.back, intensity: s.back },
     },
-    floor: { ...cfg.floor, cellColor: s.floor.cellColor, edgeColor: s.floor.edgeColor, texture: s.floor.texture ? cfg.floor.texture && { ...cfg.floor.texture, tint: s.floor.tint } : undefined },
+    floor: { ...cfg.floor, cellColor: s.floor.cellColor, edgeColor: s.floor.edgeColor, variation: s.floor.variation, normalStrength: s.floor.normal, seam: s.floor.seam, outsideDim: s.floor.outsideDim, texture: s.floor.texture ? cfg.floor.texture && { ...cfg.floor.texture, tint: s.floor.tint } : undefined },
     wall: { ...cfg.wall, ...s.wall },
+    veins: { ...cfg.veins, ...s.veins },
+    atmosphere: {
+      ...cfg.atmosphere,
+      wet: { ...cfg.atmosphere.wet, floorCoat: s.wet.floor, wallCoat: s.wet.wall },
+      moods: Object.fromEntries(Object.entries(cfg.atmosphere.moods).map(([k, m]) => [k, { ...m, keyScale: Math.max(m.keyScale, s.moodMin), hemiScale: Math.max(m.hemiScale, s.moodMin) }])),
+      ...(s.calm ? { drift: { ...cfg.atmosphere.drift, count: 0 }, bubbles: { ...cfg.atmosphere.bubbles, count: 0 } } : {}),
+    },
+    ...(s.calm ? { life: { ...cfg.life, cells: 0, specks: 0 }, motes: { ...cfg.motes, dust: 0, bokeh: 0 } } : {}),
   };
   memo = { src: cfg, look, out };
   return out;
@@ -95,6 +103,9 @@ const StyleShader = {
     thr: { value: new THREE.Vector3(1e9, 1e9, 1e9) },
     lvl: { value: new THREE.Vector4(1, 1, 1, 1) },
     soften: { value: 0.02 },
+    keep: { value: 0 },
+    black: { value: 0 },
+    shade: { value: new THREE.Color(1, 1, 1) },
     pal: { value: Array.from({ length: MAX_PAL }, () => new THREE.Vector3()) },
     palCount: { value: 0 },
     pull: { value: 0 },
@@ -112,7 +123,7 @@ const StyleShader = {
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `#include <packing>
     uniform sampler2D tDiffuse; uniform sampler2D tDepth; uniform vec2 res; uniform float pixelRatio; uniform float camNear; uniform float camFar;
-    uniform vec3 thr; uniform vec4 lvl; uniform float soften;
+    uniform vec3 thr; uniform vec4 lvl; uniform float soften; uniform float keep; uniform vec3 shade; uniform float black;
     uniform vec3 pal[${MAX_PAL}]; uniform int palCount; uniform float pull; uniform float sat;
     uniform float inkPx; uniform vec3 inkColor; uniform float inkDepth; uniform float inkHue; uniform float inkStrength;
     uniform float htSize; uniform float htCos; uniform float htSin; uniform float htStrength;
@@ -141,7 +152,9 @@ const StyleShader = {
       float s1 = smoothstep(thr.y - soften, thr.y + soften, lum);
       float s2 = smoothstep(thr.z - soften, thr.z + soften, lum);
       float level = mix(mix(mix(lvl.x, lvl.y, s0), lvl.z, s1), lvl.w, s2);
-      vec3 rgb = h * level;
+      level = mix(level, min(lum, lvl.w), keep); // the lit brightness shows through the band, up to the top tone (no clamp to white)
+      level *= smoothstep(0.0, max(black, 1e-4), lum);
+      vec3 rgb = h * level * mix(shade, vec3(1.0), s1); // the lower bands lean cool
       // halftone in the darkest band
       float shadow = 1.0 - s0;
       vec2 p = gl_FragCoord.xy / (htSize * pixelRatio);
@@ -187,6 +200,9 @@ export function applyLook(u: typeof StyleShader.uniforms, look: StyleLookTuning)
   while (l.length < 4) l.push(l[l.length - 1]!);
   u.lvl.value.set(l[0]!, l[1]!, l[2]!, l[3]!);
   u.soften.value = r.soften;
+  u.keep.value = r.keep;
+  u.black.value = r.black;
+  u.shade.value.set(r.shade);
   look.palette.colors.forEach((hex, i) => u.pal.value[i]!.copy(paletteHue(hex)));
   u.palCount.value = look.palette.colors.length;
   u.pull.value = look.palette.pull;

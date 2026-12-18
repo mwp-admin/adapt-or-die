@@ -485,7 +485,7 @@ export class Environment {
     };
     const floorTex = paint(v.seed, v.trunks, v.floorColor, v.floorCore, 'transparent');
     // the wall faces are long and low: one square vein map is stretched over each face, with more vessels so it stays busy
-    const wallTex = paint(v.seed + 1, Math.round(v.trunks * 1.4), v.wallColor, v.wallCore, '#4a0f20');
+    const wallTex = paint(v.seed + 1, Math.round(v.trunks * 1.4), v.wallColor, v.wallCore, v.wallBase ?? '#4a0f20');
     this.veinFloorTex?.dispose();
     this.veinFloorTex = floorTex;
     this.placeVeins();
