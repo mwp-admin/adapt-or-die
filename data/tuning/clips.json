@@ -9,7 +9,7 @@
     "air": { "loop": true },
     "swing_1": { "fit": true, "start": 0.12, "fade": 0.05 },
     "swing_2": { "fit": true, "start": 0.27, "fade": 0.05 },
-    "swing_3": { "fit": true, "start": 0.40, "fade": 0.05 },
+    "swing_3": { "clip": "swing_2", "fit": true, "start": 0.27, "fade": 0.05 },
     "jump": { "clip": "jump_start", "fit": true, "fade": 0.05 },
     "spear_thrust_1": { "clip": "thrust_1", "fit": true, "start": 0.08, "fade": 0.05 },
     "spear_thrust_2": { "clip": "thrust_2", "fit": true, "start": 0.08, "fade": 0.05 },
@@ -74,7 +74,7 @@
     "models/knight_3d.glb": {
       "swing_1": { "start": 0.30, "hit": 0.54, "end": 1.0 },
       "swing_2": { "start": 0.55, "hit": 0.70, "end": 1.1 },
-      "swing_3": { "start": 0.50, "hit": 0.76, "end": 1.15 },
+      "swing_3": { "start": 0.55, "hit": 0.70, "end": 1.1 },
       "dash": { "start": 0.5, "end": 1.4 },
       "hurt": { "start": 0.0, "end": 0.7 },
       "die": { "start": 1.35, "end": 2.3, "speed": 1.3 },

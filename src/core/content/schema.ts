@@ -1965,6 +1965,8 @@ const WfxTrailLook = z.strictObject({
 const WfxSkillFx = z.strictObject({
   /** a key of `trails`, live in the `windows` */
   trail: z.string().optional(),
+  /** `edge` trail only: pull the ribbon out along the blade so its outer edge is `outer` x the swing's hit radius from the body (and the inner edge `inner` x), so the trail is as big as the hit area */
+  reach: z.strictObject({ inner: z.number().min(0).max(1), outer: z.number().min(0).max(1.2) }).optional(),
   /** [state, from, to]: the trail records while that state is between those shares of its duration (a wind-up's last part, the strike, the start of the recover) */
   windows: z.array(z.tuple([wfxState, z.number().min(0).max(1), z.number().min(0).max(1)])).optional(),
   /** state -> metres the weapon is pushed along its own axis (spring-eased): a spear draws back, then jabs */

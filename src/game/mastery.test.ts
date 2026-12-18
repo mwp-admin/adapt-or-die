@@ -70,13 +70,13 @@ describe('sword Cleave', () => {
     return a.dealt();
   };
   it('the finisher hits only in front without it', () => {
-    const [front, behind, side] = finisher(false, [[0, 1.5], [0, -1.5], [1.6, -0.9]]);
+    const [front, behind, side] = finisher(false, [[0, 1.5], [0, -1.5], [1.0, -2.0]]);
     expect(front).toBeGreaterThan(0);
     expect(behind).toBe(0);
     expect(side).toBe(0);
   });
   it('the finisher hits all around with it, for the same damage', () => {
-    const [front, behind, side] = finisher(true, [[0, 1.5], [0, -1.5], [1.6, -0.9]]);
+    const [front, behind, side] = finisher(true, [[0, 1.5], [0, -1.5], [1.0, -2.0]]);
     expect(front).toBeGreaterThan(0);
     expect(behind).toBe(front);
     expect(side).toBe(front);

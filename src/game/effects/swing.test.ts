@@ -23,13 +23,13 @@ function arena(germs: [number, number][]) {
 }
 const hp = (t: { ch: Character }) => t.ch.get(HealthComponent).hp;
 
-describe('swing effect (swing_1: dmg 14, radius 2, arc 110, knockback 3)', () => {
+describe('swing effect (swing_1: dmg 14, radius 2.8, arc 140, knockback 5)', () => {
   it('hits germs in the arc and misses those behind or out of range', () => {
     const { p, targets, run } = arena([
       [0, 1.5], // in front
       [0, -1.5], // behind
       [0, 4], // too far
-      [1.9, 0], // 90° off: outside the 55° half-arc (plus body slack)
+      [1.9, 0], // 90° off: outside the 70° half-arc (plus body slack)
     ]);
     p.cast('swing_1');
     run(0.3);
