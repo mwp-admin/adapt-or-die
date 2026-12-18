@@ -4,14 +4,21 @@
 import type { MusicTuning } from '../core/content/schema';
 import type { LoopHandle, SampleBuffer, SfxEngine } from './SfxEngine';
 
+/** Where the music is: the title card, town and map; a run's chambers; the boss chamber; the run just won or lost (a sting, then quiet). */
+export type MusicScene = 'town' | 'run' | 'boss' | 'won' | 'dead';
+
 /** What the game tells the soundscape each frame. */
 export interface SoundState {
   /** the wave now underway (0 before the first) */
   wave: number;
   /** any germs alive: the music lulls between waves */
   combat: boolean;
-  /** the run is on: false on the title card and after death, which lets the music fall silent */
+  /** the run is on: false on the title card and after death, which lets the synth fall silent */
   playing: boolean;
+  /** which music plays (default: the run when `playing`, else the town) */
+  scene?: MusicScene;
+  /** the boss's phase index while the boss is up (0 = first phase) */
+  bossPhase?: number;
 }
 
 /** A note's frequency: `degree` of the scale (wrapping up an octave), `shift` semitones and `octave` octaves above the root. */
@@ -49,6 +56,13 @@ export function loopFile(file: string, canOgg: boolean = canPlayOgg()): string {
   return canOgg ? file.replace(/\.mp3$/, '.ogg') : file;
 }
 
+/** The tracks of each group, in file order. */
+function groupsOf<T extends { group: string }>(tracks: readonly T[]): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const t of tracks) out.set(t.group, [...(out.get(t.group) ?? []), t]);
+  return out;
+}
+
 let oggOk: boolean | undefined;
 function canPlayOgg(): boolean {
   oggOk ??= typeof document !== 'undefined' && document.createElement('audio').canPlayType('audio/ogg; codecs=opus') !== '';
@@ -65,10 +79,19 @@ export class Soundscape {
   private nextBeat = -1;
   private nextFlow = -1;
   private readonly loops = new Map<string, LoopHandle>();
+  /** seconds each running group has had nothing to play */
+  private readonly quiet = new Map<string, number>();
+  private scene: MusicScene = 'town';
+  private readonly goals = new Map<string, number>();
 
   /** the recorded loops, once every one is loaded (until then, and if one fails, the synth tracks play) */
   get loopsPlaying(): boolean {
     return this.loops.size > 0;
+  }
+
+  /** the scene now playing and the gain each running recorded track was last asked for (tests and the debug panel) */
+  status(): { scene: MusicScene; tracks: Record<string, number> } {
+    return { scene: this.scene, tracks: Object.fromEntries([...this.loops.keys()].map((n) => [n, this.goals.get(n) ?? 0])) };
   }
 
   constructor(
@@ -81,12 +104,18 @@ export class Soundscape {
     this.next = this.nextBeat = this.nextFlow = -1;
     this.step = 0;
     this.intensity = 0;
-    // the loops keep running: they restart nothing, they just ease back to the calm mix as the intensity falls
+    // the loops keep running: they restart nothing, they just ease to the new scene's mix
   }
 
   update(dt: number, s: SoundState): void {
     const cfg = this.tuning();
-    const target = s.playing ? intensityFor(cfg, s.wave, s.combat) : 0;
+    const scene = s.scene ?? (s.playing ? 'run' : 'town');
+    if (scene !== this.scene) {
+      const sting = scene === 'won' || scene === 'dead' ? cfg.stings[scene] : undefined;
+      if (sting && this.sfx.live) this.sfx.play(sting);
+      this.scene = scene;
+    }
+    const target = scene === 'run' || scene === 'boss' ? intensityFor(cfg, s.wave, s.combat) : 0;
     const d = cfg.smooth * dt;
     this.intensity += Math.max(-d, Math.min(d, target - this.intensity));
     if (!this.sfx.live) {
@@ -97,41 +126,58 @@ export class Soundscape {
     }
     const now = this.sfx.time;
     const until = now + cfg.lookahead;
-    this.ambient(cfg, now, until);
-    const recorded = this.updateLoops(cfg, s);
-    if (s.playing && !recorded) this.music(cfg, now, until);
+    if (scene !== 'town') this.ambient(cfg, now, until); // the heartbeat and blood flow are the run's; the town has its own theme
+    const recorded = this.updateLoops(cfg, dt, scene, s.bossPhase ?? 0);
+    if ((scene === 'run' || scene === 'boss') && !recorded) this.music(cfg, now, until);
     else this.next = -1;
   }
 
   private stopLoops(): void {
     for (const l of this.loops.values()) l.stop();
     this.loops.clear();
+    this.quiet.clear();
   }
 
   /**
-   * Keeps the recorded loops running and crossfaded. False means there are none to play (no loops in the data, or a file
+   * Keeps the recorded tracks running and crossfaded. False means there are none to play (no loops in the data, or a file
    * failed), so the synth tracks do. While the files are still loading it is true and quiet: the synth must not start
    * a bar that the recording then replaces.
    */
-  private updateLoops(cfg: MusicTuning, s: SoundState): boolean {
+  private updateLoops(cfg: MusicTuning, dt: number, scene: MusicScene, bossPhase: number): boolean {
     const set = cfg.loops;
     const e = this.sfx;
     if (!set || !e.fetch || !e.buffer || !e.settled || !e.startLoop || !e.busGain) return false;
     const ogg = canPlayOgg();
-    const paths = set.tracks.map((t) => set.base + loopFile(t.file, ogg));
-    for (const p of paths) if (!e.settled(p)) void e.fetch(p);
-    if (this.loops.size === 0) {
-      if (!paths.every((p) => e.buffer!(p))) return !paths.every((p) => e.settled!(p));
-      // all start on the same tick, so loops of one length stay in step
-      set.tracks.forEach((t, i) => {
-        const h = e.startLoop!(paths[i]!, 0, { start: t.loopStart, end: t.loopEnd });
-        if (h) this.loops.set(t.name, h);
-      });
-      if (this.loops.size !== set.tracks.length) return this.stopLoops(), false;
-    }
+    const path = (t: (typeof set.tracks)[number]) => set.base + loopFile(t.file, ogg);
+    for (const t of set.tracks) if (!e.settled(path(t))) void e.fetch(path(t));
+    if (set.tracks.some((t) => e.settled!(path(t)) && !e.buffer!(path(t)))) return this.stopLoops(), false;
     const bus = e.busGain(this.busName);
-    const idle = s.playing ? 1 : set.idle;
-    for (const t of set.tracks) this.loops.get(t.name)?.setGain(loopGain(t.curve, this.intensity) * t.volume * idle * bus, set.ease);
+    const ending = scene === 'won' || scene === 'dead';
+    for (const [group, tracks] of groupsOf(set.tracks)) {
+      // what each track should be at: its curve in the scenes it belongs to, nothing elsewhere
+      const goal = tracks.map((t) => (!ending && t.when.includes(scene as 'town' | 'run' | 'boss') && (scene !== 'boss' || bossPhase >= t.phase) ? loopGain(t.curve, this.intensity) * t.volume * bus : 0));
+      const wanted = goal.some((g) => g > 0);
+      if (!tracks.some((t) => this.loops.has(t.name))) {
+        // a group starts the moment it is wanted and loaded, at its first bar, all its tracks on the same tick
+        if (!wanted || !tracks.every((t) => e.buffer!(path(t)))) continue;
+        for (const t of tracks) {
+          const h = e.startLoop!(path(t), 0, { start: t.loopStart, end: t.loopEnd });
+          if (h) this.loops.set(t.name, h);
+        }
+        this.quiet.set(group, 0);
+      }
+      tracks.forEach((t, i) => {
+        this.goals.set(t.name, goal[i]!);
+        this.loops.get(t.name)?.setGain(goal[i]!, ending ? set.endEase : (t.ease ?? set.ease));
+      });
+      // once faded out for a while it stops, so the next time it plays from the top
+      const silent = wanted ? 0 : (this.quiet.get(group) ?? 0) + dt;
+      this.quiet.set(group, silent);
+      if (silent > Math.max(set.ease, set.endEase, ...tracks.map((t) => t.ease ?? 0)) * 2 + 0.5) {
+        for (const t of tracks) (this.loops.get(t.name)?.stop(), this.loops.delete(t.name));
+        this.quiet.delete(group);
+      }
+    }
     return true;
   }
   private readonly busName = 'music' as const;

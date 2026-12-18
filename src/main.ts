@@ -16,7 +16,7 @@ import { rollAdaptation } from './core/adapt/generate';
 import { registerCombatEffects } from './game/effects';
 import { Footsteps } from './audio/Footsteps';
 import { SfxEngine } from './audio/SfxEngine';
-import { Soundscape } from './audio/Soundscape';
+import { Soundscape, type MusicScene } from './audio/Soundscape';
 import { createWebAudioBackend } from './audio/WebAudioBackend';
 import { DnaSystem, dropOnDeath } from './game/dna/DnaSystem';
 import { FixedLoop } from './game/FixedLoop';
@@ -151,8 +151,10 @@ const sfx = new SfxEngine({
     }
   },
 });
-// The music loop and the ambient bed (data/tuning/music.json) ride on the same engine: mute, volumes and voice caps apply.
-const soundscape = new Soundscape(sfx, () => store.content.tuning.music);
+// The music and the ambient bed (data/tuning/music.json) ride on the same engine: mute, volumes and voice caps apply.
+// `?oldmusic` leaves out the recorded tracks: the synth music plays in the run, as before.
+const oldMusic = new URLSearchParams(location.search).has('oldmusic');
+const soundscape = new Soundscape(sfx, () => (oldMusic ? { ...store.content.tuning.music, loops: undefined } : store.content.tuning.music));
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => sfx.unlock(), { capture: true });
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -362,6 +364,8 @@ const endedWithBoss = (killer: Character | null): boolean => killer !== null && 
 
 /** the boss of this run once its chamber has sealed (null before, and after a restart) */
 let bossActor: Actor | null = null;
+/** which phase the boss is in (index into its phases): the music lifts when it changes */
+let bossPhase = 0;
 
 function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Actor {
   const body = spawnCharacter(def, store, registry, input, world, at, combat);
@@ -667,6 +671,8 @@ function startBoss(): void {
   const at = level.bossSpawn;
   const boss = (bossActor = spawn(def, new AIInput(), new THREE.Vector3(at.x, 0.5, at.z)));
   boss.clips?.cue('entrance'); // the chest-pound while it stands through its intro (data/bosses `intro`)
+  bossPhase = 0;
+  boss.ch.events.on('bossPhase', (b) => (bossPhase = b.phase));
   bossBar.track(boss.ch.events as BossEventSource, content.bosses.get(id)!.phases.slice(1).map((p) => p.hpBelow)); // Character events are loosely typed (an index signature); the boss ones are declared in game/ai/boss.ts
   banner.show(content.bosses.get(id)!.name.toUpperCase(), '#ff5566', { sub: 'BOSS', flash: true });
   boss.ch.events.on('death', () => {
@@ -701,6 +707,7 @@ const resetWorld = () => {
   fight.reset();
   winAt = -1;
   bossActor = null;
+  bossPhase = 0;
   bossBar.detach();
   hints.reset();
   pendingHint = null;
@@ -832,7 +839,7 @@ debug.setSandbox({
 // Exposed for the Playwright smoke test and the debug panel.
 declare global {
   interface Window {
-    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec> }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; hurtBoss(amount: number): void; nextSeed(seed: number): void };
+    __game?: { player: { x: number; z: number }; actors: Actor[]; dna: DnaSystem; run: Run; killPlayer(): void; playerView(): { visible: boolean; scale: number; opacity: number }; sfx: SfxEngine; hurtPlayer(amount: number, self?: boolean): void; hp(): number; holdPlayerTag(tag: string): () => void; grantPlayer(id: string): void; spawnGerm(id: string): void; env: Environment; particles: Particles; iso: IsoCamera; fight: ChamberFight; level(): { def: LevelDef; runtime: LevelRuntime; packs: Map<string, PackSpec> }; teleport(x: number, z: number): void; killGerms(): void; boss(): { hp: number; max: number; alive: boolean } | null; music(): { scene: string; tracks: Record<string, number> }; hurtBoss(amount: number): void; nextSeed(seed: number): void };
   }
 }
 window.__game = {
@@ -859,6 +866,7 @@ window.__game = {
   },
   /** the boss's health and phase, null while there is none (tests and the debug panel) */
   boss: () => (bossActor ? { hp: bossActor.ch.get(HealthComponent).hp, max: bossActor.ch.get(HealthComponent).maxHp, alive: bossActor.ch.get(HealthComponent).alive } : null),
+  music: () => soundscape.status(),
   hurtBoss: (amount) => void bossActor?.ch.get(HealthComponent).damage(amount, { source: player.ch, dir: { x: 0, z: 1 }, tags: [] }),
   /** every germ dies at once (tests walk a run without fighting it) */
   killGerms: () => actors.filter((a) => a !== player).forEach((a) => void a.ch.get(HealthComponent).damage(1e6, { source: player.ch, dir: { x: 0, z: 1 }, tags: [] })),
@@ -987,6 +995,13 @@ const townLoop = new HubLoop(configJson.fixedHz, (dt) => {
   lastPad = pad;
 });
 /** town or body map: anything but the run. The arena sim and its HUD stay frozen/hidden. */
+/** Which music plays: the town theme on the title card, in the town and on the map; a run's own; the boss's; or the sting of a run that just ended. */
+const musicScene = (): MusicScene => {
+  if (!started || inTown()) return 'town';
+  if (run.state === 'won') return 'won';
+  if (run.over || deathScreen.open) return 'dead';
+  return bossActor?.ch.get(HealthComponent).alive ? 'boss' : 'run';
+};
 const inTown = (): boolean => hub.on && scenes.active !== null && scenes.active.id !== 'run';
 /** the incursion this run is in (null for a run that did not come from the map) */
 let runInfo: RunSetup | null = null;
@@ -1017,7 +1032,7 @@ function goTown(): void {
   edgeArrows.begin();
   edgeArrows.end();
   vignette.set(0, readability().lowHp.color);
-  soundscape.update(0, { wave: 0, combat: false, playing: false });
+  soundscape.update(0, { wave: 0, combat: false, playing: false, scene: 'town' });
   scenes.go('town');
 }
 /** A run ended: the town keeps the count and the best result (saved at once, so a reload on the death card loses nothing). */
@@ -1115,6 +1130,7 @@ function frame(now: number) {
     const alpha = started ? townLoop.advance(frameDt) : 1;
     scenes.render(alpha, frameDt);
     if (startOverlay?.open) turntable.render(frameDt);
+    soundscape.update(frameDt, { wave: 0, combat: false, playing: false, scene: 'town' }); // the town theme (title card, town, map)
     requestAnimationFrame(frame);
     return;
   }
@@ -1165,7 +1181,13 @@ function frame(now: number) {
   }
   fx.update(frameDt * slow);
   particles.update(frameDt * slow);
-  soundscape.update(frameDt, { wave: run.chambers + (fight.fighting ? 1 : 0), combat: germCount() > 0 || fight.pending.length > 0, playing: started && !run.over && !deathScreen.open });
+  soundscape.update(frameDt, {
+    wave: run.chambers + (fight.fighting ? 1 : 0),
+    combat: germCount() > 0 || fight.pending.length > 0,
+    playing: started && !run.over && !deathScreen.open,
+    scene: musicScene(),
+    bossPhase,
+  });
   cellLook.update(frameDt);
   shake.update(frameDt, iso.shakeOffset); // real time: shake plays through hitstop
   iso.update(frameDt, lerped, playerInput.axis('aim'));

@@ -820,12 +820,16 @@ export const Music = z.strictObject({
       }),
     )
     .refine((t) => t.every((x) => x.steps.length === t[0]!.steps.length), { message: 'every track needs the same number of steps' }),
-  /** Recorded loops, crossfaded by intensity. They replace the synth tracks once loaded (the synth is the fallback); the ambient bed stays. */
+  /**
+   * Recorded music, crossfaded on the `music` bus. A track plays in the `when` scenes at the gain its `curve` gives for the
+   * run's intensity; tracks of one `group` start together on the same tick (stems of one piece stay in step) and a group
+   * stops once it has been silent a while, so it starts from its first bar the next time. The synth tracks are the fallback.
+   * The ambient bed stays either way.
+   */
   loops: z
     .strictObject({
       /** folder under the site root */
       base: z.string().default('music/'),
-      /** loops all play together; each one's gain follows its curve */
       tracks: z
         .array(
           z.strictObject({
@@ -837,15 +841,25 @@ export const Music = z.strictObject({
             loopEnd: z.number().positive().optional(),
             /** [intensity, gain] points, linear between them and flat outside; the gain is square-rooted so a crossfade keeps its power */
             curve: z.array(z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)])).min(1),
+            /** the scenes it plays in: the town and title card, a run's chambers, the boss chamber */
+            when: z.array(z.enum(['town', 'run', 'boss'])).min(1).default(['town', 'run', 'boss']),
+            /** plays from this boss phase on (0 = the whole fight; 1 = after the first phase change) */
+            phase: z.number().int().min(0).default(0),
+            /** loops that start together */
+            group: id.default('main'),
+            /** seconds to ease this track's gain (default: the set's `ease`); a short one is a lift */
+            ease: z.number().positive().optional(),
           }),
         )
         .min(1),
-      /** seconds to ease a gain change */
+      /** seconds to ease a gain change (the crossfade between scenes) */
       ease: z.number().positive().default(0.8),
-      /** volume multiplier on the title card and death card */
-      idle: z.number().min(0).max(1).default(0.7),
+      /** seconds to fade out when the run is won or lost, under the sting */
+      endEase: z.number().positive().default(0.4),
     })
     .optional(),
+  /** one-shot stings when the run ends: a sample name (data/tuning/sfx.json `samples`, on the music bus) */
+  stings: z.strictObject({ won: id.optional(), dead: id.optional() }).default({}),
   ambient: z.strictObject({
     /** a slow thump under everything */
     heartbeat: z.strictObject({ preset: id, bpm: z.number().positive(), volume: z.number().min(0).max(2) }),
