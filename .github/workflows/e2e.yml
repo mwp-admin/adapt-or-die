@@ -1,10 +1,17 @@
 name: E2E
 
 # Browser tests never gate a PR or a deploy: main goes live after typecheck + unit tests + build (~1 min).
-# Every 15 min the suite runs once against the live Pages build; a red run is fixed forward.
+# The suite runs against the live Pages build after every main deploy (workflow_run), on a cron, and on demand.
+# GitHub's schedule is best-effort: the first */15 cron never fired for hours, so workflow_run is the reliable trigger.
+# A red run is fixed forward.
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   schedule:
-    - cron: '*/15 * * * *'
+    # off the :00/:15/:30/:45 marks, where scheduled runs are most often delayed or dropped
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -17,8 +24,13 @@ concurrency:
 
 jobs:
   e2e:
+    # After CI: only a green push to main (it has deployed by then); never PR runs.
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     steps:
+      - name: Let Pages serve the new build
+        if: github.event_name == 'workflow_run'
+        run: sleep 30
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
