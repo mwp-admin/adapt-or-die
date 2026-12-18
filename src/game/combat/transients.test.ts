@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { type EffectDef, makeEffectContext } from '../../core';
 import { stepCharacter } from './HitstopComponent';
 import { HealthComponent } from './HealthComponent';
-import { PhysicsWorld } from '../physics/World';
+import { box, PhysicsWorld } from '../physics/World';
 import { CONTENT, DT, makeBody, makeCombat, type TestBody } from '../testkit';
 
 /** A player at the origin facing +Z, germs placed around it. */
@@ -25,7 +25,8 @@ function arena(germs: [number, number][]) {
     const init = { ch: who.ch, action: null, vars: {}, baseTags: ['test'], depth: 0, origin };
     spawn(def, makeEffectContext(init, def, (d, c) => spawn(d, c)));
   };
-  return { p, targets, fx, run, fire };
+  fx.combat.walls = () => world.boxes;
+  return { p, targets, fx, run, fire, world };
 }
 const hp = (t: TestBody) => t.ch.get(HealthComponent).hp;
 
@@ -87,6 +88,91 @@ describe('projectile', () => {
     expect(fx.combat.transients.projectiles).toHaveLength(0);
     expect(hp(targets[0]!)).toBe(30);
     expect(fx.sfx.map((s) => s.name)).toContain('proj_impact');
+  });
+
+  describe('walls', () => {
+    /** A wall across the line at z = 6 (face at 5.5), 3 m high and 6 m wide. */
+    const wallAt6 = (world: PhysicsWorld, height = 3) => world.add(box(0, height / 2, 6, 6, height, 1));
+
+    it('a shot fired into a wall ends at its face, plays the impact sound there, and never reaches the germ behind', () => {
+      const { p, targets, fx, run, fire, world } = arena([[0, 9]]);
+      wallAt6(world);
+      fire(p, { type: 'projectile', damage: 8, speed: 10, range: 16, impactSfx: 'proj_impact' });
+      const shot = fx.combat.transients.projectiles[0]!;
+      run(0.6);
+      expect(fx.combat.transients.projectiles).toHaveLength(0);
+      expect(shot.z).toBeCloseTo(5.5, 5);
+      expect(shot.x).toBeCloseTo(0, 5);
+      expect(fx.sfx.filter((x) => x.name === 'proj_impact')).toHaveLength(1);
+      run(2);
+      expect(hp(targets[0]!)).toBe(30);
+    });
+
+    it('a shot too fast to land inside the wall (one step crosses it) still stops at the face', () => {
+      const { p, targets, fx, run, fire, world } = arena([[0, 9]]);
+      wallAt6(world);
+      fire(p, { type: 'projectile', damage: 8, speed: 900, range: 16 });
+      const shot = fx.combat.transients.projectiles[0]!;
+      run(0.1);
+      expect(fx.combat.transients.projectiles).toHaveLength(0);
+      expect(shot.z).toBeCloseTo(5.5, 5);
+      expect(hp(targets[0]!)).toBe(30);
+    });
+
+    it('a piercing shot hits the germs in front of the wall and ends at it', () => {
+      const { p, targets, fx, run, fire, world } = arena([[0, 3], [0, 9]]);
+      wallAt6(world);
+      fire(p, { type: 'projectile', damage: 8, speed: 10, range: 16, pierce: 99 });
+      run(3);
+      expect(targets.map(hp)).toEqual([22, 30]);
+      expect(fx.combat.transients.projectiles).toHaveLength(0);
+    });
+
+    it('a swinging (sine) shot stops at the wall too', () => {
+      const { p, fx, run, fire, world } = arena([]);
+      wallAt6(world);
+      fire(p, { type: 'projectile', speed: 8, range: 16, path: 'sine', wobble: 0.5, wobbleHz: 1 });
+      const shot = fx.combat.transients.projectiles[0]!;
+      run(2);
+      expect(fx.combat.transients.projectiles).toHaveLength(0);
+      expect(shot.z).toBeCloseTo(5.5, 1);
+    });
+
+    it('a germ shot stops at a wall between it and the player', () => {
+      const { p, targets, fx, run, fire, world } = arena([[0, 10]]);
+      const spit = { type: 'projectile', damage: 8, speed: 10, range: 16 };
+      const aim = { dir: { x: 0, y: 0, z: -1 } };
+      fire(targets[0]!, spit, aim);
+      run(2);
+      expect(hp(p)).toBe(92); // the same shot lands with no wall in the way
+      wallAt6(world);
+      fire(targets[0]!, spit, aim);
+      run(2);
+      expect(fx.combat.transients.projectiles).toHaveLength(0);
+      expect(hp(p)).toBe(92);
+    });
+
+    it('flies over a box lower than the shot, and past a wall it does not cross', () => {
+      const { p, targets, fx, run, fire, world } = arena([[0, 9]]);
+      wallAt6(world, 0.3); // lower than the shot's 0.6 m height
+      fire(p, { type: 'projectile', damage: 8, speed: 10, range: 16 });
+      run(2);
+      expect(hp(targets[0]!)).toBe(22);
+      expect(fx.combat.transients.projectiles).toHaveLength(0);
+      world.boxes.length = 0;
+      world.add(box(5, 1.5, 6, 2, 3, 1)); // off to the side
+      fire(p, { type: 'projectile', damage: 8, speed: 10, range: 16 });
+      run(2);
+      expect(hp(targets[0]!)).toBe(14);
+    });
+
+    it('a shot starting inside a box is not eaten by it', () => {
+      const { p, fx, run, fire, world } = arena([]);
+      world.add(box(0, 1.5, 0, 2, 3, 2));
+      fire(p, { type: 'projectile', speed: 10, range: 4 });
+      run(0.1);
+      expect(fx.combat.transients.projectiles).toHaveLength(1);
+    });
   });
 
   it('misses germs off its line and dies at the end of its range', () => {
