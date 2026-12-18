@@ -15,7 +15,7 @@
       },
       "requires": "tree:1",
       "unlocks": [],
-      "text": "Switch: Tough germs (germs +25% HP, ore +50%)."
+      "text": "Switch: Tough germs."
     },
     {
       "cost": {
@@ -24,7 +24,7 @@
       },
       "requires": "tree:2",
       "unlocks": [],
-      "text": "Switch: Elites (red elite germs, ore +50%)."
+      "text": "Switch: Elites."
     },
     {
       "cost": {
@@ -34,7 +34,7 @@
       },
       "requires": "tree:2",
       "unlocks": [],
-      "text": "Switch: Boss rage (the Colossus gains a ranged spray, ore +50%)."
+      "text": "Switch: Boss rage."
     }
   ]
 }

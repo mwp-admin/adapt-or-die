@@ -75,7 +75,9 @@ export function buildingPanel(town: Town, buildingId: string, buy?: () => void, 
     div('color:var(--gold,#ffd23f)', level === 0 ? 'Ruined' : `Level ${level}/${max}`, head).dataset.role = 'level';
     // the header already says "Ruined" at level 0: the data text's own "Ruined." lead-in is not repeated under it
     const lead = level === 0 ? (b.levels[0]?.text ?? '').replace(/^Ruined\.?\s*/i, '') : '';
-    const intro = level === 0 ? lead || 'Rebuild it to bring it back.' : b.levels[level]?.text ?? b.text;
+    // a building with switch rows (the Heart) lists what each level opens in its rows, so the intro is its own text, not the level's
+    const hasSwitches = !!fever && feverRows(town, b.id, fever.tune).length > 0;
+    const intro = level === 0 ? lead || 'Rebuild it to bring it back.' : hasSwitches ? b.text : b.levels[level]?.text ?? b.text;
     if (intro) div('margin:8px 0 10px;color:var(--dim,#bbb)', intro, root);
     if (b.text && b.text !== intro) div('margin:0 0 10px;color:var(--dim,#bbb)', b.text, root);
     const ladder = div('display:flex;flex-direction:column;gap:3px', undefined, root);
