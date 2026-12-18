@@ -992,8 +992,8 @@ export const DeathCard = z.strictObject({
   win: z.strictObject({ text: z.string().min(1), color, subtitle: z.string() }),
   /** seconds between reaching the boss chamber (its doors slam) and the summary */
   winDelay: z.number().min(0),
-  /** lines under the headline; {time} {chambers} {total} {kills} {dna} {adaptations} are filled in */
-  stats: z.array(z.string().min(1)),
+  /** the recap rows under the headline: a label and a value, where {time} {chambers} {total} {kills} {dna} {adaptations} {weapon} are filled in */
+  stats: z.array(z.strictObject({ id, label: z.string().min(1), value: z.string().min(1) })),
   adaptationsHeading: z.string(),
   /** shown in the list when the run owned nothing */
   noAdaptations: z.string(),
@@ -1005,7 +1005,12 @@ export const DeathCard = z.strictObject({
   riskyColor: color,
   /** shown for a risky adaptation's row, after the text */
   riskyTag: z.string(),
-  restartText: z.string().min(1),
+  /** the line under the buttons, for the keyboard and for a gamepad (whichever was used last) */
+  hintKb: z.string().min(1),
+  hintPad: z.string().min(1),
+  /** the two buttons under the recap; the town one only shows when the run started from the town */
+  retryLabel: z.string().min(1),
+  townLabel: z.string().min(1),
   /** seconds the card ignores restart input, so mashing during the death doesn't skip it */
   inputDelay: z.number().min(0),
   turntable: z.strictObject({
@@ -1024,6 +1029,41 @@ export const DeathCard = z.strictObject({
   }),
 });
 export type DeathCardTuning = z.infer<typeof DeathCard>;
+
+/**
+ * data/tuning/prompts.json: the one-time control prompts of the first run (src/ui/promptModel.ts, src/ui/Tips.ts) and the controls the title card lists.
+ * Glyph names are drawn as keys on the keyboard and as pad buttons on a gamepad, following whichever was used last.
+ */
+const PROMPT_CONDITIONS = ['always', 'fighting', 'hasSpecial', 'nearPad'] as const;
+const PROMPT_ACTIONS = ['move', 'primary', 'dash', 'secondary', 'special', 'weapon', 'interact'] as const;
+const PromptDef = z.strictObject({
+  /** `any`: wherever the player is first */
+  scene: z.enum(['any', 'run', 'town']),
+  /** every condition must hold (and keep holding for `after` seconds) before the prompt shows */
+  when: z.array(z.enum(PROMPT_CONDITIONS)).default(['always']),
+  after: z.number().min(0).default(0),
+  /** prompts that must have been shown (or done) first, so the tips come one at a time in order */
+  requires: z.array(id).default([]),
+  /** the input that completes the prompt; doing it early (before the prompt shows) skips it for good */
+  done: z.enum(PROMPT_ACTIONS),
+  text: z.string().min(1),
+  /** glyphs per device; an empty list means the prompt never shows for that device (weapon switching has no pad button) */
+  kb: z.array(z.string().min(1)).default([]),
+  pad: z.array(z.string().min(1)).default([]),
+  /** seconds on screen when ignored; it then counts as shown */
+  life: z.number().positive().default(12),
+});
+export const Prompts = z.strictObject({
+  id: z.literal('prompts'),
+  /** list order is the order they are tried in */
+  list: z.record(id, PromptDef),
+  /** the title card's controls panel */
+  controls: z.array(z.strictObject({ text: z.string().min(1), kb: z.array(z.string().min(1)), pad: z.array(z.string().min(1)) })),
+});
+export type PromptsTuning = z.infer<typeof Prompts>;
+export type PromptDefn = z.infer<typeof PromptDef>;
+export type PromptCondition = (typeof PROMPT_CONDITIONS)[number];
+export type PromptAction = (typeof PROMPT_ACTIONS)[number];
 
 /** data/tuning/adapt.json: the beat after a card is picked (src/game/adaptMoment.ts, CellLook.play, Fx.adaptBurst). */
 export const Adapt = z.strictObject({
@@ -1883,5 +1923,5 @@ export const Interact = z.strictObject({
 });
 export type InteractTuning = z.infer<typeof Interact>;
 
-export const TUNING = { arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, tells: Tells, particles: Particles, dressing: Dressing, weaponfx: WeaponFx, interact: Interact } as const;
+export const TUNING = { arena: Arena, dna: Dna, level: Level, packs: Packs, camera: Camera, gen: Gen, sfx: Sfx, readability: Readability, hints: Hints, deathcard: DeathCard, adapt: Adapt, anim: Anim, clips: Clips, music: Music, scene: Scene, hud: Hud, trails: Trails, smear: Smear, killpop: KillPop, hitfeel: HitFeel, afterimage: Afterimage , telegraph: Telegraph, tells: Tells, particles: Particles, dressing: Dressing, weaponfx: WeaponFx, interact: Interact, prompts: Prompts } as const;
 export type Tuning = { [K in keyof typeof TUNING]: z.infer<(typeof TUNING)[K]> };

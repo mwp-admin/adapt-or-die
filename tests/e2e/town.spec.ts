@@ -65,7 +65,7 @@ test('the gate starts a run; dying returns to the town and the run count survive
   expect(await page.evaluate(() => window.__hub!.town.state.visits.lungs)).toBe(1);
 
   await page.waitForTimeout(1000); // the card ignores input for a moment
-  await page.keyboard.press('KeyR');
+  await page.keyboard.press('KeyT'); // Back to town (R would retry)
   await page.waitForFunction(() => window.__hub!.scene() === 'town', undefined, { timeout: SLOW });
   await expect(page.getByText('DIED', { exact: true })).toBeHidden();
 

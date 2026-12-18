@@ -7,9 +7,9 @@ test('title card opens Settings with O and a click; changes persist and the card
   page.on('pageerror', (err) => errors.push(err.message));
   await page.goto('./');
   await page.waitForFunction(() => window.__game !== undefined);
-  await page.getByText('Settings  ·  O / pad Y').click();
+  await page.locator('[data-row=title-settings]').click();
   await expect(page.locator('.hud-menu-title', { hasText: 'SETTINGS' })).toBeVisible();
-  await expect(page.getByText('ADAPT OR DIE')).toBeVisible(); // the card is still waiting
+  await expect(page.locator('.hud-logo')).toBeVisible(); // the card is still waiting
   await page.locator('[data-row="Music"]').hover(); // the pointer picks a row
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
@@ -20,7 +20,7 @@ test('title card opens Settings with O and a click; changes persist and the card
   expect((await settings(page)).hitstop).toBe(false);
   await page.keyboard.press('Escape');
   await expect(page.locator('.hud-menu-title', { hasText: 'SETTINGS' })).toBeHidden();
-  await expect(page.getByText('ADAPT OR DIE')).toBeVisible(); // Esc closed Settings, it did not start the game
+  await expect(page.locator('.hud-logo')).toBeVisible(); // Esc closed Settings, it did not start the game
   await page.keyboard.press('KeyO');
   await expect(page.locator('.hud-menu-title', { hasText: 'SETTINGS' })).toBeVisible();
   await page.keyboard.press('Escape');
