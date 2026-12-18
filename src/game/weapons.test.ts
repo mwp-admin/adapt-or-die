@@ -101,7 +101,7 @@ describe('spear', () => {
     expect(damage(a.targets[0]!)).toBe(24);
     expect(damage(a.targets[1]!)).toBe(0);
   });
-  it('charge thrust hits harder the longer it is held, and a quick release cancels it', () => {
+  it('charge thrust hits harder the longer it is held, and any release fires it', () => {
     const dmg = (hold: number) => {
       const a = arena([[0, 3]], 'spear');
       a.targets[0]!.ch.get(HealthComponent).maxHp = a.targets[0]!.ch.get(HealthComponent).hp = 500;
@@ -111,7 +111,7 @@ describe('spear', () => {
       a.run(0.5);
       return damage(a.targets[0]!);
     };
-    expect(dmg(0.05)).toBe(0);
+    expect(dmg(0.05)).toBeGreaterThan(0);
     expect(dmg(1.2)).toBeGreaterThan(dmg(0.4));
   });
   it('charge thrust is a flurry: 1 + floor(4 * charge) thrusts, the last one heavy, with little forward travel', () => {
@@ -184,7 +184,7 @@ describe('bow', () => {
     expect(dmg(1, 24)).toBeGreaterThan(0);
   });
   it('any release fires exactly one arrow, and the damage never drops as the hold gets longer', () => {
-    const dmgs = [0.05, 0.25, 0.3, 0.5, 1.2].map((hold) => {
+    const dmgs = [0.05, 0.3, 0.55, 0.7, 1.2].map((hold) => {
       const a = arena([[0, 4]], 'bow');
       const h = a.targets[0]!.ch.get(HealthComponent);
       h.maxHp = h.hp = 500;
@@ -198,7 +198,8 @@ describe('bow', () => {
       return damage(a.targets[0]!);
     });
     expect(dmgs[0]).toBe(7); // a tap stays bow_shot
-    expect(dmgs[1]).toBeGreaterThan(dmgs[0]!);
+    expect(dmgs[1]).toBe(7); // a release before 0.5 s is still the tap
+    expect(dmgs[2]).toBeGreaterThan(dmgs[0]!);
     for (let i = 1; i < dmgs.length; i++) expect(dmgs[i]).toBeGreaterThanOrEqual(dmgs[i - 1]!);
   });
   it('a tap arrow stops at the first germ, any charged arrow pierces', () => {
@@ -212,7 +213,8 @@ describe('bow', () => {
       return a.targets.filter((t) => damage(t) > 0).length;
     };
     expect(hit(0.05)).toBe(1);
-    expect(hit(0.25)).toBe(2);
+    expect(hit(0.3)).toBe(1);
+    expect(hit(0.55)).toBe(2);
   });
   it('volley fires a fan that hits germs off to the side, the wide one more of them', () => {
     const a = arena([[0, 8], [4, 8], [-4, 8]], 'bow');
@@ -266,13 +268,64 @@ describe('through the real slots: LMB, hold, RMB', () => {
   });
 });
 
+describe('the hold before a charge starts', () => {
+  const equipped = (id: string) => {
+    const def: CharacterDef = structuredClone(PLAYER);
+    equip(def, PLAYER, weapon(id));
+    return def.slots;
+  };
+  const press = (id: string, held: number) => {
+    const a = arena([[0, 3]], id);
+    a.p.input.press('primary');
+    a.run(held);
+    a.p.input.release('primary');
+    a.run(1);
+    return a;
+  };
+  it('the bow and spear charge only after a 0.5 s hold; the sword keeps 0.2', () => {
+    expect(weapon('bow').primaryHoldTime).toBe(0.5);
+    expect(weapon('spear').primaryHoldTime).toBe(0.5);
+    expect(weapon('sword').primaryHoldTime).toBeUndefined();
+    for (const [id, tap, charged] of [['spear', 'spear_thrust_1', 'spear_charge_thrust'], ['bow', 'bow_shot', 'bow_charged_arrow']] as const) {
+      const early = press(id, 0.3);
+      expect(early.p.events, `${id} at 0.3 s`).toContain(tap);
+      expect(early.p.events).not.toContain(charged);
+      const late = press(id, 0.55);
+      expect(late.p.events, `${id} at 0.55 s`).toContain(charged);
+      expect(late.p.events.filter((e) => e === charged)).toHaveLength(1);
+      expect(damage(late.targets[0]!)).toBeGreaterThan(0);
+    }
+    // the sword's slot is untouched: 0.2 s, its tap still starts on the press
+    expect(equipped('sword').primary).toMatchObject({ holdTime: 0.2 });
+    expect(equipped('sword').primary!.deferTap).toBeUndefined();
+    expect(equipped('bow').primary).toMatchObject({ holdTime: 0.5, deferTap: true });
+  });
+  it('a release soon after the 0.5 s hold still fires the charged skill', () => {
+    for (const [id, charged] of [['spear', 'spear_charge_thrust'], ['bow', 'bow_charged_arrow']] as const) {
+      const a = press(id, 0.6);
+      expect(a.p.events.filter((e) => e === charged), id).toHaveLength(1);
+    }
+  });
+  it('the knight stays put while the spear charges, with the move keys held', () => {
+    const a = arena([[0, 8]], 'spear');
+    a.p.input.press('primary');
+    a.p.input.setMove(a.p.v2(0, 1));
+    a.run(0.6);
+    expect((a.p.ac.current as SkillAction).id).toBe('spear_charge_thrust');
+    const z1 = a.p.ch.get(RigidbodyComponent).position.z;
+    a.run(0.5);
+    expect(Math.abs(a.p.ch.get(RigidbodyComponent).position.z - z1)).toBeLessThan(0.05);
+  });
+});
+
 describe('DNA adaptations apply to every weapon', () => {
   it('Pseudopod Lunge makes spear thrusts lunge too (primary + melee)', () => {
     const reach = (grants: string[]) => {
       const a = arena([[0, 5]], 'spear', grants);
       a.p.input.press('primary');
-      a.run(0.5);
+      a.run(0.05);
       a.p.input.release('primary');
+      a.run(0.5);
       return damage(a.targets[0]!);
     };
     expect(reach([])).toBe(0);
@@ -285,8 +338,9 @@ describe('DNA adaptations apply to every weapon', () => {
       const a = arena([[0, 8]], id, ['spore_shot']);
       let peak = 0;
       a.p.input.press('primary');
-      a.run(0.5, () => (peak = Math.max(peak, a.fx.combat.transients.projectiles.length)));
+      a.run(0.05);
       a.p.input.release('primary');
+      a.run(0.5, () => (peak = Math.max(peak, a.fx.combat.transients.projectiles.length)));
       expect(peak).toBeGreaterThan(id === 'bow' ? 1 : 0);
     } finally {
       Math.random = orig;

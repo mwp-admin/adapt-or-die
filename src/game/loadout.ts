@@ -4,6 +4,8 @@ import type { CharacterDef, SlotDef } from '../core';
 export interface WeaponSlots {
   combo: readonly string[];
   hold?: string;
+  /** hold LMB this long (s) before `hold` takes over; unset keeps the character file's */
+  primaryHoldTime?: number;
   secondary: string;
   secondaryHold?: string;
 }
@@ -11,11 +13,12 @@ export interface WeaponSlots {
 /** Hold a secondary this long (s) for its charged version. */
 export const SECONDARY_HOLD_TIME = 0.25;
 
-const slot = (tap: readonly string[], hold: string | undefined, base: SlotDef | undefined, holdTime?: number): SlotDef => ({
+const slot = (tap: readonly string[], hold: string | undefined, base: SlotDef | undefined, holdTime?: number, deferTap?: boolean): SlotDef => ({
   ...base,
   tap: [...tap],
   hold,
   ...(holdTime === undefined ? {} : { holdTime }),
+  ...(deferTap ? { deferTap } : {}),
 });
 
 /**
@@ -25,7 +28,7 @@ const slot = (tap: readonly string[], hold: string | undefined, base: SlotDef | 
  */
 export function withLoadout(base: CharacterDef, weapon: WeaponSlots, special?: string): CharacterDef {
   const slots = { ...base.slots };
-  slots.primary = slot(weapon.combo, weapon.hold, base.slots.primary);
+  slots.primary = slot(weapon.combo, weapon.hold, base.slots.primary, weapon.primaryHoldTime, weapon.primaryHoldTime !== undefined && !!weapon.hold);
   slots.secondary = slot([weapon.secondary], weapon.secondaryHold, base.slots.secondary, SECONDARY_HOLD_TIME);
   if (special) slots.special = slot([special], undefined, base.slots.special);
   else delete slots.special;

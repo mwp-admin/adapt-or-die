@@ -17,6 +17,8 @@ export const Weapon = z.strictObject({
   combo: z.array(id).min(1),
   /** LMB held: the charged attack (a weapon without one keeps attacking while the button stays down) */
   hold: id.optional(),
+  /** LMB held this long (s) before the charged attack starts; a release before it is the tap (default: the character file's 0.2) */
+  primaryHoldTime: z.number().positive().optional(),
   /** RMB */
   secondary: id,
   /** RMB held: the charged secondary */

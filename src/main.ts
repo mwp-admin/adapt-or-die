@@ -694,6 +694,7 @@ const abilitySource: AbilitySource = {
   cooldownLeft: (id) => playerSlots.cooldownLeft(id),
   held: (n) => player.input.held(n),
   action: () => (player.ac.current as SkillAction | null)?.id ?? null,
+  charge: () => (player.ac.current as SkillAction | null)?.vars.charge ?? 0,
 };
 feed.attach(player.ch);
 player.ch.events.on('chargeFull', () => fx.chargeFullPop(player.ch));

@@ -34,6 +34,8 @@ export interface AbilitySource {
   held(name: AbilitySlot): boolean;
   /** id of the action running now, or null */
   action(): string | null;
+  /** 0..1 fill of the charge the running action is building (0 when none); with it the bar shows nothing until the charge has started */
+  charge?(): number;
 }
 
 export interface AbilityLook {
@@ -128,7 +130,9 @@ export function createAbilityBar() {
         // charge: only for a slot with a hold, while its button is down
         const held = src.held(s);
         t.heldFor = held ? t.heldFor + dt : 0;
-        const ch = chargeFraction(t.heldFor, def.holdTime ?? DEFAULT_HOLD, !!def.hold);
+        const ch = src.charge
+          ? def.hold && current === def.hold && held ? Math.min(1, src.charge()) : 0
+          : chargeFraction(t.heldFor, def.holdTime ?? DEFAULT_HOLD, !!def.hold);
         t.charge.style.opacity = ch > 0 ? '1' : '0';
         (t.charge.firstElementChild as HTMLElement).style.transform = `scaleX(${ch.toFixed(3)})`;
         t.root.classList.toggle('hud-ab-charged', ch >= 1);
