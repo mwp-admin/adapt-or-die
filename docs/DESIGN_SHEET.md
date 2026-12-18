@@ -21,7 +21,7 @@ Loot is banked only at home; death keeps 50%.
 | Bloodstream Tree | Opens Gut (10 O2, 2 Fe) | Opens Brain (16 Glu, 8 Ca, 1 AA) | "Harder incursion tiers" (40 O2, 20 Fe, 40 Glu, 20 Ca, 3 AA) | L1/L2 yes. L3 does nothing. |
 | Armory | Spear + Chitin Plate (6 O2, 1 Fe) | Bow + Spiked Membrane (8 Fe, 6 Ca, 1 AA) | "Weapon tier 2" (20 Fe, 15 Ca, 2 AA) | Weapons yes. **Armor no** (never applied). L3 does nothing. |
 | Marrow Gym | Membrane (+20 HP/lvl) + Enzymes (+10% dmg/lvl) | Cilia (+1 dash charge) + Flagellum (+5% move) | Metabolism (+15% DNA) | **No.** Upgrades can be bought and saved, but the run never reads them. |
-| Heart | Fever 1: germs +25% HP, ore +50% (8 O2, 8 Glu) | Fever 2: elite germs, ore +100% (6 Fe, 4 Ca) | Fever 3: the Colossus gains an attack, ore +150% (15 Fe, 12 Ca, 1 AA) | Yes: the Fever is set in the Heart panel (data/tuning/fever.json). |
+| Heart | Switch Tough germs: germs +25% HP, ore +50% (8 O2, 8 Glu) | Switch Elites: elite germs, ore +50% (6 Fe, 4 Ca) | Switch Boss rage: the Colossus gains an attack, ore +50% (15 Fe, 12 Ca, 1 AA) | Yes: the Fever switches are set in the Heart panel (data/tuning/fever.json). |
 | Adaptation Lab | Build common blueprints | Build rare blueprints | Build exotic blueprints | **No.** Bosses drop blueprints into the save, but built blueprints never reach the DNA offer. |
 
 So today the loop "earn resources -> upgrade town -> stronger next run" works only through the Tree (new regions) and
@@ -66,10 +66,10 @@ One rule for every building: **each level must change the next run in a way you 
   L2: + Rare. L3: + Legendary. Blueprints are removed.
 
 **Heart: how hard you play (locked)**
-- The Heart sets a **Fever** you can switch on before a run: harder run, bigger rewards. Off by default.
-- L1 Fever 1: germs +25% HP, +50% resources.
-- L2 Fever 2: adds elite germs, +100% resources.
-- L3 Fever 3: the boss gets an extra attack, +150% resources.
+- The Heart has **Fever switches** you turn on before a run: harder run, bigger rewards. Independent on/off switches, any mix, all off by default.
+- L1 Tough germs: germs +25% HP, +50% resources.
+- L2 Elites: elite germs, +50% resources.
+- L3 Boss rage: the boss gets an extra attack, +50% resources. (All three on = x2.5 resources.)
 - Reuses the per-leg scaling from chain-runs. Exact numbers get balanced from playtests.
 
 Open questions:

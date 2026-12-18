@@ -261,6 +261,11 @@ export const Site = z.strictObject({
 });
 export type SiteDef = z.infer<typeof Site>;
 
+/** The save used to hold one Fever level (0..3); its three levels became the switches hp, elite and rage, so Fever N turns the first N on. */
+function legacyFever(v: unknown): unknown {
+  return typeof v === 'number' ? { hp: v >= 1, elite: v >= 2, rage: v >= 3 } : v;
+}
+
 /** What a save file holds. Bump SAVE_VERSION and add a migration in save.ts when this changes. */
 export const SAVE_VERSION = 5;
 export const SaveData = z.strictObject({
@@ -284,8 +289,8 @@ export const SaveData = z.strictObject({
   nextBoss: z.record(id, id),
   /** incursion id -> the sites rolled for it on the body map. Kept so a reload does not reroll them; cleared on every return to town. Older saves have none. */
   sites: z.record(id, z.array(Site)).default({}),
-  /** the Heart's Fever for the next run: 0 = off (default), up to the Heart's level */
-  fever: count.default(0),
+  /** the Heart's Fever switches for the next run: switch id -> on. Empty = all off (default). An older save kept one number: Fever N turns the first N switches on. */
+  fever: z.preprocess(legacyFever, z.record(id, z.boolean())).default({}),
   /** seed of the current sites (0 = none rolled yet); a new one on every return to town */
   siteSeed: count.default(0),
   /** best single run so far: most kills, longest time alive (seconds), deepest chain (legs) */

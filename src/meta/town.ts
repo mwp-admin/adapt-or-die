@@ -71,6 +71,10 @@ export function splitLoot(loot: CostDef, won: boolean, keep: number): { kept: Co
 
 /** The building that sets the Fever (data/meta/buildings/heart.json). */
 export const HEART = 'heart';
+/** The part of the Fever data the town reads: which Heart level unlocks each switch. */
+export interface FeverSwitches {
+  switches: readonly { id: string; heartLevel: number }[];
+}
 
 export class Town {
   readonly changed = new Emitter<{ change: undefined }>();
@@ -97,7 +101,7 @@ export class Town {
       nextBoss: {},
       sites: {},
       siteSeed: 0,
-      fever: 0,
+      fever: {},
       best: { kills: 0, seconds: 0, depth: 0 },
     };
   }
@@ -166,22 +170,21 @@ export class Town {
     const lvl = b?.levels[this.buildingLevel(id) + 1];
     return lvl ?? null;
   }
-  /** The Heart's level: the highest Fever you can pick. */
-  maxFever(): number {
-    return this.buildingLevel(HEART);
+  /** The Fever switches the next run starts with: the saved ones the Heart has unlocked, in data order. */
+  feverOn(tune: FeverSwitches): string[] {
+    const heart = this.buildingLevel(HEART);
+    return tune.switches.filter((s) => s.heartLevel <= heart && this.state.fever[s.id]).map((s) => s.id);
   }
-  /** The Fever the next run starts with (0 = off). */
-  get fever(): number {
-    return Math.min(this.state.fever, this.maxFever());
-  }
-  /** Sets the Fever for the next run, clamped to 0..Heart level. Returns the level it ended up at. */
-  setFever(level: number): number {
-    const n = Math.max(0, Math.min(this.maxFever(), Math.floor(level) || 0));
-    if (n !== this.state.fever) {
-      this.state.fever = n;
+  /** Switches one Fever switch on or off for the next run. A switch the Heart has not unlocked (or an unknown one) stays off. Returns what it ended up at. */
+  setFever(tune: FeverSwitches, switchId: string, on: boolean): boolean {
+    const sw = tune.switches.find((s) => s.id === switchId);
+    const now = !!sw && sw.heartLevel <= this.buildingLevel(HEART) && on;
+    if (sw && now !== !!this.state.fever[switchId]) {
+      if (now) this.state.fever[switchId] = true;
+      else delete this.state.fever[switchId];
       this.touch();
     }
-    return n;
+    return now;
   }
   /** What the next level of a building still waits for (another building's level), or null when nothing does. `text` is "World Tree L1". */
   buildingRequirement(id: string): { building: string; level: number; text: string } | null {
