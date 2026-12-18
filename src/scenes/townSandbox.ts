@@ -1,5 +1,5 @@
 import type { Object3D } from 'three';
-import { box, type AABB } from '../game/physics/World';
+import { box, type AABB, type Cylinder } from '../game/physics/World';
 import type { IsoCamera } from '../game/camera/IsoCamera';
 import { buildTownModel } from './townModel';
 import layout from './town.layout.json';
@@ -29,11 +29,10 @@ export interface TownCombat {
 const WALL_H = 12;
 const EDGE_T = 2;
 
-/** The town's solids for the physics world: every building footprint, the Tree's trunk (its square), and four walls just outside the bounds. Pads and the gate are walk-through. */
+/** The town's solids for the physics world: every building footprint, and four walls just outside the bounds. Pads and the gate are walk-through. */
 export function townSolids(l: typeof layout = layout): AABB[] {
   const m = buildTownModel(l);
   const out: AABB[] = m.boxes.map((b) => box(b.x, WALL_H / 2, b.z, b.hx * 2, WALL_H, b.hz * 2));
-  for (const c of m.circles) out.push(box(c.x, WALL_H / 2, c.z, c.r * 1.7, WALL_H, c.r * 1.7)); // the trunk's square, a little inside its circle
   const { halfX, halfZ } = l.bounds;
   const w = halfX * 2 + EDGE_T * 2;
   const d = halfZ * 2 + EDGE_T * 2;
@@ -44,6 +43,11 @@ export function townSolids(l: typeof layout = layout): AABB[] {
     box(halfX + EDGE_T / 2, WALL_H / 2, 0, EDGE_T, WALL_H, d),
   );
   return out;
+}
+
+/** The town's round solids: the Tree's trunk is a cylinder, so the knight slides round it. */
+export function townPillars(l: typeof layout = layout): Cylinder[] {
+  return buildTownModel(l).circles.map((c) => ({ x: c.x, z: c.z, r: c.r, minY: 0, maxY: WALL_H }));
 }
 
 /**

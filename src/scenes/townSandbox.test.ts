@@ -7,7 +7,7 @@ import { attachBrain } from '../game/ai/brains';
 import { RigidbodyComponent } from '../game/RigidbodyComponent';
 import layout from './town.layout.json';
 import { buildTownModel } from './townModel';
-import { DummyKeeper, townSolids } from './townSandbox';
+import { DummyKeeper, townPillars, townSolids } from './townSandbox';
 
 const dummy = layout.dummy;
 
@@ -15,8 +15,9 @@ describe('town solids', () => {
   const solids = townSolids();
   const inside = (x: number, z: number, r = 0) => solids.some((b) => x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r);
 
-  it('has a box per building, one for the Tree and four edge walls', () => {
-    expect(solids).toHaveLength(layout.buildings.length + 1 + 4);
+  it('has a box per building and four edge walls; the Tree trunk is a cylinder', () => {
+    expect(solids).toHaveLength(layout.buildings.length + 4);
+    expect(townPillars()).toEqual([{ x: layout.tree.x, z: layout.tree.z, r: layout.tree.radius, minY: 0, maxY: expect.any(Number) }]);
   });
 
   it('leaves the start, the dummy and every pad (and the gate) walkable', () => {
@@ -40,6 +41,25 @@ describe('town solids', () => {
     const q = makeBody(world, new Vector3(layout.playerStart.x, 0, layout.playerStart.z));
     for (let i = 0; i < 120; i++) q.run(1 / 30, () => q.input.setMove(new Vector2(0, 1)));
     expect(q.rb.position.z).toBeLessThan(layout.bounds.halfZ);
+  });
+});
+
+describe('the Tree trunk', () => {
+  it('is round: a knight walking in from any diagonal slides round it, never closer than its radius', () => {
+    const t0 = layout.tree;
+    for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
+      const world = new PhysicsWorld();
+      for (const c of townPillars()) world.addCylinder(c);
+      const p = makeBody(world, new Vector3(t0.x + sx * 5, 0, t0.z + sz * 5));
+      p.run(0.1);
+      let near = Infinity;
+      for (let i = 0; i < 90; i++) {
+        p.run(1 / 30, () => p.input.setMove(new Vector2(-sx, -sz).normalize()));
+        near = Math.min(near, Math.hypot(p.rb.position.x - t0.x, p.rb.position.z - t0.z));
+      }
+      expect(near).toBeGreaterThanOrEqual(t0.radius + p.rb.radius - 1e-6);
+      expect(near).toBeLessThan(t0.radius + p.rb.radius + 0.05);
+    }
   });
 });
 

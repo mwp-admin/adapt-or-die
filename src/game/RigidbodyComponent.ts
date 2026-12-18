@@ -108,6 +108,7 @@ export class RigidbodyComponent extends Component {
     const speed = Math.hypot(v.x, v.z);
     const hitX = this.moveHorizontal('x', v.x * dt, normal);
     const hitZ = this.moveHorizontal('z', v.z * dt, normal);
+    const hitRound = this.pushOutOfCylinders(normal);
 
     if (this.grounded) this.airTime = 0;
     else {
@@ -120,7 +121,7 @@ export class RigidbodyComponent extends Component {
     if (this.grounded && !wasGrounded) {
       this.ch.events.emit('landed', { fallHeight: Math.max(0, this.apexY - this.position.y) });
     }
-    const hitWall = hitX || hitZ;
+    const hitWall = hitX || hitZ || hitRound;
     if (hitWall && !this.touchingWall) {
       this.wallNormal.copy(normal).normalize();
       this.wallSpeed = speed;
@@ -187,6 +188,35 @@ export class RigidbodyComponent extends Component {
       onFloor = true;
     }
     return onFloor;
+  }
+
+  /** Pushes the body out of every cylinder along the line from its axis, so it slides round; drops the velocity going into it. */
+  private pushOutOfCylinders(normal: Vector3): boolean {
+    const p = this.position;
+    const v = this.velocity;
+    let hit = false;
+    for (const c of this.world.cylinders) {
+      if (p.y >= c.maxY - EPS || p.y + this.height <= c.minY + EPS) continue;
+      const dx = p.x - c.x;
+      const dz = p.z - c.z;
+      const dist = Math.hypot(dx, dz);
+      const min = c.r + this.radius;
+      if (dist >= min - EPS) continue;
+      // dead centre: any way out will do
+      const nx = dist > 1e-6 ? dx / dist : 1;
+      const nz = dist > 1e-6 ? dz / dist : 0;
+      p.x = c.x + nx * min;
+      p.z = c.z + nz * min;
+      const into = v.x * nx + v.z * nz;
+      if (into < 0) {
+        v.x -= into * nx;
+        v.z -= into * nz;
+      }
+      normal.x += nx;
+      normal.z += nz;
+      hit = true;
+    }
+    return hit;
   }
 
   private moveHorizontal(axis: 'x' | 'z', d: number, normal: Vector3): boolean {

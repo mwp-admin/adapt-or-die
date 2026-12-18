@@ -6,6 +6,15 @@ export interface AABB {
   max: Vector3;
 }
 
+/** Static upright cylinder (a trunk, a pillar): bodies slide round it instead of catching on corners. */
+export interface Cylinder {
+  x: number;
+  z: number;
+  r: number;
+  minY: number;
+  maxY: number;
+}
+
 export function box(cx: number, cy: number, cz: number, sx: number, sy: number, sz: number): AABB {
   return {
     min: new Vector3(cx - sx / 2, cy - sy / 2, cz - sz / 2),
@@ -16,12 +25,18 @@ export function box(cx: number, cy: number, cz: number, sx: number, sy: number, 
 /** Static level geometry the kinematic sim collides against. */
 export class PhysicsWorld {
   boxes: AABB[] = [];
+  cylinders: Cylinder[] = [];
   /** Infinite floor at this height; null = no floor. */
   groundY: number | null = 0;
 
   add(b: AABB): AABB {
     this.boxes.push(b);
     return b;
+  }
+
+  addCylinder(c: Cylinder): Cylinder {
+    this.cylinders.push(c);
+    return c;
   }
 
   /** Height of the highest surface under (x, z) at or below p.y: for blob shadows. */

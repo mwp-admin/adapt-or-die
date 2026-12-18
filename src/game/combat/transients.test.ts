@@ -26,6 +26,7 @@ function arena(germs: [number, number][]) {
     spawn(def, makeEffectContext(init, def, (d, c) => spawn(d, c)));
   };
   fx.combat.walls = () => world.boxes;
+  fx.combat.pillars = () => world.cylinders;
   return { p, targets, fx, run, fire, world };
 }
 const hp = (t: TestBody) => t.ch.get(HealthComponent).hp;
@@ -164,6 +165,31 @@ describe('projectile', () => {
       fire(p, { type: 'projectile', damage: 8, speed: 10, range: 16 });
       run(2);
       expect(hp(targets[0]!)).toBe(14);
+    });
+
+    it('a shot stops at a cylinder\'s round face, not at a square around it', () => {
+      const { p, targets, fx, run, fire, world } = arena([[0, 9]]);
+      world.addCylinder({ x: 0, z: 6, r: 1, minY: 0, maxY: 3 });
+      fire(p, { type: 'projectile', damage: 8, speed: 10, range: 16, impactSfx: 'proj_impact' });
+      const shot = fx.combat.transients.projectiles[0]!;
+      run(0.8);
+      expect(fx.combat.transients.projectiles).toHaveLength(0);
+      expect(shot.z).toBeCloseTo(5, 5); // the near edge of the circle
+      expect(fx.sfx.filter((x) => x.name === 'proj_impact')).toHaveLength(1);
+      expect(hp(targets[0]!)).toBe(30);
+    });
+
+    it('a shot passing a cylinder without touching it flies on; one clipping its side stops', () => {
+      const { p, targets, fx, run, fire, world } = arena([[0, 9]]);
+      world.addCylinder({ x: 1.05, z: 6, r: 1, minY: 0, maxY: 3 }); // 0.05 m clear of the line
+      fire(p, { type: 'projectile', damage: 8, speed: 10, range: 16 });
+      run(2);
+      expect(hp(targets[0]!)).toBe(22);
+      world.cylinders[0]!.x = 0.9; // now it bites 0.1 m into the line
+      fire(p, { type: 'projectile', damage: 8, speed: 10, range: 16 });
+      run(2);
+      expect(hp(targets[0]!)).toBe(22);
+      expect(fx.combat.transients.projectiles).toHaveLength(0);
     });
 
     it('a shot starting inside a box is not eaten by it', () => {

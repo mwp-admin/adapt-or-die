@@ -3,7 +3,7 @@ import { InputComponent } from '../input/Input';
 import { MoverComponent } from '../MoverComponent';
 import { RigidbodyComponent } from '../RigidbodyComponent';
 import { HealthComponent } from './HealthComponent';
-import { type Projectile, Transients, type WallBox } from './Transients';
+import { type Projectile, Transients, type WallBox, type WallCylinder } from './Transients';
 import type { FxInfo } from '../render/Fx';
 import type { HitFeelTuning } from '../../core/content/schema';
 
@@ -30,10 +30,14 @@ export class CombatWorld implements WorldQueries {
     () => this.hitFeel(),
     (p) => this.onProjectile?.(p) ?? false,
     () => this.walls?.() ?? [],
+    () => this.pillars?.() ?? [],
   );
 
   /** The level's solid boxes, set by whoever hosts the fight: every projectile ends at the first one it crosses. */
   walls: (() => readonly WallBox[]) | null = null;
+
+  /** The level's solid cylinders (the town's Tree trunk): shots stop at them too. */
+  pillars: (() => readonly WallCylinder[]) | null = null;
 
   /** Called for every sector strike (a swing, a slam) as it lands, so the level can chip what is not a character, like a cyst. */
   onStrike: ((s: { owner: Character; origin: Vec3; radius: number; arc: number; facing: { x: number; y: number } }) => void) | null = null;
