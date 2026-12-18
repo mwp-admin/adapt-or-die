@@ -2,6 +2,7 @@ import { Vector2, type Vector3 } from 'three';
 import { RigidbodyComponent } from '../RigidbodyComponent';
 import { cameraRelative } from '../camera/IsoCamera';
 import { type Button, InputComponent } from './Input';
+import { padSampler } from './padSampler';
 
 const STICK_DEADZONE = 0.2;
 
@@ -34,6 +35,7 @@ export class PlayerInput extends InputComponent {
   /** The click that focuses the page (load, or back from another window) is not an attack. */
   private swallowClick = true;
   private disposers: (() => void)[] = [];
+  private readPads = padSampler.reader();
 
   constructor(private src: PlayerInputSources) {
     super();
@@ -106,11 +108,11 @@ export class PlayerInput extends InputComponent {
     let my = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
     let aimStick: Vector2 | null = null;
 
-    const pad = firstPad();
+    const pad = this.readPads()[0];
     if (pad) {
-      pad.buttons.forEach((btn, i) => {
+      pad.buttons.forEach((down, i) => {
         const b = PAD_BUTTONS[i];
-        if (b && btn.pressed) {
+        if (b && down) {
           held.add(b);
           this.usingPad = true;
         }
@@ -153,10 +155,4 @@ export class PlayerInput extends InputComponent {
     this.latch(held, this.taps);
     this.taps.clear();
   }
-}
-
-function firstPad(): Gamepad | null {
-  if (typeof navigator === 'undefined' || !navigator.getGamepads) return null;
-  for (const p of navigator.getGamepads()) if (p && p.connected) return p;
-  return null;
 }

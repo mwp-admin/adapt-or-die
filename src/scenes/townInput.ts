@@ -1,5 +1,6 @@
 import { Vector2 } from 'three';
 import { cameraRelative } from '../game/camera/IsoCamera';
+import { padSampler } from '../game/input/padSampler';
 
 const isTyping = (e: Event): boolean => e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
 
@@ -13,6 +14,7 @@ export class TownInput {
   /** starts true: an A held from the title card must be let go of before it counts */
   private padWas = true;
   private out = new Vector2();
+  private readPads = padSampler.reader();
 
   constructor() {
     addEventListener('keydown', (e) => {
@@ -30,8 +32,8 @@ export class TownInput {
     const k = this.keys;
     let mx = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
     let my = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
-    const pad = typeof navigator !== 'undefined' && navigator.getGamepads ? [...navigator.getGamepads()].find((p) => p?.connected) : undefined;
-    const a = pad?.buttons[this.padInteract]?.pressed ?? false;
+    const pad = this.readPads()[0];
+    const a = pad?.buttons[this.padInteract] ?? false;
     if (a && !this.padWas) this.pressedE = true;
     this.padWas = a;
     if (pad && Math.hypot(pad.axes[0] ?? 0, pad.axes[1] ?? 0) > 0.25) {

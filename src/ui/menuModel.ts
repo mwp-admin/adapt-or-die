@@ -1,4 +1,5 @@
 // The pause / settings menu's rules without the DOM: which key means what, gamepad edges with repeat, slider steps.
+import { padSampler } from '../game/input/padSampler';
 
 export type Nav = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back';
 
@@ -112,10 +113,10 @@ export class PadNav {
   }
 }
 
-/** Reads every connected pad into plain state (what `PadNav` takes). */
-export function readPads(): PadState[] {
-  if (typeof navigator === 'undefined' || !navigator.getGamepads) return [];
-  const out: PadState[] = [];
-  for (const p of navigator.getGamepads()) if (p?.connected) out.push({ buttons: p.buttons.map((b) => b.pressed), axes: [...p.axes] });
-  return out;
+/**
+ * A reader of every connected pad as plain state (what `PadNav` takes). One per consumer: a button tapped and released
+ * between two of that reader's calls still reads as pressed once (see padSampler).
+ */
+export function padReader(): () => PadState[] {
+  return padSampler.reader();
 }

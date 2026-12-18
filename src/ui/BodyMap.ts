@@ -11,7 +11,7 @@ import { div } from './BuildingPanel';
 import { glyph } from './glyphs';
 import { resourceIcon } from './ResourceIcon';
 import { padActive, type Device } from './inputDevice';
-import { PadNav, readPads, keyNav } from './menuModel';
+import { PadNav, padReader, keyNav } from './menuModel';
 import { biomePanel, partPopup, sitePopup } from './IncursionCard';
 import { anchorOf, focusNext, popupBeside, shapeBounds, shapeCentroid, shapeContains, shapesOf, type Pt, type Rect, type Shape } from './bodyMapModel';
 import { installOnboardingCss } from './onboardingCss';
@@ -92,6 +92,7 @@ export class BodyMap {
   private siteEls = new Map<string, HTMLElement>();
   private siteAt = new Map<string, Pt>();
   private pads = new PadNav();
+  private readPads = padReader();
   private raf = 0;
   private dead = false;
   private timers: ReturnType<typeof setTimeout>[] = [];
@@ -198,7 +199,7 @@ export class BodyMap {
     addEventListener('keydown', this.keyHandler, { capture: true });
     addEventListener('keydown', this.useKb, true);
     addEventListener('mousemove', this.useKb, true);
-    this.pads.prime(readPads()); // the A that opened the map must not also enter a part
+    this.pads.prime(this.readPads()); // the A that opened the map must not also enter a part
     this.raf = requestAnimationFrame(this.padFrame);
     this.light(null);
   }
@@ -433,7 +434,7 @@ export class BodyMap {
 
   /** Gamepad: the D-pad / stick moves the focus, A goes in / starts the run, B goes back. */
   private padFrame = (now: number): void => {
-    const pads = readPads();
+    const pads = this.readPads();
     if (pads.some(padActive)) this.setDevice('pad');
     for (const ev of this.pads.poll(now, pads)) {
       if (ev === 'confirm') this.confirm();

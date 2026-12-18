@@ -3,7 +3,7 @@
 // Everything shown is read from data/meta/resources through `inventorySlots`, so a new resource file shows up on its own.
 import type { CostDef, Town } from '../meta';
 import { gridStep, inventorySlots, slotLines, type InventorySlot } from './inventoryModel';
-import { PadNav, keyNav, readPads } from './menuModel';
+import { PadNav, keyNav, padReader } from './menuModel';
 
 const CSS = `
 .hud-inv{position:fixed;inset:0;z-index:26;display:none;align-items:center;justify-content:safe center;flex-direction:column;background:#000b;font:14px var(--hud-body);color:var(--text);overflow-y:auto;padding:16px 0;box-sizing:border-box;animation:hud-fade .18s ease-out both}
@@ -56,6 +56,7 @@ export function createInventory(town: Town, hooks: InventoryHooks) {
   let slots: InventorySlot[] = [];
   let index = 0;
   const pads = new PadNav();
+  const readPads = padReader();
   let selectWas = false;
 
   const cols = (): number => {

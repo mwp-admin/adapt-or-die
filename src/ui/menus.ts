@@ -1,7 +1,7 @@
 // The pause menu (Resume / Restart run / Back to town / Settings) and the Settings panel the title card opens too.
 // One keyboard handler (capture phase) and one pad poll drive whichever panel is on top; the mouse and touch use the rows directly.
 import type { SettingsStore } from '../meta/settings';
-import { PadNav, keyNav, percent, readPads, stepIndex, stepValue, type Nav } from './menuModel';
+import { PadNav, keyNav, percent, padReader, stepIndex, stepValue, type Nav } from './menuModel';
 
 type Row =
   | { kind: 'button'; label: string; run: () => void; /** a first press only arms it: "Restart run" -> this text, a second press runs it */ confirm?: string; /** shown in place of the label after it ran, until the cursor moves */ done?: string; hidden?: () => boolean; primary?: boolean }
@@ -285,6 +285,7 @@ export function createMenus(h: MenuHooks) {
   );
 
   const pads = new PadNav();
+  const readPads = padReader();
   /** Call every frame. Start pauses / resumes, Y opens Settings on the title, D-pad / stick / A / B drive the open panel. */
   function pollPad(now: number): void {
     const events = pads.poll(now, readPads());
