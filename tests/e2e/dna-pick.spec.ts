@@ -67,8 +67,17 @@ test('Gene Shaper: E beside the machine opens the shop; buy, short of DNA, rerol
   // Far from the machine E does nothing; beside it the prompt shows and E opens the Gene Shaper.
   await page.keyboard.press('KeyE');
   await expect(page.locator('.hud-offer')).toBeHidden();
-  await g(page, (game) => game.teleport(game.level().def.shop.x, game.level().def.shop.z + 1.8));
-  await expect(page.locator('.hud-prompt')).toContainText('Gene Shaper');
+  // A slow runner (~2 fps) may still be showing the chamber banner, which covers the prompt, or have moved the cell after the
+  // first teleport: stand beside the machine again on every poll until the prompt shows.
+  await expect
+    .poll(
+      async () => {
+        await g(page, (game) => game.teleport(game.level().def.shop.x, game.level().def.shop.z + 1.8));
+        return page.locator('.hud-prompt').innerText();
+      },
+      { timeout: 20_000 },
+    )
+    .toContain('Gene Shaper');
   await page.keyboard.press('KeyE');
   await expect(page.getByText('GENE SHAPER', { exact: true })).toBeVisible();
   await expect(page.locator('.hud-card')).toHaveCount(3);
@@ -94,7 +103,7 @@ test('Gene Shaper: E beside the machine opens the shop; buy, short of DNA, rerol
   await expect.poll(() => g(page, (game) => game.dna.balance)).toBe(12);
   await expect(page.locator('.hud-card[data-sold=true]')).toHaveCount(1);
   const name0 = before[0]!.split('\n').find((l) => l.length > 3 && !/PROC|MOD|REWRITE|DNA|NEW|LEVEL|CHAIN|COMMON|UNCOMMON|RARE|LEGENDARY|CHANCE|COSTS/.test(l))!;
-  expect((await page.locator('.hud-card').allInnerTexts())[0]).toContain(name0); // the sold card is the same card
+  await expect.poll(async () => (await page.locator('.hud-card').allInnerTexts())[0]).toContain(name0); // the sold card is the same card
   await expect(page.locator('[data-role=reroll]')).toContainText('6 DNA'); // +3 each time
 
   // Leave: E again; the pouch stays, nothing opens by itself, the game runs.
