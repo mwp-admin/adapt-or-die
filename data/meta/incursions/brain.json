@@ -45,9 +45,34 @@
       1
     ]
   },
+  "sites": {
+    "count": [
+      4,
+      6
+    ],
+    "resources": [
+      "iron",
+      "calcium",
+      "oxygen",
+      "amino_acid"
+    ],
+    "perSite": [
+      2,
+      3
+    ],
+    "sizeSpread": 1,
+    "names": [
+      "Frontal Lobe",
+      "Hippocampus",
+      "Cerebellum",
+      "Optic Nerve",
+      "Brain Stem",
+      "Cortex Fold"
+    ]
+  },
   "tint": {
     "color": "#a060ff",
     "mix": 0.5
   },
-  "text": "Violet and folded. Pays Iron, Calcium, Stem Crystal."
+  "text": "Violet and folded."
 }

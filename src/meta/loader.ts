@@ -5,6 +5,7 @@ import {
   Armor, Blueprint, BossMeta, Building, Incursion, Medicine, MetaConfig, Resource, Upgrade, Weapon,
   type ArmorDef, type BlueprintDef, type BossMetaDef, type BuildingDef, type IncursionDef, type MedicineDef, type MetaConfigDef, type ResourceDef, type UpgradeDef, type WeaponDef,
 } from './schema';
+import { MAX_SITES, resourcePool } from './sites';
 
 export interface MetaError {
   file: string;
@@ -120,6 +121,12 @@ export function loadMeta(files: Record<string, unknown>, opts: MetaLoadOptions =
     inc.bosses.forEach((b, i) => {
       if (!maps.bosses.has(b)) err(f, `bosses.${i}`, `"${b}" has no data/meta/bosses/${b}.json`);
     });
+    const pool = resourcePool(inc);
+    pool.forEach((r, i) => {
+      if (!maps.resources.has(r)) err(f, `sites.resources.${i}`, `unknown resource "${r}"`);
+    });
+    if (!pool.length) err(f, 'sites.resources', 'a body part needs at least one resource its sites can carry (list them, or give it a loot table)');
+    if (inc.sites.count[1] > MAX_SITES) err(f, 'sites.count', `the zoomed map has ${MAX_SITES} spots for sites`);
     if (inc.firstBoss && !inc.bosses.includes(inc.firstBoss)) err(f, 'firstBoss', `"${inc.firstBoss}" is not in the boss pool`);
     if (chars) {
       for (const e of [...inc.enemies, ...inc.bosses]) if (!chars.has(e)) err(f, 'enemies', `unknown character "${e}"`);

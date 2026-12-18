@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { goFromMap } from './mapFlow';
 
 const SLOW = process.env.CI ? 45_000 : 20_000;
 const seen = (page: import('@playwright/test').Page) => page.evaluate(() => JSON.parse(localStorage.getItem('adapt-or-die/tips') ?? '[]') as string[]);
@@ -63,7 +64,7 @@ test('run recap from the town: numbers, weapon, and both buttons; T goes back to
   await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('gate');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => window.__hub!.scene() === 'map');
-  await page.locator('[data-action=go]').click();
+  await goFromMap(page);
   await page.waitForFunction(() => window.__hub!.scene() === 'run');
   await page.evaluate(() => window.__game!.killPlayer());
   await expect(page.getByText('DIED', { exact: true })).toBeVisible({ timeout: SLOW });

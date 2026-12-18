@@ -41,9 +41,34 @@
       4
     ]
   },
+  "sites": {
+    "count": [
+      4,
+      6
+    ],
+    "resources": [
+      "oxygen",
+      "iron",
+      "glucose",
+      "amino_acid"
+    ],
+    "perSite": [
+      2,
+      3
+    ],
+    "sizeSpread": 1,
+    "names": [
+      "Upper Lobe",
+      "Lower Lobe",
+      "Bronchial Fork",
+      "Alveoli Cluster",
+      "Pleural Edge",
+      "Hilum"
+    ]
+  },
   "tint": {
     "color": "#4fb0ff",
     "mix": 0.6
   },
-  "text": "Airy, pale blue. Pays Oxygen and Iron."
+  "text": "Airy, pale blue."
 }

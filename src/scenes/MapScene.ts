@@ -1,7 +1,7 @@
 import type { AppContext, Scene, SceneParams } from '../app/SceneManager';
 import { BodyMap } from '../ui/BodyMap';
 
-/** Body map: a marker per incursion in data, a card, Go. The UI lives in src/ui/BodyMap; this scene just hosts it over the canvas. */
+/** Body map: a marker per incursion in data; zoom into one and pick a run site, Go. The UI lives in src/ui/BodyMap; this scene just hosts it over the canvas. */
 export class MapScene implements Scene {
   readonly id = 'map' as const;
   readonly label = 'Body map';
@@ -10,7 +10,7 @@ export class MapScene implements Scene {
   enter(ctx: AppContext, _params: SceneParams): void {
     this.map = new BodyMap(
       ctx.town,
-      (incursion) => ctx.go('run', { incursion }),
+      (incursion, site) => ctx.go('run', { incursion, site }),
       () => ctx.go('town'),
     );
     document.body.appendChild(this.map.root);

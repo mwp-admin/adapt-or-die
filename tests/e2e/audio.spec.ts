@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { goFromMap } from './mapFlow';
 
 test('sound starts on the title click; a chamber fight start and a swing play; M mutes', async ({ page }) => {
   const errors: string[] = [];
@@ -25,7 +26,7 @@ test('sound starts on the title click; a chamber fight start and a swing play; M
   await expect.poll(() => page.evaluate(() => window.__hub!.townScene.near)).toBe('gate');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => window.__hub!.scene() === 'map');
-  await page.locator('[data-action=go]').click();
+  await goFromMap(page);
   await page.waitForFunction(() => window.__hub!.scene() === 'run');
   // the start chamber is calm: the chamber-start sound plays when the player walks into the first fight
   await page.evaluate(() => {

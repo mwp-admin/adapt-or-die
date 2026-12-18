@@ -66,6 +66,21 @@ export const Building = z.strictObject({
 export type BuildingDef = z.infer<typeof Building>;
 export type BuildingLevelDef = z.infer<typeof BuildingLevel>;
 
+/** How a body part rolls its run sites. Every field has a default, so a part with no `sites` block still gets sites from its loot table. */
+export const IncursionSites = z.strictObject({
+  /** how many sites show on the zoomed map: [min, max], at most the number of slots in body_map.layout.json */
+  count: z.tuple([z.number().int().min(1).max(8), z.number().int().min(1).max(8)]).refine(([a, b]) => a <= b, 'count must be [min, max]').default([4, 6]),
+  /** the resources a site here can offer; default: the keys of the incursion's `loot` */
+  resources: z.array(id).optional(),
+  /** how many of them one site carries: [min, max] (cut to the pool size) */
+  perSite: z.tuple([z.number().int().min(1).max(5), z.number().int().min(1).max(5)]).refine(([a, b]) => a <= b, 'perSite must be [min, max]').default([2, 3]),
+  /** a site is smaller or bigger than the incursion's `level` by up to this many chambers */
+  sizeSpread: z.number().int().min(0).max(2).default(1),
+  /** site names, used in order after a shuffle; "Site A, B, C" when the list runs out */
+  names: z.array(z.string().min(1)).default([]),
+});
+export type IncursionSitesDef = z.infer<typeof IncursionSites>;
+
 export const Incursion = z.strictObject({
   id,
   name: z.string().min(1),
@@ -93,6 +108,8 @@ export const Incursion = z.strictObject({
   /** per run: resource -> [min, max] before the boss drop */
   loot: z.record(id, z.tuple([count, count]).refine(([a, b]) => a <= b, 'loot range must be [min, max]')),
   requires: requirement.optional(),
+  /** the run sites the body map shows when this body part is zoomed into (src/meta/sites.ts) */
+  sites: IncursionSites.prefault({}),
   /** the biome's look in a run: the arena's fog, lights, floor and walls lean toward `color` by `mix` (0..1) */
   tint: z.strictObject({ color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color is #rrggbb'), mix: z.number().min(0).max(1) }).optional(),
   text: z.string().optional(),
@@ -234,6 +251,22 @@ export const MetaConfig = z.strictObject({
 });
 export type MetaConfigDef = z.infer<typeof MetaConfig>;
 
+/** One run site on a zoomed body part: what a run from it carries. Rolled by src/meta/sites.ts, kept in the save until the next return to town. */
+export const Site = z.strictObject({
+  id,
+  /** the incursion (body part) it sits on */
+  region: id,
+  name: z.string().min(1),
+  /** which of the part's site spots it takes on the zoomed map */
+  slot: z.number().int().min(0),
+  /** every resource a run from here has ore of, shown on the card from the start */
+  resources: z.array(id).min(1),
+  boss: id,
+  /** chambers (and branches, packs) relative to the incursion's level: -1 smaller, +1 bigger */
+  size: z.number().int().min(-2).max(2),
+});
+export type SiteDef = z.infer<typeof Site>;
+
 /** What a save file holds. Bump SAVE_VERSION and add a migration in save.ts when this changes. */
 export const SAVE_VERSION = 5;
 export const SaveData = z.strictObject({
@@ -255,6 +288,10 @@ export const SaveData = z.strictObject({
   visits: z.record(id, count),
   /** incursion id -> the boss rolled for the next visit. Kept so reopening the card (or reloading) shows the same boss. */
   nextBoss: z.record(id, id),
+  /** incursion id -> the sites rolled for it on the body map. Kept so a reload does not reroll them; cleared on every return to town. Older saves have none. */
+  sites: z.record(id, z.array(Site)).default({}),
+  /** seed of the current sites (0 = none rolled yet); a new one on every return to town */
+  siteSeed: count.default(0),
   /** best single run so far: most kills, longest time alive (seconds) */
   best: z.strictObject({ kills: count, seconds: count }),
 });
