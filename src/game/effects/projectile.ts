@@ -16,9 +16,12 @@ export function originOf(ctx: EffectContext) {
   return { pos, dir };
 }
 
+/** Degrees between arrows when several fly with no spread of their own (e.g. the multishot upgrade on a bow). */
+export const DEFAULT_FAN_DEG = 10;
+
 /**
  * `projectile`: `count` shots fanned `spread` degrees apart, each flying `speed` m/s for `range` m.
- * Hits each germ once; `chain` jumps it on to the nearest germ it has not hit; `pierce` lets it fly through that many germs (99 = all). Mods add to `count`, `chain`, `spread`, `homing`.
+ * Hits each germ once; `chain` jumps it on to the nearest germ it has not hit; `pierce` lets it fly through that many germs (99 = all). Mods add to `count`, `chain`, `spread`, `homing`. With `count` > 1 and no spread the shots fan `DEFAULT_FAN_DEG` apart so they never stack.
  * Looks and flight are data: `path: "sine"` swings it `wobble` m sideways `wobbleHz` times a second, `homing` (deg/s) bends it
  * toward the nearest enemy, `trailLife`/`trailWidth` scale its tail.
  */
@@ -28,7 +31,8 @@ export function registerProjectile(reg: Registry, combat: CombatWorld): void {
     spawn: (ctx, def) => {
       const { pos, dir } = originOf(ctx);
       const count = Math.max(1, Math.round(stat(def, ctx, 'count', 1)));
-      const spread = stat(def, ctx, 'spread', 0) * (Math.PI / 180);
+      const spreadDeg = stat(def, ctx, 'spread', 0);
+      const spread = (spreadDeg > 0 || count < 2 ? spreadDeg : DEFAULT_FAN_DEG) * (Math.PI / 180);
       const base = Math.atan2(dir.x, dir.z);
       for (let i = 0; i < count; i++) {
         const a = base + (i - (count - 1) / 2) * spread;
