@@ -1,0 +1,12 @@
+{
+  "_doc": "Per-class budgets for new assets. height = target size in metres after ingest (pivot at the feet, +Z forward like knight_3d.glb). tex = max texture side.",
+  "models": {
+    "hero": { "tris": 20000, "bytes": 1500000, "tex": 1024, "height": 1.7 },
+    "boss": { "tris": 20000, "bytes": 1500000, "tex": 1024, "height": 3.2 },
+    "germ": { "tris": 8000, "bytes": 500000, "tex": 512, "height": 0.9 },
+    "prop": { "tris": 2000, "bytes": 150000, "tex": 512, "height": 1.0 },
+    "building": { "tris": 10000, "bytes": 800000, "tex": 1024, "height": 2.0 }
+  },
+  "sfx": { "maxBytes": 60000, "targetRmsDb": -20, "peakLimit": 0.84, "trimDb": -45, "bitrateK": 64, "maxSeconds": 3 },
+  "vfx": { "cell": 256, "maxBytes": 600000 }
+}

@@ -1,0 +1,167 @@
+{
+  "public/models/bloater.glb": {
+    "tris": 12000,
+    "bytes": 109728,
+    "tex": 512
+  },
+  "public/models/brute.glb": {
+    "tris": 12000,
+    "bytes": 104112,
+    "tex": 512
+  },
+  "public/models/chaser.glb": {
+    "tris": 12000,
+    "bytes": 97252,
+    "tex": 512
+  },
+  "public/models/colossus.glb": {
+    "tris": 9600,
+    "bytes": 438192,
+    "tex": 1024
+  },
+  "public/models/knight.glb": {
+    "tris": 5012,
+    "bytes": 1298280,
+    "tex": 256
+  },
+  "public/models/knight_3d.glb": {
+    "tris": 14400,
+    "bytes": 570728,
+    "tex": 1024
+  },
+  "public/models/knight_ai.glb": {
+    "tris": 12998,
+    "bytes": 449080,
+    "tex": 1024
+  },
+  "public/models/level/bone.glb": {
+    "tris": 1440,
+    "bytes": 30908,
+    "tex": 512
+  },
+  "public/models/level/bubbles.glb": {
+    "tris": 1440,
+    "bytes": 19920,
+    "tex": 512
+  },
+  "public/models/level/lm_antechamber.glb": {
+    "tris": 1480,
+    "bytes": 64888,
+    "tex": 512
+  },
+  "public/models/level/lm_boss.glb": {
+    "tris": 2412,
+    "bytes": 65232,
+    "tex": 512
+  },
+  "public/models/level/lm_chest.glb": {
+    "tris": 2692,
+    "bytes": 72896,
+    "tex": 512
+  },
+  "public/models/level/lm_combat.glb": {
+    "tris": 1306,
+    "bytes": 70892,
+    "tex": 512
+  },
+  "public/models/level/lm_start.glb": {
+    "tris": 884,
+    "bytes": 28560,
+    "tex": 512
+  },
+  "public/models/level/membrane.glb": {
+    "tris": 1440,
+    "bytes": 34644,
+    "tex": 512
+  },
+  "public/models/level/polyp.glb": {
+    "tris": 1440,
+    "bytes": 19020,
+    "tex": 512
+  },
+  "public/models/level/vein.glb": {
+    "tris": 2408,
+    "bytes": 67480,
+    "tex": 512
+  },
+  "public/models/lobber.glb": {
+    "tris": 11996,
+    "bytes": 95892,
+    "tex": 512
+  },
+  "public/models/player.glb": {
+    "tris": 7986,
+    "bytes": 77204,
+    "tex": 1024
+  },
+  "public/models/player2.glb": {
+    "tris": 7994,
+    "bytes": 77920,
+    "tex": 1024
+  },
+  "public/models/player_final.glb": {
+    "tris": 8000,
+    "bytes": 85664,
+    "tex": 1024
+  },
+  "public/models/player_final_parts.glb": {
+    "tris": 10902,
+    "bytes": 116612,
+    "tex": 1024
+  },
+  "public/models/shelled.glb": {
+    "tris": 11996,
+    "bytes": 99172,
+    "tex": 512
+  },
+  "public/models/spitter.glb": {
+    "tris": 11998,
+    "bytes": 95136,
+    "tex": 512
+  },
+  "public/models/town/armory.glb": {
+    "tris": 14000,
+    "bytes": 228920,
+    "tex": 1024
+  },
+  "public/models/town/gate.glb": {
+    "tris": 10000,
+    "bytes": 97356,
+    "tex": 1024
+  },
+  "public/models/town/gym.glb": {
+    "tris": 14000,
+    "bytes": 115444,
+    "tex": 1024
+  },
+  "public/models/town/heart.glb": {
+    "tris": 14000,
+    "bytes": 186876,
+    "tex": 1024
+  },
+  "public/models/town/lab.glb": {
+    "tris": 14000,
+    "bytes": 169416,
+    "tex": 1024
+  },
+  "public/models/town/tree.glb": {
+    "tris": 14000,
+    "bytes": 143820,
+    "tex": 1024
+  },
+  "public/models/weapon_bow.glb": {
+    "tris": 440,
+    "bytes": 39356,
+    "tex": 0
+  },
+  "public/models/weapon_spear.glb": {
+    "tris": 66,
+    "bytes": 7932,
+    "tex": 0
+  },
+  "public/models/weapon_sword.glb": {
+    "tris": 56,
+    "bytes": 6428,
+    "tex": 0
+  }
+}
