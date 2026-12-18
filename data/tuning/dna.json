@@ -4,8 +4,7 @@
   "magnetSpeed": 18,
   "pickupRadius": 0.8,
   "offer": {
-    "choices": 3,
-    "maxRisky": 1
+    "choices": 3
   },
   "shop": {
     "prices": { "root": 10, "levelUp": 6, "chain": 15 },

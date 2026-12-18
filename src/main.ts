@@ -14,7 +14,8 @@ import { hitWeight, playerHitstop } from './game/combat/hitWeight';
 import { HitstopComponent, stepCharacter } from './game/combat/HitstopComponent';
 import { attachBrain } from './game/ai/brains';
 import './game/ai/boss'; // registers the `boss` brain
-import { fits, rollAdaptation } from './core/adapt/generate';
+import { fits } from './core/adapt/generate';
+import { RARITIES, triggerChance, type Rarity } from './core/adapt/rarity';
 import { registerCombatEffects } from './game/effects';
 import { StatusComponent } from './game/effects/status';
 import { Footsteps } from './audio/Footsteps';
@@ -24,6 +25,7 @@ import { parseKeepAlive } from './audio/audioReport';
 import { createWebAudioBackend } from './audio/WebAudioBackend';
 import { DnaSystem, dropOnDeath } from './game/dna/DnaSystem';
 import { Shop } from './game/shop';
+import { dealStarter, dealStock, type StockContext, type StockItem } from './game/stock';
 import { shaperInReach } from './game/shaper';
 import { FixedLoop } from './game/FixedLoop';
 import { Run, resetPlayer } from './game/run';
@@ -365,36 +367,25 @@ function forgetRolled(): void {
   rolled.clear();
 }
 
-/** Each card is a fresh roll (chance `gen.share`), else the next hand-made one or a rank-up. One risky card at most. */
-function buildOffer(): AdaptationDef[] {
+/** What the Gene Shaper can deal now: what the weapon and the owned upgrades can use, the owned upgrades, the presets not owned yet. */
+function stockContext(): StockContext {
   const { dna: t, gen } = store.content.tuning;
-  const owned = player.ad.owned();
-  // What the weapon in the hands and the adaptations owned can use: a card that needs more (swing boosts on a bow) is not offered.
+  // What the weapon in the hands and the upgrades owned can use: an upgrade that needs more (swing boosts on a bow) is not rolled.
   const kit = weaponKit(WEAPONS[weaponIndex]!, store.content.skills);
-  for (const o of owned) for (const tag of store.content.adaptations.get(o.id)?.tags ?? []) kit.add(tag);
-  // Rolled ones come back only as rank-ups of what you own.
-  const fixed = dna.offer([...store.content.adaptations.values()].filter((a) => (!rolled.has(a.id) && fits(a.needs, kit)) || player.ad.rankOf(a.id) > 0), owned);
-  const out: AdaptationDef[] = [];
-  const sigs = new Set<string>();
-  let risky = 0;
-  while (out.length < t.offer.choices) {
-    let def: AdaptationDef | undefined;
-    if (!fixed.length || Math.random() < gen.share) {
-      const r = rollAdaptation(gen, `rolled_${++rolls}`, Math.random, { avoid: sigs, allowRisky: risky < t.offer.maxRisky, kit });
-      sigs.add(r.sig);
-      def = r.def;
-    } else {
-      def = fixed.shift()!;
-      if (def.risk === 'risky' && risky >= t.offer.maxRisky) continue;
-    }
-    if (def.risk === 'risky') risky++;
-    out.push(def);
-  }
-  return out;
+  const owned = player.ad.owned().flatMap(({ id, rank }) => {
+    const def = store.content.adaptations.get(id);
+    return def ? [{ def, level: rank }] : [];
+  });
+  for (const o of owned) for (const tag of o.def.tags) kit.add(tag);
+  const presets = [...store.content.adaptations.values()].filter((a) => a.rarity && a.offered && !rolled.has(a.id) && player.ad.rankOf(a.id) === 0 && fits(a.needs, kit));
+  return { gen, choices: t.offer.choices, owned, presets, kit, rarities: allowedRarities(), rand: Math.random, nextId: () => `rolled_${++rolls}` };
 }
+/** The rarities the Gene Shaper may roll (the Lab will narrow this: all of them for now). */
+const allowedRarities = (): readonly Rarity[] => RARITIES;
+const buildStock = (): StockItem[] => dealStock(stockContext());
 
 // --- The Gene Shaper: DNA is a currency spent on cards (src/game/shop.ts) ------------------------------
-const shop = new Shop(() => store.content.tuning.dna.shop, buildOffer, (id) => player.ad.rankOf(id));
+const shop = new Shop(() => store.content.tuning.dna.shop, () => store.content.tuning.gen, buildStock, (id) => player.ad.rankOf(id));
 /** the cards bought this visit: the adapt beat plays for the last one when the screen closes */
 let boughtNow: { def: AdaptationDef; rankUp: boolean } | null = null;
 /** the free pick of a new run is due (the first leg only); it opens on the first step once the world stands */
@@ -402,7 +393,7 @@ let starterDue = false;
 // ?autostart / ?debug runs (e2e, bots, tuning) start playing at once; ?starter asks for the pick there, ?nostarter drops it anywhere.
 const starterWanted = (): boolean => !params.has('nostarter') && (params.has('starter') || (!params.has('autostart') && !params.has('debug')));
 
-/** A card is taken (free or bought): it joins the cell. */
+/** An upgrade is taken (free or bought): it joins the cell, or gains a level if you own it. */
 function takeCard(def: AdaptationDef): { rankUp: boolean } {
   sfx.event('cardPick');
   if (!store.content.adaptations.has(def.id)) {
@@ -414,11 +405,11 @@ function takeCard(def: AdaptationDef): { rankUp: boolean } {
   return { rankUp };
 }
 
-/** The first card of a run is free: three cards, take exactly one. */
+/** The first upgrade of a run is free: three Common upgrades, take exactly one. */
 function openStarter(): void {
   starterDue = false;
-  const choices = buildOffer().map((def) => ({ def, rank: player.ad.rankOf(def.id) }));
-  if (!choices.length) return; // everything is maxed
+  const gen = store.content.tuning.gen;
+  const choices = dealStarter(stockContext()).map((item) => ({ def: item.def, rank: 0, rarity: item.rarity, chance: triggerChance(gen, item.rarity, 1) }));
   banner.hide(); // the offer owns the screen
   sfx.event('cardAppear');
   offer.show(choices, (def) => {
@@ -430,12 +421,17 @@ function openStarter(): void {
 const shopView = (): ShopView => ({
   balance: dna.balance,
   rerollCost: shop.rerollCost,
-  cards: shop.cards.map((c) => ({ def: c.def, rank: player.ad.rankOf(c.def.id), price: shop.priceOf(c.def), sold: c.sold })),
+  cards: shop.slots.map(({ item, sold }) => {
+    const level = player.ad.rankOf(item.def.id);
+    const gen = store.content.tuning.gen;
+    // the chance it fires at the level you would have after buying
+    return { def: item.def, rank: level, kind: item.kind, rarity: item.rarity, chance: triggerChance(gen, item.rarity, level + 1), price: shop.priceOf(item), sold };
+  }),
 });
 
 function openShop(): void {
   if (offer.open || !level.shop) return;
-  if (!shop.cards.length) shop.restock(); // the first level of an ?autostart boot has had no reset yet
+  if (!shop.slots.length) shop.restock(); // the first level of an ?autostart boot has had no reset yet
   boughtNow = null;
   shaperNear = false;
   prompt.set(null);
@@ -449,8 +445,8 @@ function openShop(): void {
         if (r.reason === 'short') sfx.event('shopDeny');
         return;
       }
-      const { rankUp } = takeCard(r.def);
-      boughtNow = { def: r.def, rankUp };
+      const { rankUp } = takeCard(r.item.def);
+      boughtNow = { def: r.item.def, rankUp };
       view.flareShaper();
       offer.refreshShop(shopView());
       offer.pulse(i, true);
@@ -465,7 +461,7 @@ function openShop(): void {
 }
 
 /** The pouch's side note: the Gene Shaper has something you can buy. */
-const shaperHint = (): string => (!inTown() && level.shop && shop.cards.some((c) => !c.sold && dna.canAfford(shop.priceOf(c.def))) ? 'Gene Shaper: you can afford a card' : '');
+const shaperHint = (): string => (!inTown() && level.shop && shop.slots.some((c) => !c.sold && dna.canAfford(shop.priceOf(c.item))) ? 'Gene Shaper: you can afford an upgrade' : '');
 
 let shaperNear = false;
 let shaperPadWas = false;
@@ -2009,7 +2005,7 @@ function frame(now: number) {
     tags: player.ch.tags.list(),
     owned: player.ad.owned().map(({ id, rank }) => {
       const def = store.content.adaptations.get(id);
-      return { name: def?.name ?? id, rank, maxRank: def?.maxRank ?? rank, kind: def?.kind ?? '' };
+      return { name: def?.name ?? id, rank, maxRank: def?.rarity ? rank : def?.maxRank ?? rank, kind: def?.kind ?? '' };
     }),
     feed: feed.lines,
   });

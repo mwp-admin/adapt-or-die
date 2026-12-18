@@ -97,8 +97,9 @@ describe('rolling', () => {
       const { def } = rollAdaptation(GEN, `rolled_${i}`, rand);
       expect(def.name.length).toBeGreaterThan(0);
       expect(def.desc).not.toMatch(/\{\w+\}/); // every placeholder filled
-      expect(def.maxRank).toBe(GEN.maxRank);
-      if (def.risk === 'risky') expect(def.desc).toContain('RISKY');
+      expect(def.rarity).toBe('common');
+      if (def.risk === 'risky') expect(def.negative?.length).toBeGreaterThan(0);
+      else expect(def.negative).toBeUndefined();
       names.add(def.name);
     }
     expect(names.size).toBeGreaterThan(60);
@@ -119,7 +120,7 @@ describe('rolling', () => {
     const g = only({ triggers: [GEN.triggers.find((t) => t.id === 'dash')!], payloads: [GEN.payloads.find((p) => p.id === 'burst')!] }, 1);
     const safe = rollAdaptation({ ...g, roll: [1, 1] }, 'rolled_a', () => 0.99).def;
     const risky = rollAdaptation({ ...g, roll: [1, 1], riskyChance: 1 }, 'rolled_b', () => 0.5).def;
-    const dmg = (d: AdaptationDef) => ((d.rules[0] as unknown as { proc: { spawn: { damage: number[] } } }).proc.spawn.damage)[0]!;
+    const dmg = (d: AdaptationDef) => ((d.rules[0] as unknown as { proc: { spawn: { damage: number } } }).proc.spawn.damage);
     expect(risky.risk).toBe('risky');
     expect(dmg(risky)).toBeGreaterThan(dmg(safe));
     expect(risky.rules.length).toBe(2);
@@ -208,5 +209,104 @@ describe('every drawback bites', () => {
     a.run(1);
     const plain = before - a.targets.reduce((s, t) => s + t.ch.get(HealthComponent).hp, 0);
     expect(withDrawback).toBeLessThan(plain);
+  });
+});
+
+describe('rarity, level and chains in the runtime', () => {
+  const dashRing = (rarity: 'common' | 'uncommon' | 'rare' | 'legendary', id: string) => {
+    const g = only({ triggers: [GEN.triggers.find((t) => t.id === 'dash')!], payloads: [GEN.payloads.find((p) => p.id === 'burst')!] }, 1);
+    return install(rollAdaptation({ ...g, roll: [1, 1] }, id, () => 0.5, { rarity }).def);
+  };
+  const chances = (rarity: Parameters<typeof dashRing>[0], levels: number) => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const id = dashRing(rarity, `rolled_c${n++}`);
+    const a = arena(BOOSTS);
+    const seen: number[] = [];
+    a.p.ch.events.on('procRoll', (r) => r.adaptation === id && seen.push(r.chance));
+    for (let i = 0; i < levels; i++) a.p.ad.grant(id);
+    a.tap('dash');
+    return seen[0]!;
+  };
+
+  it('the trigger chance is the rarity chance, +10% a level, 100% at most (the rule own chance is not used)', () => {
+    expect(chances('common', 1)).toBeCloseTo(0.25);
+    expect(chances('uncommon', 1)).toBeCloseTo(0.4);
+    expect(chances('rare', 1)).toBeCloseTo(0.6);
+    expect(chances('legendary', 1)).toBeCloseTo(1);
+    expect(chances('common', 4)).toBeCloseTo(0.55);
+    expect(chances('rare', 9)).toBeCloseTo(1);
+  });
+
+  it('a Legendary always fires and a Common mostly does not (seeded rolls over 200 dashes)', () => {
+    const fires = (rarity: Parameters<typeof dashRing>[0]) => {
+      const g = only({ triggers: [GEN.triggers.find((t) => t.id === 'finisher')!], payloads: [GEN.payloads.find((p) => p.id === 'burst')!] }, 1);
+      const id = install(rollAdaptation({ ...g, roll: [1, 1] }, `rolled_f${n++}`, () => 0.5, { rarity }).def);
+      const a = arena(BOOSTS);
+      let ok = 0;
+      a.p.ch.events.on('procRoll', (r) => r.adaptation === id && r.ok && ok++);
+      a.p.ad.grant(id);
+      const rand = seeded(4);
+      vi.spyOn(Math, 'random').mockImplementation(rand);
+      for (let i = 0; i < 200; i++) a.p.ch.events.emit('finisher', { skill: 'x', tags: ['finisher'] });
+      return ok;
+    };
+    expect(fires('legendary')).toBe(200);
+    const common = fires('common');
+    expect(common).toBeGreaterThan(30);
+    expect(common).toBeLessThan(80);
+  });
+
+  it('a higher rarity and a higher level hit harder, and the level has no cap', () => {
+    const dmg = (rarity: Parameters<typeof dashRing>[0], levels: number) => {
+      vi.spyOn(Math, 'random').mockReturnValue(0);
+      const id = dashRing(rarity, `rolled_p${n++}`);
+      const a = arena(BOOSTS);
+      for (let i = 0; i < levels; i++) a.p.ad.grant(id);
+      const before = a.targets.reduce((s, t) => s + t.ch.get(HealthComponent).hp, 0);
+      a.tap('dash');
+      a.run(1);
+      return before - a.targets.reduce((s, t) => s + t.ch.get(HealthComponent).hp, 0);
+    };
+    expect(dmg('uncommon', 1)).toBeGreaterThan(dmg('common', 1));
+    expect(dmg('legendary', 1)).toBeGreaterThan(dmg('rare', 1));
+    expect(dmg('common', 5)).toBeGreaterThan(dmg('common', 2));
+    expect(dmg('common', 40)).toBeGreaterThan(dmg('common', 20));
+  });
+
+  it('a chain fires when the upgrade it hangs on triggers, and not on its own', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const base = dashRing('common', `rolled_b${n++}`);
+    const chain = install(rollAdaptation(GEN, `rolled_ch${n++}`, () => 0.5, { rarity: 'common', after: CONTENT.adaptations.get(base)! }).def);
+    const lone = arena(BOOSTS);
+    const loneRolls: string[] = [];
+    lone.p.ch.events.on('procRoll', (r) => r.ok && loneRolls.push(r.adaptation));
+    lone.p.ad.grant(chain);
+    lone.tap('dash');
+    expect(loneRolls).toEqual([]); // without the upgrade it hangs on, nothing happens
+    const a = arena(BOOSTS);
+    const rolls: string[] = [];
+    a.p.ch.events.on('procRoll', (r) => r.ok && rolls.push(r.adaptation));
+    a.p.ad.grant(chain);
+    a.p.ad.grant(base);
+    a.tap('dash');
+    expect(rolls).toContain(base);
+    expect(rolls).toContain(chain);
+    expect(CONTENT.adaptations.get(chain)!.desc).toContain('triggers');
+  });
+
+  it('a boost grows with every level, uncapped', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const boost = GEN.boosts.find((b) => b.id === 'heavy_swings')!;
+    const id = install(rollAdaptation({ ...only({ boosts: [boost] }, 0), roll: [1, 1] }, `rolled_g${n++}`, seeded(2)).def);
+    const dmg = (levels: number) => {
+      const a = arena(BOOSTS);
+      for (let i = 0; i < levels; i++) a.p.ad.grant(id);
+      const before = a.targets.reduce((s, t) => s + t.ch.get(HealthComponent).hp, 0);
+      a.tap('primary');
+      a.run(1);
+      return before - a.targets.reduce((s, t) => s + t.ch.get(HealthComponent).hp, 0);
+    };
+    expect(dmg(3)).toBeGreaterThan(dmg(1));
+    expect(dmg(30)).toBeGreaterThan(dmg(10));
   });
 });

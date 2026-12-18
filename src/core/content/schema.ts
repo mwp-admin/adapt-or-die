@@ -465,6 +465,10 @@ export type LookDef = z.infer<typeof Look>;
 /** One look or a list of them; always a list once loaded. */
 const Looks = z.union([Look, z.array(Look).min(1)]).transform((l) => (Array.isArray(l) ? l : [l]));
 
+/** Upgrade rarities, weakest first: they set how likely a trigger fires, how hard its effect hits and what it costs (data/tuning/gen.json `rarities`). */
+export const RARITIES = ['common', 'uncommon', 'rare', 'legendary'] as const;
+export type Rarity = (typeof RARITIES)[number];
+
 export const Adaptation = z.strictObject({
   id,
   name: z.string().min(1),
@@ -472,7 +476,12 @@ export const Adaptation = z.strictObject({
   kind: z.enum(['proc', 'mod', 'rewrite']),
   /** what it is about ("dash", "projectile", "shockwave"): matched against the DNA eaten so far to weight the offer */
   tags: z.array(typeName).default([]),
+  /** 'risky' = it carries a negative effect on the player (`negative` says which) */
   risk: z.enum(['safe', 'risky']).default('safe'),
+  /** the price paid for the power: shown on the shop item ("each dash costs 2 HP") */
+  negative: z.string().optional(),
+  /** set = a shop upgrade: its trigger chance and power come from the rarity table and its level (= rank) has NO cap; maxRank then only sizes per-rank arrays */
+  rarity: z.enum(RARITIES).optional(),
   maxRank: z.number().int().min(1).default(1),
   /** false = never in the DNA offer (still grantable from the debug panel and tests). */
   offered: z.boolean().default(true),
@@ -615,18 +624,18 @@ export const Dna = z.strictObject({
   magnetRadius: z.number().min(0),
   magnetSpeed: z.number().min(0),
   pickupRadius: z.number().min(0),
+  /** how many items a shelf (and the free starter pick) holds */
   offer: z.strictObject({
     choices: z.number().int().positive(),
-    maxRisky: z.number().int().min(0),
   }),
-  /** the Gene Shaper (DNA is a currency): what a card costs, and the reroll */
+  /** the Gene Shaper (DNA is a currency): what an upgrade costs, and the reroll */
   shop: z.strictObject({
     prices: z.strictObject({
-      /** a new adaptation */
+      /** a fresh upgrade (x the rarity's price) */
       root: z.number().int().min(0),
-      /** a rank-up: this x the rank the player has now */
+      /** a level-up: this x the level the player has now */
       levelUp: z.number().int().min(0),
-      /** a chain card (adaptations v3; no card is priced as one yet) */
+      /** a chain onto an owned upgrade (x the rarity's price) */
       chain: z.number().int().min(0),
     }),
     reroll: z.strictObject({
@@ -736,24 +745,33 @@ export const Camera = z.strictObject({
 
 /** data/tuning/gen.json: the parts random adaptations are rolled from (src/core/adapt/generate.ts). */
 const words = z.array(z.string().min(1)).min(1);
+const RarityRow = z.strictObject({ chance: z.number().min(0).max(1), power: z.number().positive(), price: z.number().positive(), weight: z.number().min(0) });
 export const Gen = z.strictObject({
   id: z.literal('gen'),
-  /** chance each offer card is freshly rolled (the rest: hand-made ones and rank-ups) */
-  share: z.number().min(0).max(1),
+  /** chance a fresh shop item is a hand-made preset (the rest are rolled from the parts below) */
+  presetShare: z.number().min(0).max(1),
   /** of the rolled ones: trigger -> effect (the rest are boosts) */
   procShare: z.number().min(0).max(1),
+  /** chance a roll carries a negative effect on the player */
   riskyChance: z.number().min(0).max(1),
-  /** risky rolls are this much stronger, and get a drawback */
+  /** a roll with a negative effect is this much stronger */
   riskyPower: z.number().min(1),
-  maxRank: z.number().int().min(1),
-  /** strength per rank (index 0 = rank 1) */
-  rankPower: z.array(z.number().positive()).min(1),
-  /** risky rolls also grow this (an angry glow) */
+  /** per rarity: trigger chance at level 1, power multiplier, shop price multiplier, and how often the shop rolls it */
+  rarities: z.strictObject({ common: RarityRow, uncommon: RarityRow, rare: RarityRow, legendary: RarityRow }),
+  /** each level above 1 adds this much trigger chance (until 100%) */
+  levelChance: z.number().min(0),
+  /** each level above 1 adds this fraction of the base power */
+  levelPower: z.number().min(0),
+  /** what a shop slot holds: weights of a fresh upgrade, a level-up of one owned, a chain onto one owned */
+  stock: z.strictObject({ fresh: z.number().min(0), level: z.number().min(0), chain: z.number().min(0) }),
+  /** negative effects also grow this (an angry glow) */
   riskyLook: Look,
   /** every roll is scaled by a random number in this range */
   roll: z.tuple([z.number().positive(), z.number().positive()]),
   triggers: z.array(z.strictObject({
     id, word: words, text: z.string(), weight: z.number().positive().default(1),
+    /** the trigger in the upgrade's name ("Spores · dash") */
+    short: z.string().min(1),
     /** tags the player's kit must provide for this trigger to be rolled (see Adaptation.needs) */
     needs: Needs,
     /** how strong a payload is on this trigger (rare triggers hit harder) */

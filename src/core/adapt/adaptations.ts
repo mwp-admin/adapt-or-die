@@ -4,13 +4,14 @@
 // projectile is never seen by the player's Mitosis.
 import { Component, type Character } from '../character';
 import type { ContentStore } from '../content/loader';
-import type { CharacterDef, EffectDef, ProcDef, SkillDef, SlotDef, SlotName } from '../content/schema';
+import type { CharacterDef, EffectDef, ProcDef, Rarity, SkillDef, SlotDef, SlotName } from '../content/schema';
 import { EVENTS } from '../content/schema';
 import { effectTags, makeEffectContext, type GameEvent, type SpawnEffect, type Vec3 } from '../effects';
 import { num, type Vars } from '../expr';
 import type { Registry } from '../registry';
 import { matchTags } from '../tags';
 import { collectMods, modEffect, modValue, type ResolvedMod } from './mods';
+import { powerOf, triggerChance } from './rarity';
 import { resolveRank } from './rank';
 import { buildSkill, buildSlot, type Owned } from './rewrite';
 
@@ -38,6 +39,7 @@ interface ProcRuntime {
   key: string;
   adaptation: string;
   rank: number;
+  rarity?: Rarity;
   rule: ProcDef;
 }
 interface ProcState {
@@ -101,11 +103,12 @@ export class Adaptations extends Component {
 
   // ---- owning ----
 
-  /** First grant = rank 1; again = rank + 1, capped at maxRank. Returns the new rank. */
+  /** First grant = rank 1 (level 1); again = rank + 1, capped at maxRank. A shop upgrade (it has a rarity) has no cap. Returns the new rank. */
   grant(id: string): number {
     const def = this.opts.store.content.adaptations.get(id);
     if (!def) throw new Error(`adaptation "${id}" does not exist`);
-    const rank = Math.min((this.ranks.get(id) ?? 0) + 1, def.maxRank);
+    const next = (this.ranks.get(id) ?? 0) + 1;
+    const rank = def.rarity ? next : Math.min(next, def.maxRank);
     this.ranks.set(id, rank);
     this.rebuild();
     this.ch.events.emit('adaptationChanged', { id, rank });
@@ -211,7 +214,8 @@ export class Adaptations extends Component {
       if (this.time < state.readyAt) continue;
       state.seen++;
       if (r.every && state.seen % r.every !== 0) continue;
-      const base = r.chance === undefined ? 1 : num(r.chance, vars);
+      // a shop upgrade: the chance comes from its rarity and level, not from the rule
+      const base = p.rarity ? triggerChance(this.opts.store.content.tuning.gen, p.rarity, p.rank) : r.chance === undefined ? 1 : num(r.chance, vars);
       const chance = Math.min(1, modValue(this.mods, procTags, 'chance', base) * cfg.procScale ** depth);
       const ok = (this.opts.random ?? Math.random)() < chance;
       // Every roll is reported (hit or miss) so the Systems HUD can show "Spore Shot 30% x".
@@ -331,8 +335,13 @@ export class Adaptations extends Component {
     const owned = this.ownedList();
     this.skills.clear();
     this.mods = collectMods(owned);
+    const gen = this.opts.store.content.tuning.gen;
+    // a shop upgrade hits harder with its rarity and level: one damage mod on everything its procs spawn (tagged with its id)
+    for (const { def, rank } of owned) {
+      if (def.rarity && def.rules.some((r) => 'proc' in r)) this.mods.push({ adaptation: def.id, match: [def.id, '!drawback'], add: {}, mul: { damage: powerOf(gen, def.rarity, rank) } });
+    }
     this.procs = owned.flatMap(({ def, rank }) =>
-      def.rules.flatMap((rule, i) => ('proc' in rule ? [{ key: `${def.id}#${i}`, adaptation: def.id, rank, rule: rule.proc }] : [])),
+      def.rules.flatMap((rule, i) => ('proc' in rule ? [{ key: `${def.id}#${i}`, adaptation: def.id, rank, ...(def.rarity && !rule.proc.spawn.tags?.includes('drawback') ? { rarity: def.rarity } : {}), rule: rule.proc }] : [])),
     );
   }
 }

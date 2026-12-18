@@ -114,20 +114,20 @@ describe('Spore Shot (proc)', () => {
   });
 
   it('chance by rank, and non-primary casts do not trigger it', () => {
-    const rolls = [0.29, 0.31, 0.44, 0.46];
+    const rolls = [0.24, 0.26, 0.34, 0.36];
     let i = 0;
     const { make, spawned } = setup({ adaptations: ['spore_shot'], random: () => rolls[i++ % 4]! });
     const p = make('player');
-    p.run('swing_1'); // 0.29 < 0.3 fires
+    p.run('swing_1'); // 0.24 < 0.25 (Common, level 1) fires
     p.ac.forceEnd();
-    p.run('swing_1'); // 0.31 no
+    p.run('swing_1'); // 0.26 no
     p.ac.forceEnd();
     expect(spawned.filter((s) => s.tags.includes('spore'))).toHaveLength(1);
-    p.ad.grant('spore_shot'); // rank 2: 0.45
+    p.ad.grant('spore_shot'); // level 2: 0.35 (+10% a level)
     p.ac.forceEnd();
-    p.run('swing_1'); // 0.44 fires
+    p.run('swing_1'); // 0.34 fires
     p.ac.forceEnd();
-    p.run('swing_1'); // 0.46 no
+    p.run('swing_1'); // 0.36 no
     expect(spawned.filter((s) => s.tags.includes('spore'))).toHaveLength(2);
     p.ac.forceEnd();
     const before = spawned.length;
@@ -147,8 +147,8 @@ describe('Spore Shot (proc)', () => {
     p.ac.forceEnd();
     p.run('swing_1');
     expect(seen).toEqual([
-      { adaptation: 'spore_shot', on: 'cast', chance: 0.3, ok: true, depth: 0 },
-      { adaptation: 'spore_shot', on: 'cast', chance: 0.3, ok: false, depth: 0 },
+      { adaptation: 'spore_shot', on: 'cast', chance: 0.25, ok: true, depth: 0 },
+      { adaptation: 'spore_shot', on: 'cast', chance: 0.25, ok: false, depth: 0 },
     ]);
   });
 
@@ -339,9 +339,9 @@ describe('Procs: events, filters, depth', () => {
 
 describe('Cytokine Storm (risky mod + proc)', () => {
   it('doubles proc chances and costs 1 HP per proc, without looping', () => {
-    const { make, spawned } = setup({ adaptations: ['spore_shot', 'cytokine_storm'], random: () => 0.55 });
+    const { make, spawned } = setup({ adaptations: ['spore_shot', 'cytokine_storm'], random: () => 0.45 });
     const p = make('player');
-    p.run('swing_1'); // 0.3 x 2 = 0.6 > 0.55: fires
+    p.run('swing_1'); // 0.25 x 2 = 0.5 > 0.45: fires
     expect(spawned.filter((s) => s.tags.includes('spore'))).toHaveLength(1);
     const drawbacks = spawned.filter((s) => s.type === 'damageSelf');
     expect(drawbacks).toHaveLength(1);
@@ -349,22 +349,28 @@ describe('Cytokine Storm (risky mod + proc)', () => {
   });
 
   it('without it the same roll fails', () => {
-    const { make, spawned } = setup({ adaptations: ['spore_shot'], random: () => 0.55 });
+    const { make, spawned } = setup({ adaptations: ['spore_shot'], random: () => 0.45 });
     make('player').run('swing_1');
     expect(spawned.some((s) => s.tags.includes('spore'))).toBe(false);
   });
 });
 
 describe('Adaptations: ownership', () => {
-  it('rank caps at maxRank, owned() lists in grant order, unknown id throws', () => {
-    const { make } = setup();
+  it('a rarity-less adaptation caps at maxRank, owned() lists in grant order, unknown id throws', () => {
+    const { make, store } = setup();
     const p = make('player');
-    expect(p.ad.grant('synapse')).toBe(1);
-    expect(p.ad.grant('synapse')).toBe(2);
-    expect(p.ad.grant('synapse')).toBe(2);
-    p.ad.grant('lunge');
-    expect(p.ad.owned()).toEqual([{ id: 'synapse', rank: 2 }, { id: 'lunge', rank: 1 }]);
+    const cap = store.content.adaptations.get('lunge')!.maxRank;
+    for (let i = 1; i <= cap + 2; i++) expect(p.ad.grant('lunge')).toBe(Math.min(i, cap));
+    p.ad.grant('synapse');
+    expect(p.ad.owned()).toEqual([{ id: 'lunge', rank: cap }, { id: 'synapse', rank: 1 }]);
     expect(() => p.ad.grant('nope')).toThrow(/does not exist/);
+  });
+
+  it('a shop upgrade (it has a rarity) has no level cap', () => {
+    const { make, store } = setup();
+    const p = make('player');
+    expect(store.content.adaptations.get('synapse')!.rarity).toBeDefined();
+    for (let i = 1; i <= 12; i++) expect(p.ad.grant('synapse')).toBe(i);
   });
 
   it('hot reload rebuilds skills', () => {

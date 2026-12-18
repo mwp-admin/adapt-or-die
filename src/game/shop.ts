@@ -1,42 +1,44 @@
-// The Gene Shaper's stock, as pure rules (no three, no DOM): which cards are for sale, what they cost, what a reroll costs.
-// The stock belongs to a level: leaving the room and coming back shows the same cards and the same reroll price, so walking
-// away is no free reroll. Cards bought stay on the shelf as SOLD and are not replaced. Numbers are data/tuning/dna.json `shop`.
-import type { AdaptationDef, Tuning } from '../core';
+// The Gene Shaper's stock, as pure rules (no three, no DOM): which upgrades are for sale, what they cost, what a reroll costs.
+// The stock belongs to a level: leaving the room and coming back shows the same items and the same reroll price, so walking
+// away is no free reroll. Items bought stay on the shelf as SOLD and are not replaced. Numbers are data/tuning/dna.json `shop`
+// and data/tuning/gen.json (rarity price, stock mix); what is on a shelf is src/game/stock.ts.
+import type { Tuning } from '../core';
+import type { GenDef } from '../core/content/schema';
 import type { DnaSystem } from './dna/DnaSystem';
+import { priceOf, type StockItem } from './stock';
 
 export type ShopTuning = Tuning['dna']['shop'];
 
-export interface ShopCard {
-  def: AdaptationDef;
+export interface ShopSlot {
+  item: StockItem;
   sold: boolean;
 }
 
-export type BuyResult = { ok: true; def: AdaptationDef; price: number } | { ok: false; reason: 'short' | 'sold' | 'none' };
+export type BuyResult = { ok: true; item: StockItem; price: number } | { ok: false; reason: 'short' | 'sold' | 'none' };
 
 export class Shop {
-  cards: ShopCard[] = [];
+  slots: ShopSlot[] = [];
   /** rerolls made so far on this level's stock */
   rerolls = 0;
 
   constructor(
     private tuning: () => ShopTuning,
-    /** the card source: the weapon-aware offer (3 cards) */
-    private deal: () => AdaptationDef[],
-    /** the rank the player has in an adaptation now (0 = not owned) */
-    private rankOf: (id: string) => number,
+    private gen: () => GenDef,
+    /** a shelf of items (src/game/stock.ts dealStock) */
+    private deal: () => StockItem[],
+    /** the level the player has in an upgrade now (0 = not owned) */
+    private levelOf: (id: string) => number,
   ) {}
 
   /** A new level: a fresh shelf and the reroll price back at its start. */
   restock(): void {
-    this.cards = this.deal().map((def) => ({ def, sold: false }));
+    this.slots = this.deal().map((item) => ({ item, sold: false }));
     this.rerolls = 0;
   }
 
-  /** What a card costs now: a new adaptation `root`, a rank-up `levelUp` x the rank owned. */
-  priceOf(def: AdaptationDef): number {
-    const { prices } = this.tuning();
-    const rank = this.rankOf(def.id);
-    return rank > 0 ? prices.levelUp * rank : prices.root;
+  /** What an item costs now (a level-up grows with the level you own). */
+  priceOf(item: StockItem): number {
+    return priceOf(item, this.levelOf(item.def.id), this.gen(), this.tuning().prices);
   }
 
   /** What the next reroll costs: `cost`, then `step` more each time. */
@@ -45,31 +47,31 @@ export class Shop {
     return reroll.cost + reroll.step * this.rerolls;
   }
 
-  /** Buys card `i` out of `dna`. The card stays on the shelf, marked sold. */
+  /** Buys slot `i` out of `dna`. The item stays on the shelf, marked sold. */
   buy(i: number, dna: DnaSystem): BuyResult {
-    const card = this.cards[i];
-    if (!card) return { ok: false, reason: 'none' };
-    if (card.sold) return { ok: false, reason: 'sold' };
-    const price = this.priceOf(card.def);
+    const slot = this.slots[i];
+    if (!slot) return { ok: false, reason: 'none' };
+    if (slot.sold) return { ok: false, reason: 'sold' };
+    const price = this.priceOf(slot.item);
     if (!dna.spend(price)) return { ok: false, reason: 'short' };
-    card.sold = true;
-    return { ok: true, def: card.def, price };
+    slot.sold = true;
+    return { ok: true, item: slot.item, price };
   }
 
-  /** Pays for a reroll and replaces the cards still unsold (sold ones stay). False if the pouch is short. */
+  /** Pays for a reroll and replaces the slots still unsold (sold ones stay). False if the pouch is short. */
   reroll(dna: DnaSystem): boolean {
     if (!dna.spend(this.rerollCost)) return false;
     this.rerolls++;
     const fresh = this.deal();
-    const kept = new Set(this.cards.filter((c) => c.sold).map((c) => c.def.id));
-    // an unsold slot takes the next fresh card that is not already on the shelf; none left = the slot keeps its card
-    const onShelf = new Set(this.cards.map((c) => c.def.id));
-    this.cards = this.cards.map((c) => {
+    const kept = new Set(this.slots.filter((c) => c.sold).map((c) => c.item.def.id));
+    // an unsold slot takes the next fresh item that is not already on the shelf; none left = the slot keeps its item
+    const onShelf = new Set(this.slots.map((c) => c.item.def.id));
+    this.slots = this.slots.map((c) => {
       if (c.sold) return c;
-      const next = fresh.find((f) => !kept.has(f.id) && !(onShelf.has(f.id) && f.id !== c.def.id));
+      const next = fresh.find((f) => !kept.has(f.def.id) && !(onShelf.has(f.def.id) && f.def.id !== c.item.def.id));
       if (!next) return c;
       fresh.splice(fresh.indexOf(next), 1);
-      return { def: next, sold: false };
+      return { item: next, sold: false };
     });
     return true;
   }

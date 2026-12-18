@@ -1,5 +1,5 @@
 { "id": "acid_grenade", "name": "Acid Grenade", "desc": "Combo finishers lob an acid grenade: a blast, then a puddle that burns and slows. It burns you too, less.",
-  "kind": "proc", "tags": ["finisher", "lob", "aoe"], "risk": "safe", "maxRank": 3,
+  "kind": "proc", "rarity": "rare", "tags": ["finisher", "lob", "aoe"], "risk": "safe", "maxRank": 3,
   "look": { "part": "orbs", "color": "#b6ff3a", "count": [2, 3, 4], "size": 0.8 },
   "rules": [
     { "proc": { "on": "finisher", "at": "self", "dir": "aim",

@@ -1,5 +1,5 @@
 { "id": "infection", "name": "Infection", "desc": "Primary hits infect. Infected germs spread it when they die.",
-  "kind": "proc", "tags": ["primary", "infection"], "risk": "safe", "maxRank": 2,
+  "kind": "proc", "rarity": "uncommon", "tags": ["primary", "infection"], "risk": "safe", "maxRank": 2,
   "look": [ { "part": "glow", "color": "#9cff3f" }, { "part": "bumps", "color": "#7ed321", "count": [3, 6], "size": 0.8, "at": "top" } ],
   "rules": [
     { "proc": { "on": "hit", "match": ["primary"], "at": "target",

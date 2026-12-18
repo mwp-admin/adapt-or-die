@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { AdaptationDef } from '../core';
 import { CONTENT } from './testkit';
 import { DnaSystem } from './dna/DnaSystem';
+import type { StockItem, StockKind } from './stock';
 import { Shop } from './shop';
 
 const T = { prices: { root: 10, levelUp: 6, chain: 15 }, reroll: { cost: 3, step: 3 }, reach: 2.8 };
-const def = (id: string) => ({ id, name: id, desc: '', kind: 'proc', tags: [], risk: 'safe', maxRank: 3, offered: true, needs: [], rules: [] }) as unknown as AdaptationDef;
+const def = (id: string) => ({ id, name: id, desc: '', kind: 'proc', tags: [], risk: 'safe', maxRank: 1, offered: true, needs: [], rules: [], rarity: 'common' }) as unknown as AdaptationDef;
+/** 'b' and 'c' are level-ups of upgrades you own; the rest are fresh common ones */
+const item = (id: string, rank: Record<string, number>): StockItem => ({ def: def(id), kind: (rank[id] ? 'level' : 'new') as StockKind, rarity: 'common' });
 const wallet = (n: number) => {
   const d = new DnaSystem(() => CONTENT.tuning.dna);
   d.add(n);
@@ -14,15 +17,15 @@ const wallet = (n: number) => {
 
 function shopOf(rank: Record<string, number> = {}, hands: string[][] = [['a', 'b', 'c']]) {
   let n = 0;
-  const s = new Shop(() => T, () => hands[Math.min(n++, hands.length - 1)]!.map(def), (id) => rank[id] ?? 0);
+  const s = new Shop(() => T, () => CONTENT.tuning.gen, () => hands[Math.min(n++, hands.length - 1)]!.map((id) => item(id, rank)), (id) => rank[id] ?? 0);
   s.restock();
   return s;
 }
 
 describe('Shop prices', () => {
-  it('a new adaptation costs the root price, a rank-up the level-up price x the rank owned', () => {
+  it('a fresh upgrade costs the root price x its rarity, a level-up the level-up price x the level owned', () => {
     const s = shopOf({ b: 1, c: 2 });
-    expect(s.cards.map((c) => s.priceOf(c.def))).toEqual([10, 6, 12]);
+    expect(s.slots.map((c) => s.priceOf(c.item))).toEqual([10, 6, 12]);
   });
 
   it('the data ships root 10, level up 6 x level, chain 15, reroll 3 (+3 each time)', () => {
@@ -38,9 +41,9 @@ describe('Shop buying', () => {
     const r = s.buy(1, d);
     expect(r).toMatchObject({ ok: true, price: 10 });
     expect(d.balance).toBe(15);
-    expect(s.cards).toHaveLength(3);
-    expect(s.cards[1]).toMatchObject({ sold: true });
-    expect(s.cards[1]!.def.id).toBe('b');
+    expect(s.slots).toHaveLength(3);
+    expect(s.slots[1]).toMatchObject({ sold: true });
+    expect(s.slots[1]!.item.def.id).toBe('b');
   });
 
   it('refuses when short (nothing taken) and when the card is already sold', () => {
@@ -75,9 +78,9 @@ describe('Shop reroll', () => {
     const d = wallet(30);
     s.buy(0, d);
     s.reroll(d);
-    expect(s.cards.map((c) => c.def.id)).toEqual(['a', 'd', 'e']);
-    expect(s.cards[0]!.sold).toBe(true);
-    expect(s.cards.slice(1).every((c) => !c.sold)).toBe(true);
+    expect(s.slots.map((c) => c.item.def.id)).toEqual(['a', 'd', 'e']);
+    expect(s.slots[0]!.sold).toBe(true);
+    expect(s.slots.slice(1).every((c) => !c.sold)).toBe(true);
   });
 
   it('never shows a card twice on the shelf, nor a sold card again', () => {
@@ -85,7 +88,7 @@ describe('Shop reroll', () => {
     const d = wallet(30);
     s.buy(0, d);
     s.reroll(d);
-    const ids = s.cards.map((c) => c.def.id);
+    const ids = s.slots.map((c) => c.item.def.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.filter((i) => i === 'a')).toHaveLength(1);
   });
@@ -96,8 +99,8 @@ describe('Shop reroll', () => {
     s.buy(0, d);
     s.reroll(d);
     s.restock();
-    expect(s.cards.map((c) => c.def.id)).toEqual(['g', 'h', 'i']);
-    expect(s.cards.every((c) => !c.sold)).toBe(true);
+    expect(s.slots.map((c) => c.item.def.id)).toEqual(['g', 'h', 'i']);
+    expect(s.slots.every((c) => !c.sold)).toBe(true);
     expect(s.rerollCost).toBe(3);
   });
 });
