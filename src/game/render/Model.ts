@@ -8,6 +8,7 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { GlbDef, ModelDef } from '../../core/content/schema';
 import { applyGlbLook } from './GlbMaterial';
+import { rigBody } from './GermRig';
 import { buildShell } from './Shell';
 
 type Part = ModelDef['parts'][number];
@@ -386,13 +387,15 @@ function instantiate(glb: GlbDef, src: GlbSource, r: number, color: string): THR
   body.name = 'body';
   body.position.y = r;
   const fit = new THREE.Group();
-  const k = ((2 * r) / Math.max(src.size.x, src.size.y, src.size.z, 1e-6)) * glb.scale;
+  // a rigged mesh is baked into the body frame (centred, longest side 1, facing +Z: GermRig.ts), so it needs no fit, turn or centring here
+  const rigged = glb.rig !== undefined;
+  const k = rigged ? 2 * r * glb.scale : ((2 * r) / Math.max(src.size.x, src.size.y, src.size.z, 1e-6)) * glb.scale;
   fit.scale.setScalar(k);
-  fit.rotation.y = THREE.MathUtils.degToRad(glb.yaw);
+  fit.rotation.y = rigged ? 0 : THREE.MathUtils.degToRad(glb.yaw);
   fit.position.set(...glb.offset).multiplyScalar(r);
   // SkeletonUtils.clone rebinds skinned meshes to the copy's own bones (Object3D.clone would share the source's skeleton)
   const inner = cloneSkinned(src.scene);
-  inner.position.sub(src.center);
+  if (!rigged) inner.position.sub(src.center);
   inner.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     o.geometry.userData.shared = true;
@@ -418,11 +421,12 @@ function instantiate(glb: GlbDef, src: GlbSource, r: number, color: string): THR
     if (glb.material) applyGlbLook(m, glb.material, color);
     o.material = m;
   });
+  const clips = rigged ? rigBody(inner, src, glb, color) : src.clips;
   fit.add(inner);
   body.add(fit);
-  if (src.clips.length) {
+  if (clips.length) {
     // the clips and the node they animate, for ClipPlayer (main.ts builds it)
-    body.userData.clips = src.clips;
+    body.userData.clips = clips;
     body.userData.clipRoot = inner;
     body.userData.clipNames = glb.clipNames;
   }

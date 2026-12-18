@@ -146,7 +146,7 @@ export class JellyState {
     const tmp = new THREE.Box3();
     const meshes: THREE.Mesh[] = [];
     cell.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
+      if (!(o instanceof THREE.Mesh) || o.userData.noJelly) return; // a rig's appendages move by their bones, not by the soft body
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
       box.union(tmp.copy(o.geometry.boundingBox!).applyMatrix4(new THREE.Matrix4().multiplyMatrices(toFrame, o.matrixWorld)));
       meshes.push(o);
