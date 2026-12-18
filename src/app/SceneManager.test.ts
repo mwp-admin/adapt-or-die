@@ -76,3 +76,22 @@ describe('SceneManager', () => {
     });
   });
 });
+
+describe('SceneManager ready gate', () => {
+  it('holds a queued switch until the scene is ready', () => {
+    const log: string[] = [];
+    let ready = false;
+    const m = new SceneManager({ town: {} as AppContext['town'] }, undefined, (id) => id !== 'run' || ready);
+    m.register(fake('town', log));
+    m.register(fake('run', log));
+    m.go('town');
+    m.flush();
+    m.go('run');
+    m.flush();
+    expect(m.active?.id).toBe('town');
+    ready = true;
+    m.flush();
+    expect(m.active?.id).toBe('run');
+    expect(log).toEqual(['enter town', 'exit town', 'enter run']);
+  });
+});

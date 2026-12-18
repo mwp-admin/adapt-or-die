@@ -271,11 +271,11 @@ export class Environment {
     if (now) this.moodK = this.moodGoal;
   }
 
-  /** Lets everything under `root` cast shadows (call again when parts are added). */
-  markShadows(root: THREE.Object3D): void {
+  /** Lets everything under `root` cast shadows, or stops it with `on` false (call again when parts are added). */
+  markShadows(root: THREE.Object3D, on = true): void {
     if (this.lowfx) return;
     root.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) o.castShadow = true;
+      if ((o as THREE.Mesh).isMesh) o.castShadow = on;
     });
   }
 
