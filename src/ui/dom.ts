@@ -1,4 +1,4 @@
-// DOM bits for M3: DNA meter, "pick 1 of 3" overlay, Systems HUD (Tab). Thin on purpose:
+// DOM bits for M3: DNA meter, "pick 1 of 3" overlay, Systems HUD (F2). Thin on purpose:
 // the logic is in DnaSystem / SystemsFeed, which have tests.
 import type { AdaptationDef } from '../core';
 import type { FeedLine } from './systemsFeed';
@@ -274,7 +274,7 @@ export function createSystemsHud() {
     root.style.display = on ? 'block' : 'none';
   };
   addEventListener('keydown', (e) => {
-    if (e.code !== 'Tab') return;
+    if (e.code !== 'F2') return;
     e.preventDefault();
     if (!e.repeat) toggle();
   });
@@ -290,7 +290,7 @@ export function createSystemsHud() {
         const d = el('div', `color:${color};padding-left:${indent * 12}px`, root);
         d.textContent = text;
       };
-      line('SYSTEMS (Tab)', '#6fd');
+      line('SYSTEMS (F2)', '#6fd');
       line(`action  ${v.action || '-'}`);
       line(`tags    ${v.tags.join(' ') || '-'}`);
       line('');

@@ -28,7 +28,7 @@
       "cost": {
         "iron": 20,
         "calcium": 15,
-        "stem_crystal": 1
+        "amino_acid": 1
       },
       "unlocks": [],
       "text": "Metabolism training."

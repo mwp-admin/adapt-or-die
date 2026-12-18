@@ -22,7 +22,7 @@
       "cost": {
         "glucose": 16,
         "calcium": 8,
-        "stem_crystal": 1
+        "amino_acid": 1
       },
       "unlocks": [
         "incursion:brain"
@@ -35,7 +35,7 @@
         "iron": 20,
         "glucose": 40,
         "calcium": 20,
-        "stem_crystal": 3
+        "amino_acid": 3
       },
       "unlocks": [],
       "text": "Harder incursion tiers."

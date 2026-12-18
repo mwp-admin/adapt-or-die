@@ -91,6 +91,7 @@ import { RunScene } from './scenes/RunScene';
 import { TownScene } from './scenes/TownScene';
 import { TownInput } from './scenes/townInput';
 import { createPrompt, PanelHost } from './ui/BuildingPanel';
+import { createInventory } from './ui/Inventory';
 
 const loaded = ContentStore.load(dataFiles);
 if (!loaded.store) throw new Error(`data/ failed to load:\n${loaded.errors.map(formatError).join('\n')}`);
@@ -1084,6 +1085,7 @@ const loop = new FixedLoop(configJson.fixedHz, (dt) => {
     const picked = orePouch.step(dt, { x: at.x, z: at.z });
     if (picked.length) {
       if (ore.collectSfx) sfx.play(ore.collectSfx);
+      for (const p of picked) getTown().discover(p.resource); // first pickup of a kind puts it in the inventory
       orePouchHud.set(orePouch.carried, oreInfo);
     }
   }
@@ -1168,7 +1170,7 @@ const townScene = new TownScene({
   weapon: () => WEAPONS[weaponIndex]?.held,
   input: townInput,
   prompt: (text) => prompt.set(text && inputDevice.value === 'pad' ? text.replace(/^E:/, 'A:') : text), // the pad's A is the town's E
-  blocked: () => panels.open,
+  blocked: () => panels.open || inventory.open,
   interact: () => store.content.tuning.interact,
   particles: particleTuning,
 });
@@ -1296,7 +1298,7 @@ addEventListener('keydown', (e) => {
   startOverlay?.setMuted(muted);
   pause.setMuted(muted);
 });
-const canPause = (): boolean => started && !inTown() && !offer.open && !run.over && !deathScreen.open;
+const canPause = (): boolean => started && !inTown() && !inventory.open && !offer.open && !run.over && !deathScreen.open;
 addEventListener('keydown', (e) => {
   if (e.repeat || (e.code !== 'Escape' && e.code !== 'KeyP')) return;
   if (pause.open) pause.set(false);
@@ -1339,7 +1341,15 @@ function updateReadability(t: number): void {
   edgeArrows.end();
 }
 /** Something is over the game (title, a menu, a card, a banner, the map), so a control prompt steps aside and its clock waits. */
-const covered = (): boolean => !started || menus.open || offer.open || deathScreen.open || banner.visible || panels.open || (hub.on && scenes.active?.id === 'map') || (!inTown() && run.over);
+// The inventory (I / Tab / pad Select): in the town and in a run, never over the title, a menu, a card, the map or a finished run. The sim waits while it is open.
+// runLoot is the run's pouch (picked up, not banked yet); the ore nodes (R2) feed it.
+const inventory = createInventory(save, {
+  canOpen: () => started && !menus.open && !offer.open && !deathScreen.open && !banner.visible && !panels.open && !(hub.on && scenes.active?.id === 'map') && (inTown() || !run.over),
+  runLoot: () => ({}),
+  sound: (kind) => void sfx.play('ui_click', { pitch: kind === 'close' ? 1.2 : 1.5, volume: 0.35 }),
+});
+save.onChange(() => inventory.refresh());
+const covered = (): boolean => !started || menus.open || inventory.open || offer.open || deathScreen.open || banner.visible || panels.open || (hub.on && scenes.active?.id === 'map') || (!inTown() && run.over);
 const padInput = attachPromptInput((a) => tips.did(a), covered);
 function onboard(dt: number): void {
   const pads = readPads();
@@ -1362,6 +1372,7 @@ function frame(now: number) {
   startOverlay?.pollPad();
   deathScreen.pollPad(now);
   menus.pollPad(now);
+  inventory.poll(now);
   onboard(frameDt);
   if (hub.on) scenes.flush();
   if (inTown()) {
@@ -1374,7 +1385,7 @@ function frame(now: number) {
     requestAnimationFrame(frame);
     return;
   }
-  const frozen = pausePicks || !started || pause.open;
+  const frozen = pausePicks || !started || pause.open || inventory.open;
   const slow = adapting.timeScale(); // the adapt moment's slow-mo (real time keeps the shake, camera and part animations going)
   if (!frozen) adapting.step(frameDt);
   const alpha = frozen ? 1 : loop.advance(frameDt * slow);

@@ -188,7 +188,11 @@ export class DebugPanel {
       const field = el('input', { type: 'number', min: '0', step: '1', value: String(town.resource(r.id)), 'data-resource': r.id, title: r.name }) as HTMLInputElement;
       field.addEventListener('change', () => town.debugSetResource(r.id, Number(field.value)));
       const step = (n: number) => button(n > 0 ? `+${n}` : `${n}`, () => town.debugSetResource(r.id, town.resource(r.id) + n));
-      return el('div', { class: 'dbg-row' }, el('span', { class: 'dbg-name' }, r.name), step(-10), step(-1), field, step(1), step(10));
+      const found = button('found', () => town.debugSetDiscovered(r.id, !town.isDiscovered(r.id)));
+      found.dataset.found = r.id;
+      found.title = 'in the inventory (a run pickup finds it)';
+      if (town.isDiscovered(r.id)) found.classList.add('dbg-on');
+      return el('div', { class: 'dbg-row' }, el('span', { class: 'dbg-name' }, r.name), step(-10), step(-1), field, step(1), step(10), found);
     });
     const setAll = (n: number) => () => town.debugSetAllResources(n);
     const buildings = [...town.meta.buildings.values()].map((b) =>

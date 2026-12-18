@@ -28,7 +28,7 @@
       "cost": {
         "iron": 15,
         "glucose": 30,
-        "stem_crystal": 2
+        "amino_acid": 2
       },
       "unlocks": [],
       "text": "Build exotic blueprints."

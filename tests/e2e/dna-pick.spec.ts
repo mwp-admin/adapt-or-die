@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('DNA fills the meter, the pick screen pauses and grants, Tab shows it', async ({ page }) => {
+test('DNA fills the meter, the pick screen pauses and grants, F2 shows it', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -24,15 +24,15 @@ test('DNA fills the meter, the pick screen pauses and grants, Tab shows it', asy
   await page.keyboard.up('KeyD');
   expect(await page.evaluate(() => (window as any).__game.player.x)).toBe(x0);
 
-  // Pick card 1, then Tab shows it as owned.
+  // Pick card 1, then F2 shows it as owned.
   await page.keyboard.press('Digit1');
   await expect(page.getByText('ADAPT', { exact: true })).toBeHidden();
   // The adapt moment: a hit right after the pick does nothing (the cell can't be hurt during it).
   const hp0 = await page.evaluate(() => (window as any).__game.hp());
   await page.evaluate(() => (window as any).__game.hurtPlayer(1));
   expect(await page.evaluate(() => (window as any).__game.hp())).toBe(hp0);
-  await page.keyboard.press('Tab');
-  await expect(page.getByText('SYSTEMS (Tab)')).toBeVisible();
+  await page.keyboard.press('F2');
+  await expect(page.getByText('SYSTEMS (F2)')).toBeVisible();
   await expect(page.getByText('none yet: kill germs, eat DNA')).toBeHidden();
   expect(errors, errors.join('\n')).toEqual([]);
 });

@@ -24,6 +24,11 @@ const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string
   2: (raw) => ({ ...raw, version: 3, visits: {}, nextBoss: {} }),
   // v3 -> v4: the town remembers the best run (kills, seconds).
   3: (raw) => ({ ...raw, version: 4, best: { kills: 0, seconds: 0 } }),
+  // v4 -> v5 (resource system): the inventory lists the resources found so far; anything already in the stash counts as found.
+  4: (raw) => {
+    const held = Object.entries((raw.resources ?? {}) as Record<string, unknown>).filter(([, n]) => typeof n === 'number' && n > 0).map(([r]) => r);
+    return { ...raw, version: 5, discovered: held };
+  },
 };
 
 export type LoadStatus = 'fresh' | 'loaded' | 'reset';
@@ -52,6 +57,7 @@ function sanitise(meta: MetaContent, s: SaveDataT): SaveDataT {
   const fresh = Town.freshState(meta);
   const resources: Record<string, number> = {};
   for (const [r, n] of Object.entries(s.resources)) if (meta.resources.has(r)) resources[r] = n;
+  const discovered = [...new Set([...s.discovered, ...Object.keys(resources).filter((r) => resources[r]! > 0)])].filter((r) => meta.resources.has(r));
   const buildings = { ...fresh.buildings };
   for (const b of meta.buildings.values()) buildings[b.id] = Math.min(s.buildings[b.id] ?? 0, b.levels.length - 1);
   const upgrades: Record<string, number> = {};
@@ -64,7 +70,7 @@ function sanitise(meta: MetaContent, s: SaveDataT): SaveDataT {
   for (const [id, n] of Object.entries(s.visits)) if (meta.incursions.has(id)) visits[id] = n;
   const nextBoss: Record<string, string> = {};
   for (const [id, b] of Object.entries(s.nextBoss)) if (meta.incursions.get(id)?.bosses.includes(b) && meta.bossMeta.has(b)) nextBoss[id] = b;
-  const out: SaveDataT = { ...s, resources, buildings, upgrades, blueprints, wins, visits, nextBoss, loadout: { ...s.loadout } };
+  const out: SaveDataT = { ...s, resources, discovered, buildings, upgrades, blueprints, wins, visits, nextBoss, loadout: { ...s.loadout } };
   // Loadout must be unlocked under the sanitised levels; otherwise fall back to the fresh-save loadout.
   const town = new Town(meta, out);
   const l = out.loadout;

@@ -1,7 +1,10 @@
 {
   "id": "oxygen",
+  "order": 2,
   "name": "Oxygen",
-  "rarity": "common",
+  "description": "Carried by the blood. Powers the town and every new build.",
+  "foundIn": "Rich in the Lungs and along the blood vessels.",
+  "icon": "icons/resources/oxygen.png",
   "color": "#6fc3ff",
   "drop": [
     2,
