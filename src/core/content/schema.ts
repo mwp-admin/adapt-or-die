@@ -803,6 +803,8 @@ export const Readability = z.strictObject({
     /** seconds between beats at the threshold, and at 0 HP */
     beatSlow: z.number().positive(),
     beatFast: z.number().positive(),
+    /** how much of the vignette swells on each beat (0 = steady, 1 = it breathes in from nothing); default 0.35 */
+    pulse: z.number().min(0).max(1).default(0.35),
   }),
   /** the cell blinks while it carries one of these tags */
   iframes: z.strictObject({
@@ -823,6 +825,10 @@ export const Readability = z.strictObject({
     rimMul: z.number().min(0).max(1).default(1),
     /** how far the body's base colour is lerped toward `color` at the first frame (0 = off); it eases back with the flash */
     bodyTint: z.number().min(0).max(1).default(0),
+    /** the glow starts in this colour (a white snap) and settles into `color` over the first `coreTime` of the flash; absent = plain `color` */
+    core: color.optional(),
+    /** fraction (0..1) of `duration` the core colour takes to settle */
+    coreTime: z.number().min(0.05).max(1).default(0.35),
   }),
   /** a germ's hit flash: its own colour with a white core, so a 3-hit combo never turns every germ the same white */
   germHitFlash: z
@@ -1388,6 +1394,13 @@ export const HitFeel = z.strictObject({
   caps: z.strictObject({ hitstop: z.number().positive(), shake: z.number().positive() }),
   /** body squash on a hit at weight 1, its ceiling and how long it lasts (s) */
   squash: z.strictObject({ amount: z.number().min(0), max: z.number().min(0), time: z.number().positive() }),
+  /** when the player is the one hit: a short freeze of the cell (s at weight 1, under `caps.hitstop`) and a red flash at the screen edge */
+  player: z
+    .strictObject({
+      hitstop: z.number().min(0),
+      edge: z.strictObject({ color, peak: z.number().min(0).max(1), time: z.number().positive() }),
+    })
+    .default({ hitstop: 0.05, edge: { color: '#ff2038', peak: 0.7, time: 0.35 } }),
 });
 export type HitFeelTuning = z.infer<typeof HitFeel>;
 

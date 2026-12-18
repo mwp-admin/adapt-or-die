@@ -8,8 +8,8 @@ import { fadeWall, occlusionOpacity, wallOpacity } from './game/render/WallFade'
 import { IsoCamera } from './game/camera/IsoCamera';
 import { CombatWorld } from './game/combat/CombatWorld';
 import { HealthComponent } from './game/combat/HealthComponent';
-import { hitWeight } from './game/combat/hitWeight';
-import { stepCharacter } from './game/combat/HitstopComponent';
+import { hitWeight, playerHitstop } from './game/combat/hitWeight';
+import { HitstopComponent, stepCharacter } from './game/combat/HitstopComponent';
 import { attachBrain } from './game/ai/brains';
 import './game/ai/boss'; // registers the `boss` brain
 import { rollAdaptation } from './core/adapt/generate';
@@ -52,7 +52,7 @@ import { equip, WEAPONS } from './game/weapons';
 import { registerCharge } from './game/tags/charge';
 import { registerMovementTags } from './game/tags/movement';
 import { installHud } from './ui/theme';
-import { createWeaponLabel, createBanner, createDeathScreen, createEdgeArrows, createHpBar, createVignette, createMeter, createOffer, createPauseOverlay, createStartOverlay, createSystemsHud } from './ui/dom';
+import { createWeaponLabel, createBanner, createDeathScreen, createEdgeArrows, createHpBar, createHurtFlash, createVignette, createMeter, createOffer, createPauseOverlay, createStartOverlay, createSystemsHud } from './ui/dom';
 import { SystemsFeed } from './ui/systemsFeed';
 import { BossBar, type BossEventSource } from './ui/BossBar';
 import { Minimap } from './ui/Minimap';
@@ -205,6 +205,7 @@ const hpBar = createHpBar();
 // Readability under a fixed camera: low-HP vignette + heartbeat, off-screen germ arrows, i-frame blink (data/tuning/readability.json).
 const readability = () => store.content.tuning.readability;
 const vignette = createVignette();
+const hurtFlash = createHurtFlash();
 const edgeArrows = createEdgeArrows();
 const lowHp = new LowHpWarning(() => readability().lowHp);
 const playerDef = store.content.characters.get('player')!;
@@ -390,7 +391,17 @@ function spawn(def: CharacterDef, input: InputComponent, at: THREE.Vector3): Act
     const hint = hints.onDamaged({ onPlayer: def.team === 'player', byPlayer: e.source === player.ch, mul: e.mul });
     if (hint) pendingHint = { ch: body.ch, hint };
   });
-  if (def.team === 'player') body.ch.events.on('damaged', (e) => e.tags.includes('dot') || sfx.event('hurt'));
+  if (def.team === 'player')
+    body.ch.events.on('damaged', (e) => {
+      if (e.tags.includes('dot')) return;
+      sfx.event('hurt');
+      // The cell takes the hit with the same caps as every other hitstop; a self-inflicted cost (tag `self`) neither freezes nor flashes.
+      if (e.tags.includes('self')) return;
+      const feel = store.content.tuning.hitfeel;
+      const weight = hitWeight(feel, e.amount, !body.ch.get(HealthComponent).alive);
+      body.ch.find(HitstopComponent)?.freeze(playerHitstop(feel, weight));
+      hurtFlash.pulse(feel.player.edge.color, Math.min(1, feel.player.edge.peak * weight), feel.player.edge.time);
+    });
   body.ch.events.on('despawn', () => {
     actor.gone = true;
     combat.remove(body.ch);
