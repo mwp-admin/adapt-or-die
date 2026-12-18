@@ -291,8 +291,9 @@ export class Fx {
   }
 
   /**
-   * Charge build-up on the body: swells and glows with `level` (0..1), called every frame.
-   * Level 0 puts the body back once; flashes and swell timers own the body otherwise.
+   * Charge build-up on the body: a slight swell with `level` (0..1), called every frame. No glow on the body:
+   * the charge ring, the weapon wash and the full pop carry it. Level 0 puts the body back once;
+   * flashes and swell timers own the body otherwise.
    */
   setCharge(ch: Character, level: number): void {
     const b = this.bound.get(ch);
@@ -300,18 +301,12 @@ export class Fx {
     if (level <= 0) {
       if (b.charge > 0) {
         b.view.scale.setScalar(1);
-        for (const m of b.mats) m.emissiveIntensity = 0;
       }
       b.charge = 0;
       return;
     }
     b.charge = level;
-    b.view.scale.setScalar(1 + 0.3 * level);
-    const c = new THREE.Color('#9ff');
-    for (const m of b.mats) {
-      m.emissive.copy(c);
-      m.emissiveIntensity = 0.15 + 0.6 * level;
-    }
+    b.view.scale.setScalar(1 + 0.08 * level);
   }
 
   /** A quick pop-out ring of light on the floor under the body: charge reached full. */

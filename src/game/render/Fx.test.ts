@@ -33,7 +33,19 @@ describe('Fx revive', () => {
     fx.bind(ch, view);
     expect(view.scale.x).toBe(1);
   });
-  it('clears a leftover glow on revive', () => {
+  it('charging swells the body a little and never glows it', () => {
+    const fx = new Fx(new THREE.Scene());
+    const { view, ch } = body();
+    fx.bind(ch, view);
+    const m = (view.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
+    fx.setCharge(ch, 1);
+    expect(m.emissiveIntensity).toBe(0);
+    expect(view.scale.x).toBeCloseTo(1.08, 5);
+    fx.setCharge(ch, 0);
+    expect(m.emissiveIntensity).toBe(0);
+    expect(view.scale.x).toBe(1);
+  });
+  it('binding again clears a leftover swell on revive', () => {
     const fx = new Fx(new THREE.Scene());
     const { view, ch } = body();
     fx.bind(ch, view);
