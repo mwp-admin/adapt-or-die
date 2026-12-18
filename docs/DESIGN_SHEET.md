@@ -58,17 +58,19 @@ One rule for every building: **each level must change the next run in a way you 
 - The Lab researches the adaptations your character can meet; research unlocks what you can build with DNA in a run.
 - Exact levels depend on section 4 (the adaptation system, Q11-Q16).
 
-**Medicine Lab: to be replaced (Q18)**
-- Medicines as they are are dropped. What the building becomes is open.
+**Heart: how hard you play (locked, replaces the Medicine Lab)**
+- The Heart sets a **Fever** you can switch on before a run: harder run, bigger rewards. Off by default.
+- L1 Fever 1: germs +25% HP, +50% resources.
+- L2 Fever 2: adds elite germs, +100% resources.
+- L3 Fever 3: the boss gets an extra attack, +150% resources.
+- Reuses the per-leg scaling from chain-runs. Exact numbers get balanced from playtests.
 
 Open questions:
 - **Q2.** Armor: wire it in or cut it? *Rec: cut.*
 - **Q3.** World Tree L3 = Deep start (begin at Depth 2)? *Rec: yes.*
 - **Q4.** Armory L3 = one mastery perk per weapon? *Rec: yes.*
 - **Q17.** Gym list as above? *Rec: yes.*
-- **Q18.** What replaces the Medicine Lab? *Rec: a **Vault**: raises the share of loot you keep on death
-  (50% -> 65% -> 80% -> 100%). It uses the existing banking rule, no new system.* Other options: a Scout building
-  (reveals more about run sites), or cut it.
+- ~~Q18~~ Locked: Heart (Fever).
 
 ---
 
